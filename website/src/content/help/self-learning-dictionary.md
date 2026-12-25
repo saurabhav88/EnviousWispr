@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 5
 keywords: ["self-learning dictionary", "learn from my edits", "learn from edits", "undo", "auto-learned", "correction", "misheard word", "custom words", "on-device", "local classifier", "word check", "Envious Word Check", "checked by", "learn-only", "privacy", "which apps", "VS Code", "Cursor", "code editor", "Screen Reader Optimized", "word not learned", "remove a learned word", "turn off learning", "wrong word added to dictionary", "learned again", "fixed the same word twice", "blocked", "stop learning a word", "forget learning memory", "look-alike", "different misspelling", "misheard differently"]
 related: ["adding-custom-words", "how-custom-word-correction-works", "adding-a-word-from-your-selection", "privacy-overview", "model-downloads-and-management"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 When a check on your Mac agrees your edit was a correction, the word joins **Your Words** with the mishearing attached, without opening Settings.
@@ -27,13 +27,15 @@ Click **Undo** to remove a newly learned word or restore an updated entry. For a
 
 If the pill says **Couldn’t undo**, open **Dictionary** > **Your Words** and check the entry. Delete a word you did not want to add. For a word you already had, edit the entry and remove the new sound-alike to keep the rest.
 
-Undo also tells EnviousWispr you did not want that fix. After one Undo, the same fix can still be learned again, so you can try the feature as often as you like. EnviousWispr can block a fix after you say no to it twice. While the block stays, EnviousWispr does not learn that misspelling as that word. A different misspelling fixed to the same word can still be learned (see [A word I fixed wasn’t learned](#a-word-i-fixed-wasnt-learned)). Deleting a learned word, or removing a sound-alike it learned, can count as one of those two "no"s. To remove one block or clear them all, see [Forget what it remembers](#forget-what-it-remembers).
+Undo also tells EnviousWispr you did not want that fix. After one Undo, the same fix can still be learned again, so you can try the feature as often as you like.
+
+EnviousWispr can block a fix after you say no to it twice. While the block stays, EnviousWispr does not learn that misspelling as that word. A different misspelling fixed to the same word can still be learned (see [A word I fixed wasn’t learned](#a-word-i-fixed-wasnt-learned)). Deleting a learned word, or removing a sound-alike it learned, can count as one of those two "no"s. To remove one block or clear them all, see [Forget what it remembers](#forget-what-it-remembers).
 
 ### Remove a word it learned
 
-1. Open **Dictionary** > **Your Words**.
-2. Choose the **Auto-learned** filter to see words the Self-Learning Dictionary added, or words it attached a sound-alike to. They carry a small sparkle, and so does each sound-alike it attached to a word you added yourself.
-3. Edit or delete them the way you would any other word.
+1. **Open Your Words.** Go to **Dictionary** > **Your Words**.
+2. **Filter for learned words.** Choose the **Auto-learned** filter to see words the Self-Learning Dictionary added, or words it attached a sound-alike to. They carry a small sparkle, and so does each sound-alike it attached to a word you added yourself.
+3. **Edit or delete what you need.** Change or remove them the way you would any other word.
 
 Deleting a learned word, or removing a sound-alike it learned and saving, counts like one Undo for each fix it learned. The second "no" for the same fix blocks it.
 
@@ -45,7 +47,9 @@ Before it saves a word, EnviousWispr can ask a small correction model on your Ma
 
 If the correction model says no to a fix after you clearly finished editing, EnviousWispr can remember that fix. If you make the same fix again in a later dictation, and the new word looks like a name, brand or term (it has a capital letter that is not only there because a sentence starts, as in "CENIT" or "TeamViewer", or it mixes letters and digits, as in "Tele2"), it can be learned without asking the model again.
 
-The same goes for a different misspelling of the same word. Say the correction model said no when you changed "Vesperize" to "WisprEyes", or EnviousWispr remembered an Undo for that fix. If a later dictation comes out "Visparize" and you change it to "WisprEyes" too, the two misspellings look alike, so "WisprEyes" can be learned without asking the model. This also works when the earlier fix is blocked. The earlier fix must come from an earlier dictation: two fixes in the same dictation do not count. Both misspellings must use Latin letters, look alike and be no longer than 40 characters. A pair such as "he" and "him" does not count. In each dictation, EnviousWispr looks for an earlier look-alike for at most two fixes, even when it finds none. Other fixes can still go to the correction model as usual.
+The same goes for a different misspelling of the same word. Say the correction model said no when you changed "Vesperize" to "WisprEyes", or EnviousWispr remembered an Undo for that fix. If a later dictation comes out "Visparize" and you change it to "WisprEyes" too, the two misspellings look alike, so "WisprEyes" can be learned without asking the model.
+
+This also works when the earlier fix is blocked. The earlier fix must come from an earlier dictation: two fixes in the same dictation do not count. Both misspellings must use Latin letters, look alike and be no longer than 40 characters. A pair such as "he" and "him" does not count. In each dictation, EnviousWispr looks for an earlier look-alike for at most two fixes, even when it finds none. Other fixes can still go to the correction model as usual.
 
 A new word made only of lowercase letters, such as "got" to "received", never takes either shortcut, however often you make the fix.
 
@@ -87,7 +91,11 @@ Dictation pastes into these editors the same way with the mode on or off.
 
 ### Learned words aren't fixing my dictations
 
-A learned word never replaces text on its own. When a later dictation contains a mishearing you corrected before, EnviousWispr asks a word check on your Mac one question about that spot: in this sentence, did you mean the learned word? Only the spots it approves change. That is how it swaps an ordinary word for your term where you meant the term, for example "Twist" to "Tuist", and leaves the ordinary word alone in a sentence where you meant it. A mishearing it has not seen yet is usually left alone until you correct it once. With **Enable Dictionary** on and a word check available, a learned phrase can also match known mishearings of another learned word inside it. For example, a username correction containing your first name plus initials can use the mishearings already learned for your first name. The word check decides which offered corrections to apply. When there are more spots than it checks in one dictation, it checks the earliest ones, and a longer match goes first at the same place. With **Enable Dictionary** or **Fix words it learned** off, learned corrections are not applied.
+A learned word never replaces text on its own. When a later dictation contains a mishearing you corrected before, EnviousWispr asks a word check on your Mac one question about that spot: in this sentence, did you mean the learned word? Only the spots it approves change. That is how it swaps an ordinary word for your term where you meant the term, for example "Twist" to "Tuist", and leaves the ordinary word alone in a sentence where you meant it. A mishearing it has not seen yet is usually left alone until you correct it once.
+
+With **Enable Dictionary** on and a word check available, a learned phrase can also match known mishearings of another learned word inside it. For example, a username correction containing your first name plus initials can use the mishearings already learned for your first name.
+
+The word check decides which offered corrections to apply. When there are more spots than it checks in one dictation, it checks the earliest ones, and a longer match goes first at the same place. With **Enable Dictionary** or **Fix words it learned** off, learned corrections are not applied.
 
 If learned words are not being applied, check these:
 
@@ -110,7 +118,9 @@ The check depends on the polish choice you use:
 
 The word check is a separate download from the correction model: about 500 MB for Envious Word Check, 122 MB for EG-1's, 63 MB for EG-1 Mini's, 41 MB for EG-1 Micro's and 81 MB for S1-mini's. Envious Word Check downloads only while **Enable Dictionary** is on and a polish choice you use for dictation or Transcribe a File needs it.
 
-It loads into memory only when something needs it: a dictation, a file you start in Transcribe a File (**Start** or **Clean it again**), a recording EnviousWispr recovered after an unexpected quit or a cancel with [Escape Recovery](/help/escape-recovery/), or you press **Try again**. Starting EnviousWispr or changing a setting does not load it. Finishing its download loads it only if a dictation, a file transcription or a recording recovery already running needs it. It normally leaves memory after about 10 minutes without use. Work still using it can keep it longer, and turning off **Enable Dictionary** or choosing polish options with their own word check can release it sooner.
+It loads into memory only when something needs it: a dictation, a file you start in Transcribe a File (**Start transcription** or **Clean it again**), a recording EnviousWispr recovered after an unexpected quit or a cancel with [Escape Recovery](/help/escape-recovery/), or when you press **Try again**. Starting EnviousWispr or changing a setting does not load it.
+
+Finishing its download loads it only if a dictation, a file transcription or a recording recovery already running needs it. It normally leaves memory after about 10 minutes without use. Work still using it can keep it longer, and turning off **Enable Dictionary** or choosing polish options with their own word check can release it sooner.
 
 ### Does it send anything off my Mac?
 
@@ -127,18 +137,18 @@ Every word check runs locally, including when you use cloud polish. The word che
 
 EnviousWispr keeps a small memory on your Mac of the fixes the correction model said no to and the fixes you said no to. It stays on your Mac, next to your dictionary, and is never sent anywhere. A fix that is not blocked is forgotten after 90 days without being seen again. A blocked fix stays blocked until you clear it.
 
-1. Open **Dictionary** > **Self-Learning**.
-2. When the memory holds something, a **Learning memory** row shows how many fixes are blocked, for example **2 blocked**. Click it to open the **Blocked words** window.
-3. Each blocked fix shows what was heard and the word it was fixed to. Type in **Search blocked words** to find one.
-4. To let one fix be learned again, click **Remove** beside it. While the window is open, **Undo** puts back the last one you removed.
-5. To clear everything, click **Forget all**, then confirm. Blocked words may be learned again.
+1. **Open Self-Learning.** Go to **Dictionary** > **Self-Learning**.
+2. **Open Blocked words.** When the memory holds something, a **Learning memory** row shows how many fixes are blocked, for example **2 blocked**. Click it to open the **Blocked words** window.
+3. **Find the fix.** Each blocked fix shows what was heard and the word it was fixed to. Type in **Search blocked words** to find one.
+4. **Unblock one fix.** Click **Unblock** beside a fix to let it be learned again. While the window is open, **Undo** puts back the last one you unblocked.
+5. **Clear everything if needed.** Click **Reset learning memory…**, then confirm with **Reset memory**. Blocked words may be learned again.
 
-Remove and Forget all change only this memory. Words already in Your Words stay there. If it says **Couldn’t forget. Try again.**, some of the memory may not have been cleared; try again.
+**Unblock** and **Reset learning memory…** change only this memory. Words already in Your Words stay there. If it says **Couldn’t reset. Try again.**, some of the memory may not have been cleared; try again.
 
 ### Turn off learning from my edits
 
-1. Open **Dictionary** > **Self-Learning**.
-2. Switch off **Learn new words**. Click the **?** beside it for a short description and a **Learn more** link to this page.
+1. **Open Self-Learning.** Go to **Dictionary** > **Self-Learning**.
+2. **Switch off learning.** Turn off **Learn new words**. Click the **?** beside it for a short description and a **Learn more** link to this page.
 
 Turning it off stops new learning only. Words it already learned stay in Your Words and keep fixing dictations through the word check until you remove them, or turn off **Fix words it learned** or **Enable Dictionary**. The **Auto-learned** filter finds them all.
 

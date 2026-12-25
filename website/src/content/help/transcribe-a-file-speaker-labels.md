@@ -6,7 +6,7 @@ section: "Transcribe a File"
 order: 9
 keywords: ["speaker labels", "speakers", "who said what", "Speaker 1", "Speaker 2", "rename speaker", "Both", "Not fully polished", "transcribe a file", "diarization", "two people", "interview", "meeting recording", "podcast", "no speaker labels", "couldn't add speaker labels", "speaker detection didn't finish"]
 related: ["transcribe-a-file", "transcript-history", "choosing-a-speech-engine-parakeet-vs-whisperkit", "ai-polish-and-cloud-data"]
-updated: 2026-12-20
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
 When a recording has more than one voice, [Transcribe a File](/help/transcribe-a-file/) labels each turn with the person who said it, if the app can tell the voices apart and match the words to them. The labels start as **Speaker 1**, **Speaker 2** and so on, in the order the voices first appear. A recording with one voice comes back as plain text with no labels.
@@ -36,7 +36,7 @@ Transcribe a File cleans the transcript one speaker turn at a time, so each pers
 
 **Not fully polished** beneath a turn means the polisher's rewrite did not land on all of that turn. The part it could not complete keeps the words as they stood before the polisher: the transcription with the automatic fixes already applied, but no AI rewrite. A long turn is cleaned in pieces, so a marked turn can hold rewritten pieces beside an unrewritten one. The turns around it are cleaned as usual.
 
-After **Stop**, the label sits on every turn and each shows the original transcription. If a turn still shows the label after a second try, its cleanup did not complete, and you can choose a different polisher and clean it again.
+After **Stop** during the first cleanup, the label sits on every turn and each shows the original transcription; stopping **Clean it again** after a completed cleanup restores the previous cleaned version instead. If a turn still shows the label after a second try, its cleanup did not complete, and you can choose a different polisher and clean it again.
 
 ### How do I run the cleanup again?
 
@@ -52,13 +52,19 @@ You can press **Stop** at any point while the file is being worked on.
 
 - **Stop while the file is still being transcribed.** Nothing is kept, because no words exist yet. Choose the file again to start over.
 - **Stop while the speakers are being found.** You get the transcript as one block of text, with no labels. It is saved to History, and the page offers **Try again** to find the speakers on the kept audio.
-- **Stop while the cleanup is running.** You keep the speaker labels and every turn, and every turn shows its original transcription with **Not fully polished** beneath it, including the turns the cleanup had already reached. The page header reads **Stopped**, and the labelled transcript is saved to History. **Clean it again** runs the cleanup over all of them.
+- **Stop while the cleanup is running.** During the first cleanup, you keep the speaker labels and every turn, and every turn shows its raw transcription with **Not fully polished** beneath it, including the turns the cleanup had already reached. The page header reads **Stopped**, and the labelled transcript is saved to History. **Clean it again** runs the cleanup over all of them. If you stop **Clean it again** after a completed cleanup, EnviousWispr restores the previous cleaned version instead.
 
 Once the words exist, Stop never throws them away. What was found is what you get.
 
 ### Do speaker labels work in every language?
 
-All four speech models can give you speaker labels, when EnviousWispr can tell the voices apart and match the text to usable times. The labels are built from the times the model reports for what was said. **Parakeet Ultra** reports a time for each word. **Whisper** reports a time for each phrase, so it labels whole phrases, and a phrase in which two people speak is labelled **Both**. Because Whisper works by phrase, it also labels languages that are written without spaces between words, such as Chinese, Japanese and Thai. **Cohere Large** and **Cohere Small** report a time for each phrase and, where they can, for each word. Which languages each model knows is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
+All four speech models can give you speaker labels, when EnviousWispr can tell the voices apart and match the text to usable times. The labels are built from the times the model reports for what was said:
+
+- **Parakeet Ultra** reports a time for each word.
+- **Whisper** reports a time for each phrase, so it labels whole phrases, and a phrase in which two people speak is labelled **Both**. Because Whisper works by phrase, it also labels languages that are written without spaces between words, such as Chinese, Japanese and Thai.
+- **Cohere Large** and **Cohere Small** report a time for each phrase and, where they can, for each word.
+
+Which languages each model knows is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
 
 If the model reports no usable times on a recording with more than one voice, speaker labels are unavailable. The transcript text still comes back, as one block, and the page shows "Couldn't add speaker labels to this recording." without a Try again button, because trying again would give the same result.
 

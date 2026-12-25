@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 1
 keywords: ["custom words", "vocabulary", "add a word", "my name", "names", "jargon", "technical terms", "spells my name wrong", "dictionary", "teach it a word", "acronyms", "how do I add a name", "where is your words", "fix a misspelled name", "turn on vocabulary packs", "import my contacts", "wrong spelling", "word keeps coming out wrong", "custom word not working", "Enable Dictionary"]
 related: ["self-learning-dictionary", "why-is-my-dictation-inaccurate", "how-custom-word-correction-works", "using-snippets"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 When EnviousWispr keeps misspelling a name or a specialised word, add it to your words to help it use your spelling. You often do not need to add it by hand: fix the word once in text EnviousWispr recently pasted, and the [Self-Learning Dictionary](/help/self-learning-dictionary/) adds it for you.
@@ -14,7 +14,7 @@ When EnviousWispr keeps misspelling a name or a specialised word, add it to your
 ### Add a word it keeps getting wrong
 
 1. **Open your words.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, then go to **Dictionary** > **Your Words**.
-2. **Add the word.** Click **Add word** and type the exact spelling you want to appear.
+2. **Add the word.** Click **Add word**, type the exact spelling you want to appear, then click **Save**.
 
 To see these steps played in the app, open **Dictionary** > **Help** and choose **Add a word yourself**.
 
@@ -38,16 +38,16 @@ A custom word is a spelling. If you want a whole block of text, such as your ema
 
 Vocabulary packs group common words by field, so you do not have to type each one.
 
-1. Go to **Dictionary** > **Vocabulary Packs**.
-2. Turn on the packs that match your work: Tech, Medical, Legal, Brands, and Names.
+1. **Open Vocabulary Packs.** Go to **Dictionary** > **Vocabulary Packs**.
+2. **Switch on the packs you need.** Turn on the packs that match your work: Tech, Medical, Legal, Brands, and Names. Once switched on, each pack starts catching its known mishearings on your next dictation.
 
 ### Add names from your Contacts
 
 You can pull names from the macOS Contacts app, so the people you write to are spelled correctly from your first dictation.
 
-1. Go to **Dictionary** > **Contacts**.
-2. Use the Contacts import. macOS asks for your permission the first time.
-3. Switch on **Keep in sync on launch** if you want EnviousWispr to check for new contacts each time it starts. This is off until you turn it on.
+1. **Open Contacts import.** Go to **Dictionary** > **Contacts**.
+2. **Import your contacts.** Click **Import** (or **Re-scan** if you imported before) on the **Import from Contacts** row. macOS asks for your permission the first time. Review the preview, then click **Add 1 name** or **Add N names** to add them, or **Done** if there are no new names to import. The row keeps an imported count pill beside the button.
+3. **Choose whether to sync at launch.** Switch on **Keep in sync on launch** if you want EnviousWispr to check for new contacts each time it starts. This is off until you turn it on.
 
 ### Let EnviousWispr guess how a word gets misheard
 
@@ -57,13 +57,15 @@ This needs macOS 26 or later with Apple Intelligence switched on, and it all hap
 
 ### My custom words stopped working
 
-Automatic dictionary corrections run only while **Enable Dictionary** is on. It is the switch in **Dictionary** > **Your Words** > **Enable Dictionary**. Turn it on and your words apply again. If AI Polish uses a cloud provider or an Ollama model other than EG-1 and S1-mini, it can still use the spellings you added while dictionary corrections are paused.
+Automatic dictionary corrections run only while **Enable Dictionary** is on. It is the switch in **Dictionary** > **Your Words** > **Enable Dictionary**. Turn it on and your words apply again. If AI Polish uses a cloud provider (OpenAI, Gemini, or Claude) or an Ollama model other than EG-1 and S1-mini, eligible spellings you added can still be included in the polish prompt while dictionary corrections are paused.
 
 ### Do my words reach AI Polish?
 
 While **Enable Dictionary** is on, your spellings are applied to your transcribed text before AI Polish runs, whether or not polish is switched on.
 
-If you use a cloud provider for AI Polish, your word list is also sent to it with your text, so its rewrite keeps your spellings. This covers OpenAI, Gemini, Claude, and every Ollama model except EG-1 and S1-mini. If the app cannot tell with confidence which language you spoke, it keeps the list back for that dictation. Apple Intelligence, EG-1 and S1-mini are never sent it. While **Enable Dictionary** is on, your words have already been applied to the text before AI Polish gets it, so nothing is lost.
+If you use a cloud provider for AI Polish (OpenAI, Gemini, or Claude), eligible custom words can be included in the cloud polish request with your text, so its rewrite keeps your spellings. For Ollama models (except EG-1 and S1-mini), downloaded models receive eligible custom words locally on your Mac, while hosted Ollama models receive them remotely on Ollama's servers.
+
+When using Whisper, if the app cannot tell with confidence which language you spoke, it keeps the list back for that dictation. Apple Intelligence, EG-1 and S1-mini are never sent the word list. While **Enable Dictionary** is on, your words have already been applied to the text before AI Polish gets it, so nothing is lost.
 
 ### Move your words to another Mac
 

@@ -7,7 +7,7 @@ order: 3
 keywords: ["punctuation", "say comma", "period", "full stop", "slash", "backslash", "new line", "new paragraph", "emoji", "thumbs up", "smiley", "spoken commands", "emoji not working", "comma written as a word", "period in the middle of my sentence", "keep period as a word", "period written as a full stop", "say full stop instead of period", "start word", "German punctuation", "Satzzeichen diktieren", "Diktiere Punkt", "neuer Absatz", "French punctuation", "Place point", "Spanish punctuation", "Añade punto", "Italian punctuation", "Metti punto", "Polish punctuation", "Dyktuj kropka", "Russian punctuation", "Вставить точку", "Portuguese punctuation", "Escreva ponto final", "Punkt written as a word", "spoken punctuation other languages", "double period", "two commas in a row", "extra comma next to my comma", "doubled punctuation", "casual mode", "full stop at the end", "period at the end of every dictation", "remove the final period", "no period at the end", "turn off the final full stop", "parenthesis", "left parenthesis", "brackets", "quotes", "open quote", "underscore", "hyphen", "symbols", "say a symbol"]
 related: ["numbers-dates-and-times"]
 seeAlso: "speak-emoji-dictation"
-updated: 2026-12-12
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 Emoji and slash commands work by default. Spoken punctuation is off until you turn it on under **Dictation Settings** > **Engine**.
@@ -16,7 +16,7 @@ Emoji and slash commands work by default. Spoken punctuation is off until you tu
 
 Say the name of the emoji followed directly by the word "emoji". Saying "thumbs up emoji" inserts 👍.
 
-The setting is **Convert spoken emoji**. It is on by default. If emoji stop appearing, check it is still on.
+The setting is **Spoken emoji** under **Dictation Settings** > **Engine**. It is on by default. If emoji stop appearing, check that the switch is still on.
 
 Ordinary sentences are left alone, because the conversion only fires when you say "emoji" right after the name. You can talk about emoji without triggering one, so "the heart emoji category" stays as words.
 
@@ -155,7 +155,9 @@ The default start words are:
 
 Spoken punctuation must be on. It works when your dictation language is German, French, Spanish, Italian, Polish, Russian or Portuguese, whether you chose the language or EnviousWispr detected it. English works as it does today: say the word on its own. You can also give English a start word, see Choose your own start word below.
 
-In French, a mark is written straight after the word before it, with no space. In Spanish, EnviousWispr writes only the closing question mark or exclamation mark, not the opening one. Brackets, quotes, the hyphen and the ellipsis work in these seven languages too, with the quotation marks each language uses; French guillemets keep a no-break space inside them. Polish uses low-high quotes („ and ”) and Russian uses guillemets (« and ») with no space inside. Portuguese writes curly quotes (“ and ”) for both Brazil and Portugal; the « » that some Portuguese text uses are not written. The other symbols are English only.
+In French, a mark is written straight after the word before it, with no space. In Spanish, EnviousWispr writes only the closing question mark or exclamation mark, not the opening one.
+
+Brackets, quotes, the hyphen and the ellipsis work in these seven languages too, with the quotation marks each language uses. French guillemets keep a no-break space inside them, Polish uses low-high quotes („ and ”) and Russian uses guillemets (« and ») with no space inside. Portuguese writes curly quotes (“ and ”) for both Brazil and Portugal; the « » that some Portuguese text uses are not written. The other symbols are English only.
 
 Dutch is not supported yet, because the speech engine joins the start word to the command into one word.
 
@@ -361,7 +363,9 @@ Picking a language here only chooses which start word you edit. It does not chan
 
 If your speech engine often writes a different word for your start word, pick another word. A word the engine hears clearly works best.
 
-English has no start word by default, so its commands work on their own. To use a start word in English, pick **English** in **Start word for** and type a word, for example "Insert". Then "insert full stop" gives a full stop, and "the grace period expires" stays words. If you only need "period" as a word, the period switch below is simpler. A start word works with comma, period (while the period switch is on), full stop, question mark, exclamation mark, exclamation point, colon, semicolon, new line and new paragraph. Backslash is not one of them and is off while English has a start word. The spoken slash is not affected. Clear the field to go back to no start word.
+English has no start word by default, so its commands work on their own. To use a start word in English, pick **English** in **Start word for** and type a word, for example "Insert". Then "insert full stop" gives a full stop, and "the grace period expires" stays words. If you only need "period" as a word, the period switch below does that without a start word.
+
+An English start word works with comma, period (while the period switch is on), full stop, question mark, exclamation mark, exclamation point, colon, semicolon, new line and new paragraph. Backslash is not one of them and is off while English has a start word. The spoken slash is not affected. Clear the field to go back to no start word.
 
 To use no start word, clear the field and press Return. The field then shows **No start word**. Every command word of that language now becomes a mark wherever you say it, as English does. In German, "der springende Punkt" then becomes "der springende." and "drei Komma fünf" becomes "drei, fünf". Press **Reset** to bring back the default start word.
 

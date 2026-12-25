@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 3
 keywords: ["import", "export", "backup my words", "csv", "move to a new mac", "transfer", "share my word list", "switch from another dictation app", "bring my words over", "delete several words", "remove many words"]
 related: ["adding-custom-words", "using-snippets"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 Your custom words are the names and specialised words you have taught EnviousWispr. You can back them up, move them to another Mac, or bring them in from another dictation app. Every control on this page is under **Dictionary** > **Your Words**.
@@ -16,13 +16,13 @@ Your custom words are the names and specialised words you have taught EnviousWis
 Importing adds new words to your list without changing the words you already have.
 
 1. **Open the import tool.** Click **Import** on the **Your Words** tab.
-2. **Choose your source.** Paste a list of words, open a saved file, or import from another dictation app. A file can be a previous export from EnviousWispr, a spreadsheet saved as CSV, or a plain-text `.txt`, `.text`, `.md` or `.list` file with one word per line. Save plain-text lists and CSV files as UTF-8.
+2. **Choose your source.** Choose **Paste words** to paste a list of words, **Open a file** for a saved file, or **From another app** to import from another dictation app. A file can be a previous export from EnviousWispr, a spreadsheet saved as CSV, or a plain-text `.txt`, `.text`, `.md` or `.list` file with one word per line. Save plain-text lists and CSV files as UTF-8.
 3. **Review the list.** Check the words it found.
-4. **Add them.** Confirm, and the words join your list. They are ordinary custom words and behave like any others.
+4. **Add them.** Click **Add N words** (or **Add 1 word** for one entry) to confirm, and the words join your list. If every word is already in your dictionary, the review button says **Add nothing**. Imported words are ordinary custom words and behave like any others.
 
 ### Import words from another dictation app
 
-EnviousWispr can read your vocabulary from Wispr Flow, FluidVoice, Superwhisper, Vox, TypeWhisper, Spokenly, Juno, or Handy, if they are installed on your Mac. Click **Import** under **Dictionary** > **Your Words**, choose to import from another app, and pick it.
+EnviousWispr can read your vocabulary from Wispr Flow, FluidVoice, Superwhisper, Vox, TypeWhisper, Spokenly, Juno, or Handy, if they are installed on your Mac. Click **Import** under **Dictionary** > **Your Words**, choose **From another app**, and pick it.
 
 It brings over the words you added yourself, along with any misspellings that app was already correcting for you. A few apps store more than a word list, and only the word list comes across:
 
@@ -38,7 +38,7 @@ If an app holds entries but none of them can come across, EnviousWispr tells you
 
 Only after you pick that app in the import screen. EnviousWispr does not look inside another app's files in the background. It reads them on your Mac, and Envious Labs never receives your words. The other app's files are only read, never changed, and you review every word before anything is added.
 
-If you use a cloud provider for AI Polish, your custom words are sent to it along with your text, whether or not you imported them. See [Adding Custom Words](/help/adding-custom-words/).
+If you use a cloud provider for AI Polish (OpenAI, Gemini, or Claude), eligible custom words can be included in the cloud polish request with your text, whether or not you imported them. With Ollama (other than EG-1 and S1-mini), downloaded models receive eligible custom words locally on your Mac, while hosted Ollama models receive them remotely. See [Adding Custom Words](/help/adding-custom-words/).
 
 ### Back up your words or move them to a new Mac
 
@@ -69,7 +69,9 @@ Each row is one word. These are the columns:
 | **priority** | A whole number. |
 | **strictness** | `loose`, `standard`, `strict`, or a number from `0` to `1`. |
 
-Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **note**, **notes**, **comment** or **comments** column for your own notes; EnviousWispr ignores it. EnviousWispr checks the first row that is not blank for column names. A row with one cell is a header only if it says `word` or `term` in lowercase. A row with several cells is a header if at least one cell names a known column. An unknown column name in a header can stop the import with a message naming that column, so a column of spellings is not skipped by mistake.
+Leave a cell empty to keep the usual setting. A spreadsheet with only a **word** column is a plain list of words. You can add a **note**, **notes**, **comment** or **comments** column for your own notes; EnviousWispr ignores it.
+
+EnviousWispr checks the first row that is not blank for column names. A row with one cell is a header only if it says `word` or `term` in lowercase. A row with several cells is a header if at least one cell names a known column. An unknown column name in a header can stop the import with a message naming that column, so a column of spellings is not skipped by mistake.
 
 To put a semicolon inside a spelling, write `\;`. To put a backslash inside a spelling, type the backslash twice.
 
@@ -88,4 +90,4 @@ You can select a group of words instead of deleting them one at a time.
 
 1. **Turn on selection.** Click **Mass edit**, at the right end of the line of column names above your list of words.
 2. **Choose the words.** Tick the box next to every word you want to remove.
-3. **Delete them.** Click **Delete**, which shows how many words are ticked, to remove them all at once.
+3. **Delete them.** Click **Delete N…**, where N is how many words are ticked, then confirm with **Delete N words** (or **Delete 1 word** for one entry) to remove them.
