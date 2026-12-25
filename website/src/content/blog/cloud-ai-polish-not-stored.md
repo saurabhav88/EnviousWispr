@@ -21,7 +21,7 @@ faqs:
   - question: "Are all Ollama models local and offline?"
     answer: "No. Models downloaded to your Mac run locally and never leave your machine. Ollama hosted models appear under Runs on Ollama's servers, require an Ollama sign-in, and may need a paid plan."
   - question: "What does Envious Labs see when I use cloud polish?"
-    answer: "No voice audio, transcript text, custom words, or API keys. Cloud polish connects straight from your Mac to your chosen provider. See What Data Is Collected for optional usage diagnostics and Send Feedback exceptions."
+    answer: "No voice audio, transcript text, custom words, or API keys. Cloud polish connects straight from your Mac to your chosen provider. See What Data Is Collected and Privacy Overview for full diagnostic details."
 ---
 
 Before you paste an API key or sign into a cloud account, you probably want to know one thing: what leaves your Mac? In EnviousWispr, a free, open-source (GPLv3) dictation app for Apple Silicon Macs (macOS 14 Sonoma or later), microphone audio and speech recognition always stay on your Mac. If you turn on opt-in cloud polish under **AI Polish**, your chosen text goes straight from your Mac to that provider, with `"store": false` sent to OpenAI and Gemini, and not sent to Claude.
@@ -35,7 +35,7 @@ What goes across the wire depends on whether you're dictating or importing a fil
 - **Dictation:** Sends the transcript text after local cleanup, cleanup instructions, applicable custom words from **Dictionary** (held back when language detection is uncertain), the destination app name, and any locked or translation language for **Record and translate**, along with your API key, ChatGPT sign-in, or Ollama sign-in and ordinary network details such as your IP address.
 - **Transcribe a File:** Sends only the transcript text, cleanup instructions, and your auth or sign-in. Custom words and the target app name are not sent ([AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)).
 
-Your voice stays on your Mac across every option. A temporary encrypted backup protects audio while you record and is marked for deletion once text saves, while **Save new dictation audio** keeps local playback clips in **History** by default until deleted or expired under **App Settings > Recordings** ([History](/help/transcript-history/)).
+Your voice stays on your Mac across every option. **Save new dictation audio** keeps local playback clips in **History** by default until deleted or expired under **App Settings > Recordings** ([History](/help/transcript-history/), [Privacy Overview](/help/privacy-overview/)).
 
 Remember that [EnviousMeet](/meetings/) has a separate **Summary engine** choice under **EnviousMeet > Summaries**, so turning off **Enable AI Polish** doesn't stop cloud meeting summaries. When a cloud summary engine runs, it receives the meeting transcript, your typed notes, optional **About you** details, start time, recorded length, call app, and (when matched) calendar event title and invited people's names or email details, plus your name from the matched invite or macOS account if **Your name** is blank ([EnviousMeet guide](/help/enviousmeet-record-a-meeting/)).
 
@@ -62,14 +62,14 @@ Ollama is the one name that can run either on your Mac or on someone else's serv
 
 To keep both audio and transcript text on your computer, turn **Enable AI Polish** off for basic local cleanup and custom words alone, or pick an on-Mac option under **AI Polish**:
 
-- **EG-1:** Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+ (EG-1 itself uses its own community license rather than GPLv3).
+- **EG-1:** Our own free on-device cleanup models in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+ (**EG-1** 96.8%, **EG-1 Mini** 95.6%, and **EG-1 Micro** 92.4% on our 1,462-case English cleanup test at [public cleanup benchmarks](/benchmarks/)). The EnviousWispr app is licensed under GPLv3, while the **EG-1** models are distributed under the **EG-1 Community Model License**.
 - **Apple Intelligence:** Free and built into supported Macs on macOS 26+ when turned on in System Settings; earlier macOS versions skip AI polish and run local cleanup without AI.
 - **S1-mini:** A free ~484 MB download for macOS 14+.
 - **Downloaded Ollama models:** Local models you pull yourself.
 
 For **EnviousMeet**, keep summaries on your Mac with **EG-M** (16 GB+ memory), **Apple Intelligence**, or a downloaded Ollama model.
 
-Envious Labs never receives your audio, transcripts, custom words, or API keys. For full details on optional **App Settings > Privacy** switches and the two narrow non-dictation exceptions (filtered failed Settings searches and **Send Feedback**'s help-article check), read [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/), or compare providers in [Choosing an AI Polish Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
+Dictation audio stays on your Mac, and Envious Labs does not receive or process your transcripts, custom words, or API keys during dictation or AI Polish. For full diagnostic and telemetry details (including [Sending Feedback](/help/sending-feedback/)), read [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/), or compare providers in [Choosing an AI Polish Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
 
 You can inspect the `v2.6.4` connectors directly on GitHub: [`OpenAIConnector.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/OpenAIConnector.swift), [`OpenAIConnector+ChatGPTPlan.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/OpenAIConnector+ChatGPTPlan.swift), [`GeminiConnector.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/GeminiConnector.swift), [`ClaudeConnector.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/ClaudeConnector.swift), [`LLMModelDiscovery.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/LLMModelDiscovery.swift), and [`LLMNetworkSession.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/LLMNetworkSession.swift), or browse the [v2.6.4 source tree](https://github.com/saurabhav88/EnviousWispr/tree/v2.6.4).
 
@@ -89,4 +89,4 @@ No. Models downloaded to your Mac run locally and never leave your machine. Olla
 
 ### What does Envious Labs see when I use cloud polish?
 
-No voice audio, transcript text, custom words, or API keys. Cloud polish connects straight from your Mac to your chosen provider. See [What Data Is Collected](/help/what-data-is-collected/) for optional usage diagnostics and **Send Feedback** exceptions.
+No voice audio, transcript text, custom words, or API keys. Cloud polish connects straight from your Mac to your chosen provider. See [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/) for full diagnostic details.

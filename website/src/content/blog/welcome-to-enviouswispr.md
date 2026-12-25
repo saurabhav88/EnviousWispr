@@ -17,7 +17,7 @@ keywords:
 
 Most dictation apps ask for two things you shouldn't have to give up: a monthly bill and your microphone recordings sent to someone else's server.
 
-EnviousWispr gives you another way to work on Mac. Hold a key, talk naturally, and let go. Your Mac transcribes your speech locally, cleans it up, and drops finished text right where your cursor sat when you started. It's free, open source under GPLv3, and skips accounts, trial timers, and usage caps. If you also dictate on a phone, there's a separate free [EnviousWispr for Android](/android/) app on Google Play.
+EnviousWispr gives you another way to work on Mac. Hold a key, talk naturally, and let go. Your Mac transcribes your speech locally, cleans it up, and drops finished text right where your cursor sat when you started. It's free, open source under GPLv3, and skips accounts, trial timers, and usage caps. If you also dictate on a phone, there's a separate free [EnviousWispr for Android](/android/) app on Google Play that lets you keep your own keyboard and includes **EG-1 Micro** cleanup, **Cohere Small**, **Self-Learning Dictionary**, and **Snippets** ([compare Android offline voice-to-text apps](/compare/best-offline-voice-to-text-android/)).
 
 ## What your Mac needs
 
@@ -25,7 +25,7 @@ EnviousWispr gives you another way to work on Mac. Hold a key, talk naturally, a
 |---|---|
 | Mac hardware | Apple Silicon M1 or newer; Intel Macs are not supported |
 | macOS version | macOS 14 Sonoma or later |
-| Phone companion | Separate free Android app for Android 13+, 64-bit ARM, 6 GB+ memory |
+| Phone companion | Separate free [Android app](/android/) (Android 13+, 64-bit ARM, 6 GB+ memory) with **EG-1 Micro**, **Cohere Small**, **Self-Learning Dictionary**, and **Snippets** while you keep your own keyboard |
 
 ## How local dictation works
 
@@ -42,7 +42,7 @@ Click the menu bar icon and choose **Open EnviousWispr**, then open **AI Polish*
 
 | Option | Where it runs | What to know |
 |---|---|---|
-| **EG-1** | On your Mac | Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+: EG-1, EG-1 Mini, and EG-1 Micro |
+| **EG-1** | On your Mac | Our own free on-device cleanup models in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) (EG-1 Community Model License) for macOS 14+: **EG-1** (96.8%), **EG-1 Mini** (95.6%), and **EG-1 Micro** (92.4%) on our 1,462-case English cleanup test ([benchmarks](/benchmarks/)) |
 | **Apple Intelligence** | On your Mac | Free and built in on macOS 26+ when turned on in System Settings; earlier macOS skips to basic local cleanup |
 | **S1-mini** | On your Mac | Free ~484 MB download for macOS 14+ with Tone, Structure, and Context controls |
 | **Ollama (downloaded)** | On your Mac | Models you pull to your Mac run free and offline |
@@ -63,10 +63,10 @@ You can also switch **Enable AI Polish** off to stick with local filler cleanup,
 
 ## Privacy and real-world checks
 
-Your voice recording never leaves your Mac. A temporary encrypted backup protects audio while you speak and is marked for deletion once text saves. By default, **Save new dictation audio** is also on under **App Settings > Recordings** so playback clips stay on your **Dictations** cards in **History** until you delete them or change your retention window.
+Your voice recording never leaves your Mac. By default, **Save new dictation audio** is on under **App Settings > Recordings** so playback clips stay locally on your **Dictations** cards in **History** until you delete them or adjust your retention window ([History](/help/transcript-history/), [Privacy Overview](/help/privacy-overview/)).
 
-Envious Labs never receives your audio, transcripts, or custom words. Anonymous usage and crash diagnostics carry no dictated text and can be turned off under **App Settings > Privacy** (for the narrow non-dictation exceptions on Settings search and Send Feedback, see our [privacy overview](/help/privacy-overview/) and [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)). You can also compare local vs cloud paths in [on-device vs cloud dictation](/blog/on-device-vs-cloud-dictation-privacy/).
+Dictation audio stays on your Mac, and Envious Labs does not receive or process your transcripts or custom words during dictation or AI Polish. For full diagnostic details and data handling (including [Sending Feedback](/help/sending-feedback/)), see [What Data Is Collected](/help/what-data-is-collected/), our [Privacy Overview](/help/privacy-overview/), and [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/). You can also compare local vs cloud paths in [on-device vs cloud dictation](/blog/on-device-vs-cloud-dictation-privacy/).
 
-In an independent seven-app test on an M2 MacBook Pro, the Mostly Mac YouTube channel scored EnviousWispr joint first at 8.5 out of 10, and it was the only app tested to get dictated app names right. Browse [our dictation comparisons](/compare/).
+In our December 2026 public cleanup benchmark on 1,462 English dictations, **EG-1** scored 96.8%, **EG-1 Mini** scored 95.6%, and **EG-1 Micro** scored 92.4% ([benchmarks](/benchmarks/)). And in an independent seven-app test on an M2 MacBook Pro, the Mostly Mac YouTube channel scored EnviousWispr joint first at 8.5 out of 10, and it was the only app tested to get dictated app names right. Browse [our dictation comparisons](/compare/).
 
 Download the `.dmg` from the [download section](/#download) or run `brew install --cask enviouswispr`. When you're ready, follow our [Mac setup guide](/blog/getting-started-enviouswispr-under-2-minutes/) or inspect the code on [GitHub](https://github.com/saurabhav88/EnviousWispr).

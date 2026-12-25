@@ -70,6 +70,6 @@ Dictation still pastes either way; turning this mode on lets Self-Learning Dicti
 
 ## What stays on your Mac
 
-Watching edits, judging them, running the word check, and storing **Learning memory** all stay on your Mac, and Envious Labs never sees watched text, fixed words, or mishearings. Under **App Settings** > **Privacy**, the two app-wide switches (**Share usage metrics** and **Send crash reports**, both on by default) send only content-free counts and error states for this feature. If you opt into cloud AI Polish (OpenAI, Gemini, Claude, or a hosted Ollama model), your text goes straight from your Mac to that provider under your own account after learned-word fixes finish.
+Watching edits, judging them, running the word check, and storing **Learning memory** all stay on your Mac, and Envious Labs never sees watched text, fixed words, or mishearings (see [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/)). If you opt into cloud AI Polish (OpenAI, Gemini, Claude, or a hosted Ollama model), your text goes straight from your Mac to that provider under your own account after learned-word fixes finish.
 
 See full details in [Self-Learning Dictionary](/help/self-learning-dictionary/), manage words manually in [Adding Custom Words](/help/adding-custom-words/), check telemetry in [What Data Is Collected](/help/what-data-is-collected/), or read [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/).
