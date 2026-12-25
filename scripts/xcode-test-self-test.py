@@ -41,6 +41,9 @@ class RunnerContract(unittest.TestCase):
         shutil.copyfile(RUNNER.with_name('lib') / 'build-folder-lock.py', lib / 'build-folder-lock.py')
         # #5106: the real test-run log, writing inside this fixture (EW_TEST_RUN_LOG below).
         shutil.copyfile(RUNNER.with_name('lib') / 'test-run-log.py', lib / 'test-run-log.py')
+        # The real run memory; its store sits beside the private test-run log.
+        for name in ('run-memory.py', 'remote_ship.py', 'remote-lane.py'):
+            shutil.copyfile(RUNNER.with_name('lib') / name, lib / name)
         # Private COPY of the machine queue: a missed rewrite must never acquire
         # the developer's real slot from a self-test fixture.
         queue = (RUNNER.parent / 'local-ci-queue.py').read_text()
@@ -196,7 +199,7 @@ if args[0] == 'test':
         planted.parent.mkdir(parents=True, exist_ok=True)
         planted.write_text('{}')
     Path(os.environ['PACKAGE_STATE']).write_text('current lockfile dependencies')
-    print('Test run with 2 tests passed.')
+    print(os.environ.get('TEST_OUTPUT', 'Test run with 2 tests passed.'))
     sys.exit(int(os.environ.get('XCODE_RC', '0')))
 ''')
         xcode.chmod(0o755)
@@ -209,6 +212,9 @@ with open(os.environ['XCRUN_CALLS'], 'a') as f:
     f.write(json.dumps(sys.argv[1:]) + '\\n')
 if os.environ.get('XCRESULT_RC'):
     sys.exit(int(os.environ['XCRESULT_RC']))
+if os.environ.get('RESULT_NODES'):
+    print(os.environ['RESULT_NODES'])
+    sys.exit(0)
 rows = [json.loads(r) for r in open(os.environ['CALLS'])]
 test = [r for r in rows if r[0] == 'test'][-1]
 omit = set(filter(None, os.environ.get('OMIT_SELECTION', '').split(',')))
@@ -314,8 +320,6 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         # A real-boundary run may use a backup Mac without real audio only when every
         # filter names a suite in scripts/real-boundary-audio-free.json; the runner hands
         # its filters to the real host-list owner, which says which it decided.
-        for name in ('remote-lane.py', 'remote_ship.py'):
-            shutil.copyfile(RUNNER.with_name('lib') / name, self.root / 'scripts/lib' / name)
         (self.root / 'scripts/real-boundary-audio-free.json').write_text(json.dumps({
             'schema': 1, 'about': 'fixture', 'suites': [
                 {'suite': 'EnviousWisprASRTests/Free', 'file': 'Tests/EnviousWisprASRTests/Free.swift'}]}))
@@ -1069,6 +1073,205 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         hold.unlink()
         self.run_runner()  # the next attempt can run
         self.assertTrue(self.receipt.exists())
+
+    # --- run memory: a repeat on unchanged code is answered from its saved result ----------
+    A = ('--filter', 'T/A')
+
+    def memory_fixture(self):
+        # Default log folders (a chosen one is never answered), and a Git view in which only
+        # the sources and scripts count, as the real .gitignore does for build output.
+        self.shared_folder_env(identities='     0 valid identities found\n')
+        (self.root / 'scripts/lib/log-dir.sh').write_text(
+            'ew_resolve_log_dir() { echo "${2:-$1/.derivedData/lanes/$$}"; }\n'
+            'ew_take_default_lane() { mkdir -p "$1"; [ -z "${PLANT_RETRY:-}" ] || echo "{}" > "$1/retry.json"; }\n'
+            'ew_publish_latest_lane() { :; }\new_prune_stale_lanes() { :; }\n')
+        (self.root / '.git/info/exclude').write_text('/*\n!/Sources\n!/Tests\n!/scripts\n__pycache__/\n*.wav\n')
+        self.git('add', 'scripts')
+        self.git('commit', '-qm', 'memory fixture')
+        self.env = {k: v for k, v in self.env.items()
+                    if k == 'EW_TEST_RUN_LOG' or not k.startswith(('EW_', 'TEST_RUNNER_'))}
+        self.store = self.root / 'test-results'
+
+    def ask(self, *args, rc=0, runs=1, **env):
+        """One request; `runs` is how many times the tests must really start."""
+        def started():
+            calls = self.root / 'calls'
+            rows = calls.read_text().splitlines() if calls.exists() else []
+            return sum(json.loads(row)[0] == 'test' for row in rows) + self.trace().count('groups')
+        before = started()
+        result = subprocess.run(['bash', str(self.root / 'scripts/xcode-test.sh'), *args],
+                                env=dict(self.env, **env), text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, timeout=30)
+        self.assertEqual((result.returncode, started() - before), (rc, runs), result.stdout)
+        return result.stdout
+
+    def run_log(self):
+        return [json.loads(line) for line in (self.root / 'test-runs.jsonl').read_text().splitlines()]
+
+    def failed_nodes(self, *messages):
+        return json.dumps({'testNodes': [{'nodeType': 'Unit test bundle', 'name': 'T', 'children': [
+            {'nodeType': 'Test Case', 'nodeIdentifier': f'A/case{i}()', 'result': 'Failed', 'children': [
+                {'nodeType': 'Failure Message', 'name': message, 'sourceLocation': {
+                    'filePath': f'{self.root}/Tests/A.swift', 'lineNumber': 7 + i}}]}
+            for i, message in enumerate(messages)]}]})
+
+    def test_a_repeat_is_answered_before_the_lock_and_one_changed_byte_runs(self):
+        self.memory_fixture()
+        self.ask(*self.A)
+        self.lock.mkdir(parents=True)  # another run holds this checkout; its receipt must survive too
+        self.receipt.write_text('kept')
+        said = self.ask('--host', 'auto', *self.A, *self.A, runs=0)
+        for part in ('Debug lane verdict: PASS (saved result): 2 tests, ', 'on this Mac', '==> log: ',
+                     "scripts/xcode-test.sh --rerun-reason 'why a new run is needed' --host auto --filter T/A"):
+            self.assertIn(part, said)
+        self.assertEqual(self.receipt.read_text(), 'kept')
+        self.lock.rmdir()
+        self.ask('--filter', 'T/B')
+        (self.root / 'Sources/A.swift').write_text('let a = 2\n')
+        self.ask(*self.A)
+
+    def test_a_failure_names_every_test_and_is_answered_with_its_own_exit_code(self):
+        self.memory_fixture()
+        failure = {'XCODE_RC': '65', 'RESULT_NODES': self.failed_nodes('first', 'second\nline')}
+        for runs in (1, 0):
+            said = self.ask(*self.A, rc=65, runs=runs, **failure)
+            for part in ('FAIL T/A/case0()\n     Tests/A.swift:7: first\n',
+                         'FAIL T/A/case1()\n     Tests/A.swift:8: second\n     line\n',
+                         'Debug lane verdict: FAIL', '/xcode-test-debug.log'):
+                self.assertIn(part, said)
+
+    def test_a_compile_failure_prints_its_errors_and_is_not_saved(self):
+        self.memory_fixture()
+        log = "/x/A.swift:3:1: error: no such thing\n12 | let quoted = \"error: not one\"\nld: error: missing symbol"
+        for _ in range(2):
+            said = self.ask(*self.A, rc=65, XCODE_RC='65', XCRESULT_RC='1', TEST_OUTPUT=log)
+            self.assertIn('2 error line(s) in the log\n/x/A.swift:3:1: error: no such thing\nld: error: missing', said)
+
+    def test_a_reason_always_runs_and_a_different_answer_ends_reuse(self):
+        self.memory_fixture()
+        self.ask(*self.A)
+        for empty in ('', '  '):
+            self.ask(*self.A, '--rerun-reason', empty, rc=2, runs=0)
+        self.ask(*self.A, '--rerun-reason', 'flaky check', rc=65, XCODE_RC='65', RESULT_NODES=self.failed_nodes('boom'))
+        self.assertEqual(self.run_log()[-1]['rerun_reason'], 'flaky check')
+        self.assertIn('disagree', self.ask(*self.A))
+
+    def test_a_full_run_is_answered_only_by_a_valid_receipt(self):
+        self.memory_fixture()
+        self.ask()
+        before = self.receipt.read_bytes()
+        self.assertIn('validation receipt: still valid for this tree, kept', self.ask(runs=0))
+        self.assertEqual(self.receipt.read_bytes(), before)
+        self.assertFalse(self.store.exists())  # never in the memory itself
+        self.ask('--host', 'local', runs=0)
+        self.receipt.write_text(json.dumps(dict(json.loads(before), utc='2020-01-01T00:00:00Z')))
+        self.ask()
+        (self.root / 'Sources/A.swift').write_text('let a = 2\n')
+        self.git('add', 'Sources')
+        self.ask(WRITE_RETRY='1')
+        self.assertIn('flaky_cases', self.receipt_data())
+        self.ask()
+        self.ask('--serial')
+
+    def test_requests_that_are_never_answered_or_saved(self):
+        self.memory_fixture()
+        self.ask(*self.A)
+        saved = sorted(self.store.iterdir())
+        for args, env in ((['--real-boundary'], {}), (['--configuration', 'Release'], {}), ([], {'CI': 'true'}),
+                          ([], {'TEST_RUNNER_EW_WRITE_TEST_INVENTORY_BASELINE': '1'}), ([], {'EW_RENDER_ATLAS': '1'}),
+                          (['--log-dir', str(self.root / 'logs')], {}),
+                          ([], {'DERIVED_DATA_PATH': str(self.root / 'derived')})):
+            with self.subTest(args=args, env=env):
+                shutil.rmtree(self.root / 'logs', ignore_errors=True)
+                self.ask(*self.A, *args, **env)
+                self.assertEqual(sorted(self.store.iterdir()), saved)
+
+    def test_unfinished_and_doubtful_results_are_not_saved(self):
+        self.memory_fixture()
+        crash = self.failed_nodes('real', 'Test crashed with signal trap.')
+        for name, rc, env in (('killed', 143, {'XCODE_RC': '143'}), ('setup error', 2, {'XCODE_RC': '2'}),
+                              ('zero tests or a refused lane', 1, {'VERDICT_RC': '1'}),
+                              ('no count', 0, {'TEST_OUTPUT': 'nothing ran'}),
+                              ('crash', 65, {'XCODE_RC': '65', 'RESULT_NODES': crash}),
+                              ('flaky retry', 0, {'PLANT_RETRY': '1'})):
+            with self.subTest(name):
+                self.ask(*self.A, rc=rc, **env)
+                self.assertFalse(self.store.exists())
+        hung = self.ask(*self.A, rc=5, runs=1, HANG=str(self.root / 'hang.pid'), EW_NO_OUTPUT_LIMIT_SECS='2')
+        self.assertIn('FAIL (hung)', hung)
+        self.assertIn('not saved, because files changed', self.ask(*self.A, MUTATE='Sources/A.swift'))
+        self.assertFalse(self.store.exists())
+
+    def test_files_git_does_not_report_and_old_results_run_again(self):
+        self.memory_fixture()
+        data = self.root / 'Tests/clip.wav'
+        data.parent.mkdir()
+        data.write_text('one')
+        self.ask(*self.A)
+        data.write_text('other')
+        self.ask(*self.A)
+        self.ask(*self.A, runs=0)
+        for entry in self.store.iterdir():
+            entry.write_text(json.dumps(dict(json.loads(entry.read_text()), ended=time.time() - 24 * 3600 - 5)))
+        self.ask(*self.A)
+        for flag in ('--assume-unchanged', '--skip-worktree'):
+            self.git('update-index', flag, 'Sources/A.swift')
+            self.ask(*self.A)
+            self.git('update-index', flag.replace('--', '--no-'), 'Sources/A.swift')
+
+    def test_a_broken_memory_warns_once_and_never_changes_a_run(self):
+        self.memory_fixture()
+        self.ask(*self.A)
+        for entry in self.store.iterdir():
+            entry.write_text('not json')
+        self.assertEqual(self.ask(*self.A).count('WARNING: run memory'), 1)
+        (self.root / 'scripts/lib/run-memory.py').unlink()
+        self.assertIn('WARNING: run memory could not be read', self.ask(*self.A))
+        self.assertIn('==> log: ', self.ask(*self.A, rc=65, XCODE_RC='65'))
+
+    def test_the_run_log_describes_the_request_and_never_counts_an_answer_as_a_run(self):
+        self.memory_fixture()
+        old = {'run_id': 'old', 'kind': 'filtered', 'ended': time.time() - 60}
+        (self.root / 'test-runs.jsonl').write_text(json.dumps(old) + '\n')
+        started = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(time.time() + 100))
+        said = f"Test Suite 'Selected tests' started at {started}.5.\nTest run with 2 tests in 1 suite passed after 1.25 seconds."
+        self.ask(*self.A, TEST_OUTPUT=said, CLAUDE_CODE_SESSION_ID='chat-1')
+        self.ask(*self.A, runs=0)
+        kept, run, answer = self.run_log()
+        self.assertEqual(kept, old)
+        self.assertEqual((run['kind'], run['outcome'], run['reused'], run['filters'], run['worktree'], run['session'],
+                          run['content_tree'], run['test_seconds']),
+                         ('filtered', 'pass', False, ['T/A'], str(self.root), 'chat-1', self.git('write-tree'), 1.2))
+        self.assertTrue(50 <= run['build_seconds'] <= 100, run)
+        self.assertEqual((answer['kind'], answer['outcome'], answer['reused']), ('reused', 'reused', True))
+
+    def test_a_backup_macs_result_keeps_its_mac_and_another_worktree_may_use_it(self):
+        self.memory_fixture()
+        other, state, note = self.root / '.derivedData/other', self.root / 'state', self.root / 'note'
+        self.git('worktree', 'add', '-q', str(other))
+        lane = self.root / 'fetched/lane'
+        lane.mkdir(parents=True)
+        (lane / 'run-result.json').write_text(json.dumps(
+            {'outcome': 'pass', 'tests': 3, 'failures': [], 'log': '/their/path/xcode-test-debug.log'}))
+
+        def memory(*args, root=self.root):
+            done = subprocess.run([sys.executable, str(root / 'scripts/lib/run-memory.py'), *args], env=self.env,
+                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+            return done.returncode, done.stdout
+
+        def lookup(*args, root=self.root):
+            return memory('lookup', '--state', str(state), '--root', str(root), '--lane', 'Debug', '--',
+                          *self.A, *args, root=root)
+
+        for shipped, answered in (('0' * 40, 0), (self.git('rev-parse', 'HEAD^{tree}'), 3)):
+            self.assertEqual(lookup()[0], 0)
+            note.write_text(json.dumps({'tree': shipped, 'results': str(lane.parent)}))
+            memory('record', '--state', str(state), '--host', 'm1', '--run-exit', '0', '--remote-file', str(note))
+            self.assertEqual(lookup()[0], answered)
+        said = lookup(root=other)
+        self.assertEqual(said[0], 3, said)
+        self.assertIn('on m1\n==> log: ' + str(lane / 'xcode-test-debug.log'), said[1])
+        self.assertEqual([lookup('--host', name)[0] for name in ('m1', 'local', 'm6')], [3, 0, 0])
 
 
 class EvalCompileContract(unittest.TestCase):

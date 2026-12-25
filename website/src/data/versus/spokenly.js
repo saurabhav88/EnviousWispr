@@ -17,7 +17,7 @@ const lists = model('eg1').by_type.spoken_list.cases;
 
 export default {
   rival: { name: 'Spokenly', mark: '/home/marks/spokenly.avif' },
-  lead: 'Both apps turn your voice into text, and both can do it free on your Mac. Here they are side by side, in eight rounds. We make EnviousWispr, so we also show you where Spokenly wins.',
+  lead: 'Both apps turn your voice into text on a Mac with a free local tier. Compare them across eight rounds, including public cleanup benchmark results and pricing.',
   answer:
     'Choose EnviousWispr if you want open source dictation with AI polish and meeting notes, all free, with your audio kept on your Mac. Choose Spokenly if you want voice actions, many more speech models, or dictation on Windows, Linux and iPhone too.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

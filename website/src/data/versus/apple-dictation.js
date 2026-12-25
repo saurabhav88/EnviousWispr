@@ -12,7 +12,7 @@
 // Apple Vision Pro User Guide ("Enter text and use Dictation").
 export default {
   rival: { name: 'Apple Dictation', mark: '/home/marks/apple-dictation.ico' },
-  lead: 'Apple Dictation is already on your Mac. EnviousWispr is a free app that you add. We make EnviousWispr, so we also show you where Apple Dictation wins.',
+  lead: 'Apple Dictation is already on your Mac. EnviousWispr adds longer recording sessions, custom EG-1 AI polish, and a dictionary that learns from your edits.',
   answer:
     'Choose EnviousWispr if you want AI polish with the model you pick, words it learns from your fixes, and recordings that wait while you think. Choose Apple Dictation if you want nothing to install, dictation on iPhone and Apple Watch, or voice editing through Voice Control.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

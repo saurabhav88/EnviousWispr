@@ -18,7 +18,7 @@
 // VoiceInk's README (github.com/Beingpax/VoiceInk) credits whisper.cpp. OpenAI Whisper: github.com/openai/whisper.
 export default {
   rival: { name: 'whisper.cpp', mark: '/home/marks/whisper-cpp.png' },
-  lead: 'whisper.cpp is an excellent free speech-to-text engine that developers build into apps or run by typing commands in the Terminal. EnviousWispr is a finished dictation app. We make EnviousWispr, and this page also shows where whisper.cpp wins.',
+  lead: 'whisper.cpp is a fast open-source speech engine for developers and Terminal workflows. EnviousWispr is a finished dictation app with built-in AI polish, shortcuts, and direct pasting.',
   answer:
     'Choose EnviousWispr if you want to press a key, talk and get clean text in your apps, with no Terminal. Choose whisper.cpp if you are building your own software, processing audio files with your own scripts (small programs), or need Linux, Windows or an Intel Mac.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

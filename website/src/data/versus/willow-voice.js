@@ -12,7 +12,7 @@
 // best-mobile-dictation-apps-iphone-android (10 Dec 2026) says Mac and iOS.
 export default {
   rival: { name: 'Willow Voice', mark: '/home/marks/willow-voice.png' },
-  lead: 'Willow Voice is a voice dictation app with AI writing for Mac, Windows, iPhone and Android, plus meeting notes on Mac and Windows. We make EnviousWispr, so we also show you where Willow wins.',
+  lead: 'Compare Willow Voice’s paid cloud subscription across desktop and mobile with EnviousWispr’s free, private dictation and on-device AI polish.',
   answer:
     'Choose EnviousWispr if you want free dictation with no word limit and your audio kept on your Mac. Choose Willow Voice if you want one account on Mac, Windows, iPhone and Android, editing by voice, or tools for a team.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

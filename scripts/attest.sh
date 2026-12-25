@@ -3,9 +3,9 @@
 #
 # Appends one attestation event to the append-only .validation/events.jsonl
 # log read by `validation-status.sh`. The per-run directory model from PR #498
-# (.validation/runs/<id>/, run.json, per-step files) was retired 2026-10-31:
-# test proof at push is the pre-push validation receipt, and Phase 3 evidence
-# is recorded in the PR body (.claude/knowledge/phase3-validation.md).
+# (.validation/runs/<id>/, run.json, per-step files) was retired 2026-10-31.
+# A push needs no test proof (#5461); the full run happens once before merge, and
+# Phase 3 evidence is recorded in the PR body (.claude/knowledge/phase3-validation.md).
 #
 # Binds attestation to current HEAD SHA (committed state) AND the tree_hash
 # (working state) so callers can reason about either.

@@ -2,7 +2,7 @@
 // src/data/versus/, which names the source and the check date of every fact.
 export default {
   h1: ['Free Wispr Flow alternatives', 'for your Mac.'],
-  lead: 'Five free apps, and one honest reason to stay with Wispr Flow. We make EnviousWispr, the first app here. Tell us what you would miss, and we name the closest match.',
+  lead: 'Five free Mac alternatives to Wispr Flow, matched to the exact workflow you want to replace, plus when a cloud subscription still makes sense.',
   tableTitle: 'Five free alternatives at a glance',
   source: 'wisprflow-alternatives',
   picks: [
@@ -42,6 +42,6 @@ export default {
     { q: 'What does Wispr Flow do better than free alternatives?', a: 'It works on almost every device with one account. It keeps your words in sync, and it has shared tools for teams. Choose it when that matters more than price or audio that stays on your Mac.' },
     { q: 'Can I move my Wispr Flow words to EnviousWispr?', a: 'Yes. Open Dictionary, then Your Words, click Import and pick Wispr Flow. You check the list before you save it. Read [the import guide](/help/importing-and-exporting-custom-words/).' },
   ],
-  how: 'We chose five apps with a free plan that you can use for daily dictation on a Mac, without an account. The facts come from each maker’s own pages, and each side by side page lists its sources and its check date. We make EnviousWispr, so the choices are our opinion.',
+  how: 'We chose five apps with a free plan that you can use for daily dictation on a Mac without an account. Facts come from each maker’s own pages, with sources and check dates on every side-by-side comparison. Envious Labs makes EnviousWispr.',
   related: [['Best dictation apps for Mac', '/compare/best-dictation-apps-for-mac/'], ['Superwhisper', '/compare/superwhisper/'], ['Vox', '/compare/vox/'], ['Willow Voice', '/compare/willow-voice/'], ['Spokenly', '/compare/spokenly/']],
 };

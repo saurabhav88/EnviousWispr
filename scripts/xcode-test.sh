@@ -24,6 +24,9 @@ set -euo pipefail
 #   scripts/xcode-test.sh --grouped       # explicit isolated local Debug groups
 #   scripts/xcode-test.sh --filter Target/Suite --result-bundle-path build/foo.xcresult
 #                                         # Debug receipt at an explicit path
+#   scripts/xcode-test.sh --filter Target/Suite --rerun-reason "checking a flaky test"
+#                                         # run again although this exact code already has a
+#                                         # result (scripts/lib/run-memory.py answers a repeat)
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "${1:-}" = "--self-test" ]; then
@@ -141,8 +144,12 @@ ew_record_run() {  # $1 = the exit status this run ends with
   fi
   python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" record --run-id "${EW_TEST_RUN_ID:-unknown}" \
     --kind "$kind" --host "${SLOT_HOST:-none}" --started "${EW_TEST_RUN_STARTED:-}" --exit "$1" \
-    "--queue-wait=$queue_wait" \
+    "--queue-wait=$queue_wait" --state "${RUN_MEMORY_STATE:-}" \
     --receipt "$PROJECT_ROOT/.derivedData/Test/ew-validation-receipt.json" ${args[@]+"${args[@]}"} || true
+  if [ -s "${RUN_MEMORY_STATE:-}" ] && [ "${#args[@]}" -gt 0 ]; then
+    python3 "$RUN_MEMORY" record --state "$RUN_MEMORY_STATE" --host "${SLOT_HOST:-none}" --run-exit "$1" "${args[@]}" || true
+  fi
+  [ -z "${RUN_MEMORY_STATE:-}" ] || rm -f "$RUN_MEMORY_STATE" || true
   [ -z "${EW_REMOTE_RESULTS_FILE:-}" ] || rm -f "$EW_REMOTE_RESULTS_FILE" || true
 }
 ew_exit_trap() {
@@ -163,6 +170,10 @@ export EW_TEST_RUN_ID
 # Only this run's group supervisor may supply retry evidence to the Debug judge, and only
 # this run's remote dispatch names (and later removes) a remote-results note.
 unset EW_LANE_RETRY_EVIDENCE EW_REMOTE_RESULTS_FILE EW_QUEUE_WAIT_TMP EW_QUEUE_WAIT_SECONDS
+# scripts/lib/run-memory.py owns what is remembered, when it may answer, and the text of a
+# failed run. This file holds the request between its lookup and its record.
+RUN_MEMORY="$PROJECT_ROOT/scripts/lib/run-memory.py"
+RUN_MEMORY_STATE=""
 trap ew_exit_trap EXIT
 # bash exits on a signal WITHOUT running the EXIT trap, which would strand a
 # seed lock. Converting each signal into a normal exit makes EXIT run.
@@ -216,8 +227,14 @@ option_value() {  # $1=option $2=candidate value
   esac
 }
 
+ORIGINAL_ARGS=("$@")
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    # Always run, even when this exact code already has a saved result; the test-run log keeps the text.
+    --rerun-reason)
+      option_value "$1" "${2:-}"
+      case "$2" in *[![:space:]]*) ;; *) echo "ERROR: --rerun-reason needs a reason in words" >&2; exit 2 ;; esac
+      shift 2 ;;
     --filter)
       option_value "$1" "${2:-}"
       TEST_ARGS+=("-only-testing:$2")
@@ -250,10 +267,11 @@ while [ "$#" -gt 0 ]; do
     --release-gut-check) RELEASE_GUT_CHECK=1; shift ;;
     --cloud-model-routine) CLOUD_MODEL_ROUTINE=1; shift ;;
     --help|-h)
-      echo "usage: scripts/xcode-test.sh [--filter TARGET/SUITE ...] [--configuration Debug|Release|both | --release] [--release-gut-check] [--cloud-model-routine] [--serial | --grouped] [--real-boundary] [--log-dir DIR] [--result-bundle-path PATH] [--host auto|local|NAME]"
+      echo "usage: scripts/xcode-test.sh [--filter TARGET/SUITE ...] [--configuration Debug|Release|both | --release] [--release-gut-check] [--cloud-model-routine] [--serial | --grouped] [--real-boundary] [--log-dir DIR] [--result-bundle-path PATH] [--host auto|local|NAME] [--rerun-reason TEXT]"
       echo "--release-gut-check: reuse the hosted gut-check build profile with --configuration Release."
       echo "--cloud-model-routine: select the dedicated Release gut-check scheme with one bundle-qualified filter."
       echo "--host: auto (default) runs here, or on a backup Mac from ~/.config/enviouswispr/mac-hosts.json when this Mac's slot is taken; a remote setup failure exits 4, never a test result."
+      echo "--rerun-reason: a repeat of a finished filtered run on unchanged code is answered from its saved result (24 hours); this runs it again and logs why."
       echo "Default: one Debug run with up to four measured-cost worker groups (EW_LOCAL_TEST_WORKERS=1-4 sets this Mac's budget). --serial restores the previous order. Batch related suites with repeated --filter. Release is for release-cut validation; --release retains legacy both-config behavior. --real-boundary also runs real-world tests (real models, microphone, GPU, live OS state), which the everyday lane skips: use it when validating a feature and before a release."
       exit 0 ;;
     --result-bundle-path) option_value "$1" "${2:-}"; RESULT_BUNDLE_PATH="$2"; shift 2 ;;
@@ -269,7 +287,7 @@ while [ "$#" -gt 0 ]; do
     # one. A caller running many lanes (a mutation battery, a matrix) needs its
     # own path per row or its counts are not its own.
     --log-dir) option_value "$1" "${2:-}"; LOG_DIR="$2"; shift 2 ;;
-    *) echo "usage: scripts/xcode-test.sh [--filter TARGET/SUITE ...] [--configuration Debug|Release|both | --release] [--release-gut-check] [--cloud-model-routine] [--serial | --grouped] [--real-boundary] [--log-dir DIR] [--result-bundle-path PATH] [--host auto|local|NAME]" >&2; exit 2 ;;
+    *) echo "usage: scripts/xcode-test.sh [--filter TARGET/SUITE ...] [--configuration Debug|Release|both | --release] [--release-gut-check] [--cloud-model-routine] [--serial | --grouped] [--real-boundary] [--log-dir DIR] [--result-bundle-path PATH] [--host auto|local|NAME] [--rerun-reason TEXT]" >&2; exit 2 ;;
   esac
 done
 
@@ -351,6 +369,19 @@ else
 fi
 # #4926: the test home is this run's own (set below), never a caller's.
 unset TEST_RUNNER_CFFIXED_USER_HOME TEST_RUNNER_HOME
+
+# A repeat on unchanged code is answered here, before the lock, the receipt and the queue are
+# touched. A backup Mac's child run never asks: the Mac that dispatched it owns the memory.
+if [ -z "${EW_REMOTE_CHILD:-}" ] && RUN_MEMORY_STATE="$(mktemp "${TMPDIR:-/tmp}/ew-run-memory.XXXXXX")"; then
+  if python3 "$RUN_MEMORY" lookup --state "$RUN_MEMORY_STATE" --root "$PROJECT_ROOT" \
+      --lane "$DEBUG_XCODE_CONFIG" -- ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"}; then :; else
+    case "$?" in
+      3) exit 0 ;;
+      65) exit 65 ;;
+      *) echo "WARNING: run memory could not be read; running the tests" >&2 ;;
+    esac
+  fi
+fi
 
 FULL_VALIDATION=0
 NO_RECEIPT_REASON=""
@@ -745,6 +776,15 @@ ew_catalog_preflight() {  # $1 = the Dev derived-data folder this run just built
   esac
 }
 
+# The finished lane in one file (run-result.json: counts, seconds, failures), which also comes
+# home from a backup Mac. For a failure it first prints every failing test, or the compile
+# errors, and the log. It never changes the lane's exit status.
+ew_lane_result() {  # $1=label $2=log $3=bundle $4=start (epoch seconds) $5=exit status
+  python3 "$RUN_MEMORY" summarize --root "$PROJECT_ROOT" --label "$1" --log "$2" --bundle "$3" \
+    --started "$4" --run-exit "$5" --out "$LOG_DIR/run-result.json" || true
+  [ "$5" = 0 ] || echo "==> log: $2"
+}
+
 run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $4=derived data $5=logfile $6=bundle $7...=extra build settings
   local scheme="$1" config="$2" xcode_config="$3" derived="$4" log="$5" bundle="$6"; shift 6
   # xcodebuild refuses to overwrite an existing bundle. Scoped to a path that
@@ -755,6 +795,9 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
     *) echo "ERROR: result bundle path must end in .xcresult: $bundle" >&2; exit 2 ;;
   esac
   set -o pipefail
+  local lane_started test_rc=0
+  lane_started="$(date +%s)"
+  rm -f "$LOG_DIR/run-result.json"
   # #4243: compile the cloud critical bundle (scheme EnviousWispr-Critical) first, so a
   # listed test file that starts using a helper outside Project.swift criticalTestSources
   # fails here, not first in the cloud PR check (PR #4253's first run, ReadyEGOneRuntime).
@@ -836,7 +879,13 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
     ONLY_ACTIVE_ARCH=YES \
     "$@" \
     -resultBundlePath "$bundle" \
-    "${TEST_ARGS[@]}" | tee "$log"
+    "${TEST_ARGS[@]}" | tee "$log" || test_rc=$?
+  # Without this branch errexit ended a failed run here, before anything said why. A hung step
+  # is reported by the EXIT trap instead.
+  if [ "$test_rc" -ne 0 ]; then
+    [ -s "$EW_HUNG_MARKER" ] || ew_lane_result "$config lane" "$log" "$bundle" "$lane_started" "$test_rc"
+    return "$test_rc"
+  fi
   fi
 
   # The expected count is a FLAG, never a gate: it warns on a mismatch and
@@ -850,7 +899,10 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
   # required-bundle check must not fire. An empty list disables it; a full run
   # leaves it at the default.
   if [ "${#TEST_ARGS[@]}" -gt 0 ]; then
-    EW_LANE_REQUIRED_BUNDLES="" ew_lane_verdict "$log" "$bundle" "$config lane" "$expected" || exit 1
+    EW_LANE_REQUIRED_BUNDLES="" ew_lane_verdict "$log" "$bundle" "$config lane" "$expected" || {
+      ew_lane_result "$config lane" "$log" "$bundle" "$lane_started" 1
+      exit 1
+    }
     require_selected_ran "$bundle" "$config lane"
   else
     ew_lane_verdict "$log" "$bundle" "$config lane" "$expected" || exit 1
@@ -860,6 +912,7 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
     DEBUG_RETRY_EVIDENCE="$EW_LANE_RETRY_EVIDENCE"
     unset EW_LANE_RETRY_EVIDENCE
   fi
+  ew_lane_result "$config lane" "$log" "$bundle" "$lane_started" 0
 }
 
 # #2157 chunk A: seed before the first lane resolves anything, in every folder a

@@ -22,7 +22,7 @@ const seconds = (name) => (Math.round(speed.results[name].cleanup_ms_median_m1_8
 
 export default {
   rival: { name: 'FluidVoice', mark: '/home/marks/fluidvoice.png' },
-  lead: 'Both apps turn your voice into clean text on a Mac. Here they are side by side, in nine rounds. We make EnviousWispr, so we also show you where FluidVoice wins.',
+  lead: 'Both apps turn speech into clean text on a Mac for free. Compare them across nine rounds, including our public dictation cleanup benchmark.',
   answer:
     'Choose EnviousWispr if you run macOS 14, want subtitle files from your recordings, or want Undo after a cancelled dictation. Choose FluidVoice if you want to edit text by voice, run voice commands, try many speech models or use an Intel Mac.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

@@ -41,7 +41,7 @@ export const catalog = [
     menuTagline: 'Tuned for accurate, polished writing.',
     cardBenefit: 'Keep your meaning. Lose the verbal clutter.',
     heroTagline: 'Voice to finished writing',
-    updated: '2026-09-12',
+    updated: '2026-12-25',
     menuProduct: true,
   },
   {
@@ -91,7 +91,7 @@ export const catalog = [
     menuTagline: 'See your words as you speak.',
     cardBenefit: 'Keep your thought in view as you speak.',
     heroTagline: 'Keep your thought in view',
-    updated: '2026-09-12',
+    updated: '2026-12-25',
     menuProduct: true,
   },
   {
@@ -138,7 +138,7 @@ export const catalog = [
     slug: 'privacy',
     path: '/why-offline/',
     name: 'Why Offline?',
-    updated: '2026-09-28',
+    updated: '2026-12-25',
     footerLink: true,
   },
   {
@@ -152,14 +152,14 @@ export const catalog = [
     slug: 'android',
     path: '/android/',
     name: 'EnviousWispr for Android',
-    updated: '2026-10-28',
+    updated: '2026-12-25',
   },
   {
     // #4432: the EnviousMeet page; the header's Dictation | Meetings switch links here.
     slug: 'meetings',
     path: '/meetings/',
     name: 'EnviousMeet',
-    updated: '2026-11-06',
+    updated: '2026-12-25',
     footerLink: true,
   },
 ];
