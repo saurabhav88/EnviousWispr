@@ -60,7 +60,7 @@ If you dictated a 90-second update into Slack and want the same explanation in a
 
 - **Only real dictations count.** Imported file transcripts, **EnviousMeet** meetings, deleted items, whitespace-only entries, and a cancelled dictation still counting down in History are skipped. When there's nothing to reuse, the menu item is greyed out.
 - **It skips active recording and EnviousWispr windows.** Paste Last Dictation does nothing while you're recording or while an EnviousWispr window (such as History) is in front, though Copy Last Dictation still works there.
-- **Your clipboard is respected.** If **Restore clipboard after paste** is on, whatever you had copied before comes back after the paste.
+- **Your clipboard is respected.** In normal Mac apps, if **Restore clipboard after paste** is on, whatever you had copied before comes back after the paste. On recognized remote desktop screens, **Paste Last Dictation** follows your **Remote desktop paste** setting (or **Use Shared Clipboard** in Apple Screen Sharing) and leaves the dictation on your clipboard even when it sends a paste shortcut.
 - **Terminal has its own meaning for the keys.** In Terminal, Control Command V is normally Paste Escaped Text, and some apps, such as Final Cut Pro, use Control Command C. If you rely on those, pick other keys in **Keybinds**.
 
 ## If nothing pastes at all

@@ -41,14 +41,14 @@ A quiet voice sits much closer to room noise than normal conversation. If you st
 Three automatic safeguards keep quiet starts and low-volume speech from getting dropped:
 
 - **Low rumble stays out of speech detection:** Speech detection reads a separate copy of your audio with low-frequency rumble filtered out. Your actual recording and the audio handed to the speech model aren't altered.
-- **Soft starts have a safety net:** The detector adds 100 ms of padding around speech segments, checks a dead-air floor before skipping transcription, and falls back to the raw audio on recordings up to 8 seconds when speech starts within the first 2 seconds and trimming cut at least 25% of the take.
+- **Soft starts have a safety net:** In batch trimming, the detector adds 100 ms of padding around speech segments, checks a dead-air floor before skipping transcription, and falls back to the raw audio on recordings up to 8 seconds when speech starts within the first 2 seconds and trimming cut at least 25% of the take.
 - **All four speech models handle trimming differently:** **Parakeet Ultra** (25 European languages) trims pauses in batch mode, while **Whisper** (99+ languages) trims only leading and trailing silence in batch mode. **Cohere Large** and **Cohere Small** (14 languages) don't trim silence with the speech detector at all (Cohere Small only strips exact digital silence at the ends), and turning on **Faster Transcription** (available on Parakeet Ultra and locked-language Whisper) skips batch trimming altogether.
 
 See [Auto-Stop and Speech Detection](/help/voice-activity-detection-and-auto-stop/) and [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) if you want to compare how each model behaves.
 
 ## Nothing to turn on
 
-There's no whisper mode to hunt down and no sensitivity slider to guess for your room. Low-rumble filtering and soft-start fallbacks run automatically whenever you dictate. Under **Dictation Settings** > **Engine**, **Stop recording on silence** is also off by default, so pausing softly mid-thought won't cut off your recording.
+There's no whisper mode to hunt down and no sensitivity slider to guess for your room. Low-rumble filtering runs automatically whenever you dictate, and the batch-trimming soft-start fallback applies on batch takes (**Faster Transcription** doesn't use that trimming path). Under **Dictation Settings** > **Engine**, **Stop recording on silence** is also off by default, so pausing softly mid-thought won't cut off your recording.
 
 ## Where soft dictation helps, and what stays on your Mac
 
