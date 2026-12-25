@@ -78,7 +78,7 @@ Click the menu bar icon and choose **Open EnviousWispr** whenever you want to tu
 |---|---|
 | Microphone audio, speech recognition, local cleanup, History, Dictionary, Snippets, EG-1, S1-mini, Apple Intelligence, downloaded Ollama models | Cloud dictation polish (OpenAI, Gemini, Claude, or hosted Ollama) sends dictated text, cleanup instructions, applicable custom words, and the destination app name straight from your Mac to that provider, never Envious Labs (audio still stays on your Mac). |
 
-Optional anonymous usage metrics and crash diagnostics under **App Settings > Privacy**, along with voluntary **Send Feedback** messages (and filtered failed Settings searches when usage metrics are on), never carry audio or dictated words ([What Data Is Collected](/help/what-data-is-collected/)).
+Optional anonymous usage metrics and crash diagnostics under **App Settings > Privacy** never include audio or dictated words; only voluntary **Send Feedback** messages you write (checked for matching help articles on **Send** and sent to us if you finish sending) and filtered failed Settings searches (when usage metrics are on) send message or query text ([What Data Is Collected](/help/what-data-is-collected/)).
 
 ## Quick troubleshooting
 
