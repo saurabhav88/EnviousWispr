@@ -56,6 +56,20 @@ VERSION="${1:?Usage: $0 [--phase build|sign|package|all] <version>}"
 PROJ_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJ_ROOT"
 run_phase() { [[ "$PHASE" == "$1" || "$PHASE" == "all" ]]; }
+# #5556: the small model for code names from the screen, with its own word pieces. It is quiet when it is
+# missing. The build phase asks this of the built app, the package phase of the app in the DMG.
+require_code_name_check() {
+    local resources="$1" file
+    if [[ ! -d "$resources/CodeNameCheck.mlmodelc" && ! -d "$resources/CodeNameCheck.mlpackage" ]]; then
+        echo "::error::Code name model missing: neither CodeNameCheck.mlmodelc nor CodeNameCheck.mlpackage in $resources (#5556)"; exit 1
+    fi
+    for file in tokenizer.json tokenizer_config.json config.json; do
+        if [[ ! -f "$resources/CodeNameCheckWords/$file" ]]; then
+            echo "::error::Code name word pieces missing: CodeNameCheckWords/$file in $resources (#5556)"; exit 1
+        fi
+    done
+    echo "    code name model present in $resources"
+}
 if [[ "$PHASE" == "sign" && -z "${CODESIGN_IDENTITY:-}" ]]; then
     echo "::error::--phase sign needs CODESIGN_IDENTITY (#5569: never a silent unsigned build)"
     exit 1
@@ -319,20 +333,7 @@ else
     echo "::error::Screen name model missing from app bundle: neither ScreenNameCheck.mlmodelc nor ScreenNameCheck.mlpackage in Contents/Resources (#5556)"; exit 1
 fi
 
-# #5556: the small model for code names from the screen, with its own word pieces. The same check, here
-# and in the shipped app.
-require_code_name_check() {
-    local resources="$1" file
-    if [[ ! -d "$resources/CodeNameCheck.mlmodelc" && ! -d "$resources/CodeNameCheck.mlpackage" ]]; then
-        echo "::error::Code name model missing: neither CodeNameCheck.mlmodelc nor CodeNameCheck.mlpackage in $resources (#5556)"; exit 1
-    fi
-    for file in tokenizer.json tokenizer_config.json config.json; do
-        if [[ ! -f "$resources/CodeNameCheckWords/$file" ]]; then
-            echo "::error::Code name word pieces missing: CodeNameCheckWords/$file in $resources (#5556)"; exit 1
-        fi
-    done
-    echo "    code name model present in $resources"
-}
+# #5556: the same for the code name model, which has its own word pieces.
 require_code_name_check "$BUNDLE/Contents/Resources"
 
 # #2123: the universal preview engine's two bundled resources, same gate shape
