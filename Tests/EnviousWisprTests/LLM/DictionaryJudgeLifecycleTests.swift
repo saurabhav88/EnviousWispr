@@ -1,3 +1,4 @@
+import CoreML
 import EnviousWisprCore
 import Foundation
 import Testing
@@ -185,6 +186,16 @@ struct DictionaryJudgeLifecycleTests {
     gate.open()
     #expect(try await judge.decide([Self.question]).first?.approved == true)
     #expect(gate.loads == 1)
+  }
+
+  @Test("macOS 14 runs the model neither on the processor alone (#4376) nor on the graphics chip")
+  func computeUnits() {
+    func units(_ major: Int) -> MLComputeUnits {
+      DictionaryJudge.computeUnits(
+        OperatingSystemVersion(majorVersion: major, minorVersion: 0, patchVersion: 0))
+    }
+    #expect(units(14) == .cpuAndNeuralEngine)
+    #expect(units(15) == .cpuOnly)
   }
 
   @Test("no question starts no load, and a missing file makes the judge unavailable")

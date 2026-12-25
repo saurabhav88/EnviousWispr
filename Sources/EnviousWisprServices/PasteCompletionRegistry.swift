@@ -34,15 +34,6 @@ public struct PasteCompletionEvent: Sendable {
   public let pastedText: String
   public let destinationBundleID: String?
   public let timestamp: Date
-  /// #996: the resolver-owned base language the learn-from-edits gate may use
-  /// for THIS take (`KernelFinalizationOutcome.learnLanguage`): the user's
-  /// lock, a detecting engine's answer, or the dictation text's top hypothesis
-  /// when the non-English veto permits it. Separate from the confidence-gated
-  /// cleanup language. Nil when the take never reached resolution or the veto
-  /// refused it. Evidence for the judge request and the eval record, never a
-  /// gate (every language is eligible, founder decision 2026-09-21); consumers
-  /// never re-derive or guess it.
-  public let language: String?
   /// #3106 PR A: the arrival session of THIS delivered paste (a key tier's committed session, or
   /// Tier 1's edit-only one). Nil only for an event built without one (tests); a delivered
   /// dictation always carries it.
@@ -57,22 +48,21 @@ public struct PasteCompletionEvent: Sendable {
 
   public init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
-    language: String? = nil, takeID: String? = nil
+    takeID: String? = nil
   ) {
     self.init(
       pastedText: pastedText, destinationBundleID: destinationBundleID, timestamp: timestamp,
-      language: language, editCapture: nil, takeID: takeID)
+      editCapture: nil, takeID: takeID)
   }
 
   package init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
-    language: String? = nil, editCapture: (any PasteEditCapturing)?, takeID: String? = nil,
+    editCapture: (any PasteEditCapturing)?, takeID: String? = nil,
     screenNamesApplied: Bool = false
   ) {
     self.pastedText = pastedText
     self.destinationBundleID = destinationBundleID
     self.timestamp = timestamp
-    self.language = language
     self.editCapture = editCapture
     self.takeID = takeID
     self.screenNamesApplied = screenNamesApplied

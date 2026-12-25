@@ -104,8 +104,7 @@ struct LearnFromEditsCompositionTests {
     _ edits: EditCaptureFake? = nil, text: String = "Ask sarah today"
   ) -> PasteCompletionEvent {
     PasteCompletionEvent(
-      pastedText: text, destinationBundleID: "com.apple.Notes", language: "en",
-      editCapture: edits)
+      pastedText: text, destinationBundleID: "com.apple.Notes", editCapture: edits)
   }
 
   @Test(

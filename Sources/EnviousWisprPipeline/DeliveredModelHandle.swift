@@ -4,8 +4,7 @@ import Foundation
 
 /// Pipeline-side handle for one delivery-managed model whose transfer does
 /// not use Parakeet's `ProgressFile` bridge: the multilingual Whisper engine
-/// (#1386 PR-2), the Live Preview model (#2108) and the correction judge (#996
-/// phase D) all hold one. The ONE object their wiring talks to. A THIN facade over the shared
+/// (#1386 PR-2), the Live Preview model (#2108) and later models each hold one. The ONE object their wiring talks to. A THIN facade over the shared
 /// `ModelDeliveryController` — it owns the D5 kill-switch read for the
 /// registration's family and forwards the controller calls; it holds NO
 /// durable state. Built once by `ModelDeliveryHome` beside the shared

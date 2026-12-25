@@ -39,7 +39,7 @@ struct DictionaryJudgeParityTests {
   private static func model() async throws -> DictionaryModel {
     try await DictionaryModel.load(
       resourceURL: resources,
-      computeUnits: ScreenNameCheck.computeUnits(ProcessInfo.processInfo.operatingSystemVersion))
+      computeUnits: DictionaryJudge.computeUnits(ProcessInfo.processInfo.operatingSystemVersion))
   }
 
   @Test("the app reads every reference question the same way and gets the same answers")

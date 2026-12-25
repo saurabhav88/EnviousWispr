@@ -61,8 +61,7 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
         guard let resourceURL else { throw OutputClassifierError.disabled(.missingFile) }
         return try await DictionaryModel.load(
           resourceURL: resourceURL,
-          computeUnits: ScreenNameCheck.computeUnits(
-            ProcessInfo.processInfo.operatingSystemVersion))
+          computeUnits: Self.computeUnits(ProcessInfo.processInfo.operatingSystemVersion))
       }, onUnavailable: onUnavailable)
   }
 
@@ -72,6 +71,15 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
   ) {
     self.load = load
     self.onUnavailable = onUnavailable
+  }
+
+  /// On macOS 14 a processor-only Core ML model can corrupt memory (#4376, see
+  /// `BundledSpeakerModelLoader.fbankComputeUnits`), so macOS 14 may use the Neural Engine too,
+  /// as the output classifier does. Never the graphics chip: on an M1 with macOS 26.6.2 its
+  /// compiler ends the app on this model's 8-bit weights (#5673). The price of the Neural Engine
+  /// is the first load after an update, 6.5 s on that M1, against 0.2 s on the processor.
+  static func computeUnits(_ os: OperatingSystemVersion) -> MLComputeUnits {
+    os.majorVersion < 15 ? .cpuAndNeuralEngine : .cpuOnly
   }
 
   // MARK: - Loading

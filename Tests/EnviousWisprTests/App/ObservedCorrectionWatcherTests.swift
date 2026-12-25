@@ -340,12 +340,12 @@ struct ObservedCorrectionWatcherTests {
 
   func paste(
     _ text: String = "Ask sarah today", bundle: String? = "com.apple.Notes",
-    language: String? = "en", takeID: String? = nil, screenNames: Bool = false
+    takeID: String? = nil, screenNames: Bool = false
   )
     -> PasteCompletionEvent
   {
     PasteCompletionEvent(
-      pastedText: text, destinationBundleID: bundle, language: language, editCapture: edits,
+      pastedText: text, destinationBundleID: bundle, editCapture: edits,
       takeID: takeID, screenNamesApplied: screenNames)
   }
 
@@ -384,7 +384,7 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
-    "gate order in the deferred task: model, destination, then the observer's own skips; no language gate"
+    "gate order in the deferred task: model, destination, then the observer's own skips"
   )
   func gateOrder() async {
     let watcher = makeWatcher()
@@ -400,21 +400,15 @@ struct ObservedCorrectionWatcherTests {
     #expect(telemetry.events.count == 1, "model_unavailable is reported once per launch")
 
     knobs.judgeAvailable = true
-    // No language gate (founder 2026-09-21, every language): an unknown or
-    // undetermined dictation language reaches the destination gate like any
-    // other, and is reported by THAT gate's reason, never as a language skip.
     knobs.frontmost = ActiveApplication(pid: 7, bundleID: "com.apple.Mail", isFocusOwner: false)
-    watcher.pasteCompleted(paste(bundle: "com.apple.Notes", language: "xx"))
+    watcher.pasteCompleted(paste())
     #expect(await waitForEvents(telemetry, count: 2))
-    #expect(telemetry.events.last == .skipped(.destinationMismatch))
-    watcher.pasteCompleted(paste(bundle: "com.apple.Notes", language: nil))
-    #expect(await waitForEvents(telemetry, count: 3))
     #expect(telemetry.events.last == .skipped(.destinationMismatch))
 
     // No app blocklist (founder 2026-09-19): a terminal is watched like any
     // app; only the destination identity gate applies.
     watcher.pasteCompleted(paste(bundle: "com.apple.Terminal"))
-    #expect(await waitForEvents(telemetry, count: 4))
+    #expect(await waitForEvents(telemetry, count: 3))
     #expect(telemetry.events.last == .skipped(.destinationMismatch), "mismatch, not a blocklist")
     #expect(edits.requests.isEmpty, "no Accessibility work before the gates pass")
 
@@ -426,15 +420,15 @@ struct ObservedCorrectionWatcherTests {
       .skipped(.secureField), .skipped(.noFocusedElement), .ended(.dictatedTextNotFound),
     ]
     watcher.pasteCompleted(paste())
-    #expect(await waitForEvents(telemetry, count: 5))
+    #expect(await waitForEvents(telemetry, count: 4))
     #expect(telemetry.events.last == .skipped(.secureField))
     #expect(edits.requests.count == 1)
     watcher.pasteCompleted(paste())
-    #expect(await waitForEvents(telemetry, count: 6))
+    #expect(await waitForEvents(telemetry, count: 5))
     #expect(telemetry.events.last == .skipped(.noFocusedElement))
     #expect(edits.requests.count == 2)
     watcher.pasteCompleted(paste())
-    #expect(await waitForEvents(telemetry, count: 7))
+    #expect(await waitForEvents(telemetry, count: 6))
     #expect(telemetry.events.last == .observationEnded(.dictatedTextNotFound, 0, .other))
     #expect(edits.requests.count == 3)
     #expect(observer.starts == 0)

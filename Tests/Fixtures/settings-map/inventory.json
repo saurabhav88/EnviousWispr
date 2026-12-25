@@ -5047,46 +5047,6 @@
    "reason": "learningSetupAction"
   },
   {
-   "id": "selfLearningDictionary.download",
-   "kind": "action",
-   "destination": {
-    "page": "dictionary",
-    "dictionaryTab": "selfLearning"
-   },
-   "disposition": "exempt",
-   "reason": "learningSetupAction"
-  },
-  {
-   "id": "selfLearningDictionary.cancel",
-   "kind": "action",
-   "destination": {
-    "page": "dictionary",
-    "dictionaryTab": "selfLearning"
-   },
-   "disposition": "exempt",
-   "reason": "learningSetupAction"
-  },
-  {
-   "id": "selfLearningDictionary.retryLoad",
-   "kind": "action",
-   "destination": {
-    "page": "dictionary",
-    "dictionaryTab": "selfLearning"
-   },
-   "disposition": "exempt",
-   "reason": "learningSetupAction"
-  },
-  {
-   "id": "selfLearningDictionary.removeAndDownload",
-   "kind": "action",
-   "destination": {
-    "page": "dictionary",
-    "dictionaryTab": "selfLearning"
-   },
-   "disposition": "exempt",
-   "reason": "learningSetupAction"
-  },
-  {
    "id": "importContacts",
    "kind": "feature",
    "destination": {

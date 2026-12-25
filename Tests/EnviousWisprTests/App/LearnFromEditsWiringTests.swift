@@ -117,7 +117,7 @@ struct LearnFromEditsWiringTests {
     #expect(calls == 1 && logs == ["learn_legacy_ledger_removal_failed"])
     f.wiring.availability.judgeBecameUnavailable()
     f.registry.emit(
-      PasteCompletionEvent(pastedText: "Ask sarah today", destinationBundleID: "com.apple.Notes", language: "en"))
+      PasteCompletionEvent(pastedText: "Ask sarah today", destinationBundleID: "com.apple.Notes"))
     let reached = await waitUntil { f.telemetry.events.contains(.skipped(.modelUnavailable)) }
     #expect(reached, "the watcher is subscribed and answering: \(f.telemetry.events)")
   }
