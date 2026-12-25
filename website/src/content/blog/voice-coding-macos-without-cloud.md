@@ -49,7 +49,7 @@ Under **Dictation Settings > Engine**, four speech models run locally on Apple S
 - **Cohere Large and Cohere Small (via `transcribe.cpp`):** Cover 14 languages locally (Faster Transcription is not used).
 - **Whisper (Whisper Large v3 Turbo via `transcribe.cpp`):** Runs on your Mac's GPU and covers 99+ languages.
 
-Before any AI step sees your words, local rules strip filler sounds, apply custom words, and format `localhost:3000`, `version 2.5.0`, `2026-09-26`, and `/clear`. Playback clips stay local in **History** unless you change or turn off **Save new dictation audio** under **App Settings > Recordings**.
+Before any AI step sees your words, local rules format `localhost:3000`, `version 2.5.0`, `2026-09-26`, and `/clear`, and apply filler removal and custom words when those settings are on. Playback clips stay local in **History**; turning off **Save new dictation audio** under **App Settings > Recordings** stops saving new recordings while existing clips follow your retention setting until they expire or you delete them.
 
 To keep proprietary specs completely on your Mac, turn **Enable AI Polish** off or pick an on-Mac model under **AI Polish**: **EG-1** (in [three sizes](/blog/meet-the-new-eg-1-three-sizes/)), **Apple Intelligence** (macOS 26+ when turned on), **S1-mini**, or a downloaded **Ollama** model. Hosted **Ollama** models (listed separately, requiring Ollama sign-in) and opt-in cloud choices (**OpenAI** with an eligible ChatGPT Plus or Pro plan or API key, **Gemini**, and **Claude** with an API key) send transcript text straight from your Mac to that provider while audio stays local. See [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Privacy Overview](/help/privacy-overview/).
 

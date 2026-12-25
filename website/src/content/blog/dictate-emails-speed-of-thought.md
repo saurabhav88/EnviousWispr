@@ -26,11 +26,11 @@ When you type an email, it's tempting to draft and edit every clause at the same
 
 ## From spoken take to finished reply
 
-Suppose you need to push a project review back a day for a stakeholder named Nina and drop your sign-off at the end. You might say:
+Suppose you need to push a project review back a day for a stakeholder named Nina and drop your sign-off at the end. EnviousWispr pastes into whichever field currently has focus, so you dictate into the Subject box first if you want a spoken subject line, then click into the message body and say:
 
 > Hi Nina, quick update on the Q2 timeline, we need one extra day to finish the vendor cost check so Thursday afternoon won't work anymore, wait actually let's move our review to Friday at 10 a.m. if that still fits your calendar, backslash my signature
 
-And this is the reply that pastes into Mail or Gmail:
+And this is the message body that pastes into Mail or Gmail beneath your Subject line:
 
 <div class="email-example">
 <span class="example-label">Pasted reply</span>
@@ -56,7 +56,7 @@ Give the finished message one scan for names, dates, and tone before you click S
 
 ## Where your audio and text go
 
-EnviousWispr transcribes your speech locally on your Mac on every setting, so your voice audio never leaves your computer. Local polish options (off, **EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) keep that dictation's text on your Mac too. If you opt into a cloud provider (**OpenAI** with an eligible ChatGPT Plus or Pro plan or API key, **Gemini** or **Claude** with your own API key, or a hosted **Ollama** model under your Ollama sign-in), that dictation's text, cleanup instructions, and custom words go straight from your Mac to the provider under your own account.
+EnviousWispr transcribes your speech locally on your Mac on every setting, so your voice audio never leaves your computer. Local polish options (off, **EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) keep that dictation's text on your Mac too. If you opt into a cloud provider (**OpenAI** with an eligible ChatGPT Plus or Pro plan or API key, **Gemini** or **Claude** with your own API key, or a hosted **Ollama** model under your Ollama sign-in), that dictation's text, cleanup instructions, applicable custom words, and the destination app name go straight from your Mac to the provider under your own account.
 
 Read [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/), [Privacy Overview](/help/privacy-overview/), and [On-Device vs. Cloud Dictation Privacy](/blog/on-device-vs-cloud-dictation-privacy/) before picking what fits your inbox.
 
