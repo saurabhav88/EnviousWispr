@@ -56,6 +56,7 @@ CLEANUP_ERROR=""   # what cleanup could not do; warned after a verdict, never si
 FETCH_SECONDS=15   # the plan's cap on waiting for the network (#3524 §3.4)
 STOP_GRACE=2       # seconds between TERM and KILL when a deadline stops a command
 CATALOG_SECONDS=120 # the catalog check: local only (digest, snapshot copy, two xcstringstool syncs)
+FAILED_FAST=""     # what the last failed quick-check run can be called
 MAIN_STATE=""      # "" until fetched; then "ok", or why origin/main could not be fetched
 MAIN_SHA=""        # origin/main as fetched once for this run; every pushed commit's change is read against it
 
@@ -191,12 +192,17 @@ parse_check_args() {
 # Run the pushed commit's fast-checks.sh with <args...> and return its verdict. Same
 # interpreter as this hook, so a hook running under one bash never judges with another.
 run_fast_checks() {
-  local runner="$1" rc
+  local runner="$1" rc names="$WORK/failed-checks"
   shift
-  "$BASH" "$runner" "$@" >&2 &
+  : > "$names" || return 4
+  # A runner that knows EW_FAILED_CHECKS_FILE writes its failed member names there.
+  EW_FAILED_CHECKS_FILE="$names" "$BASH" "$runner" "$@" >&2 &
   CHILD=$!
   if wait "$CHILD"; then rc=0; else rc=$?; fi
   CHILD=""
+  FAILED_FAST="fast-checks"
+  case "$*" in *--self-test*) FAILED_FAST="fast-checks --self-test" ;; esac
+  if [ -s "$names" ]; then FAILED_FAST="$(cat "$names")"; fi
   # The runner exits 0 (all PASS or SKIP), 1 (a member or the runner failed) or 2 (usage).
   case "$rc" in
     0 | 1) return "$rc" ;;
@@ -381,7 +387,7 @@ snapshot() {
 
 main() {
   local local_ref local_sha remote_ref _remote_sha seen="" sha tree check rc tip
-  local blocked=0 warned=0 checked=0
+  local blocked=0 warned=0 checked=0 failed="" label
 
   # Resolve the pushing checkout BEFORE touching any other tree, then drop the variables git
   # sets for this repository so commands in a snapshot cannot be pointed back at it.
@@ -415,6 +421,7 @@ main() {
     if tip="$(git -C "$REPO" rev-parse --verify --quiet "$local_sha^{commit}")" && [ ${#tip} -eq 40 ]; then :; else
       echo "==> pre-push: BLOCKED ($remote_ref: ${local_sha:0:12} is not a commit this repository can read)" >&2
       blocked=$((blocked + 1))
+      failed="${failed:+$failed, }unreadable commit for $remote_ref"
       continue
     fi
     ensure_snapshot "$tip"
@@ -428,7 +435,11 @@ main() {
       if "$check" --repo "$REPO" --tree "$tree" --sha "$tip"; then rc=0; else rc=$?; fi
       case "$rc" in
         0) ;;
-        1) blocked=$((blocked + 1)) ;;
+        1)
+          blocked=$((blocked + 1))
+          if [ "$check" = check_catalog ]; then label="catalog"; else label="$FAILED_FAST"; fi
+          case ", $failed, " in *", $label, "*) ;; *) failed="${failed:+$failed, }$label" ;; esac
+          ;;
         3) warned=$((warned + 1)) ;;
         *) hook_fault "$check returned $rc for $tip" ;;
       esac
@@ -445,7 +456,7 @@ main() {
     warned=$((warned + 1))
   fi
   if [ "$blocked" -gt 0 ]; then
-    echo "==> pre-push: BLOCKED ($blocked failing check(s) across $checked commit(s); fix them, or see above)" >&2
+    echo "==> pre-push: BLOCKED ($blocked failing check(s) across $checked commit(s): $failed; fix them, or see above)" >&2
     exit 1
   fi
   if [ "$warned" -gt 0 ]; then
@@ -502,6 +513,9 @@ if [ -e "$tree/SLOW" ]; then
   echo "$$" > "$SELFTEST_SLOW_PID"
   wait
 fi
+if [ -e "$tree/BROKEN" ] && [ -n "${EW_FAILED_CHECKS_FILE:-}" ] && [ ! -e "$tree/NO_NAMES" ]; then
+  echo "fast-checks: p q" > "$EW_FAILED_CHECKS_FILE"
+fi
 [ ! -e "$tree/BROKEN" ]
 STUB
   # The catalog check (#3524 PR 3): the REAL receipt helper (gating and the pushed commit's input
@@ -548,6 +562,11 @@ CATSTUB
   sha_bad="$(git -C "$repo" rev-parse HEAD)"
   push origin main; rc=$?
   check "a committed failure blocks the push" "$rc|$(grep -c 'BLOCKED (1 failing' "$tmp/push.out")" "1|1"
+  check "the BLOCKED line names both failed members" "$(grep -c 'BLOCKED .*: fast-checks: p q; fix them' "$tmp/push.out")" "1"
+  touch "$repo/NO_NAMES"; git -C "$repo" add -A; git -C "$repo" commit --quiet -m no-names
+  push origin main; rc=$?
+  check "a runner that names nothing still blocks, as fast-checks" "$rc|$(grep -c 'BLOCKED .*: fast-checks; fix them' "$tmp/push.out")" "1|1"
+  git -C "$repo" rm --quiet NO_NAMES
   git -C "$repo" rm --quiet BROKEN; git -C "$repo" commit --quiet -m fixed
   push origin main; rc=$?
   check "the fixed commit passes" "$rc" "0"
@@ -797,7 +816,7 @@ CATSTUB
     : > "$CATALOG_TRACE"
     CATALOG_STUB_RC=$code push origin "cat-add:cat-rc$code"; rc=$?
     case "$code" in
-      1) check "C4 a catalog defect (exit 1) blocks the push" "$rc|$(grep -c 'BLOCKED (1 failing' "$tmp/push.out")" "1|1" ;;
+      1) check "C4 a catalog defect (exit 1) blocks the push and is named" "$rc|$(grep -c 'BLOCKED (1 failing .*: catalog; fix them' "$tmp/push.out")" "1|1" ;;
       2) check "C5 could not run (exit 2): warns and allows" "$rc|$(grep -c 'catalog: COULD NOT RUN (see the reason above)' "$tmp/push.out")" "0|1" ;;
       7) check "C6 an unexpected catalog exit is a hook fault" "$rc|$(grep -c 'hook fault: check_catalog returned 4' "$tmp/push.out")" "1|1" ;;
     esac
@@ -895,6 +914,7 @@ STUB
   git -C "$repo" add -A; git -C "$repo" commit --quiet -m "selftest fail"
   push origin fc-selftest:fc-selftest; rc=$?
   check "a failing fast-checks.sh --self-test blocks the push" "$rc|$(grep -c 'stub selftest' "$tmp/push.out")" "1|1"
+  check "a failed self-test is named in the BLOCKED line" "$(grep -c 'BLOCKED .*: fast-checks --self-test; fix them' "$tmp/push.out")" "1"
   git -C "$repo" rm --quiet SELFTEST_FAIL; git -C "$repo" commit --quiet -m "selftest pass"
   push origin fc-selftest:fc-selftest; rc=$?
   check "a passing fast-checks.sh --self-test allows the push" "$rc|$(grep -c 'stub selftest' "$tmp/push.out")" "0|1"

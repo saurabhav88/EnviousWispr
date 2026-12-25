@@ -26,6 +26,8 @@ import filecmp
 import glob
 import json
 import os
+import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -42,6 +44,8 @@ from instance_guard import running_enviouswispr_instances  # noqa: E402
 
 MARK = "/tmp/.ew-uat-mark"
 DEV_BUNDLE_SUFFIX = "/build/EnviousWispr Local.app/Contents/MacOS/EnviousWispr"
+ARTIFACT_TOOL = os.path.expanduser("~/.claude/bin/artifact")
+RUN_DIR_POINTER = os.path.join("build", "uat-run-dir.txt")
 
 
 def _git(*args, cwd=HERE):
@@ -359,18 +363,151 @@ def cmd_preflight(args):
 
 # --------------------------------------------------------------------- run --
 
-def resolve_run_dir(explicit, worktree):
-    """Where to drop `live-uat.json`, or None. This is a CONVENIENCE — the
-    evidence file is useful to attach to a PR, never a gate — so a missing run
-    dir just means "print, do not write", never a refusal (founder 2026-09-10:
-    nudge, do not block)."""
+def resolve_run_dir(explicit, worktree, tool=ARTIFACT_TOOL):
+    """Where to save the take, or None. Saving is a CONVENIENCE, never a gate: with no folder
+    the take still runs and is only printed (founder 2026-09-10: nudge, do not block). Without
+    --run-dir it is one artifact library run per worktree, so an earlier result can be found."""
     if explicit:
         explicit = os.path.abspath(explicit)
         return explicit if os.path.isdir(explicit) else None
-    short = _git("rev-parse", "--short", "HEAD")
-    matches = [d for d in glob.glob(os.path.join(worktree, ".validation", "runs", f"*-{short}"))
-               if os.path.isdir(d)]
-    return sorted(matches, key=os.path.getmtime)[-1] if matches else None
+    pointer = os.path.join(worktree, RUN_DIR_POINTER)
+    try:
+        with open(pointer) as fh:
+            saved = fh.read().strip()
+    except (OSError, UnicodeDecodeError):
+        saved = ""
+    # A sealed (closed) run is read-only, so it is replaced like a deleted one.
+    if os.path.isabs(saved) and os.path.isdir(saved) and os.access(saved, os.W_OK):
+        return saved
+    try:
+        branch = _git("branch", "--show-current", cwd=worktree)
+        slug = re.sub(r"[^a-z0-9]+", "-", ("uat-takes-" + (branch or "detached")).lower())[:48].strip("-")
+        found = re.search(r"(?:^|[/_-])([0-9]{3,6})(?=$|[/_-])", branch)
+        if not found:
+            # Only this branch's own commits: main's newest subject names someone else's issue.
+            found = re.search(r"#([0-9]+)", _git("log", "--format=%s", "origin/main..HEAD", cwd=worktree))
+        command = [tool, "new", slug] + (["--issue", found.group(1)] if found else [])
+        made = subprocess.run(command, cwd=worktree, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = made.stdout.strip().splitlines()
+    if made.returncode != 0 or not lines or not os.path.isdir(lines[-1]):
+        return None
+    try:
+        os.makedirs(os.path.dirname(pointer), exist_ok=True)
+        with open(pointer, "w") as fh:
+            fh.write(lines[-1] + "\n")
+    except OSError as exc:
+        print(f"HEADS UP: could not remember the run folder for the next take ({exc})")
+    return lines[-1]
+
+
+def utc_stamp():
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def _numbered(stem, suffix=""):
+    yield stem + suffix
+    for n in range(2, 100):
+        yield f"{stem}-{n}{suffix}"
+
+
+def script_run_dir(explicit, worktree, recipe_id, tool=ARTIFACT_TOOL):
+    """The folder a script-backed recipe writes its receipts into, or None. Without --run-dir
+    each run gets a new subfolder, so the script's fixed file names never overwrite."""
+    base = resolve_run_dir(explicit, worktree, tool)
+    if explicit or not base:
+        return base
+    for path in _numbered(os.path.join(base, f"{recipe_id}-{utc_stamp()}")):
+        try:
+            os.mkdir(path)
+            return path
+        except FileExistsError:
+            continue
+        except OSError:
+            break
+    return None
+
+
+def write_take(run_dir, recipe_id, evidence):
+    """This take's own file, plus `live-uat.json` as the latest one. Returns both paths."""
+    for path in _numbered(os.path.join(run_dir, f"take-{utc_stamp()}-{recipe_id}"), ".json"):
+        try:
+            with open(path, "x") as fh:
+                json.dump(evidence, fh, indent=2)
+            break
+        except FileExistsError:
+            continue
+    latest = os.path.join(run_dir, "live-uat.json")
+    tmp = latest + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(evidence, fh, indent=2)
+    os.replace(tmp, latest)
+    return path, latest
+
+
+def take_inputs(recipe_id, recipe, sentence, audio):
+    """(sentence, clip) as a take's evidence records them."""
+    if recipe_id == "silent-probe":
+        return None, None
+    if recipe.get("function") == "record_tts":
+        sentence = sentence or DEFAULT_SENTENCE
+    return sentence or None, os.path.abspath(audio) if audio else None
+
+
+def passed_take(run_dir, recipe_id, sentence, clip, head):
+    """(file, time, engines) of the newest saved pass of these inputs on this commit, or None."""
+    best = None
+    for path in glob.glob(os.path.join(glob.escape(run_dir), "take-*.json")):
+        try:
+            with open(path) as fh:
+                take = json.load(fh)
+            same = (take["recipe"], take["sentence"], take["audio_clip"], take["head_sha"]) == (
+                recipe_id, sentence, clip, head)
+            if same and take["exit_code"] == 0 and take["build_matches_head"] is True:
+                engines = f"speech {take.get('speech_engine')}, polish {take.get('polish_setting')}"
+                found = (str(take["ran_at"]), path, engines)
+                best = max(best, found) if best else found
+        # An unreadable or older-shaped file is not evidence of a pass.
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return (best[1], best[0], best[2]) if best else None
+
+
+def _read_line(command):
+    try:
+        out = subprocess.run(command, capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return (out.stdout.strip() or None) if out.returncode == 0 else None
+
+
+def machine_fields():
+    return {"mac_model": _read_line(["sysctl", "-n", "hw.model"]), "host_name": platform.node() or None,
+            "macos_version": platform.mac_ver()[0] or None}
+
+
+def engine_fields(recs, attribution, door):
+    """Speech engine from the take's own terminal rows; polish from the pinned app's settings,
+    read after the take. Null unless the take is proven to be that app's."""
+    speech, polish = None, None
+    if attribution["ok"]:
+        backends = {r.get("backend") for r in recs}
+        speech = backends.pop() if len(backends) == 1 else None
+    if attribution["ok"] and door is not None:
+        import dev_control
+        try:
+            v = door.values("llmProvider", "llmModel", "ollamaModel")
+            provider = v["llmProvider"]
+            model = (v["ollamaModel"] if provider == "ollama"
+                     else v["llmModel"] if provider in ("openAI", "gemini", "claude") else None)
+            polish = {"provider": provider, "model": model or None}
+        except (dev_control.DoorRefused, OSError, RuntimeError) as exc:
+            print(f"NOTE: polish setting not recorded ({exc})")
+    return {"speech_engine": speech, "polish_setting": polish}
+
+
+DEFAULT_SENTENCE = "The quick brown fox jumps over the lazy dog"
 
 
 def derive_expected(sentence):
@@ -504,7 +641,14 @@ def cmd_run(args):
               "trusting the saved revision.")
     elif build_matches_head is None:
         print(f"HEADS UP (preliminary; the receipt decides): cannot tell whether the running app is this commit's build: {why}")
-    run_dir = resolve_run_dir(args.run_dir, worktree)
+    if "script" not in recipe:
+        run_dir = resolve_run_dir(args.run_dir, worktree)
+        if run_dir:
+            sentence, clip = take_inputs(args.recipe, recipe, args.sentence, args.audio)
+            earlier = passed_take(run_dir, args.recipe, sentence, clip, full_head)
+            if earlier:
+                print(f"Already passed on this code: {earlier[0]}, {earlier[1]} ({earlier[2]}). "
+                      "Run again only if you have a new question, such as another engine.")
 
     # Script-backed recipe (#996 learn-from-edits): the script owns its cases,
     # verdicts, restore and receipt files; the front door only resolves the run
@@ -513,6 +657,7 @@ def cmd_run(args):
         if args.audio or args.sentence or args.expect:
             raise SystemExit(f"REFUSED: recipe {args.recipe!r} is script-backed and takes no --audio / --sentence / "
                              "--expect; it speaks its own sentences")
+        run_dir = script_run_dir(args.run_dir, worktree, args.recipe)
         if not run_dir:
             raise SystemExit(f"REFUSED: recipe {args.recipe!r} writes its receipts into --run-dir; pass an existing directory")
         command = [sys.executable, "-u", os.path.join(HERE, recipe["script"]), "--run-dir", run_dir]
@@ -539,7 +684,8 @@ def cmd_run(args):
     try:
         with audio_rig.AudioRig(target=target, route=args.recipe != "silent-probe"):
             return _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head,
-                               pinned_pid, door, door_reason)
+                               pinned_pid, door, door_reason,
+                               {"executable": expected_bin, "why": why} if len(running_here) == 1 else None)
     except tg.SetupFailed as exc:
         print(exc, flush=True)
         return 3
@@ -554,7 +700,7 @@ def cmd_run(args):
 
 
 def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head, pinned_pid=None, door=None,
-                door_reason=None):
+                door_reason=None, app_build=None):
     # silent-probe always plays its OWN generated silence and derives its own
     # empty expectation, so --audio / --sentence / --expect are silently ignored.
     # A caller passing `--audio speech.wav` would believe they tested speech while
@@ -614,9 +760,9 @@ def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head, pinned_
             kwargs.pop("expect", None)
             kwargs.pop("audio", None)
             if not sentence:
-                sentence = "The quick brown fox jumps over the lazy dog"
+                sentence = DEFAULT_SENTENCE
             kwargs["sentence"] = sentence
-        expected_token = args.expect or derive_expected(sentence or "The quick brown fox jumps over the lazy dog")
+        expected_token = args.expect or derive_expected(sentence or DEFAULT_SENTENCE)
 
         mark = w._take_start()
         print(f"== RUN {args.recipe} -> {recipe['function']}({', '.join(f'{k}={v!r}' for k, v in kwargs.items())}) ==")
@@ -651,21 +797,24 @@ def _run_in_rig(args, recipe, w, run_dir, full_head, build_matches_head, pinned_
         "skipped": False,
         "dictations": recs,
         "ran_at": now_iso(),
+        "audio_clip": take_inputs(args.recipe, recipe, args.sentence, args.audio)[1],
+        "app_build": app_build if attribution["ok"] else None,
+        **machine_fields(),
+        **engine_fields(recs, attribution, door),
     }
     print("\n== EVIDENCE ==")
     for n, r in enumerate(recs, 1):
         print(lv.format_record(n, r))
     print(f"expected_token={expected_token!r} observed_transcript={observed!r} exit_code={exit_code}")
     if run_dir:
-        out = os.path.join(run_dir, "live-uat.json")
-        tmp = out + ".tmp"
-        with open(tmp, "w") as fh:
-            json.dump(evidence, fh, indent=2)
-        os.replace(tmp, out)
-        print(f"written: {out}  (attach to the PR if you like; not required)")
+        try:
+            out, latest = write_take(run_dir, args.recipe, evidence)
+            print(f"written: {out} (latest: {latest}; attach to the PR if you like; not required)")
+        except OSError as exc:
+            print(f"not written ({exc}); evidence printed above.")
     else:
-        print("no .validation run dir for HEAD; evidence printed above, not written. "
-              "Pass --run-dir <dir> to save it.")
+        print("no run folder (--run-dir does not exist, or the artifact tool is missing or failed); "
+              "evidence printed above, not written.")
     if attribution["foreign"]:
         print(f"INSTRUMENT: the take was finished by another app ({attribution['reason']}); cannot attribute it.")
     elif not attribution["ok"]:
@@ -745,7 +894,7 @@ def main(argv=None):
     run.add_argument("--sentence")
     run.add_argument("--expect")
     run.add_argument("--audio")
-    run.add_argument("--run-dir")
+    run.add_argument("--run-dir", help="save here instead of this worktree's artifact library run")
     run.add_argument("--target", help="paste target bundle id (default: a new TextEdit document)")
     run.set_defaults(fn=cmd_run)
     rc = sub.add_parser("rig-check", help="set up BlackHole and a TextEdit target, prove both, restore; no take")
@@ -932,6 +1081,75 @@ def _self_test():
     check("receipt: process listing failure after the take keeps the verdict, head null", (code, head) == (0, None))
     code, head, att = settle_attribution([mine(None)], 0, True, 42, _Door(), None)
     check("receipt: legacy terminal keeps the verdict, head null", (code, head) == (0, None))
+
+    # --- a take is always saved, and an earlier pass can be found ---
+    with tempfile.TemporaryDirectory() as temp:
+        tree, library = os.path.join(temp, "tree"), os.path.join(temp, "library")
+        os.makedirs(tree)
+        os.makedirs(library)
+        tool = os.path.join(temp, "artifact")
+        with open(tool, "w") as fh:
+            fh.write(f"#!{sys.executable}\nimport sys, tempfile\n"
+                     f"assert sys.argv[1] == 'new' and sys.argv[2].startswith('uat-takes-')\n"
+                     f"print(tempfile.mkdtemp(dir={library!r}))\n")
+        os.chmod(tool, 0o755)
+        first = resolve_run_dir(None, tree, tool)
+        check("run folder: made by the artifact tool without --run-dir",
+              first is not None and os.path.dirname(first) == library)
+        check("run folder: the pointer is reused", resolve_run_dir(None, tree, tool) == first
+              and len(os.listdir(library)) == 1)
+        os.rmdir(first)
+        second = resolve_run_dir(None, tree, tool)
+        check("run folder: a deleted folder is replaced", second is not None and second != first
+              and os.path.isdir(second))
+        missing = os.path.join(temp, "no-such-tool")
+        os.remove(os.path.join(tree, RUN_DIR_POINTER))
+        check("run folder: missing tool -> None, no refusal", resolve_run_dir(None, tree, missing) is None)
+        check("run folder: explicit --run-dir works without the tool", resolve_run_dir(temp, tree, missing) == temp)
+        check("run folder: explicit --run-dir that does not exist -> None",
+              resolve_run_dir(os.path.join(temp, "absent"), tree, tool) is None)
+        a, b = (script_run_dir(None, tree, "meeting", tool) for _ in range(2))
+        check("script recipe: each run gets its own subfolder", a and b and a != b
+              and os.path.basename(a).startswith("meeting-") and os.path.dirname(a) == os.path.dirname(b))
+        check("script recipe: explicit --run-dir is used as given",
+              script_run_dir(temp, tree, "meeting", tool) == temp)
+        check("script recipe: missing tool and no --run-dir -> None",
+              script_run_dir(None, os.path.join(temp, "other"), "meeting", missing) is None)
+
+        sentence, clip = take_inputs("quality", {"function": "record_tts"}, None, None)
+        good = {"recipe": "quality", "sentence": sentence, "audio_clip": clip, "head_sha": "abc",
+                "exit_code": 0, "build_matches_head": True, "ran_at": "2026-01-01T00:00:00+00:00",
+                "speech_engine": "parakeet"}
+        check("no saved take -> no earlier pass", passed_take(temp, "quality", sentence, clip, "abc") is None)
+        one, latest = write_take(temp, "quality", good)
+        two, _ = write_take(temp, "quality", dict(good, exit_code=1, ran_at="2026-01-02T00:00:00+00:00"))
+        with open(latest) as fh:
+            newest = json.load(fh)
+        check("two takes give two files and live-uat.json is the latest",
+              one != two and os.path.isfile(one) and os.path.isfile(two) and newest["exit_code"] == 1)
+        check("earlier pass: found for the same recipe, sentence, clip and commit",
+              passed_take(temp, "quality", sentence, clip, "abc")
+              == (one, good["ran_at"], "speech parakeet, polish None"))
+        for name, key in (("recipe", ("ptt", sentence, clip, "abc")), ("sentence", ("quality", "other", clip, "abc")),
+                          ("clip", ("quality", sentence, "/other.wav", "abc")),
+                          ("commit", ("quality", sentence, clip, "def"))):
+            check(f"earlier pass: another {name} -> none", passed_take(temp, *key) is None)
+        for name, change in (("a failed take", {"exit_code": 1}), ("an unproven build", {"build_matches_head": None})):
+            with open(one, "w") as fh:
+                json.dump(dict(good, **change), fh)
+            check(f"earlier pass: {name} is not one", passed_take(temp, "quality", sentence, clip, "abc") is None)
+
+    check("engine fields: unproven take -> null",
+          engine_fields([{"backend": "parakeet"}], {"ok": False}, None)
+          == {"speech_engine": None, "polish_setting": None})
+
+    class _Settings:
+        def values(self, *keys):
+            return {"llmProvider": "ollama", "llmModel": "cloud-model", "ollamaModel": "local-model"}
+
+    check("engine fields: proven take names the speech engine and the polish model in use",
+          engine_fields([{"backend": "parakeet"}], {"ok": True}, _Settings())
+          == {"speech_engine": "parakeet", "polish_setting": {"provider": "ollama", "model": "local-model"}})
 
     # Counted from the rows that RAN, never a literal (a hardcoded total drifts
     # the first time a check is added and reports N/N+1 as a pass).
