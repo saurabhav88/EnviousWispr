@@ -45,7 +45,7 @@ The rule is straightforward: transcription, basic cleanup, and on-Mac AI polish 
 | **Transcribe a File** | Yes (local mode) | File transcription and speaker labels always run locally; local cleanup and polish work offline, while cloud file polish needs internet. |
 | **EnviousMeet (Beta, for Mac)** | Yes (local mode) | Mic and macOS 14.2+ call-sound recording, local transcripts, speaker labels (with its two downloads), and on-Mac summaries (**EG-M** on 16 GB+ Macs, **Apple Intelligence**, or downloaded Ollama) work offline. |
 
-Downloading models for the first time and checking for app updates require internet. Envious Labs never receives your audio, transcripts, or custom words; see [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/) for full diagnostic details.
+Downloading models for the first time and checking for app updates require internet. Dictation audio stays on your Mac, and Envious Labs does not receive or process your transcripts or custom words during dictation or AI Polish; see [What Data Is Collected](/help/what-data-is-collected/), [Privacy Overview](/help/privacy-overview/), and [Sending Feedback](/help/sending-feedback/) for full diagnostic details.
 
 ## What happens when you dictate with Wi-Fi off
 

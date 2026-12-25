@@ -20,8 +20,8 @@ faqs:
     answer: "Audio never leaves your Mac on any setting. Transcript text also stays local with fixed-rule cleanup, EG-1, Apple Intelligence on macOS 26+, S1-mini, or a downloaded Ollama model. Only opt-in cloud polish or cloud EnviousMeet summaries send text to your chosen provider."
   - question: "What happens to my voice recording after EnviousWispr transcribes it?"
     answer: "Your voice recording stays on your Mac. By default, Save new dictation audio keeps playback clips locally in History until you delete them or change App Settings > Recordings. See our Privacy Overview and History help pages for full retention details."
-  - question: "Are on-device speech models accurate compared to cloud services?"
-    answer: "Yes, on Apple Silicon Macs. In our December 2026 public cleanup benchmark on 1,462 English dictations, EG-1 scored 96.8%, EG-1 Mini scored 95.6%, and EG-1 Micro scored 92.4%. Mostly Mac's independent September 2026 seven-app review also scored EnviousWispr joint first at 8.5 out of 10."
+  - question: "How did EnviousWispr score in cleanup and dictation tests?"
+    answer: "In our December 2026 public cleanup benchmark on 1,462 English dictations, EG-1 scored 96.8%, EG-1 Mini scored 95.6%, and EG-1 Micro scored 92.4%. Separately, Mostly Mac's independent September 2026 seven-app review on an M2 MacBook Pro scored EnviousWispr joint first at 8.5 out of 10."
   - question: "Can EnviousWispr run on Intel Macs?"
     answer: "No. EnviousWispr for Mac requires Apple Silicon (M1 or later) and macOS 14 Sonoma or later. There is also a separate free Android app (Android 13+, 64-bit ARM, 6 GB+ memory) that keeps your own keyboard and includes EG-1 Micro, Cohere Small, Self-Learning Dictionary, and Snippets."
 ---
@@ -87,7 +87,7 @@ Your voice stays on your Mac, and the app only uses the internet for a few clear
 - **Updates and downloads** fetch app releases and models you pick.
 - **Diagnostics and privacy controls** live under **App Settings > Privacy** and contain no audio, dictations, custom words, or API keys. See [What Data Is Collected](/help/what-data-is-collected/) for full details on optional metrics, crash reports, and non-dictation exceptions.
 - **EnviousMeet summaries** use their own **Summary engine** under **EnviousMeet > Summaries**, so turning off dictation's AI Polish doesn't turn off cloud summaries. **EG-M** (16 GB+ memory), **Apple Intelligence**, and downloaded Ollama keep summaries local; cloud summary engines send meeting transcript text and context straight to your chosen provider ([EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/)).
-- **Send Feedback** sends only a support message you choose to submit. See [Sending Feedback](/help/sending-feedback/) for how help suggestions and reports work.
+- **Send Feedback** checks your message for relevant help before you decide whether to submit a report. See [Sending Feedback](/help/sending-feedback/).
 
 Read [Privacy Overview](/help/privacy-overview/), check [how offline dictation works](/blog/macos-dictation-offline-private/), or [compare dictation tools](/compare/).
 
@@ -105,9 +105,9 @@ Audio never leaves your Mac on any setting. Transcript text also stays local wit
 
 Your voice recording stays on your Mac. By default, **Save new dictation audio** keeps playback clips locally in **History** until you delete them or change **App Settings > Recordings**. See [Privacy Overview](/help/privacy-overview/) and [History](/help/transcript-history/) for full retention details.
 
-### Are on-device speech models accurate compared to cloud services?
+### How did EnviousWispr score in cleanup and dictation tests?
 
-Yes, on Apple Silicon Macs. In our December 2026 public cleanup benchmark on 1,462 English dictations, **EG-1** scored 96.8%, **EG-1 Mini** scored 95.6%, and **EG-1 Micro** scored 92.4% ([benchmarks](/benchmarks/)). Mostly Mac's independent September 2026 seven-app review also scored EnviousWispr joint first at 8.5 out of 10.
+In our December 2026 public cleanup benchmark on 1,462 English dictations, **EG-1** scored 96.8%, **EG-1 Mini** scored 95.6%, and **EG-1 Micro** scored 92.4% ([benchmarks](/benchmarks/)). Separately, Mostly Mac's independent September 2026 seven-app review on an M2 MacBook Pro scored EnviousWispr joint first at 8.5 out of 10.
 
 ### Can EnviousWispr run on Intel Macs?
 

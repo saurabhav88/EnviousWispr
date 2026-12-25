@@ -78,7 +78,7 @@ Click the menu bar icon and choose **Open EnviousWispr** whenever you want to tu
 |---|---|
 | Microphone audio, speech recognition, local cleanup, History, Dictionary, Snippets, EG-1, S1-mini, Apple Intelligence, downloaded Ollama models | Cloud dictation polish (OpenAI, Gemini, Claude, or hosted Ollama) sends dictated text, cleanup instructions, applicable custom words, and the destination app name straight from your Mac to that provider, never Envious Labs (audio still stays on your Mac). |
 
-Envious Labs never receives your audio, transcripts, or custom words. See [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/) for full diagnostic details.
+Dictation audio stays on your Mac, and Envious Labs does not receive or process your transcripts or custom words during dictation or AI Polish. See [What Data Is Collected](/help/what-data-is-collected/), [Privacy Overview](/help/privacy-overview/), and [Sending Feedback](/help/sending-feedback/) for full diagnostic details.
 
 ## Quick troubleshooting
 
