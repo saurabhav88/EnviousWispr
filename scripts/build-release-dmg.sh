@@ -319,8 +319,8 @@ else
     echo "::error::Screen name model missing from app bundle: neither ScreenNameCheck.mlmodelc nor ScreenNameCheck.mlpackage in Contents/Resources (#5556)"; exit 1
 fi
 
-# #5673: the dictionary model and its two data files. A missing file is quiet (learned words are
-# then not checked), so the release checks for all three. Either model form is valid, as above.
+# #5673: the dictionary model and its two data files. A missing file is quiet (the app then
+# learns no words), so the release checks for all three. Either model form is valid, as above.
 if [[ -d "$BUNDLE/Contents/Resources/DictionaryJudge.mlmodelc" ]]; then
     echo "    dictionary model present in the app bundle (compiled .mlmodelc)"
 elif [[ -d "$BUNDLE/Contents/Resources/DictionaryJudge.mlpackage" ]]; then
