@@ -1,9 +1,9 @@
 ---
 title: "Dictate in a Whisper: Capturing Soft and Quiet Speech"
-description: "Practical considerations for dictating in a quieter voice."
+description: "Why soft speech used to clip on Mac, how EnviousWispr handles quiet voices and steady room rumble across its four speech models, and where whisper limits remain."
 topic: tips-troubleshooting
 pubDate: 2026-06-07
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["dictation", "macos", "privacy", "accessibility"]
 draft: false
 author: "Saurabh Vaish"
@@ -15,70 +15,59 @@ keywords:
   - "soft speech voice to text"
 faqs:
   - question: "Can I dictate in a whisper with EnviousWispr?"
-    answer: "Yes. EnviousWispr is built to capture quiet and whispered speech, including soft words at the very start of a sentence that used to get dropped. We test this against real whispered recordings on Parakeet and Whisper. One case we have not solved yet: a whisper that also contains a sudden loud sound, a knock or a chair scraping, can still come back wrong. It runs on-device on Apple Silicon, so your audio never leaves your Mac."
+    answer: "EnviousWispr handles soft voices and quiet room speech well across its four on-device speech models, though true whispers aren't guaranteed and sudden loud room sounds during a whisper can confuse detection. Your voice audio always stays on your Mac."
   - question: "Why did my first word sometimes get cut off before?"
-    answer: "Speech detection decides which parts of your recording reach the transcription engine. If your first word was very soft, the old behavior sometimes read it as silence and left it out. Two things now prevent that: the app recognizes when a real but quiet opening word is about to be discarded and keeps it, so a soft 'Actually' or 'Overall' stays in your text, and the detection itself now works from a copy of your audio with the low rumble stripped out, so a fan or an engine in the room can no longer drown out the decision."
+    answer: "Speech detection used to mistake a soft opening word or steady fan rumble for silence. EnviousWispr now filters low rumble on the detection copy only, pads detected speech, and falls back to raw audio on short takes with soft starts."
   - question: "Do I need to change a setting to capture quiet speech?"
-    answer: "No. This is the default behavior for everyone. There is no whisper mode to turn on and no sensitivity slider to tune. The app handles soft and far-away speech automatically."
+    answer: "No. There is no whisper mode or sensitivity slider to tune, so soft-speech and low-rumble handling run automatically. Stop recording on silence also ships off by default."
   - question: "Is whispered dictation private?"
-    answer: "Yes. EnviousWispr captures audio, detects speech, and transcribes entirely on your Mac. Nothing is sent to a server, so whispering at midnight stays between you and your keyboard."
+    answer: "Yes. Audio capture, speech detection, and transcription run locally across all four speech models, so your voice never leaves your Mac. Transcribed text only leaves if you turn on a cloud AI Polish provider."
 ---
 
-You learn a specific kind of quiet when other people are around. The near-whisper next to a sleeping partner. The low murmur at a shared desk when you do not want the person across from you to hear your half-formed draft. The careful voice in a quiet train car.
+You learn a specific kind of quiet when other people are around. The near-whisper next to a sleeping partner. The low murmur at a shared desk when you don't want the person across from you to hear your half-formed draft. The careful voice in a quiet train car.
 
-Dictation is supposed to help in exactly those moments, and for a long time it did the opposite. You would lower your voice, and the words would simply not show up. So you either spoke louder than felt comfortable or gave up and went back to typing.
+Dictation is supposed to help in those moments, and for a long time it did the opposite. You'd lower your voice, and the words wouldn't show up. So you either spoke louder than felt comfortable or went back to typing.
 
-EnviousWispr now captures that quiet speech. You can whisper, speak softly, or sit back from your mic, and the words still land.
+EnviousWispr, a free, open-source dictation app for Apple Silicon Macs (macOS 14 or newer), captures soft voices and quiet room speech much more reliably, even when a fan or heater is running nearby. Still, true barely audible whispers are a hard acoustic case for any speech detector, so we're honest about what works well and where limits remain.
 
 ## Why quiet speech used to disappear
 
-Before any words reach the transcription engine, the app has to answer one question many times a second: is this sound speech, or is it not? That step matters. Only the stretches it marks as speech are handed to the engine, which keeps things fast and keeps stray room noise out of your text. It also means the answer has to be right, because a word the app does not recognise as speech is a word the engine never sees.
+Before words reach a speech model, the app runs speech detection to decide which stretches are speech and which are background silence. Keeping silence out of the model makes transcription faster and keeps stray noise out of your text, though any soft word the detector misses never reaches the model at all.
 
-The trouble is that a whisper sits much closer to silence than a normal speaking voice does. When the bar for "this is speech" was set for ordinary talking, a soft voice fell underneath it. The app heard you, decided it was probably just quiet room noise, and trimmed it away. You got a short transcript, or nothing at all.
+A quiet voice sits much closer to room noise than normal conversation. If you started a sentence softly ("Actually, we should...") while leaning back from the mic, the detector could treat that opening word as silence and trim it off. Steady low-frequency noise made it worse: a desk fan, air conditioner, car engine, or airplane cabin puts out heavy rumble below the pitch of human speech, which used to swamp the detector and make soft talking look like background noise.
 
-The most frustrating version of this was the clipped first word. You would start a sentence with a soft lead-in, "Actually, we should," and the opening word arrived a beat before you were fully up to volume. The detector treated that soft start as silence to trim, and your sentence began in the wrong place.
+## How EnviousWispr handles soft voices and low rumble
 
-## What changed
+Three automatic safeguards keep quiet starts and low-volume speech from getting dropped:
 
-Three things, all working underneath without anything for you to configure.
+- **Low rumble stays out of speech detection:** Speech detection reads a separate copy of your audio with low-frequency rumble filtered out. Your actual recording and the audio handed to the speech model aren't altered.
+- **Soft starts have a safety net:** The detector adds 100 ms of padding around speech segments, checks a dead-air floor before skipping transcription, and falls back to the raw audio on recordings up to 8 seconds when speech starts within the first 2 seconds and trimming cut at least 25% of the take.
+- **All four speech models handle trimming differently:** **Parakeet Ultra** (25 European languages) trims pauses in batch mode, while **Whisper** (99+ languages) trims only leading and trailing silence in batch mode. **Cohere Large** and **Cohere Small** (14 languages) don't trim silence with the speech detector at all (Cohere Small only strips exact digital silence at the ends), and turning on **Faster Transcription** (available on Parakeet Ultra and locked-language Whisper) skips batch trimming altogether.
 
-First, the app is better at recognizing soft speech as speech. The detection that decides what to keep no longer assumes you are talking at a normal volume, so faint and far-away words make it through instead of being thrown out as noise.
-
-Second, there is a safeguard for that soft opening word. When the app is about to trim what looks like silence from the very start of a recording, it checks whether it is actually about to discard a real, quiet word. If it is, it keeps it. A gentle "Overall" or "Actually" at the top of a thought stays where you said it.
-
-Third, and this one arrived later: the detection now works from a copy of your audio with the low rumble taken out. A running fan, a car engine, an aeroplane cabin and an air conditioner all put out a lot of energy underneath the range a human voice lives in, and that rumble was loud enough to swamp the decision. Speech in those rooms was being read as silence and left out. Your recording is not altered and neither is the audio your engine transcribes; only the copy used for that one decision is.
-
-Together, that means the things that used to vanish (a whispered sentence, a soft start, a word spoken while you leaned back in your chair, a sentence begun next to a running fan) now stay in your transcript.
+See [Auto-Stop and Speech Detection](/help/voice-activity-detection-and-auto-stop/) and [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) if you want to compare how each model behaves.
 
 ## Nothing to turn on
 
-This is worth saying plainly: there is no whisper mode and no sensitivity dial to find. We deliberately did not add one. A slider that asks you to guess the right setting for your room is a setting that is usually wrong, and we would rather the app just handle it.
+There's no whisper mode to hunt down and no sensitivity slider to guess for your room. Low-rumble filtering and soft-start fallbacks run automatically whenever you dictate. Under **Dictation Settings** > **Engine**, **Stop recording on silence** is also off by default, so pausing softly mid-thought won't cut off your recording.
 
-So the answer to "how do I turn on quiet capture" is simple: you do not. Hold your keybind, speak as softly as the room asks for, and release.
+## Where soft dictation helps, and what stays on your Mac
 
-## Where this helps
+- **Late at night, with people asleep.** Draft an email or note in a low voice without waking anyone.
+- **In a shared office or open plan.** Keep your voice down so your neighbor isn't pulled into your train of thought.
+- **On a quiet train or waiting room.** Speak at the volume the space asks for rather than projecting at your laptop.
 
-- **Late at night, with people asleep.** Draft the email or the message in a near-whisper without waking anyone.
-- **In a shared office or open plan.** Keep your voice down so your neighbor is not pulled into your train of thought, and still get clean text.
-- **On a quiet train or in a waiting room.** Speak at the volume the space expects rather than the volume the software used to demand.
-- **When you simply do not feel like projecting.** Some days you do not want to talk loudly. Now you do not have to.
+Speech detection and all four speech models run [on-device on your Mac](/why-offline/), so your voice audio never leaves your Mac. Transcribed text only leaves the device if you opt into a cloud AI Polish provider; see [Privacy Overview](/help/privacy-overview/) for the exact boundary.
 
-Because all of this runs [on-device on your Mac](/why-offline/), the quiet stays quiet in the other sense too. Your audio is captured, analyzed, and transcribed locally. Whispering at midnight does not send anything to a server.
+## Honest limits and practical tips for quiet rooms
 
-## A note on honesty
+Quiet speech works well, though whisper-level accuracy isn't guaranteed. A very soft recording interrupted by a sudden loud sound, like a door closing, a knock, or a chair scraping, can still confuse speech detection and return words you didn't say.
 
-We will be candid: this is the kind of improvement that should have been the behavior all along, and for a while it was not. Quiet speech getting dropped was a real gap, and the fix was less about adding a feature and more about the app finally hearing you the way you expected it to. If you tried dictating softly in the past and it let you down, it is worth another try.
+If you're dictating softly in a tricky room, three habits help right away:
 
-One case is still open, and we would rather say so than let you find it. A very quiet recording that also contains a sudden loud sound, a door closing or a chair moving, can still come back as confident text that is not what you said. We have that filed and we are working on it. Everything above was measured against real whispered and noisy recordings on Parakeet and Whisper; this one case was measured too, and it has not passed yet.
+1. **Move closer or use a headset mic.** Getting the microphone a few inches closer helps more than speaking louder.
+2. **Raise Microphone readiness for cold starts.** Under **Dictation Settings** > **Microphone**, setting **Microphone readiness** to **60 sec** or **Always** keeps half a second of pre-roll audio ready between takes (see [First Word Gets Cut Off](/help/first-word-gets-cut-off/)).
+3. **Switch model or mode if pauses clip.** Try **Cohere Small** or **Cohere Large** (which skip detector trimming) or turn on **Faster Transcription** for Parakeet Ultra or Whisper. EnviousWispr doesn't apply noise suppression to the audio your speech model hears; see [Noise Suppression](/help/noise-suppression/) for details.
 
-## What changes for you
+When you dictate, hold or toggle your keybind, speak at the volume your room allows, and let go. Your text lands at your cursor (cleaned up and polished if you have AI Polish on) or on your clipboard depending on your paste settings.
 
-Nothing in the steps. Hold the keybind, speak, release, and the polished text lands in your clipboard or pastes where you are working. What changed is the volume floor, and what the room is allowed to be doing while you talk. The soft, the distant, the whispered, and the sentence spoken over a running fan now make it in.
-
-## Related posts
-
-- [How EnviousWispr works, end to end](/features/). Where your audio goes, and why it never leaves your Mac.
-- [Why Mac dictation keeps stopping, and how to fix it](/blog/mac-dictation-keeps-stopping/). The other reason dictation cuts out, and what to do about it.
-- [macOS dictation that works offline and stays private](/blog/macos-dictation-offline-private/). The fully-local setup.
-
-If you have not tried it yet, [download EnviousWispr free](/#download). Then turn your voice down as far as the room asks, and see what stays.
+If you want to try it in a quiet room, [download EnviousWispr free](/#download) and see how soft a voice your Mac picks up.
