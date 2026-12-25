@@ -20,3 +20,18 @@ package enum CodingApp {
     return bundleIdentifiers.contains(id) || id.hasPrefix("com.jetbrains.")
   }
 }
+
+/// Apps whose window shows code: the editors, the terminals and the apps of coding agents (#5556). Only here
+/// can spoken words become a name from the code.
+package enum CodeNameApp {
+  private static let agents: Set<String> = [
+    "com.anthropic.claudefordesktop",
+    "com.google.antigravity",
+    "com.openai.codex",
+  ]
+
+  package static func contains(_ bundleID: String) -> Bool {
+    CodingApp.contains(bundleID) || TerminalSurface(bundleIdentifier: bundleID) != nil
+      || agents.contains(bundleID.lowercased())
+  }
+}

@@ -218,8 +218,12 @@ import Testing
         return try #require(box.values.first)
       }
       let some = try completed(
-        ExecutionMetrics(screenFileNames: 1, screenNames: 2, screenNameCheck: "answered"))
+        ExecutionMetrics(
+          screenFileNames: 1, screenCodeNames: 3, screenCodeNameCheck: "late", screenNames: 2,
+          screenNameCheck: "answered"))
       #expect(some.intProps["screen_file_names_applied"] == 1)
+      #expect(some.intProps["screen_code_names_applied"] == 3)
+      #expect(some.stringProps["screen_code_name_check"] == "late")
       #expect(some.intProps["screen_names_applied"] == 2)
       #expect(some.stringProps["screen_name_check"] == "answered")
       let none = Self.keys(try completed(ExecutionMetrics()))

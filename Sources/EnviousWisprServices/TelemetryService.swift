@@ -423,6 +423,8 @@ public final class TelemetryService {
           screenRead: m.screenRead,
           emailLayoutApplied: m.emailLayoutApplied,
           screenFileNames: m.screenFileNames,
+          screenCodeNames: m.screenCodeNames,
+          screenCodeNameCheck: m.screenCodeNameCheck,
           screenNames: m.screenNames,
           screenNameCheck: m.screenNameCheck,
           payloadKind: m.pastePayloadKind,
@@ -3771,6 +3773,8 @@ public final class TelemetryService {
     public let emailLayoutApplied: Bool?
     /// #5556: counts, and a `ScreenNameEdits.Check` name. Never a name, a word or an app.
     public let screenFileNames: Int?
+    public let screenCodeNames: Int?
+    public let screenCodeNameCheck: String?
     public let screenNames: Int?
     public let screenNameCheck: String?
     public let payloadKind: String?
@@ -3804,6 +3808,8 @@ public final class TelemetryService {
       screenRead: String? = nil,
       emailLayoutApplied: Bool? = nil,
       screenFileNames: Int? = nil,
+      screenCodeNames: Int? = nil,
+      screenCodeNameCheck: String? = nil,
       screenNames: Int? = nil,
       screenNameCheck: String? = nil,
       payloadKind: String? = nil,
@@ -3828,6 +3834,8 @@ public final class TelemetryService {
       self.screenRead = screenRead
       self.emailLayoutApplied = emailLayoutApplied
       self.screenFileNames = screenFileNames
+      self.screenCodeNames = screenCodeNames
+      self.screenCodeNameCheck = screenCodeNameCheck
       self.screenNames = screenNames
       self.screenNameCheck = screenNameCheck
       self.payloadKind = payloadKind
@@ -3858,6 +3866,8 @@ public final class TelemetryService {
       if let screenRead { out["screen_read"] = screenRead }
       if let emailLayoutApplied { out["email_layout_applied"] = emailLayoutApplied }
       if let screenFileNames { out["screen_file_names_applied"] = screenFileNames }
+      if let screenCodeNames { out["screen_code_names_applied"] = screenCodeNames }
+      if let screenCodeNameCheck { out["screen_code_name_check"] = screenCodeNameCheck }
       if let screenNames { out["screen_names_applied"] = screenNames }
       if let screenNameCheck { out["screen_name_check"] = screenNameCheck }
       if let payloadKind { out["payload_kind"] = payloadKind }
