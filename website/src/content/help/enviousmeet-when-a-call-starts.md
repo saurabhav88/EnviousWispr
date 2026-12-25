@@ -6,7 +6,7 @@ section: "EnviousMeet"
 order: 11
 keywords: ["take notes on this call", "call detection", "auto record meetings", "start recording automatically", "enviousmeet asks to record", "recording stops in", "keep recording", "end recording", "still in a meeting", "meeting recorded", "your notes are ready", "zoom", "microsoft teams", "facetime", "slack huddle", "google meet", "webex", "google voice", "hubspot", "aircall", "calling sites", "turn off call prompts", "didn't ask to record", "stopped recording by itself"]
 related: ["enviousmeet-record-a-meeting", "accessibility-permission-not-working", "granting-permissions-microphone-accessibility-and-automation"]
-updated: 2026-12-20
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
 When a call app starts using your microphone in a real call, EnviousMeet can show a small card under the menu bar that offers to take notes, such as **Take notes on this Zoom call?** with your call app's name. For Slack it says **Take notes on this Slack huddle?**. The card never takes the focus from your call. EnviousMeet asks macOS to leave it out of screen sharing, but macOS does not promise that on every version.
@@ -51,7 +51,9 @@ On the **Call Apps** tab, under **Notice calls in**, switch off any app you neve
 
 ### When a recording stops by itself
 
-A recording stops because the call ended only after the **Recording stops in 10 seconds** countdown. The countdown starts when EnviousMeet is sure the call ended, such as when the call app's meeting window closes or it stops using the microphone. For a meeting in a browser, EnviousMeet may ask **Did your call end?** instead and keeps recording until you choose. A short drop, a reconnect, or a moment the app cannot check does not stop it. A recording you start yourself from the menu bar or History during a call can link to that call, and then it can also stop after the countdown. Any recording can still stop if the disk fills up or the recording fails.
+A recording stops because the call ended only after the **Recording stops in 10 seconds** countdown. The countdown starts when EnviousMeet is sure the call ended, such as when the call app's meeting window closes or it stops using the microphone. For a meeting in a browser, EnviousMeet may ask **Did your call end?** instead and keeps recording until you choose **Stop recording** or **Keep recording**.
+
+A short drop, a reconnect, or a moment the app cannot check does not stop it. A recording you start yourself from the menu bar or History during a call can link to that call, and then it can also stop after the countdown. Any recording can still stop if the disk fills up or the recording fails.
 
 For 10 seconds after your Mac wakes from sleep, EnviousMeet does not start or end any call.
 
@@ -67,7 +69,7 @@ To tell a call from other microphone use, EnviousMeet checks which app holds the
 
 - **The app or browser is switched off** under **Notice calls in** on the **Call Apps** tab, or **When a call starts** is **Off**.
 - **Accessibility is not allowed.** Without it, EnviousMeet cannot tell a call from other microphone use, so it never asks.
-- **The meeting was in a background tab.** A browser does not say which tab uses the microphone, so the meeting page must be the tab you are on when the call starts.
+- **The meeting was in a background tab.** A browser does not say which tab uses the microphone, so for most browser calls the meeting page must be the selected tab of the front browser window when the call starts. (For Teams guest calls in Chrome, Brave, or Yab, EnviousMeet can still detect a call in another window if it can verify that you joined.)
 - **You were dictating.** The offer waits until the dictation ends. An offer to switch from a meeting that is already recording can still appear.
 - **You clicked Not now a moment ago.** Another offer needs a new change in microphone use, at least two minutes after the last offer.
 

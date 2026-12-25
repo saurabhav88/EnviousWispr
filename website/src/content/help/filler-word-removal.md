@@ -5,7 +5,7 @@ category: "features"
 section: "Text Processing"
 order: 2
 keywords: ["um", "uh", "filler", "filler words", "remove um", "you know", "like", "stop words", "cleaner speech", "keep ums", "turn off filler removal", "er", "hmm", "false starts", "repeated words"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 EnviousWispr removes spoken noises like "um", "uh", "hmm" and "er" from your dictated text before it reaches your app. This is on by default.
@@ -14,9 +14,9 @@ EnviousWispr removes spoken noises like "um", "uh", "hmm" and "er" from your dic
 
 Turn the setting off if you would rather keep your spoken hesitations.
 
-1. Click the EnviousWispr menu bar icon and choose **Open EnviousWispr**.
-2. Click **Dictation Settings**, then **Engine**.
-3. Turn off **Remove filler words (um, uh, hmm...)**.
+1. **Open EnviousWispr.** Click the EnviousWispr menu bar icon and choose **Open EnviousWispr**.
+2. **Open Engine settings.** Click **Dictation Settings**, then **Engine**.
+3. **Turn off filler removal.** Switch off **Remove filler words**.
 
 Your next dictation skips this fixed-list removal. AI Polish can still remove hesitations, so also turn off **Enable AI Polish** under **AI Polish** if you want to keep them. The speech engine may still leave some spoken sounds out of its transcription.
 

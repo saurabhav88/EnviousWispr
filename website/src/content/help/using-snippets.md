@@ -6,17 +6,17 @@ section: "Text Processing"
 order: 7
 keywords: ["snippets", "text expansion", "voice shortcut", "paste my email", "keyword", "backslash", "signature", "expand phrase", "saved text", "today's date", "paste the time", "paste what I copied", "clipboard snippet", "fill-in", "snippet not working", "snippet did not expand", "change snippet keyword", "import snippets", "export snippets"]
 related: ["adding-custom-words", "ai-polish-and-cloud-data"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
-Best for text you type often such as an email address, a sign-off, or a link. Snippets live on the **Snippets** page.
+Use snippets to paste text you type often, such as an email address, sign-off, or link. Snippets live on the **Snippets** page.
 
 ### Add a snippet
 
-1. Open **Snippets**.
-2. Click **Add snippet**.
-3. Type the words you will say in **Snippet**, and the text you want pasted in **Expands to**. Your keyword sits to the left of the **Snippet** box, so you can read the whole phrase you will say.
-4. Click **Save**.
+1. **Open Snippets.** Click **Snippets** in the EnviousWispr sidebar.
+2. **Start a new snippet.** Click **Add snippet** (or **Add your first snippet** if the list is empty).
+3. **Enter the trigger and text.** Type the words you will say in **Trigger**, and the text you want pasted in **Text to paste**. Your keyword sits beside the **Trigger** box, with a live example underneath showing the full phrase you will say.
+4. **Save your snippet.** Click **Add snippet** (or **Save** when editing an existing snippet). Your snippet appears under **Your snippets**, and saying your keyword followed by the trigger pastes the saved text.
 
 ### Say a snippet
 
@@ -71,7 +71,7 @@ Three parts of a snippet do not have to be fixed text: today's date, the time ri
 
 A snippet saved as `Filed {{date}} at {{time}}. Link: {{clipboard}}` pastes today's date, the time you spoke, and the link on your clipboard.
 
-The **Expands to** box has a button for each one: **Today's date**, **Time now** and **Last copied**. A button adds the fill-in at the end of your text, and you can move it anywhere afterwards. Capital letters make no difference, so `{{DATE}}` works the same way.
+Below the **Text to paste** box, click **Today's date**, **Time now**, or **Last copied** to add each fill-in at the end of your text, and move it anywhere afterwards. Capital letters make no difference, so `{{DATE}}` works the same way.
 
 - The date and the time follow your Mac's language and time zone.
 - A fill-in is worked out when you speak, not when you save. A snippet saved today still says the right day next month.

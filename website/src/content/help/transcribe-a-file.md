@@ -6,7 +6,7 @@ section: "Transcribe a File"
 order: 8
 keywords: ["transcribe a file", "share menu", "transcribe with enviouswispr", "import audio", "voice memo", "meeting recording", "lecture", "podcast", "mp3", "m4a", "video to text", "transcript", "file transcription", "audio to text", "file won't open", "no speech found", "no sound in file", "drag a file", "how long will it take", "speech model", "cohere", "language of this file"]
 related: ["transcribe-a-file-speaker-labels", "transcript-history", "choosing-a-speech-engine-parakeet-vs-whisperkit", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "ai-polish-and-cloud-data"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 Your recording never leaves your Mac. When it has more than one voice and the app can tell them apart, the transcript comes back as speaker turns; see [speaker labels](/help/transcribe-a-file-speaker-labels/).
@@ -17,7 +17,7 @@ There are three ways in.
 
 - **From the sidebar.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, and click **Transcribe a File** in the sidebar.
 - **From the menu bar.** Click the EnviousWispr icon and choose **Transcribe a File...**. It sits right under **Start Recording**, the other way to get words in.
-- **From the Share menu.** In Finder, Voice Memos, QuickTime or another app that can share a file, select one audio or video file, open **Share** and choose **Transcribe with EnviousWispr**. Transcribe a File opens with the file ready; check your speech model and polisher, then click **Start transcription**. Your original file is not changed. The first time, turn the action on in Finder: **Share** > **Edit Extensions**. It works once you have finished setting up EnviousWispr. If EnviousWispr says an import is already in use, finish or clear it and share again; for other refusals, follow the message shown. To play a shared recording later in History, choose **Locate original…** on its transcript.
+- **From the Share menu.** In Finder, Voice Memos, QuickTime or another app that can share a file, select one audio or video file, open **Share** and choose **Transcribe with EnviousWispr**. Transcribe a File opens on **Upload** with the file ready. Click **Continue** through **Upload**, **Transcription**, and **Polish** to check your speech model and polisher, then click **Start transcription** on **Review**. Your original file is not changed. The first time, turn the action on in Finder: **Share** > **Edit Extensions**. It works once you have finished setting up EnviousWispr. If EnviousWispr says an import is already in use, finish or clear it and share again; for other refusals, follow the message shown. To play a shared recording later in History, choose **Locate original…** on its transcript.
 
 ### Which files can I transcribe?
 
@@ -31,11 +31,11 @@ If the file cannot be used, the page says why: the file could not be opened, the
 
 The page walks you through six steps. The bar at the top shows where you are. Until the work starts you can go back to change a choice. After a run you can still go back to the speech model and polisher steps, but choosing another file means starting a new transcription.
 
-1. **Upload.** Pick the file.
-2. **Transcription.** Pick the speech model and the file's language.
-3. **Polish.** Pick how the text is cleaned up.
+1. **Upload.** Pick the file, then click **Continue**.
+2. **Transcription.** Pick the speech model and the file's language, then click **Continue**.
+3. **Polish.** Pick how the text is cleaned up, then click **Continue**.
 4. **Review.** Check the file, the speech model and the polisher, read the time estimate, and click **Start transcription**.
-5. **Working.** One card shows what is happening: **Preparing**, **Transcribing**, **Finding who said what**, then **Cleaning section 3 of 14** with a bar. Once a few sections are done it shows a rough time left, such as "about 3 minutes left". The Cohere models do not report how far they have got, so while one transcribes, the card shows the time so far, such as **Transcribing · 1 min 3 s**, and a usual time for the file. **Stop** is on the card. The footer says "Safe to leave this page": you can move to another page while it works.
+5. **Working.** One card shows what is happening: **Preparing**, **Transcribing**, **Finding who said what**, then **Cleaning section 3 of 14** with a bar. Once a few sections are done it shows a rough time left, such as "about 3 minutes left". The Cohere models do not report how far they have got, so while one transcribes, the card shows the time so far, such as **Transcribing · 1 min 3 s**, and a usual time for the file. **Stop** is on the card. The footer says **Safe to leave this page.** You can move to another page while it works.
 6. **Done.** Your transcript, with everything you can do with it.
 
 ### Which speech model should I pick?
@@ -50,7 +50,9 @@ All four speech models run on this Mac. The Transcription step, **Choose a speec
 
 The hour figures are speech to text only, measured on one M6 Mac mini with 16 GB of memory. The list's **Time** column shows the same for your file. Older Macs take longer, and AI Polish and speaker labels add time.
 
-Set **Language of this file** to the main language people speak, or leave it on **Automatic** if you do not know. If you set a language and pick a model that does not know it, a box warns you. **Use anyway** or **Download & use anyway** changes the file's language to **Automatic**. On **Automatic**, no language is set, so there is nothing to check. A model that is not downloaded yet says so. More on the four models, including the 14 languages the Cohere models know, is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
+Set **Language of this file** to the main language people speak, or leave it on **Automatic** if you do not know. On **Automatic**, no language is set, so there is nothing to check.
+
+If you set a language and pick a model that does not know it, a box warns you. **Use anyway** or **Download & use anyway** changes the file's language to **Automatic**. A model that is not downloaded yet says so. More on the four models, including the 14 languages the Cohere models know, is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
 
 ### Which polisher should I pick?
 
@@ -89,7 +91,7 @@ Press **Stop** on the Working card at any time. What you keep depends on how far
 
 - **Still transcribing:** nothing, because no words exist yet.
 - **Still finding the speakers:** the words with no labels.
-- **Cleaning:** every speaker turn, with the original transcription under each name.
+- **Cleaning:** during the first cleanup, every speaker turn with the raw transcription and speaker labels under each name. If you stop **Clean it again** after a completed cleanup, EnviousWispr restores the previous cleaned version.
 
 Once words exist, Stop never throws them away. The details are in [speaker labels](/help/transcribe-a-file-speaker-labels/).
 
@@ -121,4 +123,6 @@ When the original file plays from History, click **···** and choose **Show in
 
 ### Does my recording leave my Mac?
 
-The recording stays on your Mac. Transcription and speaker detection always run locally, and so does the cleanup when you pick EG-1, Apple Intelligence, S1-mini or a downloaded Ollama model. If you pick OpenAI, Gemini, Claude or a hosted Ollama model, the transcript text goes to that provider for cleanup, along with the instructions and any applicable custom words and credentials. Your audio is not sent. The page names the provider while the file is running and again when it is done. What each provider receives is in [AI polish and cloud data](/help/ai-polish-and-cloud-data/).
+The recording stays on your Mac. Transcription and speaker detection always run locally, and so does the cleanup when you pick EG-1, Apple Intelligence, S1-mini or a downloaded Ollama model.
+
+If you pick OpenAI, Gemini, Claude or a hosted Ollama model, the transcript text goes to that provider for cleanup, along with the instructions and any applicable custom words and credentials. Your audio is not sent. The page names the provider while the file is running and again when it is done. What each provider receives is in [AI polish and cloud data](/help/ai-polish-and-cloud-data/).

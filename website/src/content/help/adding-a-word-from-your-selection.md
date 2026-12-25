@@ -6,19 +6,17 @@ section: "Dictionary"
 order: 4
 keywords: ["quick add", "add selected word", "highlight a word", "selection", "shortcut", "whatsapp", "terminal", "menu bar", "clipboard", "add word from selection", "could not read your selection", "shortcut starts a recording", "Control Shift W"]
 related: ["adding-custom-words", "clipboard-preservation", "how-custom-word-correction-works", "customizing-your-keybind"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
-When EnviousWispr writes a name the wrong way, you do not have to open settings to fix it. Highlight the word it should have written and press the Quick Add shortcut. A small panel appears offering to attach that spelling to the word it keeps getting wrong.
+When EnviousWispr writes a name the wrong way, you do not have to open settings to fix it. Highlight the spelling EnviousWispr got wrong and press the Quick Add shortcut. A small panel appears so you can attach that mishearing to the right word in your library, or create a new word with the right spelling.
 
 ### Add a word you highlighted
 
-There are two ways in, and both do the same thing.
-
-1. **Use the shortcut.** Highlight the word, then press your Quick Add keybind. It is **Control Shift W** unless you have changed it. To see or change it, go to **Keybinds** and look at the **Add selected word to Dictionary** row.
-2. **Use the menu bar.** Highlight the word, click the EnviousWispr icon, and choose the item that starts with **Add**. It names the word it found, so you can check it before you click.
-
-The panel shows the word first and ranks the words already in your library, so you pick which one this spelling belongs to. Nothing is saved until you choose.
+1. **Highlight the mishearing and open Quick Add.** Select the spelling EnviousWispr got wrong, then open the panel in either way:
+   - **With the shortcut:** Press your Quick Add keybind (**Control Shift W** unless you have changed it under **Keybinds** > **Add selected word to Dictionary**).
+   - **From the menu bar:** Click the EnviousWispr icon and choose the item that starts with **Add**. It names the text it found, so you can check it before you click.
+2. **Choose the right word or create a new one.** Click the matching word in your library to attach the mishearing to it (or highlight a row with the arrow keys and press **Return**). If clicking an existing word only highlights it because its **Self-Learning** or **Hard swap** setting differs from the one shown, press **Return** or click it again to save. To add a brand-new word instead, click **Create a new word**, type the correct spelling, and press **Return** to save it.
 
 To see Quick Add played in the app, open **Dictionary** > **Help** and press **Watch how** under **Quick Add: add a word from any app**.
 
@@ -31,7 +29,7 @@ Before version 2.4.7, the shortcut shared the Option key with the record key, so
 The panel always states the reason, and each one has a different fix:
 
 - **Nothing was selected.** Highlight the word and press again.
-- **EnviousWispr needs Accessibility permission.** In EnviousWispr, open **App Settings** > **Permissions** and check the **Accessibility** row. [_Accessibility Permission Not Working_](/help/accessibility-permission-not-working/) has the steps for your macOS version.
+- **EnviousWispr needs Accessibility permission.** In EnviousWispr, open **App Settings** > **Permissions** and check the **Accessibility** row. [Accessibility Permission Not Working](/help/accessibility-permission-not-working/) has the steps for your macOS version.
 - **EnviousWispr is in front.** The shortcut is global, so it works even while you are in our own settings window, but there is nothing of yours to read there. Click into the app you are writing in first.
 - **macOS is protecting what you are typing.** Something on your Mac has secure keyboard entry switched on, usually a password field. Click elsewhere and try again.
 - **Your shortcut keys were still held down.** Let go of them, then press the shortcut again.
@@ -56,8 +54,8 @@ There is a fraction of a second, while it asks the app and before the panel appe
 
 ### Stop it from using my clipboard
 
-1. Open **Dictation Settings** > **Clipboard**.
-2. Switch off **Read selections through the clipboard**.
+1. **Open Clipboard settings.** Open **Dictation Settings** > **Clipboard**.
+2. **Switch off clipboard reading.** Turn off **Read selections through the clipboard**.
 
 The setting takes effect on your very next press. The shortcut keeps working everywhere else. In the apps that will not share a selection, it tells you it could not read one.
 
