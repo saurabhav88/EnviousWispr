@@ -6,7 +6,7 @@ section: "Basics"
 order: 1
 keywords: ["what is it", "overview", "how does it work", "dictation app", "voice to text", "speech to text", "talk to type"]
 related: ["is-enviouswispr-free", "privacy-overview", "what-is-ai-polish", "live-preview-words-on-screen", "escape-recovery", "adding-a-word-from-your-selection", "using-snippets"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 EnviousWispr is a free, open-source dictation app for macOS. You hold a keybind, speak into your microphone, and your spoken words appear as written text in whatever app you are using. It needs a Mac with Apple Silicon and macOS 14 or later. There is also a separate [EnviousWispr for Android](/android/) app for phones, with its own [Android help articles](/help/android/). The other articles here cover the Mac app.
@@ -37,9 +37,9 @@ EnviousWispr keeps running in the background with an icon in your menu bar, so t
 
 ### Can AI tidy up what I said?
 
-Yes. An optional polish step cuts filler words like "um" and fixes grammar and punctuation. On a new install, Setup recommends EG-1, which runs on your Mac. You can choose another engine under **AI Polish**, such as S1-mini by Superwhisper, or Apple Intelligence on macOS 26 or later.
+Yes. AI Polish cuts filler words like "um", fixes grammar and punctuation, and shapes paragraphs and lists. On a new install, Setup recommends **EG-1**, EnviousWispr's own family of free on-device cleanup models (**EG-1**, **EG-1 Mini**, and **EG-1 Micro**, offered under the EG-1 Community Model License). In our December 2026 public test across 1,462 English dictations, EG-1 scored 96.8%, EG-1 Mini 95.6%, and EG-1 Micro 92.4% ([cleanup benchmarks](/benchmarks/)). You can also choose another engine under **AI Polish**, such as S1-mini by Superwhisper, or Apple Intelligence on macOS 26 or later.
 
-You can also use your own Ollama setup, OpenAI with your ChatGPT plan or your own key, or Gemini or Claude with your own key, or turn the step off. Read [What Is AI Polish?](/help/what-is-ai-polish/).
+You can also use your own Ollama setup, OpenAI with your ChatGPT plan or your own key, or Gemini or Claude with your own key, or turn AI Polish off. Read [What Is AI Polish?](/help/what-is-ai-polish/).
 
 ### What else can it do?
 

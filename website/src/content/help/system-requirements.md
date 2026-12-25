@@ -36,11 +36,11 @@ After setup, EnviousWispr can download two more small models for the [Self-Learn
 - **A model that spots your corrections**, about 320 MB. EnviousWispr normally downloads it once first-run setup and your speech model have finished.
 - **Envious Word Check**, about 500 MB. EnviousWispr downloads it only while **Enable Dictionary** and **Fix words it learned** are on and a polish choice you use has no word check of its own. That applies to Apple Intelligence, a cloud provider, Ollama, or no polish, for dictation or for **Transcribe a File**. EG-1 and S1-mini bring their own word checks.
 
-The optional AI polish models are extra. To free up space by removing models you no longer need, see [Model Downloads and Management](/help/model-downloads-and-management/).
+Downloaded AI polish models use extra disk space. To free up space by removing models you no longer need, see [Model Downloads and Management](/help/model-downloads-and-management/).
 
 ### What does AI polish need?
 
-AI polish is an optional feature that removes filler words and corrects grammar. Dictation works without it, so these requirements only apply if you turn it on.
+AI polish removes filler words, fixes grammar and punctuation, and formats dictation on your Mac or with a provider you choose. On a new install, Setup recommends **EG-1** (available in **EG-1**, **EG-1 Mini**, and **EG-1 Micro** sizes), EnviousWispr's own free on-device cleanup models under the EG-1 Community Model License. If you turn **Enable AI Polish** off, these requirements do not apply.
 
 | AI polish option | Where it runs | Download / space needed | OS, memory, and account requirements |
 |---|---|---|---|

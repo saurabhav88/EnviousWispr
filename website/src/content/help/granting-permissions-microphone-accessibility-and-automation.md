@@ -17,7 +17,7 @@ EnviousWispr needs Microphone permission to record your voice and Accessibility 
 | **Accessibility** | Needed for single-modifier keybinds and auto-paste | Recognizes keys like Right Option or Globe on their own, and pastes text at your cursor | **App Settings** > **Permissions** |
 | **Automation (System Events)** | Optional backup | Fallback paste method when normal pasting fails inside a specific app | **System Settings** > **Privacy & Security** > **Automation** |
 
-Setup asks for **Microphone** and **Accessibility** before the practice dictation at the end, so most people grant both there. The **Permissions** tab of **App Settings** always shows the current status of each permission. The **Privacy** tab beside it holds switches for usage metrics and crash reports, which are EnviousWispr settings rather than macOS permissions. See [What Data Is Collected](/help/what-data-is-collected/).
+Setup asks for **Microphone** and **Accessibility** before the practice dictation at the end, so most people grant both there. The **Permissions** tab of **App Settings** always shows the current status of each permission. For usage and crash report settings under **App Settings** > **Privacy**, see [What Data Is Collected](/help/what-data-is-collected/).
 
 ### EnviousWispr can't hear me: allow the microphone
 
