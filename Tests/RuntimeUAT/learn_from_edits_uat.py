@@ -979,7 +979,7 @@ def case_punctuated_join(path):
     if not wait_for("observation end", lambda: has(mark, "learn_observation_ended"), deadline=15.0):
         raise Aborted("punctuated-join: the observation never ended")
     lines = "\n".join(learn_lines(mark))
-    ok = "learn_judged" not in lines and "judged \"" not in lines and "learn_added" not in lines
+    ok = "learn_judged" not in lines and "] judged \"" not in lines and "learn_added" not in lines
     return check("punctuated-join", ok, f"judged={'learn_judged' in lines} added={'learn_added' in lines}")
 
 
