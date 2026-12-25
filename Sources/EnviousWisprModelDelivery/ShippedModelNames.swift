@@ -31,24 +31,20 @@ enum ShippedModelNames {
     .cohere: ["cohere-large-gguf", "cohere-small-gguf"],
     .egM: ["eg-m"],
     .egOne: ["eg-1"],
-    .egOneChecker: ["eg1c"],
     .egOneMicro: ["eg-1-micro"],
-    .egOneMicroChecker: ["eg1c-micro"],
     .egOneMini: ["eg-1-mini"],
-    .egOneMiniChecker: ["eg1c-mini"],
     .parakeet: ["parakeet-ultra-coreml"],
     .s1Mini: ["s1-mini"],
-    .s1MiniChecker: ["s1c"],
     .speakerLive: ["nemotron-3-diarization-coreml"],
     .whisper: ["whisper-large-v3-turbo-gguf", "whisper-small-gguf"],
   ]
 
   /// Historical models no longer offered for delivery. Their validation-only
   /// manifests may remain bundled for migration and acceptance. A family retired whole
-  /// is absent with its `ModelFamily` case (`whisper_kit` in #3735, the first learning
-  /// model and the downloaded word check in #5673): no registration or per-family sweep can exist for it, and
-  /// `WhisperModelMigration` or `RetiredModelCleanup` recognizes its leftovers by
-  /// literal name.
+  /// is absent with its `ModelFamily` case (`whisper_kit` in #3735; the first learning
+  /// model, the downloaded word check and the polish engines' own word checks in #5673): no
+  /// registration or per-family sweep can exist for it, and `WhisperModelMigration` or
+  /// `RetiredModelCleanup` recognizes its leftovers by literal name.
   static let retired: [ModelFamily: Set<String>] = [
     .parakeet: ["parakeet-tdt-0.6b-v3-coreml"]
   ]
@@ -80,15 +76,11 @@ enum ShippedModelNames {
     "cohere|cohere-small-gguf": ["q5_k_m"],
     "eg_m|eg-m": ["iq4xs"],
     "eg_one|eg-1": ["mlx-q6", "q5km"],
-    "eg_one_checker|eg1c": ["f16", "mlx-f32"],
     "eg_one_micro|eg-1-micro": ["mlx-q6"],
-    "eg_one_micro_checker|eg1c-micro": ["mlx-f32"],
     "eg_one_mini|eg-1-mini": ["mlx-q6"],
-    "eg_one_mini_checker|eg1c-mini": ["mlx-f32"],
     "parakeet|parakeet-tdt-0.6b-v3-coreml": ["int8"],
     "parakeet|parakeet-ultra-coreml": ["int8"],
     "s1_mini|s1-mini": ["q4km"],
-    "s1_mini_checker|s1c": ["f16"],
     "speaker_live|nemotron-3-diarization-coreml": ["low-v2"],
     "whisper|whisper-large-v3-turbo-gguf": ["q8_0"],
     "whisper|whisper-small-gguf": ["q8_0"],

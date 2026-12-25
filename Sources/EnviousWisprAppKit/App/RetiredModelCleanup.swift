@@ -18,6 +18,10 @@ struct RetiredModelCleanup: Sendable {
   static let retired = [
     Model(folder: "edit-judge", prefix: "edit_judge-", cacheFolder: "EditJudge"),
     Model(folder: "word-check", prefix: "word_check-", cacheFolder: nil),
+    Model(folder: "eg-1-checker", prefix: "eg_one_checker-", cacheFolder: nil),
+    Model(folder: "eg-1-mini-checker", prefix: "eg_one_mini_checker-", cacheFolder: nil),
+    Model(folder: "eg-1-micro-checker", prefix: "eg_one_micro_checker-", cacheFolder: nil),
+    Model(folder: "s1-mini-checker", prefix: "s1_mini_checker-", cacheFolder: nil),
   ]
 
   static let overrideVariable = "EW_RETIRE_OLD_DICTIONARY_MODELS"

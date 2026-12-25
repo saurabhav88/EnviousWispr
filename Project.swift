@@ -840,16 +840,11 @@ let project = Project(
         // EG-1's convergence onto the shared engine (the runtime trust root
         // stays eg1-manifest.json). Same Bundle.main route.
         // #4473 P4: the published EG-1 sizes on the EnviousDecode engine (MLX folders with
-        // the draft model under `helper`, and each size's checker adapter), registered at
-        // launch. Mini joins when it is published. The llama (GGUF) EG-1 manifests left with
-        // the llama EG-1 path; copies live under the tests' Fixtures as the old revision.
+        // the draft model under `helper`), registered at launch. The llama (GGUF) EG-1
+        // manifest left with the llama EG-1 path.
         "Sources/EnviousWispr/Resources/eg1-mlx-delivery-manifest.json",
-        "Sources/EnviousWispr/Resources/eg1-mlx-checker-delivery-manifest.json",
         "Sources/EnviousWispr/Resources/eg1-micro-delivery-manifest.json",
-        "Sources/EnviousWispr/Resources/eg1-micro-checker-delivery-manifest.json",
         "Sources/EnviousWispr/Resources/eg1-mini-delivery-manifest.json",
-        "Sources/EnviousWispr/Resources/eg1-mini-checker-delivery-manifest.json",
-        "Sources/EnviousWispr/Resources/s1-checker-delivery-manifest.json",
         // #2649: S1-mini — the third-party normalizer that sits beside EG-1 in
         // the polish picker. Same Bundle.main route and the same two trust
         // roots as EG-1: s1-manifest.json is the RUNTIME root (what to launch

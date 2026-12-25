@@ -108,14 +108,11 @@ struct EnviousDecodeWordCheckTests {
     pB / (pA + pB) >= threshold
   }
 
-  /// The qualified threshold of a size's bundled checker manifest.
+  /// The threshold each size's adapter was qualified with, written out (the manifests that
+  /// carried them left the app in #5673).
   static func qualifiedThreshold(size: String) throws -> Double {
-    let file = try #require(["mini": "eg1-mini", "micro": "eg1-micro", "full": "eg1-mlx"][size])
-    let url = DeliveryManifestFiles.url("\(file)-checker-delivery-manifest")
-    let object = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
-    let contract = try #require(object?["checkerContract"] as? [String: Any])
-    let text = try #require(contract["qualifiedThreshold"] as? String)
-    return try #require(Double(text))
+    try #require(
+      ["full": 0.1824255410790286, "micro": 0.20181324142004287, "mini": 0.20181324011109297][size])
   }
 
   /// The address of an array's storage, with no copy made.

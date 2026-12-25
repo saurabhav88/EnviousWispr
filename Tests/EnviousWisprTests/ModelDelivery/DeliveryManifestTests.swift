@@ -703,7 +703,6 @@ enum ManifestFixture {
         manifest.sources[1],
       ],
       admission: manifest.admission,
-      checkerContract: manifest.checkerContract,
       manifestDigest: manifest.manifestDigest)
     let d = defaults()
     d.set("our_copy,backup", forKey: "modelDelivery.parakeet.sourceOrder")

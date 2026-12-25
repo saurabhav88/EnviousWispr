@@ -234,27 +234,8 @@ final class ModelDeliveryHome {
   private(set) var cohereSmallHandle: DeliveredModelHandle?
   private(set) var cohereSmallRegistration: DeliveryRegistration?
 
-  /// #3105: each local engine's learned-word checker, a sibling of that
-  /// engine's shard directory with its own identity and admission marker.
-  /// Registration alone starts no fetch; `ensureCheckerAdapter` does.
-  private(set) var checkerRegistrations: [LearnedWordCheckerEngine: DeliveryRegistration] = [:]
-  private let checkerDeliveryDefaults: UserDefaults?
-
-  /// The one read of a checker family's delivery switch
-  /// (`modelDelivery.<family>.enabled`), shared by the ensure path and the
-  /// eligibility owner so they cannot disagree.
-  func checkerDeliveryEnabled(_ engine: LearnedWordCheckerEngine) -> Bool {
-    let defaults =
-      checkerDeliveryDefaults
-      ?? SettingsDefaults.store
-    return DeliveryFlags.snapshot(family: engine.checkerFamily, defaults: defaults).familyEnabled
-  }
-
-  /// Our own model mirror, the host every bundled `our_copy` source names.
-  /// #3271 moved it from `models.enviouslabs.co`, which stays live for
-  /// installed older builds; `DeliveryManifestSourcePinningTests` pins the
-  /// manifests to the same literal.
-  static let ownedModelHost = "models.enviouswispr.com"
+  /// The delivery-flag defaults the tests inject; nil means the shared settings store.
+  private let deliveryFlagDefaults: UserDefaults?
 
   /// #3735: the transcribe.cpp Whisper turbo registration, built by `init`. Installs into
   /// `Models/whisper-gguf`, a sibling of the retired CoreML `Models/whisper`, never that
@@ -336,30 +317,6 @@ final class ModelDeliveryHome {
         "EnviousWispr/Models/\(directory)", isDirectory: true),
       metadataDirectory: appSupport.appendingPathComponent(
         "EnviousWispr/ModelDelivery", isDirectory: true))
-  }
-
-  /// A checker downloads only from our own mirror, under the prefix its base
-  /// model already uses: one `our_copy` source on `ownedModelHost`.
-  static func checkerHostIsConfigured(
-    _ manifest: DeliveryManifest, engine: LearnedWordCheckerEngine
-  ) -> Bool {
-    guard manifest.identity.family == engine.checkerFamily,
-      manifest.sources.count == 1,
-      let source = manifest.sources.first,
-      source.id == "our_copy"
-    else { return false }
-    return source.baseURL.scheme == "https"
-      && source.baseURL.host == ownedModelHost
-      && source.baseURL.path.hasPrefix(engine.hostPathPrefix)
-  }
-
-  enum CheckerEnsureOutcome: Sendable, Equatable {
-    case baseNotAdmitted
-    case manifestUnavailable
-    case incompatible(LearnedWordCheckerRefusal)
-    case hostNotConfigured
-    case deliveryDisabled
-    case delivery(ModelDeliveryController.DeliveryOutcome)
   }
 
   /// Observable mirror of the Parakeet delivery state for SwiftUI renderers.
@@ -573,7 +530,7 @@ final class ModelDeliveryHome {
     retiredV3Progress: ParakeetDeliveryHandle.ProgressSink = .shared
   ) {
     self.engineMutationScope = engineMutationScope
-    self.checkerDeliveryDefaults = deliveryFlagDefaults
+    self.deliveryFlagDefaults = deliveryFlagDefaults
     // #2695: ONE owner answers "where may we write". `dataDirectory` already
     // includes `EnviousWispr`, so nothing here appends it.
     let storage =
@@ -905,102 +862,6 @@ final class ModelDeliveryHome {
           level: .info, category: "Delivery")
       }
     }
-
-    // #3105: each engine's checker is a separate ModelIdentity and install
-    // directory. The base registrations stay in WisprBootstrapper.
-    let checkerDataDirectory =
-      appSupportOverride == nil
-      ? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("EnviousWispr", isDirectory: true)
-      : storage.dataDirectory
-    // #4473: the PUBLISHED checkers only. A model whose checker is not published has no
-    // registration, so nothing downloads or selects it.
-    for engine in LearnedWordCheckerEngine.published {
-      guard
-        let manifest = try? DeliveryManifest.loadBundled(
-          resource: engine.manifestResource, bundle: manifestBundle),
-        manifest.identity.family == engine.checkerFamily
-      else { continue }
-      checkerRegistrations[engine] = DeliveryRegistration(
-        manifest: manifest,
-        installDirectory: checkerDataDirectory.appendingPathComponent(
-          engine.installFolder, isDirectory: true),
-        metadataDirectory: checkerDataDirectory.appendingPathComponent(
-          "ModelDelivery", isDirectory: true))
-    }
-  }
-
-  /// Fetch an engine's checker when its base is admitted, whether or not that
-  /// engine is selected (founder 2026-09-26: every installed engine gets its
-  /// word check). Callers: launch, the base's own admission, and the
-  /// Dictionary's "Try again". Admission truth comes from the controller.
-  func ensureCheckerAdapter(
-    engine: LearnedWordCheckerEngine, baseRegistration: DeliveryRegistration,
-    promptTemplateID: String
-  ) async -> CheckerEnsureOutcome {
-    guard baseRegistration.manifest.identity.family == engine.checkerFamily.checkerBaseFamily,
-      await controller.isAdmitted(baseRegistration)
-    else { return .baseNotAdmitted }
-    guard let checker = checkerRegistrations[engine],
-      let contract = checker.manifest.checkerContract
-    else { return .manifestUnavailable }
-    let admittedBase = AdmittedCheckerBase(
-      manifest: baseRegistration.manifest, promptTemplateID: promptTemplateID)
-    if case .refused(let reason) = compatibility(
-      contract: contract, checkerFamily: engine.checkerFamily, admittedBase: admittedBase)
-    {
-      return .incompatible(reason)
-    }
-    guard Self.checkerHostIsConfigured(checker.manifest, engine: engine) else {
-      return .hostNotConfigured
-    }
-    guard checkerDeliveryEnabled(engine) else { return .deliveryDisabled }
-    await recordFirstRunBaseline(for: checker)
-    await controller.sweepSupersededStaging(checker)
-    // Read again after the awaits above: the switch can turn off while they run.
-    guard checkerDeliveryEnabled(engine) else { return .deliveryDisabled }
-    let outcome = await controller.ensureModelAvailable(checker)
-    // Remove Model may have removed the base while this ensure was suspended
-    // before its fetch began; removal only drains a fetch already running. An
-    // adapter with no base never serves, so it is not left on disk.
-    guard await controller.isAdmitted(baseRegistration) else {
-      _ = await removeCheckerAdapter(engine)
-      return .baseNotAdmitted
-    }
-    return .delivery(outcome)
-  }
-
-  /// Remove Model's second half: the engine's checker goes with its base.
-  /// The controller drains an in-flight fetch before deleting. Nothing
-  /// registered means nothing on disk to remove. The family's delivery switch
-  /// gates every mutation, deletion included, as it does for the base
-  /// (`EGOneDeliveryAdapter.remove`, §16.6): switched off, nothing is removed.
-  func removeCheckerAdapter(
-    _ engine: LearnedWordCheckerEngine
-  ) async -> ModelDeliveryController.RemoveOutcome {
-    guard let checker = checkerRegistrations[engine] else { return .removed }
-    guard checkerDeliveryEnabled(engine) else {
-      return .failed(DeliveryFailure(reason: .unknown, detail: "delivery_disabled"))
-    }
-    return await controller.remove(checker)
-  }
-
-  /// Read-only boot source. A file path alone cannot supply an adapter:
-  /// both admission markers and the signed compatibility pin must agree.
-  func admittedCompatibleCheckerURL(
-    engine: LearnedWordCheckerEngine, baseRegistration: DeliveryRegistration,
-    promptTemplateID: String
-  ) async -> URL? {
-    guard let checker = checkerRegistrations[engine],
-      let contract = checker.manifest.checkerContract,
-      await controller.isAdmitted(baseRegistration),
-      await controller.isAdmitted(checker),
-      compatibility(
-        contract: contract, checkerFamily: engine.checkerFamily,
-        admittedBase: AdmittedCheckerBase(
-          manifest: baseRegistration.manifest, promptTemplateID: promptTemplateID)) == .compatible
-    else { return nil }
-    return checker.installDirectory.appendingPathComponent(contract.adapterFileName)
   }
 
   /// Mirror the PREVIEW model's delivery state (#2123).
@@ -1881,7 +1742,7 @@ final class ModelDeliveryHome {
   }
   package static let finalSpeakerModelDeclinedKey = DeliveryFlags.key(
     "automaticDeclined", family: .speakerLive)
-  private var speakerDefaults: UserDefaults { checkerDeliveryDefaults ?? SettingsDefaults.store }
+  private var speakerDefaults: UserDefaults { deliveryFlagDefaults ?? SettingsDefaults.store }
 
   /// Downloads the Finished calls model by itself when this Mac has the live half and lacks it
   /// (`SpeakerFinalFetchPolicy`). At most one handoff per launch; a failed one waits for the next
@@ -2160,7 +2021,7 @@ final class ModelDeliveryHome {
   private(set) var egmRemovalFailed = false
 
   package static let egmAutomaticDeclinedKey = DeliveryFlags.key("automaticDeclined", family: .egM)
-  private var egmDefaults: UserDefaults { checkerDeliveryDefaults ?? SettingsDefaults.store }
+  private var egmDefaults: UserDefaults { deliveryFlagDefaults ?? SettingsDefaults.store }
   private var egmAutomaticDeclined: Bool {
     get { egmDefaults.bool(forKey: Self.egmAutomaticDeclinedKey) }
     set {
