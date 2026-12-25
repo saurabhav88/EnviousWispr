@@ -33,10 +33,10 @@ All four speech models run on your Mac: Parakeet Ultra (25 European languages), 
 
 Here is what stays local and what your clinic still owns:
 
-- **Patient audio stays on your Mac:** While you record, a temporary encrypted backup protects audio on your Mac and is marked for deletion once text saves. Separately, **Save new dictation audio** is on by default under **App Settings > Recordings > Keep audio > Dictations** (default keep period: **Until I delete them**, changeable to **1 day**, **7 days**, or **30 days**) so playback clips stay in **History** until deleted or expired ([History](/help/transcript-history/)).
+- **Patient audio stays on your Mac:** **Save new dictation audio** is on by default under **App Settings > Recordings > Keep audio > Dictations** (default keep period: **Until I delete them**, changeable to **1 day**, **7 days**, or **30 days**) so playback clips stay locally in **History** until deleted or expired ([History](/help/transcript-history/), [Privacy Overview](/help/privacy-overview/)).
 - **Clinical text depends on your polish choice:** Text stays on your Mac when **Enable AI Polish** is off or when you pick an on-Mac model (**EG-1**, **Apple Intelligence** on macOS 26+ when turned on, **S1-mini**, or a downloaded **Ollama** model).
 - **No HIPAA or BAA claim:** EnviousWispr is a local dictation app, not HIPAA certification, SOC 2 attestation, an EMR, or a BAA-covered vendor. Your clinic manages its EMR, BAA obligations ([HHS cloud computing guidance](https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html)), access controls, screen lock, exam-room privacy, and clearing **History**.
-- **Diagnostics and clipboard managers:** Under **App Settings > Privacy**, **Share usage metrics** (stops immediately) and **Send crash reports** (applies on restart) carry no audio or dictated words; for the two non-dictation text exceptions (filtered failed Settings searches and **Send Feedback** help checks to TypeSafe), see [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/). Under **Dictation Settings > Clipboard**, **Hide dictations from clipboard manager apps** starts off, so third-party clipboard tools like Raycast, Maccy, or Paste can keep pasted text unless you enable it, and missed-paste fallbacks remain unmarked ([Clipboard Preservation](/help/clipboard-preservation/)).
+- **Diagnostics and clipboard controls:** Envious Labs never receives patient audio or clinical text. See [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/) for diagnostic controls, and [Clipboard Preservation](/help/clipboard-preservation/) for third-party clipboard manager and paste-fallback settings.
 
 ## Charting notes, referrals, and discharge summaries
 
@@ -65,7 +65,7 @@ Turn **Enable AI Polish** off to rely purely on local filler cleanup, formatting
 | Option | Where clinical text goes | Notes for clinics |
 |---|---|---|
 | **AI Polish off** | Stays on your Mac | Local filler removal, numbers/dates, and custom words only |
-| **EG-1** | Stays on your Mac | Free download in three sizes for macOS 14+ (4.7 GB, 2.1 GB, or 805 MB) |
+| **EG-1** | Stays on your Mac | Our own free on-device cleanup models (`EG-1`, `EG-1 Mini`, `EG-1 Micro`) for macOS 14+ (EG-1 Community Model License); **EG-1** scored 96.8% on our 1,462-case English cleanup test ([benchmarks](/benchmarks/)) |
 | **Apple Intelligence** | Stays on your Mac | Free and built into macOS 26+ when turned on; older macOS skips to local basic cleanup |
 | **S1-mini** | Stays on your Mac | Free ~484 MB download for macOS 14+ with Tone, Structure, and Context controls |
 | **Ollama (downloaded)** | Stays on your Mac | Free local models pulled to your Mac |

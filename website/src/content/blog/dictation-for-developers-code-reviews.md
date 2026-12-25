@@ -26,7 +26,7 @@ Speaking takes twenty seconds instead. Click into an inline GitHub comment box o
 
 > this change fixes an idempotency key race when two checkout retries land at the same millisecond um previously both workers checked the cache before either wrote the lock so I added an atomic insert and bumped the retry backoff to three attempts with jitter
 
-After local cleanup and **EG-1** polish (exact phrasing can vary slightly by polish model):
+After local cleanup and our own on-device **EG-1** polish (**EG-1** scored 96.8%, **EG-1 Mini** scored 95.6%, and **EG-1 Micro** scored 92.4% on our 1,462-case English cleanup test at [public cleanup benchmarks](/benchmarks/)):
 
 > This change fixes an idempotency-key race when two checkout retries land at the same millisecond. Previously, both workers checked the cache before either wrote the lock, so I added an atomic insert and bumped the retry backoff to three attempts with jitter.
 
@@ -50,7 +50,7 @@ General speech models often stumble on crate names, internal packages, and team 
 2. **Your Words and Quick Add:** Add internal service names or teammate names in **Dictionary > Your Words**. You can also highlight a misheard word in a readable app and press **Control Shift W** to open the **Quick Add** confirmation panel.
 3. **Self-Learning Dictionary:** Fix a misheard term in a supported field, and EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) can check the edit locally and save both the spelling and mishearing. This works in native apps, terminals like Ghostty, and VS Code, Cursor, Windsurf, or Antigravity IDE once you open the Command Palette (`Cmd+Shift+P`), run `Toggle Screen Reader Accessibility Mode`, and turn on **Screen Reader Optimized** mode.
 
-Dictionary learning runs locally on your Mac and never sends your words or corrections off it; anonymous usage metrics stay optional under **App Settings > Privacy** ([What Data Is Collected](/help/what-data-is-collected/)).
+Dictionary learning runs locally on your Mac and never sends your words or corrections off it. See [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/) for full diagnostic details.
 
 ## Version numbers, ports, and slash commands
 
@@ -81,6 +81,6 @@ Read [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-
 
 ## Privacy for unreleased codebases
 
-Voice audio stays on your Mac across all four local speech models (**Parakeet Ultra**, **Cohere Large**, **Cohere Small**, and **Whisper**), and both temporary recovery backups and optional **History** playback clips (controlled by **Save new dictation audio** under **App Settings > Recordings**) stay local too. To keep transcript text on your Mac as well, turn **Enable AI Polish** off or choose an on-Mac model (**EG-1** in [three sizes](/blog/meet-the-new-eg-1-three-sizes/), **Apple Intelligence** on macOS 26+, **S1-mini**, or a downloaded **Ollama** model). Opting into hosted **Ollama** models or **OpenAI** (with an eligible ChatGPT Plus or Pro plan or API key), **Gemini**, or **Claude** sends transcript text straight from your Mac to that provider.
+Voice audio stays on your Mac across all four local speech models (**Parakeet Ultra**, **Cohere Large**, **Cohere Small**, and **Whisper**), and **History** playback clips (controlled by **Save new dictation audio** under **App Settings > Recordings**) stay local too. To keep transcript text on your Mac as well, turn **Enable AI Polish** off or choose an on-Mac model: our own **EG-1** models ([three sizes](/blog/meet-the-new-eg-1-three-sizes/): **EG-1** 96.8%, **EG-1 Mini** 95.6%, **EG-1 Micro** 92.4% at [public cleanup benchmarks](/benchmarks/), under the EG-1 Community Model License), **Apple Intelligence** (macOS 26+), **S1-mini**, or a downloaded **Ollama** model. Opting into hosted **Ollama** models or **OpenAI** (with an eligible ChatGPT Plus or Pro plan or API key), **Gemini**, or **Claude** sends transcript text straight from your Mac to that provider.
 
 Review [Privacy Overview](/help/privacy-overview/) and [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download).
