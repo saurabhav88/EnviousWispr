@@ -16,7 +16,11 @@ import UniformTypeIdentifiers
 /// fresh `build/design-render/atlas-*` folder, then writes 1x copies into `design/atlas/pictures/`.
 /// It replaces only pictures `atlas.json` marks `"kind": "harness"`; hand photos are never read
 /// or written. A page becomes one tall picture: the manifest's scroll captures measure the page,
-/// then one capture as tall as the page is taken.
+/// then one capture as tall as the page is taken. Setup comes from `DesignSetupCaptures`,
+/// History from `DesignHistoryCaptures`.
+///
+/// To refresh a few pictures only, name the start of their ids:
+/// `TEST_RUNNER_EW_RENDER_ATLAS_ONLY=setup-,notice-`. Every name must match a picture.
 @MainActor
 @Suite(.tags(.harnessContract))
 struct DesignAtlasRender {
@@ -24,6 +28,9 @@ struct DesignAtlasRender {
   init() { _ = NSApplication.shared }
 
   nonisolated static let enabled = ProcessInfo.processInfo.environment["EW_RENDER_ATLAS"] == "1"
+  /// The id starts `EW_RENDER_ATLAS_ONLY` names; empty means every picture.
+  static let only = (ProcessInfo.processInfo.environment["EW_RENDER_ATLAS_ONLY"] ?? "")
+    .split(separator: ",").map(String.init)
   static let atlasURL = RepoRoot.url.appending(path: "design/atlas")
   /// The atlas shows pages at the default 820pt window.
   static let window = 820
@@ -36,11 +43,17 @@ struct DesignAtlasRender {
     let id: String
     let kind: String
     let source: Source?
+    /// Hand photos only: the appearances that exist when not both (the menu bar menu follows
+    /// the macOS appearance, which a session cannot change).
+    let appearances: [String]?
   }
 
+  /// What draws a harness picture: exactly one of these.
   struct Source: Decodable {
     let page: String?
     let manifest: String?
+    let setup: String?
+    let history: String?
   }
 
   static func loadAtlas() throws -> Atlas {
@@ -56,17 +69,26 @@ struct DesignAtlasRender {
       path:
         "build/design-render/atlas-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(8))"
     )
-    try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+    // Apart from the 2x captures in `staging`, whose names can be the same.
+    let finished = staging.appending(path: "finished")
+    try FileManager.default.createDirectory(at: finished, withIntermediateDirectories: true)
     let pictures = Self.atlasURL.appending(path: "pictures")
     try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
 
-    let harness = atlas.pictures.filter { $0.kind == "harness" }
-    #expect(!harness.isEmpty, "atlas.json names no harness pictures")
+    var harness = atlas.pictures.filter { $0.kind == "harness" }
+    if !Self.only.isEmpty {
+      for start in Self.only {
+        #expect(harness.contains { $0.id.hasPrefix(start) }, "no harness picture starts with \(start)")
+      }
+      harness = harness.filter { picture in Self.only.contains { picture.id.hasPrefix($0) } }
+    }
+    try #require(!harness.isEmpty, "atlas.json names no harness pictures to draw")
     var written: [String] = []
     for picture in harness {
       let source = try #require(picture.source, "\(picture.id): a harness picture needs a source")
-      try Self.removeOldFiles(of: picture.id, in: pictures)
+      var drawn: [URL] = []
       for appearance in ["light", "dark"] {
+        let capture: DesignRenderHarness.Capture
         if let label = source.page {
           let shots = manifest.entries
             .filter {
@@ -88,36 +110,36 @@ struct DesignAtlasRender {
           let tall = try await DesignPageCaptures.capturePage(
             label: label, width: CGFloat(shots[0].pageWidth), dark: appearance == "dark",
             names: ["atlas-\(picture.id)-\(appearance)"], into: staging, viewport: length)
-          let capture = try #require(tall.first, "\(picture.id): no full-length capture")
-          let out = pictures.appending(path: "\(picture.id)-\(appearance).png")
-          try Self.downsample(capture.url, to: out)
-          written.append(out.lastPathComponent)
+          capture = try #require(tall.first, "\(picture.id): no full-length capture")
+        } else if let screen = source.setup {
+          capture = try DesignSetupCaptures.capture(
+            screen, dark: appearance == "dark", name: "atlas-\(picture.id)-\(appearance)",
+            into: staging)
+        } else if let screen = source.history {
+          capture = try await DesignHistoryCaptures.capture(
+            screen, dark: appearance == "dark", name: "atlas-\(picture.id)-\(appearance)",
+            into: staging)
         } else {
-          let name = try #require(source.manifest, "\(picture.id): no page or manifest source")
+          let name = try #require(source.manifest, "\(picture.id): no source")
           let entry = try #require(
             manifest.entries.first { $0.name == "\(name)-\(appearance)" },
             "\(picture.id): no manifest entry \(name)-\(appearance)")
-          let capture = try DesignRenderHarness.capture(entry, into: staging)
-          let out = pictures.appending(path: "\(picture.id)-\(appearance).png")
-          try Self.downsample(capture.url, to: out)
-          written.append(out.lastPathComponent)
+          capture = try DesignRenderHarness.capture(entry, into: staging)
         }
+        let small = finished.appending(path: "\(picture.id)-\(appearance).png")
+        try Self.downsample(capture.url, to: small)
+        drawn.append(small)
+      }
+      // Replaced only when both appearances are drawn: a failed run keeps the old pictures.
+      for file in drawn {
+        try Data(contentsOf: file).write(
+          to: pictures.appending(path: file.lastPathComponent), options: .atomic)
+        written.append(file.lastPathComponent)
       }
     }
     for name in written { print("ATLAS WROTE \(name)") }
     print(
       "ATLAS RUN: \(written.count) pictures for \(harness.count) atlas entries -> \(pictures.path)")
-  }
-
-  /// Delete the previous harness files of one picture. Hand photos have other ids.
-  static func removeOldFiles(of id: String, in folder: URL) throws {
-    for file in try FileManager.default.contentsOfDirectory(atPath: folder.path)
-    where file.hasPrefix(id + "-") && file.hasSuffix(".png") {
-      let rest = String(file.dropFirst(id.count + 1))
-      // `<id>-light.png` or `<id>-dark.png`; never a longer id that starts with this one.
-      let own = rest == "light.png" || rest == "dark.png"
-      if own { try FileManager.default.removeItem(at: folder.appending(path: file)) }
-    }
   }
 
   /// Write a 2x capture at 1x (half the pixels each way), keeping transparency.

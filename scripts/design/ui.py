@@ -756,7 +756,7 @@ def front_page(e: Everything) -> list[str]:
     out += ["", "SCREENS WITH A PICTURE (id: Swift view)"]
     groups: dict[str, list[str]] = {}
     for picture in e.atlas.pictures:
-        if picture["group"] in ("Settings pages", "Hand photos"):
+        if picture["group"] in ("Settings pages", "Setup screens", "History screens", "Hand photos"):
             groups.setdefault(picture["group"], []).append(f"{picture['id']}: {picture.get('view', 'none')}")
         else:
             groups.setdefault(picture["group"], []).append(picture["id"])
