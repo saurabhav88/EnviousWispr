@@ -15,7 +15,7 @@ keywords:
   - "dictation without waiting"
 faqs:
   - question: "Does live transcription send my audio to the cloud?"
-    answer: "No. Transcription runs entirely on your Mac whether Faster Transcription is on or off. Audio never leaves your device in either mode; the only difference is when the work happens: while you speak instead of after you stop."
+    answer: "No. Transcription runs entirely on your Mac whether Faster Transcription is on or off. Audio never leaves your device in either mode; the timing difference is whether work happens while you speak or after you stop (note that on Parakeet Ultra, Faster Transcription also produced more word errors and lost endings in our tests)."
   - question: "Why does Faster Transcription turn off when Spoken language is on Automatic?"
     answer: "On Whisper, Faster Transcription has to commit to one language in the opening seconds of audio, which isn't enough to detect a language reliably. With Spoken language set to Automatic, the switch stays disabled and forced off, and Whisper waits until you stop. Pick a specific language under Dictation Settings > Engine to stream while you speak."
   - question: "Does it work with Parakeet Ultra, Cohere Large, and Cohere Small?"
@@ -34,7 +34,7 @@ One distinction up front: **Faster Transcription** changes when the speech engin
 
 ## How Whisper streams while you speak
 
-With **Whisper** and a specific **Spoken language** chosen, EnviousWispr checks incoming audio roughly every second and runs overlapping passes over what you've said so far. A word is only committed once two consecutive passes agree on it. If pass one hears "let's meet at the" and pass two hears the same words, those words lock in. When passes disagree, the words stay tentative until more audio arrives. Completed segments get set aside so each new pass only works on the active tail of your recording.
+With **Whisper** and a specific **Spoken language** chosen, EnviousWispr checks incoming audio roughly every second and runs overlapping passes over what you've said so far. Completed segments get committed once two consecutive passes agree on them. If pass one hears "let's meet at the" and pass two hears the same words, the confirmed prefix moves forward once the segment settles. When passes disagree, those words stay tentative until more audio arrives, and completed segments are set aside so each new pass only works on the active tail of your recording.
 
 This design adapts [whisper_streaming](https://github.com/ufal/whisper_streaming) from a research group at Charles University that studies live speech translation. When you stop speaking, most of your recording is already confirmed, leaving only the final unconfirmed words to finish.
 

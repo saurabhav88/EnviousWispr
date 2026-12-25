@@ -28,7 +28,7 @@ The shape hasn't changed. Three pillars hold the whole thing up:
 - **Code** (`Sources/`). The actual product I'm shipping.
 - **Tracker** (GitHub Issues). Every task, bug, and decision, written down somewhere that survives across sessions.
 
-What changed is the third pillar. In the original post it was a dedicated tool called Beads. I'll get to why that's now GitHub later, because the reason taught me something bigger. The three-part setup of brain, code, and tracker is as central as it was before. Each piece feeds the others. The brain tells Claude how to operate, the work produces code, and the tracker keeps me oriented on what's next. When I learn something, it goes back into the brain so the next session starts smarter than the last.
+What changed is the third pillar. Early on, my tracker was a dedicated tool called Beads. I'll get to why that's now GitHub later, because the reason taught me something bigger. The three-part setup of brain, code, and tracker is as central as it was before. Each piece feeds the others. The brain tells Claude how to operate, the work produces code, and the tracker keeps me oriented on what's next. When I learn something, it goes back into the brain so the next session starts smarter than the last.
 
 ## Keeping the brain in three layers
 
@@ -84,7 +84,7 @@ The mental model I gave last time still holds, with one update. I'm the CEO. Cla
 
 Every piece of work I do is a GitHub issue. Features, bugs, research, follow-ups. The plan lives in the issue, the discussion lives in the issue, and the history stays there long after I've forgotten the details. It survives across sessions, which is the whole point of a tracker.
 
-I didn't start there. In the original post my tracker was a dedicated tool called Beads. It was capable, yet it cost more than it gave back for a team of one. It ran its own database server that I had to keep alive. It kept its own store of notes that competed with my knowledge base, so I was effectively maintaining memory in two places. And its best features, the rich dependency graphs between tasks, solve a coordination problem that teams have and a solo developer doesn't.
+I didn't start there. Early on, my tracker was a dedicated tool called Beads. It was capable, yet it cost more than it gave back for a team of one. It ran its own database server that I had to keep alive. It kept its own store of notes that competed with my knowledge base, so I was effectively maintaining memory in two places. And its best features, the rich dependency graphs between tasks, solve a coordination problem that teams have and a solo developer doesn't.
 
 So I migrated everything to GitHub Issues. Having one native tracker right next to the code, with no server to babysit, turned out to be much cleaner for tracking what I do and what's left, and I haven't missed Beads once.
 
