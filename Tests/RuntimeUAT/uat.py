@@ -545,8 +545,11 @@ def build_identity(worktree, expected_bin, app_start, head):
         return answer
     derived = os.path.join(worktree, ".derivedData", "Dev")
     try:
+        # The receipt check reads the selected Xcode; the build used the pinned one.
         receipt = subprocess.run(
-            [sys.executable, os.path.join(worktree, "scripts/lib/l10n-build-receipt.py"), "verify", "--receipt",
+            ["bash", "-c", '. "$1"; ew_use_pinned_xcode; shift; exec "$@"', "_",
+             os.path.join(worktree, "scripts/lib/pinned-xcode.sh"),
+             sys.executable, os.path.join(worktree, "scripts/lib/l10n-build-receipt.py"), "verify", "--receipt",
              os.path.join(derived, "ew-l10n-receipt.json"), "--repo", worktree, "--commit", head,
              "--derived-data", derived, "--configuration", "Dev"], capture_output=True, text=True, errors="replace",
             timeout=60)
