@@ -43,7 +43,7 @@ export default {
     facts: [['Voice typing', 'Part of Gboard'], ['AI features', 'Usage limits; some may need a subscription for more use']],
   },
   more: [
-    ['Where you start', 'Floating bubble beside your keyboard, or Samsung side-button double-press on a compatible phone; Quick Settings and in-app button go to clipboard or History', 'A microphone on the keyboard'],
+    ['Where you start', 'Floating bubble beside your keyboard, or Samsung side-button double-press on a compatible phone set up to launch EnviousWispr; Quick Settings and in-app button go to clipboard or History', 'A microphone on the keyboard'],
     ['Your keyboard', 'Keep Gboard, Samsung Keyboard, or any keyboard', 'Gboard is the keyboard'],
     ['Speech languages', '25 European with Parakeet Ultra; 14 with Cohere Small (including Japanese, Chinese, Korean, Arabic)', 'Depends on voice typing mode and device'],
     ['Polish languages', 'EG-1 Micro covers English and 10 other languages; S1-mini offers Tone, Structure and Context', 'Rambler and writing tools vary by country and language'],

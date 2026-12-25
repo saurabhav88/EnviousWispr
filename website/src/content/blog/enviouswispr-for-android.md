@@ -36,7 +36,7 @@ On Android, you can run on-device AI polish with **EG-1 Micro** (our own custom-
 
 ## Writing that is ready to send
 
-EnviousWispr removes filler words and cleans up punctuation as you go. With **EG-1 Micro**, you get our highest on-phone cleanup accuracy across English and 10 other languages; with **S1-mini**, the **AI Polish** tab lets you set **Tone** (`Casual`, `Semi-casual`, `Semi-formal`, `Formal`), **Structure** (`Prose`, `Lists`), and **Context** (`General`, `Email`).
+EnviousWispr removes filler words and cleans up punctuation as you go. EG-1 Micro scored higher than S1-mini on English and on the combined set of 10 other languages in our paired cleanup test using Mac-generated answers; with **S1-mini**, the **AI Polish** tab lets you set **Tone** (`Casual`, `Semi-casual`, `Semi-formal`, `Formal`), **Structure** (`Prose`, `Lists`), and **Context** (`General`, `Email`).
 
 Under **Dictionary**, add names and terms you use, teach common mishearings, import Contacts, or turn on **Self-Learning Dictionary** to pick up spelling corrections automatically. You can also save **Snippets** for links and blocks you send often, while **History** keeps completed dictations on your phone so you can copy past dictations or retry insertion if the original paste did not land.
 
