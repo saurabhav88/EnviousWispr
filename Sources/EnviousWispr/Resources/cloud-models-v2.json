@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "updated": "2026-12-15",
+  "updated": "2026-12-21",
   "models": [
     {
       "provider": "openAI",
@@ -972,7 +972,8 @@
       },
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
-      "medianPolishMs": 1665
+      "medianPolishMs": 1665,
+      "fastMode": true
     },
     {
       "provider": "openAI",
@@ -986,7 +987,8 @@
       },
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
-      "medianPolishMs": 1427
+      "medianPolishMs": 1427,
+      "fastMode": true
     },
     {
       "provider": "openAI",
@@ -1000,7 +1002,8 @@
       },
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
-      "medianPolishMs": 1528
+      "medianPolishMs": 1528,
+      "fastMode": true
     },
     {
       "provider": "openAI",
@@ -1014,7 +1017,8 @@
       },
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
-      "medianPolishMs": 1464
+      "medianPolishMs": 1464,
+      "fastMode": true
     },
     {
       "provider": "openAI",
@@ -1028,7 +1032,8 @@
       },
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
-      "medianPolishMs": 1681
+      "medianPolishMs": 1681,
+      "fastMode": true
     },
     {
       "provider": "openAI",
@@ -1042,7 +1047,8 @@
       },
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
-      "medianPolishMs": 1695
+      "medianPolishMs": 1695,
+      "fastMode": true
     },
     {
       "provider": "openAI",
@@ -1056,7 +1062,8 @@
       },
       "supportsChatCompletions": true,
       "allowsFileBatch": true,
-      "medianPolishMs": 1519
+      "medianPolishMs": 1519,
+      "fastMode": true
     }
   ]
 }
