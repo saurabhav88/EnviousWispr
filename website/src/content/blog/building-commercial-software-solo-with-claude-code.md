@@ -3,18 +3,18 @@ title: "Building Commercial Software Solo With Claude Code"
 description: "The structure and decisions behind building a Mac app as a solo founder."
 topic: behind-enviouswispr
 pubDate: 2026-03-26
-updatedDate: 2026-06-19
+updatedDate: 2026-12-25
 tags: ["claude-code", "vibe-coding", "solo-dev", "ai-tools", "productivity"]
 image: "/images/blog/claude-code-structure/three-pillars.jpg"
 draft: false
 author: "Saurabh Vaish"
 ---
 
-> **Update (June 2026):** This system has evolved a lot since I wrote this. I've published a follow-up on where it stands now, including the parts I changed my mind about: [The State of My Solo Claude Code System: June 2026](/blog/claude-code-system-june-2026/). The post below is the original foundation, and it still holds up as the starting point.
+> **Update (June 2026):** This system has evolved a lot since I wrote this. I've published a follow-up on where it stands now, including the parts I changed my mind about: [The State of My Solo Claude Code System: June 2026](/blog/claude-code-system-june-2026/). EnviousWispr has also since moved from a commercial model to free and open source under GPLv3, while the workflow notes below remain as written in March 2026.
 
 I've been building EnviousWispr, a commercial macOS voice-to-text app, entirely by myself using Claude Code. Along the way I made a lot of mistakes, rewrote things I didn't need to, and lost context between sessions more times than I'd like to admit.
 
-What I'm sharing here is the system I landed on after months of iteration. It's not the only way to do this, and I'm still learning. But it's made a real difference in how fast I ship and how few things break when I do. If you're building something with Claude Code and feeling the friction of scaling a solo project, I hope some of this is useful to you.
+What I'm sharing here is the system I landed on after months of iteration. It's not the only way to do this, and I'm still learning, but it's made a big difference in how fast I ship and how few things break when I do. If you're building something with Claude Code and feeling the friction of scaling a solo project, I hope some of this helps.
 
 ## The Three Pillars
 
@@ -30,13 +30,11 @@ The missing piece was a third pillar. Here's how I think about it now:
 
 The three pillars support each other. Brain tells Claude how to operate. Code gets built. The tracker keeps you oriented on what to work on next and what's already been shipped. When you learn something new during development, you update Brain directly, which makes the next session better than the last.
 
-Each layer reinforces the others. Let me walk through how each one works in practice.
-
-## The Brain: Three-Tier Context Stack
+## The Three-Tier Context Stack
 
 ![Three-Tier Context Stack](../../assets/blog/body/claude-code-structure/three-tier-context-stack.jpg)
 
-Your `.claude/` folder is Claude's brain. But here's something I learned the hard way: if you put everything into one `CLAUDE.md` file, it gets noisy. Claude's ability to follow instructions actually degrades as the file grows. More context isn't always better context.
+Your `.claude/` folder is Claude's brain. One thing I learned early is that if you put everything into a single `CLAUDE.md` file, it gets noisy, and Claude's ability to follow instructions degrades as the file grows. More context can mean worse results.
 
 What worked for me is a three-tier system where each layer only loads when it's needed.
 
@@ -52,7 +50,7 @@ This is where I keep architecture rules, language-specific patterns, and known t
 
 I have a Swift patterns file that only loads when editing `.swift` files, and an architecture rules file that loads when touching the source modules. When I'm writing a blog post or editing the marketing site, neither of those fires. Claude sees about 146 lines of instructions instead of 400+.
 
-Right context for the right task. This was one of the biggest improvements I made.
+That keeps the right context in front of the right task, which cut down noise across every session.
 
 **Tier 3: Deep reference (`.claude/knowledge/`)**
 
@@ -91,17 +89,17 @@ Here's what my actual `.claude/` directory looks like after several months of bu
     └── ... (17 more)
 ```
 
-The numbers today: 2 scoped rule files, 13 knowledge files (about 130KB total), 12 specialist agents, 20 skills. I didn't build all of this upfront. It grew as the project did, one piece at a time.
+The numbers when I wrote this in March 2026: 2 scoped rule files, 13 knowledge files (about 130KB total), 12 specialist agents, 20 skills. I didn't build all of this upfront. It grew as the project did, one piece at a time.
 
 ## The Ship-It Loop
 
 ![The Ship-It Loop](../../assets/blog/body/claude-code-structure/ship-it-loop.jpg)
 
-This is the workflow I follow for every code change. Having a consistent loop has been one of the most valuable things for maintaining quality as a solo developer.
+This is the workflow I follow for every code change. Having a consistent loop has been essential for maintaining quality as a solo developer.
 
 **1. Plan: get a second opinion first**
 
-Before any code gets written, I share the plan with a second AI (I use GPT Desktop) for review. Not because Claude is bad at planning, but because the same model that designs the approach is also the one that's about to implement it. A fresh perspective catches things. This step alone has saved me from at least three expensive rewrites.
+Before any code gets written, I share the plan with a second AI (I use GPT Desktop) for review. Having the same model that designs the approach also implement it leaves blind spots, and a fresh perspective catches things. This step alone has saved me from at least three expensive rewrites.
 
 **2. Code: agents implement**
 
@@ -109,11 +107,11 @@ Once the plan looks good, specialist agents do the work. The audio pipeline agen
 
 **3. Rebuild: run the real thing**
 
-Not a quick debug build. A full release build, bundled into the .app, relaunched with fresh permissions. I learned early on that bugs can hide in release mode that don't show up in debug. Running the real thing every time catches those.
+Instead of a quick debug build, I run a full release build, bundled into the `.app` and relaunched with fresh permissions. I learned early on that bugs can hide in release mode that don't show up in debug. Running the shipping build every time catches those.
 
 **4. Verify: AI inspects the running app**
 
-A verification skill uses macOS accessibility APIs to inspect the actual running app and confirm the change works as intended. This isn't checking logs or build output. It's checking what a user would actually see.
+A verification skill uses macOS accessibility APIs to inspect the actual running app and confirm the change works as intended. It checks what shows up on screen rather than trusting logs or build output.
 
 **5. Review: second opinion again**
 
@@ -127,7 +125,7 @@ The way I think about it: **I'm the CEO. Claude is the engineering team. GPT is 
 
 ![Rules I Build By](../../assets/blog/body/claude-code-structure/rules-i-build-by.jpg)
 
-You don't need a 50-page engineering handbook. You need a handful of simple rules that you actually follow. These are the ones that have made the biggest difference for me:
+You only need a handful of simple rules that you follow consistently. These are the ones that have made the biggest difference for me:
 
 **Heart & Limbs.** Your core feature must always work. Everything else, all the nice-to-have extras, can fail gracefully without taking down the main experience. When I'm building a voice-to-text app, the path from "press the button" to "text appears" is the heart. AI polish, custom word replacement, filler removal? Those are limbs. If a limb fails, the heart keeps beating and the user still gets their text.
 
@@ -137,11 +135,11 @@ You don't need a 50-page engineering handbook. You need a handful of simple rule
 
 **Branch before building.** Never make changes directly on your main branch. Create a branch, do the work, then merge it back. This gives you a clean undo button if things go sideways.
 
-**Hypothesis first.** When something breaks, resist the urge to just start changing things. Form a theory about what's wrong, design a test to prove or disprove it, then fix based on evidence. This saves hours of chasing the wrong problem.
+**Hypothesis first.** When something breaks, resist the urge to start changing things right away. Form a theory about what's wrong, design a test to prove or disprove it, then fix based on evidence. This saves hours of chasing the wrong problem.
 
 **Ship the real thing.** Always test the actual release build, not the quick debug version. Bugs hide in release mode that don't show up during development. If you only test debug builds, you'll ship problems to your users that you've never seen yourself.
 
-I keep these in my `CLAUDE.md` and Claude follows them automatically. They're not complex. They're just consistent.
+I keep these in my `CLAUDE.md` as standing rules. In the June 2026 follow-up, I explain how I later turned the important ones into hooks because markdown instructions on their own are only reminders.
 
 ## Nothing Learned Is Ever Lost
 
@@ -151,15 +149,15 @@ As vibe coders, most of us aren't coming from a traditional software engineering
 
 Early on, I started using Claude's built-in memory to save these lessons. "The app crashes on launch if this framework isn't copied into the bundle." "This build command works in debug but fails in release mode." Small things, but things I kept running into.
 
-Over time, those memories naturally grew into something more structured. The ones that came up constantly got written into knowledge files. The ones that came up *every single session* got promoted into scoped rules that auto-inject whenever Claude is working in the relevant part of the codebase. I didn't plan the three-tier system from the start. It emerged from just writing things down when they bit me.
+Over time, those memories naturally grew into something more structured. The ones that came up constantly got written into knowledge files. The ones that came up *every single session* got promoted into scoped rules that auto-inject whenever Claude is working in the relevant part of the codebase. I didn't plan the three-tier system from the start. It emerged from writing things down when they bit me.
 
-That's actually the best part. You don't need to design this upfront. Start by saving memories. When a memory keeps being relevant, move it to a knowledge file. When a knowledge file has a pattern that Claude should always follow, promote it to a scoped rule. The system grows from the bottom up.
+You don't need to design this upfront. Start by saving memories. When a memory keeps being relevant, move it to a knowledge file. When a knowledge file has a pattern that Claude should always follow, promote it to a scoped rule. The system grows from the bottom up.
 
-After several months on EnviousWispr: 88 persistent memories, 13 knowledge files, 2 scoped rule files. Each layer built on the one before it.
+As of March 2026 on EnviousWispr: 88 persistent memories, 13 knowledge files, 2 scoped rule files. Each layer built on the one before it. (In the June 2026 follow-up, I explain why I later retired built-in memory in favor of versioned knowledge files.)
 
 ## Getting Started
 
-You don't need to build all of this by hand. Here's a prompt you can paste directly into Claude Code that will scaffold the entire system for your project:
+You don't need to build all of this by hand. Here's a prompt you can paste directly into Claude Code that will scaffold the entire system for your project (the starter prompt uses a forgiving 200-line cap for `CLAUDE.md`, while mine sits under 100):
 
 ```
 Analyze this project and set up a three-tier context system:
@@ -202,10 +200,8 @@ That one prompt will get you about 80% of the way there. From that foundation, t
 
 The tracker piece is separate. Pick whatever works for you: GitHub Issues, Linear, Notion, even a markdown file in the repo. The only requirement is that it persists across sessions so you can always answer "what should I work on next?"
 
-## Wrapping Up
+## Where to go from here
 
-This is what's working for me. Your project is different, your stack is different, and you'll find your own patterns. The core idea is simple: give Claude a real brain, track your work so nothing falls through the cracks, and follow a consistent loop so quality stays high even when you're moving fast.
-
-I'd love to hear what's working for you. If you're building something with Claude Code and have found patterns that help, I'm genuinely interested. We're all figuring this out together.
+Start with a short `CLAUDE.md`, pick an issue tracker you'll check every session, and write down each trap once so you stop hitting it twice. For what changed after March, including hooks and why I moved off built-in memory, read [The State of My Solo Claude Code System: June 2026](/blog/claude-code-system-june-2026/).
 
 *Curious about EnviousWispr, the app Claude and I shipped together? See [how it works](/features/) or [compare dictation tools](/compare/).*

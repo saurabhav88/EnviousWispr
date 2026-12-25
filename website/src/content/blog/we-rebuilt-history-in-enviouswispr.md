@@ -14,7 +14,7 @@ faqs:
   - question: "Where are my past dictations in EnviousWispr?"
     answer: "Open EnviousWispr from the menu bar. The window opens on History, with tabs for Dictations, Transcripts and Meetings, newest first."
   - question: "Can I hear a dictation again?"
-    answer: "Yes. With Save dictation recordings on, saved dictations keep a recording on your Mac. Press play on a card that has one, or drag along the wave to jump to a moment. Recordings never leave your Mac."
+    answer: "Yes. With Save new dictation audio on, saved dictations keep a recording on your Mac. Press play on a card that has one, or drag along the wave to jump to a moment. Recordings never leave your Mac."
   - question: "Can I undo what AI polishing changed?"
     answer: "Yes. Click Show edits to see the polished text, a marked-up version and the transcript before AI Polish. If polishing changed the text, More actions has Restore original text."
 ---
@@ -27,9 +27,9 @@ History now has separate tabs for **Dictations**, **Transcripts** and **Meetings
 
 ## Hear what you said
 
-Turn on **Save dictation recordings**, and saved dictations keep a recording on your Mac. Press play on a card that has one, or drag along the wave to jump to a moment. Play it to settle "did I really say that?", or to hear how you said a name that came out wrong.
+Turn on **Save new dictation audio**, and saved dictations keep a recording on your Mac. Press play on a card that has one, or drag along the wave to jump to a moment. Play it to settle "did I really say that?", or to hear how you said a name that came out wrong.
 
-Recordings stay on your Mac, and you choose how long to keep them in **Settings** > **App Settings** > **Recordings**. Keep one for good with **Keep this recording**, or delete the audio and keep the text with **Delete recording, keep text**.
+Recordings stay on your Mac, and you choose how long to keep them in **App Settings** > **Recordings**. Keep one for good with **Keep this recording**, or delete the audio and keep the text with **Delete recording, keep text**.
 
 ## See what polishing changed
 

@@ -3,7 +3,7 @@ title: "Moving Whisper Off the Neural Engine: What We Found"
 description: "The measurements and decisions behind a change to our speech engine."
 topic: behind-enviouswispr
 pubDate: 2026-06-09
-updatedDate: 2026-10-16
+updatedDate: 2026-12-25
 tags: ["engineering", "macos", "apple-silicon", "performance", "whisper"]
 draft: false
 author: "Saurabh Vaish"
@@ -19,7 +19,7 @@ faqs:
   - question: "Why was the Neural Engine slow to start?"
     answer: "The Neural Engine needs an ahead-of-time compile of the model the first time it runs on a given system, and that compiled cache does not survive a macOS update. Every update wipes it, forcing a fresh compile. On our test machine that compile took around 109 seconds, during which the engine was not ready."
   - question: "Does the GPU version use more disk space?"
-    answer: "No. Both paths build the same compiled-model cache. The GPU does not avoid that cost. It simply produces the cache far faster, so the not-ready window is much shorter."
+    answer: "No. Both paths build the same compiled-model cache. The GPU does not avoid that cost. It produces the cache far faster, so the not-ready window is much shorter."
   - question: "Does this affect the default engine?"
     answer: "No. This change is specific to the optional Whisper-based engine you can switch to. The default engine was already starting quickly and was left as it was."
 ---
@@ -68,7 +68,7 @@ A few things worth keeping.
 
 **A cache a macOS update wipes is a recurring cost, not a setup cost.** We had been reasoning about cold start as a fresh-install event. It is really an after-every-update event. That reframing is what made the 109 seconds unacceptable rather than tolerable.
 
-**The "right" accelerator depends on which cost you are paying.** The Neural Engine is the textbook choice for running a model. For this model, on this product, where the felt cost was the wait before the first word, the GPU was simply better, and it cost us nothing on the part the Neural Engine is supposed to win.
+**The "right" accelerator depends on which cost you are paying.** The Neural Engine is the textbook choice for running a model. For this model, on this product, where the felt cost was the wait before the first word, the GPU came out ahead, and it cost us nothing on the part the Neural Engine is supposed to win.
 
 ## Honest limits
 
@@ -76,14 +76,8 @@ This measurement is from a current Apple Silicon Mac. Older Macs will compile mo
 
 You can read the engine configuration yourself. EnviousWispr is open source, and the compute-unit choice lives in the Whisper backend in [the repository](https://github.com/saurabhav88/EnviousWispr).
 
-## What changes for you
+## What changed for Whisper users
 
 If you use the Whisper-based engine, the long wait after a fresh install or a macOS update is largely gone. Transcription feels the same as it always did once you are going. The difference is at the start, where there used to be a wall.
-
-## Related posts
-
-- [How EnviousWispr works, end to end](/features/). The full on-device pipeline.
-- [Building commercial software solo with Claude Code](/blog/building-commercial-software-solo-with-claude-code/). More notes from the build.
-- [macOS dictation that works offline and stays private](/blog/macos-dictation-offline-private/). Why on-device matters in the first place.
 
 Curious to try the local engines on your own Mac? [Download EnviousWispr free](/#download).
