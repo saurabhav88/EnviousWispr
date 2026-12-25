@@ -6,7 +6,7 @@ section: "Privacy"
 order: 2
 keywords: ["what data", "analytics", "telemetry", "collected", "do you see my text", "do you store", "opt out", "turn off", "tracking", "crash reports", "usage metrics", "diagnostics", "send feedback privacy", "help check", "TypeSafe", "share usage metrics"]
 related: ["privacy-overview"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
 EnviousWispr collects anonymous usage data and crash reports, and you can turn either one off. Nothing you say is part of that. Usage data can include a Settings search that found nothing, after the app filters it. Your audio never reaches Envious Labs, the company that makes the app. The app never sends us your dictations or transcripts, unless you type them into a feedback message yourself.
@@ -21,7 +21,11 @@ The app also keeps a short diagnostics diary on your Mac. It stays there unless 
 
 ## What happens to a recording I cancel?
 
-[Escape Recovery](/help/escape-recovery/) is on unless you switch it off. A recording you cancel with your keybind is transcribed and held in your user folder, so you can paste it back or press Keep to make it permanent. It stays available for 24 hours. After that it is removed while the app is running, or the next time you launch it. Its audio is deleted once its text is safely saved. Dictations you finish are different: by default, EnviousWispr keeps a recording on your Mac so you can play it back. See [Play back your dictations](/help/transcript-history/#play-back-your-dictations).
+[Escape Recovery](/help/escape-recovery/) is on unless you switch it off. A recording you cancel with your keybind is transcribed and held in your user folder, so you can paste it back or press Keep to make it permanent.
+
+The cancelled transcript stays available for 24 hours. After that it is removed while the app is running, or the next time you launch it, and its audio is deleted once its text is safely saved.
+
+Dictations you finish are different: by default, EnviousWispr keeps a recording on your Mac so you can play it back. See [Play back your dictations](/help/transcript-history/#play-back-your-dictations).
 
 ## Is my recording backed up?
 
@@ -88,7 +92,7 @@ Two switches control this, in **App Settings** > **Privacy**. Each one works on 
 
 ## What is the diagnostics diary?
 
-The diary is a private, content-free record of up to 20 of your most recent dictations, kept on your Mac. It notes which engine ran, how long each step took, whether the paste worked, the app you dictated into, and a random ID and time for each dictation. It never holds your audio or your words.
+The diary stays on your Mac and holds up to 20 recent entries in each category: dictations, meeting summary attempts, and shortcut recovery events. For dictations, it notes which engine ran, how long each step took, whether the paste worked, the app you dictated into, and a random ID and time. It never holds your audio, your words, or typed text.
 
 Entries older than 7 days are removed when the app starts, when it adds an entry, and when the diary is read. Nothing is removed while the app is closed, and a storage error can delay this cleanup.
 
@@ -98,7 +102,13 @@ The diary is kept whatever your two switches say, because it never leaves your M
 
 If you use Send Feedback (the bug button next to Record in the app window) and choose to send your report, we receive the message you write. We receive your email address only if you add it, so we can reply. The report also carries your app and macOS versions. No recordings or History are attached.
 
-Your two switches never decide whether a report is sent. With usage metrics on when you send, and when the app has the random ID that links the report to your usage data, the report carries that ID as a label, even without diagnostics. Whenever an included diagnostics file contains that ID, the report also carries it as a label, even with usage metrics off. With usage metrics off and no diagnostics included, no such ID is sent. The crash-report switch never changes what a report contains. The privacy policy covers how long your feedback is kept and how to have it deleted.
+Your two switches never decide whether a report is sent. How the random ID attaches depends on your switches and diagnostics choice:
+
+- **With usage metrics on.** When the app has the random ID that links the report to your usage data, the report carries that ID as a label, even without diagnostics.
+- **With diagnostics included.** Whenever an included diagnostics file contains that ID, the report also carries it as a label, even with usage metrics off.
+- **With usage metrics off and no diagnostics included.** No such ID is sent.
+
+The crash-report switch never changes what a report contains. The privacy policy covers how long your feedback is kept and how to have it deleted.
 
 In recent versions, a sent report also carries the result of the help check as labels: which help pages matched, which parts you marked solved, the outcome, and the app version. It never carries your own words in those labels.
 
@@ -117,7 +127,9 @@ See [Sending Feedback From the App](/help/sending-feedback/) for what you see an
 
 The feedback form has an **Include diagnostics** box. It starts ticked when usage metrics are on and unticked when they are off, and it never remembers your last choice.
 
-If you tick it, the report also carries one file, `enviouswispr-diagnostics.json`. The file holds the diagnostics diary and, when the app has it, the random ID that links the report to your earlier usage data. When the attached file contains that ID, the report also carries it as a label. **Preview diagnostics** shows you the whole file before you send. If the diary is empty, nothing is attached. With the box unticked, no file is attached.
+If you tick it, the report also carries one file, `enviouswispr-diagnostics.json`. The file holds the diagnostics diary and can attach all three categories (dictations, meeting summary attempts, and shortcut recovery events), even if the diary contains no dictations.
+
+When the app has the random ID that links the report to your earlier usage data, the file holds that ID too, and the report also carries it as a label. **Preview diagnostics** shows you the whole file before you send. If all three categories are empty, nothing is attached. With the box unticked, no file is attached.
 
 ## What if I send feedback while offline?
 
@@ -125,7 +137,12 @@ Your report is saved on your Mac first. It is sent as soon as the app can reach 
 
 ## Does cloud AI polish send my text?
 
-Only if you choose it. Polish runs on your Mac by default. If you choose OpenAI, Gemini, or Claude instead, you connect your own account: an API key, or for OpenAI your ChatGPT plan. The text of a dictation is then sent to that provider, along with cleanup instructions that can include your custom words, the name of the app you are dictating into and the language you chose, so the model gets your spellings and tone right. For a file you transcribe, only the transcript and the cleanup instructions are sent. Audio is never sent. The app tells you this when you set it up. That connection is your account with that company, governed by their terms.
+Only if you choose it. Polish runs on your Mac by default.
+
+If you choose OpenAI, Gemini, or Claude instead, you connect your own account: an API key, or for OpenAI your ChatGPT plan. That connection is your account with that company, governed by their terms, and audio is never sent.
+
+- **For a dictation.** Your text goes to that provider with cleanup instructions that can include your custom words, the name of the app you are dictating into, and the language you chose, so the model gets your spellings and tone right. The app tells you this when you set it up.
+- **For a file you transcribe.** Only the transcript and the cleanup instructions are sent.
 
 Ollama works in two ways, and only one of them keeps your text on your Mac. A model you download runs on your Mac and sends nothing anywhere. A hosted model runs on Ollama's servers, so your text goes to Ollama in the same way it would go to any other cloud provider. EnviousWispr lists the two kinds under separate headings so you can tell which you are picking.
 
