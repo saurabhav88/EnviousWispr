@@ -473,7 +473,6 @@ final class DictationLifecycleCoordinator {
       settingsSync.retryDeferredOllamaEviction(settings: settings)
       settingsSync.retryDeferredEGOneDeactivation(settings: settings)
       settingsSync.retryDeferredOutputClassifierRelease(settings: settings)
-      settingsSync.onWordCheckWorkFinished()
     // #1171 — a switch deferred while this recording was active is applied by
     // the EngineCoordinator via `onEngineRelevantStateChange()` (fired above).
     // #1063 PR2: the recovery-spool cleanup is NO LONGER keyed off this

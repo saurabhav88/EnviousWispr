@@ -49,7 +49,7 @@ import Testing
       "parakeet-delivery-manifest",
       "parakeet-v3-retired-manifest",
       "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
-      "whisper-preview-delivery-manifest", "word-check-delivery-manifest",
+      "whisper-preview-delivery-manifest",
       "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
@@ -92,10 +92,9 @@ import Testing
       .s1MiniChecker: ["s1c"],
       .speakerLive: ["nemotron-3-diarization-coreml"],
       .whisper: ["whisper-large-v3-turbo-gguf", "whisper-small-gguf"],
-      .wordCheck: ["kev-wc"],
     ]
-    // The two deliberate removals: the retired `whisper_kit` family (#3735) and the first
-    // learning model's (#5673) left with their `ModelFamily` cases, so no registration (and
+    // The three deliberate removals: the retired `whisper_kit` family (#3735), the first
+    // learning model's and the downloaded word check's (#5673) left with their `ModelFamily` cases, so no registration (and
     // no sweep, which runs per family) can exist for them again; their leftovers are
     // recognized by literal name in `WhisperModelMigration` and `RetiredModelCleanup` instead.
     // EXACT equality, not containment. Containment would let the registry GROW
@@ -159,7 +158,7 @@ import Testing
       "parakeet-delivery-manifest",
       "parakeet-v3-retired-manifest",
       "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
-      "whisper-preview-delivery-manifest", "word-check-delivery-manifest",
+      "whisper-preview-delivery-manifest",
       "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
@@ -176,7 +175,7 @@ import Testing
       Self.firstCollision(keys) == nil,
       "two bundled manifests share family+name+variant, so the staging sweep would treat one as a superseded revision of the other and delete a live download"
     )
-    #expect(keys.count == 17, "expected seventeen bundled registrations, got \(keys.count)")
+    #expect(keys.count == 16, "expected sixteen bundled registrations, got \(keys.count)")
   }
 
   /// Two-way control that drives the REAL detector. Every set we ship is
@@ -244,7 +243,7 @@ import Testing
       "parakeet-delivery-manifest",
       "parakeet-v3-retired-manifest",
       "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
-      "whisper-preview-delivery-manifest", "word-check-delivery-manifest",
+      "whisper-preview-delivery-manifest",
       "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
       "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",

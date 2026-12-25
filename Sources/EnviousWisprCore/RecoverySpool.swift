@@ -72,7 +72,6 @@ public struct RecordingSettingsSnapshot: Codable, Sendable, Equatable {
   /// Missing in snapshots from before learned fixes had their own switch.
   public let fixLearnedWords: Bool?
 
-  package var allowsLearnedFixes: Bool { wordCorrectionEnabled && fixLearnedWords != false }
   public let fillerRemovalEnabled: Bool
   public let emojiFormatterEnabled: Bool
   /// Spoken-punctuation switch at record time (#1794). OPTIONAL: spools written before

@@ -2557,45 +2557,6 @@ struct ParakeetUpgradePolicyTests {
 
   // MARK: Usability
 
-  @Test("usable: accepted v3, or admitted Ultra whose state still permits a load")
-  func usabilityTruthTable() async throws {
-    let v3Only = try await Self.rig(v3: true, ultra: false)
-    #expect(await v3Only.coordinator.isParakeetUsable())
-    let ultraFresh = try await Self.rig(v3: false, ultra: true)
-    #expect(await ultraFresh.coordinator.isParakeetUsable())
-    let ultraExhausted = try await Self.rig(
-      v3: false, ultra: true,
-      state: .init(attempts: 0, refetchSpent: true, exhausted: true, declined: false))
-    #expect(await ultraExhausted.coordinator.isParakeetUsable() == false, "retained, not usable")
-    let ultraSpent = try await Self.rig(
-      v3: false, ultra: true,
-      state: .init(attempts: 2, refetchSpent: false, exhausted: false, declined: false))
-    #expect(await ultraSpent.coordinator.isParakeetUsable() == false)
-    let nothing = try await Self.rig(v3: false, ultra: false)
-    #expect(await nothing.coordinator.isParakeetUsable() == false)
-  }
-
-  @Test("usable: a ready serving model counts, including the K vendor branch")
-  func usabilityCountsServing() async throws {
-    let rig = try await Self.rig(v3: false, ultra: false, enabled: false)
-    var ready = false
-    rig.coordinator.servingReadiness = { ready }
-    _ = try await rig.coordinator.prepareLoad()
-    #expect(Self.physicalLoad(rig) == .loaded)
-    #expect(await rig.coordinator.isParakeetUsable() == false, "a request alone proves nothing")
-    ready = true
-    #expect(await rig.coordinator.isParakeetUsable())
-  }
-
-  @Test("usable: v3 rejected by E19 no longer counts")
-  func usabilityAfterE19() async throws {
-    let rig = try await Self.rig(v3: true, ultra: false, enabled: false)
-    let v3Load = try await rig.coordinator.prepareLoad()
-    #expect(await rig.coordinator.isParakeetUsable())
-    #expect(await rig.coordinator.handleLoadFailure(v3Load, error: VendorLoadFailed()) == .reload)
-    #expect(await rig.coordinator.isParakeetUsable() == false)
-  }
-
   @Test("companions are invited to re-read on fallback, rejection, exhaustion, Retry and Resume")
   func usabilityNotifications() async throws {
     let rig = try await Self.rig(v3: true, ultra: true)
@@ -2843,37 +2804,6 @@ struct ParakeetUpgradePolicyTests {
     #expect(rig.coordinator.hasBackgroundFetchForTesting == false)
     #expect(
       Self.state(rig) == .init(attempts: 1, refetchSpent: true, exhausted: false, declined: true))
-  }
-
-  @Test("usable: a v3 rejection that lands during the admission read is honoured")
-  func usabilityRereadsRejection() async throws {
-    let rig = try await Self.rig(v3: true, ultra: false, enabled: false)
-    let v3Load = try await rig.coordinator.prepareLoad()
-    let gate = StageGate()
-    rig.coordinator.usabilityReadGateForTesting = { await gate.pass() }
-    let read = Task { await rig.coordinator.isParakeetUsable() }
-    await gate.waitForEntry(1)
-    rig.coordinator.usabilityReadGateForTesting = nil
-    #expect(await rig.coordinator.handleLoadFailure(v3Load, error: VendorLoadFailed()) == .reload)
-    gate.open()
-    #expect(await read.value == false)
-  }
-
-  @Test("usable: exhaustion that lands during the Ultra admission read is honoured")
-  func usabilityRereadsExhaustion() async throws {
-    let rig = try await Self.rig(v3: false, ultra: true)
-    let gate = StageGate()
-    var reads = 0
-    // Hold only the second read (the Ultra admission); the v3 read passes.
-    rig.coordinator.usabilityReadGateForTesting = {
-      reads += 1
-      if reads == 2 { await gate.pass() }
-    }
-    let read = Task { await rig.coordinator.isParakeetUsable() }
-    await gate.waitForEntry(1)
-    try rig.store.write(.init(attempts: 0, refetchSpent: true, exhausted: true, declined: false))
-    gate.open()
-    #expect(await read.value == false)
   }
 
   // MARK: 8b: what Settings presents

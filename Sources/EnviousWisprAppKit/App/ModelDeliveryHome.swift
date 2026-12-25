@@ -234,12 +234,6 @@ final class ModelDeliveryHome {
   private(set) var cohereSmallHandle: DeliveredModelHandle?
   private(set) var cohereSmallRegistration: DeliveryRegistration?
 
-  /// #3242: the learned-word check for polish engines without their own (`word_check` family,
-  /// Kev on MLX). Its own sibling under `Models/`, for the same reason the preview model's is:
-  /// admission is exhaustive per directory. Nil when the
-  /// bundled manifest failed to load; `WordCheckRuntime` then reports the check unavailable.
-  private(set) var wordCheckHandle: DeliveredModelHandle?
-  private(set) var wordCheckRegistration: DeliveryRegistration?
   /// #3105: each local engine's learned-word checker, a sibling of that
   /// engine's shard directory with its own identity and admission marker.
   /// Registration alone starts no fetch; `ensureCheckerAdapter` does.
@@ -378,14 +372,10 @@ final class ModelDeliveryHome {
     parakeetState = state
   }
 
-  /// #996 phase D: fired on every Parakeet `.admitted` (including the launch
-  /// replay of an already-admitted copy), so a companion model's fetch policy can
-  /// run "after Parakeet" without polling the mirror. A list, because with two owners
-  /// a single slot let the later assignment silently replace the earlier one
-  /// (#3242). #3546: also fired when the upgrade coordinator
-  /// reports that usability may have changed (admission, activation,
-  /// fallback, rejection, exhaustion, Retry, Resume). Observers re-read
-  /// `isParakeetUsable()`; a notification grants nothing.
+  /// Fired on every Parakeet `.admitted` (including the launch replay of an already-admitted
+  /// copy), and when the upgrade coordinator reports that usability may have changed (#3546:
+  /// admission, activation, fallback, rejection, exhaustion, Retry, Resume). Observers read the
+  /// facts again themselves; a notification grants nothing.
   private var parakeetUsableObservers: [@MainActor () -> Void] = []
 
   func addParakeetUsableObserver(_ observer: @escaping @MainActor () -> Void) {
@@ -394,32 +384,6 @@ final class ModelDeliveryHome {
 
   private func notifyParakeetUsable() {
     for observer in parakeetUsableObservers { observer() }
-    speechModelUsabilityMayHaveChanged()
-  }
-
-  /// #5414 §3.10: the Word Check download waits for a usable speech model,
-  /// whichever it is. Observers re-read `isSpeechModelUsable()`; a notification grants nothing.
-  private var speechModelUsableObservers: [@MainActor () -> Void] = []
-
-  func addSpeechModelUsableObserver(_ observer: @escaping @MainActor () -> Void) {
-    speechModelUsableObservers.append(observer)
-  }
-
-  /// Every input of `isSpeechModelUsable()` reports here: Parakeet's usability (above), and an
-  /// installation or selection change (the bootstrapper).
-  func speechModelUsabilityMayHaveChanged() {
-    for observer in speechModelUsableObservers { observer() }
-  }
-
-  /// Whether the SELECTED speech model is installed, assigned by the bootstrapper from the
-  /// speech-model library and the settings. False for Parakeet: `isParakeetUsable()` is its only
-  /// answer, because an installed Parakeet that cannot load is not usable.
-  var isSelectedSpeechModelInstalled: @MainActor () async -> Bool = { false }
-
-  /// Parakeet is usable, or another selected speech model is installed.
-  func isSpeechModelUsable() async -> Bool {
-    if await isParakeetUsable() { return true }
-    return await isSelectedSpeechModelInstalled()
   }
 
   /// #3546 E12/E13: Pause and Resume for the BACKGROUND Ultra download while v3 serves. #5414:
@@ -493,30 +457,6 @@ final class ModelDeliveryHome {
     return Task { await warm() }
   }
 
-  /// #996 phase D: whether Parakeet is usable NOW, from the persisted marker,
-  /// not the in-process mirror. A returning user's Parakeet was admitted in a
-  /// previous process, and `parakeetState` stays `.notReady` until the first
-  /// dictation calls `ensureAvailable()` (cloud review P2); a companion model's
-  /// "after Parakeet" gate must not wait for that. #3546: with an upgrade target the
-  /// coordinator answers (serving readiness, accepted v3, or loadable Ultra);
-  /// without one the answer is the v3 mirror and marker, as before.
-  func isParakeetUsable() async -> Bool {
-    if let parakeetUpgrade, parakeetUpgrade.hasUpgradeTarget {
-      return await parakeetUpgrade.isParakeetUsable()
-    }
-    if case .admitted = parakeetState { return true }
-    guard let registration = parakeetRegistration else { return false }
-    return await controller.isAdmitted(registration)
-  }
-
-  /// #3242: fired once the word check's launch probe (baseline + adopt-only
-  /// admission) has finished, so the automatic fetch never races the
-  /// first-run baseline. Replays if set after the fact.
-  var onWordCheckLaunchProbeFinished: (@MainActor () -> Void)? {
-    didSet { if wordCheckLaunchProbeDidFinishForTests { onWordCheckLaunchProbeFinished?() } }
-  }
-  package private(set) var wordCheckLaunchProbeDidFinishForTests = false
-
   /// Observable mirror of the PREVIEW model's delivery state (#2123).
   ///
   /// Lives here rather than on the settings page because the page is destroyed
@@ -554,8 +494,8 @@ final class ModelDeliveryHome {
   /// exit path, this is a claim by the SUBJECT about the subject.
   package private(set) var previewLaunchProbeDidFinishForTests = false
 
-  /// #4325: the preview launch probe finished (same replaying contract as the word check's): set
-  /// late, it fires at once; set early, it fires on the probe's exit path.
+  /// #4325: the preview launch probe finished. Set late, it fires at once; set early, it fires on
+  /// the probe's exit path.
   var onPreviewLaunchProbeFinished: (@MainActor () -> Void)? {
     didSet { if previewLaunchProbeDidFinishForTests { onPreviewLaunchProbeFinished?() } }
   }
@@ -881,40 +821,6 @@ final class ModelDeliveryHome {
       }
     }
 
-    // #3242: the word check for polish engines without their own. Same launch sequence as the
-    // preview model's: observer, first-run baseline, then the adopt-only probe that can never
-    // start a download. Whether a download STARTS is `WordCheckFetchPolicy`'s decision, made in
-    // `WordCheckRuntime`.
-    do {
-      let manifest = try DeliveryManifest.loadBundled(
-        resource: "word-check-delivery-manifest", bundle: manifestBundle)
-      let appSupport = appSupportRoot
-      let registration = DeliveryRegistration(
-        manifest: manifest,
-        installDirectory: appSupport.appendingPathComponent(
-          "EnviousWispr/Models/word-check", isDirectory: true),
-        metadataDirectory: appSupport.appendingPathComponent(
-          "EnviousWispr/ModelDelivery", isDirectory: true))
-      wordCheckRegistration = registration
-      Task { await controller.sweepSupersededStaging(registration) }
-      wordCheckHandle = DeliveredModelHandle(
-        controller: controller, registration: registration, defaults: deliveryFlagDefaults)
-      let wordCheckHome = self
-      Task {
-        await wordCheckHome.recordFirstRunBaseline(for: registration)
-        _ = await wordCheckHome.controller.admitIfComplete(registration)
-        wordCheckHome.wordCheckLaunchProbeDidFinishForTests = true
-        wordCheckHome.onWordCheckLaunchProbeFinished?()
-      }
-    } catch {
-      Task {
-        await AppLogger.shared.log(
-          "Word check delivery manifest unavailable: engines without their own check stay "
-            + "unchecked and no download can supply what this build never shipped: \(error)",
-          level: .info, category: "Delivery")
-      }
-    }
-
     // #4355 PR C: the live speaker model. Same launch sequence as the preview model's (observer,
     // first-run baseline, then the adopt-only probe that can never start a download). A download
     // starts only through `requestLiveSpeakerModel(meetingActive:)` or, for the final half alone,
@@ -1095,31 +1001,6 @@ final class ModelDeliveryHome {
           manifest: baseRegistration.manifest, promptTemplateID: promptTemplateID)) == .compatible
     else { return nil }
     return checker.installDirectory.appendingPathComponent(contract.adapterFileName)
-  }
-
-  // MARK: - #3242: the word check's own controls
-
-  /// #3242: start, resume or retry the word check download. Kill-switch guarded like the
-  /// preview's door (`ensureAvailable` does not enforce the flag itself).
-  func startWordCheckDownload() {
-    guard let handle = wordCheckHandle else { return }
-    guard handle.isEnabled() else {
-      Task {
-        await AppLogger.shared.log(
-          "Word check download refused: the word_check delivery kill switch is off "
-            + "(modelDelivery.word_check.enabled = false)",
-          level: .info, category: "Delivery")
-      }
-      return
-    }
-    Task { _ = await handle.ensureAvailable() }
-  }
-
-  /// #3242: stop an in-flight word check download (the Dictionary went off, or no chosen engine
-  /// needs it any more). Resumable partials stay; the next start resumes.
-  func cancelWordCheckDownload() {
-    guard let handle = wordCheckHandle else { return }
-    Task { await handle.cancelActiveFetch() }
   }
 
   /// Mirror the PREVIEW model's delivery state (#2123).

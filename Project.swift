@@ -388,7 +388,6 @@ let firstPartyTargetDeps: [TargetDependency] = [
   .target(name: "EnviousWisprLLM"),
   .target(name: "EnviousWisprLlamaEngine"),
   .target(name: "EnviousWisprPipeline"),
-  .target(name: "EnviousWisprWordCheck"),
 ]
 
 let project = Project(
@@ -526,17 +525,6 @@ let project = Project(
         .target(name: "EnviousWisprLocalPolish"),
         .target(name: "EnviousWisprLLM"),
       ]),
-    // #3242: Kev learned-word check on MLX (leaf over Core; see Package.swift).
-    firstPartyLibrary(
-      "EnviousWisprWordCheck",
-      dependencies: [
-        .target(name: "EnviousWisprCore"),
-        .package(product: "MLX"),
-        .package(product: "MLXNN"),
-        .package(product: "MLXLLM"),
-        .package(product: "MLXLMCommon"),
-        .package(product: "ArgmaxOSS"),
-      ]),
     firstPartyLibrary(
       "EnviousWisprPipeline",
       dependencies: [
@@ -640,7 +628,6 @@ let project = Project(
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively
         .package(product: "FluidAudio"),
         .package(product: "PostHog"),
-        .package(product: "MLX"),  // #3242: Cmlx/_NumericsShims via EnviousWisprWordCheck, as FluidAudio above
         .package(product: "Sparkle"),
       ],
       // #1487: bundled GPL-3.0.txt + THIRD-PARTY-NOTICES.txt for the in-app
@@ -679,7 +666,6 @@ let project = Project(
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively
         .package(product: "FluidAudio"),
         .package(product: "PostHog"),
-        .package(product: "MLX"),  // #3242: Cmlx/_NumericsShims via EnviousWisprWordCheck, as FluidAudio above
         .package(product: "Sparkle"),
       ],
       shipsInApp: false),
@@ -695,7 +681,6 @@ let project = Project(
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively
         .package(product: "FluidAudio"),
         .package(product: "PostHog"),
-        .package(product: "MLX"),  // #3242: Cmlx/_NumericsShims via EnviousWisprWordCheck, as FluidAudio above
         .package(product: "Sparkle"),
       ]),
 
@@ -714,7 +699,6 @@ let project = Project(
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively
         .package(product: "FluidAudio"),
         .package(product: "PostHog"),
-        .package(product: "MLX"),  // #3242: Cmlx/_NumericsShims via EnviousWisprWordCheck, as FluidAudio above
         .package(product: "Sparkle"),
       ]),
 
@@ -745,7 +729,7 @@ let project = Project(
       dependencies: [
         .target(name: "EnviousDecodeKit"),
         .package(product: "MLX"),
-        // The model folder's tokenizer, through the public Argmax surface the word check uses.
+        // The model folder's tokenizer, through the public Argmax surface the output classifier uses.
         .package(product: "ArgmaxOSS"),
       ],
       settings: decodeHelperSettings
@@ -875,8 +859,6 @@ let project = Project(
         // name wherever it appears, and a link is not a copy.
         "Sources/EnviousWispr/Resources/s1-manifest.json",
         "Sources/EnviousWispr/Resources/s1-delivery-manifest.json",
-        // #3242: Kev learned-word check (MLX) for polish engines without their own checker.
-        "Sources/EnviousWispr/Resources/word-check-delivery-manifest.json",
         // #4355 PR C: the live meeting speaker model (Nemotron3 diarizer, preset low).
         "Sources/EnviousWispr/Resources/speaker-live-delivery-manifest.json",
         // #4424: the independent finished-call speaker model shares the explicit download.
@@ -952,6 +934,19 @@ let project = Project(
           files: [.buildProduct(name: "EnviousDecodeHelper", codeSignOnCopy: true)]),
       ],
       entitlements: .file(path: "Sources/EnviousWispr/Resources/EnviousWispr.entitlements"),
+      // #5673: the Metal library that the envious-decode helper reads from this app's
+      // Contents/Resources. Xcode copies a package's resource bundle only into an app that links
+      // the package, and no app code uses MLX, so the app copies the built bundle itself.
+      // `build-release-dmg.sh` refuses a release without it.
+      scripts: [
+        .post(
+          script: #"ditto "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0""#,
+          name: "Copy the MLX Metal library",
+          inputPaths: ["$(BUILT_PRODUCTS_DIR)/mlx-swift_Cmlx.bundle"],
+          outputPaths: [
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/mlx-swift_Cmlx.bundle"
+          ])
+      ],
       // #919: the thin shell links ONLY the kit (the kit static-links the
       // engine modules + FluidAudio). Sparkle stays a direct app
       // dep so Tuist embeds Sparkle.framework into the .app. #1908: no XPC
@@ -1009,7 +1004,6 @@ let project = Project(
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively
         .package(product: "FluidAudio"),
         .package(product: "PostHog"),
-        .package(product: "MLX"),  // #3242: Cmlx/_NumericsShims via EnviousWisprWordCheck, as FluidAudio above
         .package(product: "Sparkle"),
       ],
       settings: testTargetSettings
@@ -1048,7 +1042,7 @@ let project = Project(
         .package(product: "ArgmaxOSS"),  // EnviousDecodeRequestMapperTests load a real tokenizer
         .package(product: "FluidAudio"),
         .package(product: "PostHog"),
-        .package(product: "MLX"),  // #3242: Cmlx/_NumericsShims via EnviousWisprWordCheck, as FluidAudio above
+        .package(product: "MLX"),  // #4473 P2: the EnviousDecode tests import it directly
         .package(product: "Sparkle"),
         .package(product: "CTranscribe"),  // #3735: transcribe.cpp; Xcode does not propagate it transitively
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively
@@ -1112,7 +1106,6 @@ let project = Project(
         .target(name: "EnviousWisprFluidAudioBridge"),
         .package(product: "FluidAudio"),
         .package(product: "PostHog"),
-        .package(product: "MLX"),  // #3242, as EnviousWisprTests
         .package(product: "Sparkle"),
         .package(product: "CTranscribe"),  // #3735, as EnviousWisprTests
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively

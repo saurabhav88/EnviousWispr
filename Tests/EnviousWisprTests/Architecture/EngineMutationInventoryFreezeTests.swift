@@ -929,26 +929,12 @@ import Testing
       file: "Sources/EnviousWisprASR/ParakeetBackend.swift", matcher: "finalize",
       text: "case .finalize: return error", classification: .structurallySafe),
 
-    // MARK: WordCheckRuntime (#3242) — the learned-word check's Kev model (MLX), not the ASR
-    // engine. `unload` releases that model; `warmUp` runs its first question. Matched only by
-    // method-name coincidence.
+    // #5673: the dictionary model (Core ML text model), loaded at the start of a recording whose
+    // polish choice asks it about learned words; not the ASR engine. Matched only by method-name
+    // coincidence.
     CallSite(
-      file: "Sources/EnviousWisprAppKit/App/WordCheckRuntime.swift", matcher: "warmUp",
-      text: "try await model?.warmUp()", classification: .unrelatedDomain),
-    CallSite(
-      file: "Sources/EnviousWisprAppKit/App/WordCheckRuntime.swift", matcher: "unload",
-      text: "self.unload(reason: \"idle\")", classification: .unrelatedDomain),
-    CallSite(
-      file: "Sources/EnviousWisprAppKit/App/WordCheckRuntime.swift", matcher: "unload",
-      text: "if !wanted, activeSelections == 0 { unload(reason: \"not_wanted\") }",
-      classification: .unrelatedDomain),
-    CallSite(
-      file: "Sources/EnviousWisprAppKit/App/WordCheckRuntime.swift", matcher: "unload",
-      text: "unload(reason: \"delivery_\\(state)\")", classification: .unrelatedDomain),
-
-    CallSite(
-      file: "Sources/EnviousWisprAppKit/App/WordCheckRuntime.swift", matcher: "unload",
-      text: "unload(reason: \"mlx_scoring_failed\")", classification: .unrelatedDomain),
+      file: "Sources/EnviousWisprAppKit/App/WisprBootstrapper.swift", matcher: "prepare",
+      text: "dictionaryJudge.prepare()", classification: .unrelatedDomain),
 
     // MARK: TranscribeCppPreviewRuntime (#3735 chunk 9) — the Universal Live Preview's own
     // whisper-small model on the executor's PREVIEW lane, never the dictation engine: it holds

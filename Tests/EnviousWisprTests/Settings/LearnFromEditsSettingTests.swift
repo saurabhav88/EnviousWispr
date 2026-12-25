@@ -148,8 +148,7 @@ struct LearnFromEditsRowTests {
       customWords: words,
       stateStore: ImportedContactsStateStore(
         fileURL: dir.appendingPathComponent("imported-contacts-state.json")))
-    // #3105: the row also reads the learned-word check's eligibility. No
-    // manifest and no server binary, so it reports the check as unavailable.
+    // #3105: the row also reads the learned-word check's eligibility.
     let resources = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent().deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent()
@@ -160,6 +159,8 @@ struct LearnFromEditsRowTests {
           tryBegin: { true }, end: { true }, wake: {}, onRefused: { _ in }),
         manifestBundle: try #require(Bundle(url: resources)),
         appSupportOverride: dir.appendingPathComponent("delivery", isDirectory: true)),
+      dictionaryJudge: DictionaryJudge(resourceURL: nil),
+      availability: LearnFromEditsAvailability(),
       engines: [
         .egOne(.full): .init(
           base: nil, promptTemplateID: nil,

@@ -20,13 +20,12 @@
 #                             stop an import (see the Tests/ loop below), so this script is the
 #                             enforcement. Adding the unit or ASR target to that loop's allowlist
 #                             would silently reopen the hole this epic exists to close.
-#   EnviousWisprAppKit     -> Core, Storage, PostProcessing, Audio, Services, ASR, LLM, Pipeline, Contacts, WordCheck (app-shell library; #919, top of stack)
+#   EnviousWisprAppKit     -> Core, Storage, PostProcessing, Audio, Services, ASR, LLM, Pipeline, Contacts (app-shell library; #919, top of stack)
 #   EnviousWisprPipeline   -> Core, ASR, Audio, LLM, PostProcessing, Services, Storage
 #   EnviousWisprASR        -> Core, Audio, FluidAudioBridge, Services (idle-unload mutation guards emit via TelemetryService; #1707 Phase 3)
 #   EnviousWisprFluidAudioBridge -> (no app deps; internal FluidAudio vendor-error classifier leaf; #1525 PR I-B)
 #   EnviousWisprServices   -> Core, ObservabilityCore
 #   EnviousWisprLLM        -> Core, ModelDelivery
-#   EnviousWisprWordCheck  -> Core (Kev learned-word check on MLX; #3242, leaf so MLX stays out of the eval harnesses)
 #   EnviousWisprAudio      -> Core
 #   EnviousWisprPostProcessing -> Core
 #   EnviousWisprContacts   -> Core (Contacts-framework shim; #636, App-layer-scoped leaf)
@@ -70,7 +69,6 @@ permitted_imports_for() {
     # two engines never import each other, and neither line lists an EnviousDecode* module: the
     # helper is a separate process and this module only names its command line.
     EnviousWisprEG1Engine)         echo "EnviousWisprCore EnviousWisprModelDelivery EnviousWisprLocalPolish EnviousWisprLLM" ;;
-    EnviousWisprWordCheck)         echo "EnviousWisprCore" ;;
     EnviousWisprModelDelivery)     echo "EnviousWisprCore" ;;
     EnviousWisprServices)          echo "EnviousWisprCore EnviousWisprObservabilityCore" ;;
     # The live preview limb (#2077). Short ON PURPOSE: no Audio, no ASR, no
@@ -93,7 +91,7 @@ permitted_imports_for() {
     # transcribe.cpp preview engine calls; it imports no first-party module.
     EnviousWisprWhisperPreviewAdapter) echo "EnviousWisprCore EnviousWisprPostProcessing EnviousWisprLivePreview EnviousWisprASR EnviousWisprTranscribeCpp" ;;
     EnviousWisprPipeline)          echo "EnviousWisprCore EnviousWisprASR EnviousWisprAudio EnviousWisprLLM EnviousWisprLocalPolish EnviousWisprModelDelivery EnviousWisprPostProcessing EnviousWisprServices EnviousWisprStorage" ;;
-    EnviousWisprAppKit)            echo "EnviousWisprCore EnviousWisprStorage EnviousWisprPostProcessing EnviousWisprAudio EnviousWisprServices EnviousWisprASR EnviousWisprLLM EnviousWisprModelDelivery EnviousWisprLocalPolish EnviousWisprLlamaEngine EnviousWisprEG1Engine EnviousWisprPipeline EnviousWisprContacts EnviousWisprNoteApps EnviousWisprLivePreview EnviousWisprWhisperPreviewAdapter EnviousWisprWordCheck" ;;
+    EnviousWisprAppKit)            echo "EnviousWisprCore EnviousWisprStorage EnviousWisprPostProcessing EnviousWisprAudio EnviousWisprServices EnviousWisprASR EnviousWisprLLM EnviousWisprModelDelivery EnviousWisprLocalPolish EnviousWisprLlamaEngine EnviousWisprEG1Engine EnviousWisprPipeline EnviousWisprContacts EnviousWisprNoteApps EnviousWisprLivePreview EnviousWisprWhisperPreviewAdapter" ;;
     EnviousWisprAppKitTestSupport) echo "EnviousWisprAppKit EnviousWisprCore" ;;
     EnviousWisprDesktopEffects)    echo "EnviousWisprAppKit EnviousWisprNoteApps EnviousWisprServices" ;;
     EnviousWisprAppLive)           echo "EnviousWisprAppKit EnviousWisprDesktopEffects" ;;
@@ -261,7 +259,7 @@ test_targets_and_permitted() {
     # Everything the unit suite legitimately links. EnviousWisprDesktopEffects and
     # EnviousWisprAppLive are ABSENT on purpose — that absence is the point.
     EnviousWisprDesktopEffectsTests) echo "EnviousWisprCore EnviousWisprAppKit EnviousWisprAppKitTestSupport EnviousWisprDesktopEffects" ;;
-    EnviousWisprTests) echo "EnviousDecodeKit EnviousWisprCore EnviousWisprObservabilityCore EnviousWisprModelDelivery EnviousWisprLocalPolish EnviousWisprPostProcessing EnviousWisprLLM EnviousWisprLlamaEngine EnviousWisprEG1Engine EnviousWisprPipeline EnviousWisprStorage EnviousWisprAudio EnviousWisprLivePreview EnviousWisprWhisperPreviewAdapter EnviousWisprFluidAudioBridge EnviousWisprAppKit EnviousWisprAppKitTestSupport EnviousWisprContacts EnviousWisprNoteApps EnviousWisprServices EnviousWisprASR EnviousWisprWordCheck EnviousWisprTranscribeCpp" ;;
+    EnviousWisprTests) echo "EnviousDecodeKit EnviousWisprCore EnviousWisprObservabilityCore EnviousWisprModelDelivery EnviousWisprLocalPolish EnviousWisprPostProcessing EnviousWisprLLM EnviousWisprLlamaEngine EnviousWisprEG1Engine EnviousWisprPipeline EnviousWisprStorage EnviousWisprAudio EnviousWisprLivePreview EnviousWisprWhisperPreviewAdapter EnviousWisprFluidAudioBridge EnviousWisprAppKit EnviousWisprAppKitTestSupport EnviousWisprContacts EnviousWisprNoteApps EnviousWisprServices EnviousWisprASR EnviousWisprTranscribeCpp" ;;
     EnviousWisprASRTests) echo "EnviousWisprCore EnviousWisprASR EnviousWisprAudio EnviousWisprFluidAudioBridge EnviousWisprServices EnviousWisprTranscribeCpp" ;;
     # #3095: not a target. `Tests/Fixtures/` holds files a test launches at
     # runtime (`swift Tests/Fixtures/frozen-app/FrozenAppHelper.swift`, #2705);

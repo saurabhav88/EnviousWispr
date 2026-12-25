@@ -6,9 +6,10 @@ import EnviousWisprPipeline
 import Foundation
 import Observation
 
-/// The only production decision about whether a text invocation may use a
-/// learned-word checker adapter, for every local engine that has one (#3105).
-/// Admission and the running endpoint are separate facts.
+/// The only production decision about which learned-word checker a text invocation may use:
+/// the adapter of a local engine that has one (#3105), the app's dictionary model for every
+/// other polish choice (#5673). An adapter's admission and its running endpoint are separate
+/// facts.
 @MainActor
 @Observable
 final class LearnedWordCheckerEligibility {
@@ -25,20 +26,25 @@ final class LearnedWordCheckerEligibility {
   private(set) var statusRevision = 0
   private let delivery: ModelDeliveryHome
   private let engines: [LearnedWordCheckerEngine: EngineInputs]
-  /// #4473: the model NEW work would freeze for a provider (the Settings rows ask about it).
-  /// #3242: the word check for every provider without a checker of its own. Set by the
-  /// composition root after construction (it needs the delivery home's registration); nil
-  /// leaves those providers at `.engineHasNoChecker`, as before.
-  @ObservationIgnored var wordCheck: WordCheckRuntime?
+  /// #5673: the checker for every provider without one of its own, and whether it can answer.
+  /// Both are the objects learning uses.
+  private let dictionaryJudge: DictionaryJudge
+  private let availability: LearnFromEditsAvailability
+  /// The product name of the dictionary model's word check. A name, so never translated.
+  static let dictionaryJudgeName = "Envious Word Check"
   #if DEBUG
     private let debugScriptedChecker: (any LearnedWordChecking)?
   #endif
 
   init(
-    delivery: ModelDeliveryHome, engines: [LearnedWordCheckerEngine: EngineInputs],
+    delivery: ModelDeliveryHome, dictionaryJudge: DictionaryJudge,
+    availability: LearnFromEditsAvailability,
+    engines: [LearnedWordCheckerEngine: EngineInputs],
     debugScriptedChecker: (any LearnedWordChecking)? = nil
   ) {
     self.delivery = delivery
+    self.dictionaryJudge = dictionaryJudge
+    self.availability = availability
     self.engines = engines
     #if DEBUG
       self.debugScriptedChecker = debugScriptedChecker
@@ -60,10 +66,20 @@ final class LearnedWordCheckerEligibility {
     statusDidChange()
   }
 
-  /// Reports the exact selected model without starting its helper.
+  /// The dictionary model, until a load of it failed in this run of the app. Asking loads
+  /// nothing.
+  private var dictionaryJudgeSelection: LearnedWordCheckerSelection {
+    guard availability.isAvailable else { return .init(absence: .engineHasNoChecker) }
+    return .init(
+      checker: dictionaryJudge, identity: DictionaryJudge.revision,
+      judge: LearnedWordJudge(displayName: Self.dictionaryJudgeName))
+  }
+
+  /// Reports the exact selected model without starting its helper or loading the dictionary
+  /// model.
   func settingsStatus(model: LocalPolishModelID) async -> LearnedCheckerSettingsStatus {
-    if !LearnedWordCheckerEngine.hasOwnChecker(model.provider), let wordCheck {
-      return wordCheck.settingsStatus()
+    if !LearnedWordCheckerEngine.hasOwnChecker(model.provider) {
+      return LearnedCheckerSettingsStatus(selection: dictionaryJudgeSelection)
     }
     guard let engine = LearnedWordCheckerEngine(model: model),
       let inputs = engines[engine], inputs.runtime.modelID == model
@@ -74,13 +90,11 @@ final class LearnedWordCheckerEligibility {
       selection: selection.naming(LearnedWordJudge(displayName: model.provider.displayName)))
   }
 
-  /// "Try again" for the same model the Settings status described.
+  /// "Try again" for the same model the Settings status described. The dictionary model ships
+  /// in the app, so a provider without a checker of its own has nothing to download.
   func retryDownload(for model: LocalPolishModelID) async {
-    if let engine = LearnedWordCheckerEngine(model: model) {
-      await requestAdapterDownload(for: engine)
-    } else if !LearnedWordCheckerEngine.hasOwnChecker(model.provider) {
-      wordCheck?.retryDownload()
-    }
+    guard let engine = LearnedWordCheckerEngine(model: model) else { return }
+    await requestAdapterDownload(for: engine)
   }
 
   func selection(model: LocalPolishModelID, language: String?) async
@@ -96,8 +110,8 @@ final class LearnedWordCheckerEligibility {
     // Founder 2026-09-26 (#3105): every dictation language, every engine. The
     // language reaches only S1-mini's prompt, which names it.
     guard LearnedWordCheckerEngine.hasOwnChecker(provider) else {
-      // #3242: Apple Intelligence, the cloud engines, Ollama and no polish use the word check.
-      return await wordCheck?.selection() ?? .init(absence: .engineHasNoChecker)
+      // Apple Intelligence, the cloud engines, Ollama and no polish.
+      return dictionaryJudgeSelection
     }
     guard let engine = LearnedWordCheckerEngine(model: model) else {
       return .init(absence: .engineHasNoChecker)

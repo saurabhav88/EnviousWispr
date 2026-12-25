@@ -41,13 +41,12 @@ enum ShippedModelNames {
     .s1MiniChecker: ["s1c"],
     .speakerLive: ["nemotron-3-diarization-coreml"],
     .whisper: ["whisper-large-v3-turbo-gguf", "whisper-small-gguf"],
-    .wordCheck: ["kev-wc"],
   ]
 
   /// Historical models no longer offered for delivery. Their validation-only
   /// manifests may remain bundled for migration and acceptance. A family retired whole
   /// is absent with its `ModelFamily` case (`whisper_kit` in #3735, the first learning
-  /// model in #5673): no registration or per-family sweep can exist for it, and
+  /// model and the downloaded word check in #5673): no registration or per-family sweep can exist for it, and
   /// `WhisperModelMigration` or `RetiredModelCleanup` recognizes its leftovers by
   /// literal name.
   static let retired: [ModelFamily: Set<String>] = [
@@ -93,7 +92,6 @@ enum ShippedModelNames {
     "speaker_live|nemotron-3-diarization-coreml": ["low-v2"],
     "whisper|whisper-large-v3-turbo-gguf": ["q8_0"],
     "whisper|whisper-small-gguf": ["q8_0"],
-    "word_check|kev-wc": ["mlx-q4", "mlx-q5-embed-q4"],
   ]
 
   static func variantKey(family: ModelFamily, name: String) -> String {

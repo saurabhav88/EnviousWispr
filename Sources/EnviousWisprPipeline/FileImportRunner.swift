@@ -124,8 +124,6 @@ public final class FileImportRunner {
     frozenSettings.map { LLMProvider(rawValue: $0.llmProvider) ?? .none }
   }
 
-  package var frozenAllowsLearnedFixes: Bool { frozenSettings?.allowsLearnedFixes == true }
-
   public convenience init(
     keychainManager: KeychainManager,
     localPolishers: BundledLocalPolisherFactories,

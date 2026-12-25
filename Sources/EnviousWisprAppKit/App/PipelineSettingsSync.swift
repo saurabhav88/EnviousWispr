@@ -39,11 +39,6 @@ final class PipelineSettingsSync {
   /// binds the one value its launch factories read; a change of the setting updates it here and
   /// then reconciles the selected local engine, which relaunches it when the spec differs.
   var localPolishSleepIdle: LocalPolishSleepIdleSetting?
-  /// #3242: the Dictionary switch or a polish engine choice (dictation's or Transcribe a
-  /// File's) changed, so whether the shared word check is needed may have changed. The
-  /// composition root binds this to `WordCheckRuntime.refresh`.
-  var onWordCheckInputsChanged: () -> Void = {}
-  var onWordCheckWorkFinished: () -> Void = {}
 
   /// Tracks the last evictable Ollama model for #295. Independent of the
   /// kernel's polish step because SettingsManager's cascading didSet can
@@ -304,7 +299,6 @@ final class PipelineSettingsSync {
     case .recordingMode:
       hotkeyService.recordingMode = settings.recordingMode
     case .llmProvider:
-      onWordCheckInputsChanged()
       syncEGOneLearnedWordChecker()
       // Eviction fires for RAM management (#295). Pipeline polish uses the
       // frozen value from `DictationSessionConfig`; live steps are seeded per
@@ -342,7 +336,6 @@ final class PipelineSettingsSync {
       }
       reconcileOllamaEviction(settings: settings)
       reconcileEGOneActivation(settings: settings)
-      onWordCheckInputsChanged()
       if key == .fileImportLLMProvider {
         reconcileOutputClassifierDemand(settings: settings, reason: "provider_switch")
       }
@@ -422,7 +415,6 @@ final class PipelineSettingsSync {
       for driver in drivers.all {
         driver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
       }
-      onWordCheckInputsChanged()
     case .fillerRemovalEnabled:
       for driver in drivers.all {
         driver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
@@ -505,7 +497,7 @@ final class PipelineSettingsSync {
     case .learnFromEdits:
       break  // #996: read live by the edit watcher at each paste; nothing in the pipeline reads it.
     case .fixLearnedWords:
-      onWordCheckInputsChanged()
+      break  // Frozen per take; `LearnFromEditsWiring` lets the dictionary model go (#5673).
     case .shareUsageMetrics, .sendCrashReports:
       // #3269: `ObservabilityBootstrap` owns both. Usage metrics apply now (PostHog closes or
       // starts); crash reports are restart-only and never change the running Sentry. The

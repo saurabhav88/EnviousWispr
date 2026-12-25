@@ -15,20 +15,6 @@ struct LearnedCheckerSettingsStatus: Equatable {
     "Try again",
     comment: "Your Words, Learn from: the self-learning dictionary row: retry the word check download.")
 
-  /// A check that is installed and ready, named by its owner. Used for the shared word check
-  /// (#3242), whose status is read without loading its model.
-  init(checkedBy judge: LearnedWordJudge) {
-    line = Self.checkedByLine(judge.displayName)
-    canRetry = false
-    readiness = .ready
-  }
-
-  private static func checkedByLine(_ judge: String) -> String {
-    String(
-      localized: "Available with \(judge)",
-      comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-  }
-
   /// The status the row may show. With Enable Dictionary off no learned word is checked or
   /// applied and nothing downloads, so every line here ("Checked by...", "downloading...")
   /// would be untrue; the row shows none (#3255).
@@ -44,7 +30,9 @@ struct LearnedCheckerSettingsStatus: Equatable {
     let judge = selection.judge?.displayName
       ?? String(localized: "The polish engine", comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
     if selection.checker != nil {
-      line = Self.checkedByLine(judge)
+      line = String(
+        localized: "Available with \(judge)",
+        comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
       canRetry = false
       readiness = .ready
       return
@@ -101,6 +89,8 @@ struct SelfLearningSection: View {
     let dictation: LocalPolishModelID
     let file: LocalPolishModelID
     let revision: Int
+    /// A load of the dictionary model can fail while this page is open.
+    let isJudgeAvailable: Bool
     let enabled: Bool
   }
 
@@ -124,6 +114,7 @@ struct SelfLearningSection: View {
       dictation: settings.polishModelID(for: settings.llmProvider),
       file: settings.polishModelID(for: settings.effectiveFileImportLLMProvider),
       revision: checkerEligibility.statusRevision,
+      isJudgeAvailable: availability.isAvailable,
       enabled: settings.wordCorrectionEnabled && settings.fixLearnedWords)
   }
 

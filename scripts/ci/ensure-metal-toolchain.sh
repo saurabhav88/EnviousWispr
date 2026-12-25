@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ensure-metal-toolchain.sh — make `xcrun metal` runnable on a hosted macOS runner (#3242, #3344).
 #
-# MLX (the word check) compiles Metal shaders, and hosted images do not always carry Xcode's
+# MLX (the EnviousDecode helper, EG-1) compiles Metal shaders, and hosted images do not always carry Xcode's
 # separate Metal toolchain component (actions/runner-images#13014, #14013). Called by
 # .github/actions/xcode-ci-setup and release.yml's build job; one owner for both.
 #

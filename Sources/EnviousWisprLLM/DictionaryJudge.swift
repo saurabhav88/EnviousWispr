@@ -108,6 +108,14 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
     }
   }
 
+  /// Whether the model is in memory now.
+  package var isLoaded: Bool {
+    state.withLock { state in
+      guard case .ready = state else { return false }
+      return true
+    }
+  }
+
   /// The load that runs now. Tests wait for its end.
   var loading: Task<Void, Never>? {
     state.withLock { state in

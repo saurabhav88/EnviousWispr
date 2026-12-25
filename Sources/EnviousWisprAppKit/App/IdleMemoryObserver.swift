@@ -6,9 +6,7 @@ import Foundation
 /// idle EnviousWispr give its memory back? Sentry's `app_memory` only rides on errors, so it cannot.
 ///
 /// Idle means no dictation in flight and nothing holding the engine lease (a file import until its
-/// work exits, crash recovery, an abandoned decode). The word check's idle timer asks a narrower
-/// question (work that uses that check), so any stretch idle here is also idle for it. Work is
-/// seen two ways, and both count as a
+/// work exits, crash recovery, an abandoned decode). Work is seen two ways, and both count as a
 /// busy tick: the predicate true at a tick, or the work epoch (the engine lease's `admissionEpoch`
 /// plus Transcribe a File's action counter, so a Start that ends before its claim counts) changed since the
 /// last tick. Every workload claims that one lease before it touches the engine (dictation at
@@ -16,8 +14,11 @@ import Foundation
 /// that started and ended between two ticks, however short, with no signal wired per entry point.
 /// The first idle tick after a busy one restarts the stretch, because the work ended somewhere since
 /// then. The stretch therefore never counts busy time as idle: it can only read up to one tick
-/// SHORT, never long, so the sample always follows 12 real idle minutes (and the word check's
-/// 10-minute unload).
+/// SHORT, never long, so the sample always follows 12 real idle minutes.
+///
+/// `wordCheckLoaded` and `wordCheckWanted` are about the dictionary model (#5673): whether it is in
+/// memory, and whether a switch uses it (`SettingsManager.usesDictionaryJudge`). The names are older
+/// than the model.
 ///
 /// Usage metrics off (#3269): nothing is sent, and any change to the switch, off or on, restarts
 /// the stretch (`usageMetricsChanged`, from the settings callback), so turning metrics back on needs

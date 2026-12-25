@@ -44,7 +44,7 @@ COMPONENTS=(
   "Sentry Cocoa|9.35.0 + EnviousWispr patch (10950751)|MIT|sentry-cocoa/LICENSE.md|https://github.com/saurabhav88/sentry-cocoa|sentry-cocoa"
   "Sparkle|2.10.0|MIT (with bundled BSD/MIT components)|Sparkle/LICENSE|https://github.com/sparkle-project/Sparkle|sparkle"
   "swift-argument-parser|1.7.1|Apache-2.0|swift-argument-parser/LICENSE.txt|https://github.com/apple/swift-argument-parser|swift-argument-parser"
-  # #3242: the word check runs on MLX. Both pins are Envious Labs forks carrying small changes on top
+  # #4473: the EnviousDecode helper (EG-1) runs on MLX. Both pins are Envious Labs forks carrying small changes on top
   # of upstream (see Package.swift); the license texts are upstream's, unchanged. MLX core, mlx-c,
   # nlohmann/json and fmt are compiled into Cmlx; swift-numerics is MLX's own dependency.
   "mlx-swift|bedcf010 (fork saurabhav88/mlx-swift of 0.33.0)|MIT|mlx-swift/LICENSE|https://github.com/saurabhav88/mlx-swift|mlx-swift"

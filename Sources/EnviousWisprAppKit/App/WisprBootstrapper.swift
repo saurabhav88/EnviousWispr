@@ -625,11 +625,6 @@ package final class WisprBootstrapper {
         setupService: whisper.setupService, migration: whisper.migration, removal: whisper.removal))
     // The first Parakeet installation read (joins the launch migration started just above).
     speechModels.refreshParakeet()
-    modelDelivery.isSelectedSpeechModelInstalled = { [weak speechModels] in
-      let selected = settings.selectedSpeechModel
-      guard selected.family != .parakeet else { return false }
-      return await speechModels?.freshInstalled(model: selected) ?? false
-    }
     // #4578: whether an interrupted removal left Parakeet bytes behind.
     Task { await speechModels.refreshLeftovers() }
     let whisperBackend = whisper.backend
@@ -1241,10 +1236,17 @@ package final class WisprBootstrapper {
     // Start. Two of those are promises to the user about where their words went,
     // so they must not be able to disagree with the third.
     let ollamaRemoteness = PipelineSettingsSync.liveOllamaRemotenessLookup(setup.ollamaSetup)
+    // #5673: the app's one dictionary model, for learning and for the word check of polish engines
+    // without a checker of their own. It loads when a recording or a question needs it, never at
+    // launch.
+    let learnAvailability = LearnFromEditsAvailability()
+    let dictionaryJudge = DictionaryJudge(
+      resourceURL: Bundle.main.resourceURL,
+      onUnavailable: LearnFromEditsWiring.judgeUnavailableHandler(availability: learnAvailability))
     // #3105: one eligibility owner, one engine table. Each engine brings its
     // admitted base, the prompt its adapter was trained with and its runtime.
     let checkerEligibility = LearnedWordCheckerEligibility(
-      delivery: modelDelivery,
+      delivery: modelDelivery, dictionaryJudge: dictionaryJudge, availability: learnAvailability,
       engines: [
         // #4473: one row per PUBLISHED EG-1 size, each with its own base and runtime.
         .egOne(.full): .init(
@@ -1365,7 +1367,7 @@ package final class WisprBootstrapper {
       loadOutputClassifier: { [outputClassifierHolder] in
         WisprBootstrapper.prewarmOutputClassifier(holder: outputClassifierHolder)
       },
-      // #3853: the same held-engine-plus-frozen-provider read the word check uses (#3289).
+      // #3853: the frozen provider of the import that holds the engine, whatever the settings say.
       importPinnedPolishProvider: {
         guard
           fileImportCoordinatorForGates?.isEngineHeld == true
@@ -1377,24 +1379,6 @@ package final class WisprBootstrapper {
     )
     settingsSync.localPolishSleepIdle = localPolishSleepIdle
     settingsSync.applyInitialSettings(settings)
-    // #3242: the word check for polish engines without their own. Held by the eligibility
-    // owner (its only reader); driven by the Dictionary switch and both engine choices.
-    let wordCheck = WordCheckRuntime(
-      delivery: modelDelivery,
-      isDictionaryEnabled: { [weak settings] in settings?.wordCorrectionEnabled ?? false },
-      areLearnedFixesEnabled: { [weak settings] in settings?.fixLearnedWords ?? false },
-      someEngineLacksOwnChecker: { [weak settings] in
-        guard let settings else { return false }
-        return !LearnedWordCheckerEngine.hasOwnChecker(settings.llmProvider)
-          || !LearnedWordCheckerEngine.hasOwnChecker(settings.effectiveFileImportLLMProvider)
-      },
-      isOnboardingComplete: { [weak settings] in settings?.onboardingState == .completed })
-    wordCheck.onStatusChange = { [checkerEligibility] in checkerEligibility.statusDidChange() }
-    checkerEligibility.wordCheck = wordCheck
-    settingsSync.onWordCheckInputsChanged = { [weak wordCheck] in
-      wordCheck?.refresh(trigger: .settingsChanged)
-    }
-    settingsSync.onWordCheckWorkFinished = { [weak wordCheck] in wordCheck?.workFinished() }
 
     // #1988: the live-preview limb, wired ONLY to the overlay. See the installer.
     //
@@ -1542,11 +1526,6 @@ package final class WisprBootstrapper {
     // #996 chunk 5h: composed here because every collaborator it needs already
     // exists (settings, the word list, the packs, the overlay director, the
     // paste registry) and `settings.onChange` below needs it.
-    // #5673: the app's one dictionary model. It loads at the first question, never at launch.
-    let learnAvailability = LearnFromEditsAvailability()
-    let dictionaryJudge = DictionaryJudge(
-      resourceURL: Bundle.main.resourceURL,
-      onUnavailable: LearnFromEditsWiring.judgeUnavailableHandler(availability: learnAvailability))
     let learnFromEdits = LearnFromEditsWiring(
       settings: settings,
       customWords: customWordsCoordinator,
@@ -1805,11 +1784,6 @@ package final class WisprBootstrapper {
       // #2096: EG-1's automatic model upgrade stands aside while first-run setup runs, so the
       // heart's model download owns the bandwidth. `runLaunch` fires once at bootstrap, so
       // without this the deferral would mean "never until relaunch" rather than "later".
-      // #3242: the word check needs first-run setup done, so every onboarding change (completion,
-      // or a Diagnostics reset) re-evaluates its download and residency.
-      if key == .onboardingState {
-        checkerEligibility.wordCheck?.refresh(trigger: .onboardingChanged)
-      }
       if key == .onboardingState, settings.onboardingState == .completed {
         Task {
           guard await egOneCoordinator?.onboardingDidComplete() == true else { return }
@@ -1994,19 +1968,12 @@ package final class WisprBootstrapper {
       checkerSelectionProvider: { [checkerEligibility] model, language in
         await checkerEligibility.selection(model: model, language: language)
       },
-      // #3289: start loading the word check behind the recovered recording's transcription when
-      // its frozen polish engine uses it (the model is no longer loaded at launch).
-      // #3853: and the output classifier counts the replay as a consumer, by the same provider.
-      onReplayWillTranscribe: {
-        [weak checkerEligibility, weak settingsSync, settings] provider, allowsLearnedFixes in
-        checkerEligibility?.wordCheck?.recoveryStarted(
-          needsWordCheck: allowsLearnedFixes && !LearnedWordCheckerEngine.hasOwnChecker(provider))
+      // #3853: the output classifier counts the replay as a consumer, by the recording's frozen
+      // polish provider.
+      onReplayWillTranscribe: { [weak settingsSync, settings] provider in
         settingsSync?.outputClassifierRecoveryStarted(provider: provider, settings: settings)
       },
-      onReplayFinished: {
-        [weak checkerEligibility, weak settingsSync, settings] provider, allowsLearnedFixes in
-        checkerEligibility?.wordCheck?.recoveryFinished(
-          needsWordCheck: allowsLearnedFixes && !LearnedWordCheckerEngine.hasOwnChecker(provider))
+      onReplayFinished: { [weak settingsSync, settings] provider in
         settingsSync?.outputClassifierRecoveryFinished(provider: provider, settings: settings)
       },
       // #4578: replay never downloads a missing engine; it ends through the terminal refusal.
@@ -2228,9 +2195,8 @@ package final class WisprBootstrapper {
     settingsSync.onLanguageModeChanged = { [weak engineCoordinator] in
       engineCoordinator?.personChoseLanguage()
     }
-    settingsSync.onSelectedBackendChanged = { [weak engineCoordinator, weak modelDelivery] in
+    settingsSync.onSelectedBackendChanged = { [weak engineCoordinator] in
       engineCoordinator?.personPickedModel()
-      modelDelivery?.speechModelUsabilityMayHaveChanged()
     }
     // #1063 PR2 / #1171: recovery never starts on top of an in-flight switch.
     recoveryCoordinator.activeSpeechModel = { [asrManager] in
@@ -2666,8 +2632,7 @@ package final class WisprBootstrapper {
     // arming to its terminal (the drivers' session config, which outlives an `.error` the pipeline
     // may publish early); anything else that works holds the engine lease (a file import until its
     // work exits, which outlasts Stop; crash recovery; an abandoned decode), and a running import
-    // counts from Start, before its claim. The word check's idle
-    // timer asks a narrower question, work that uses THAT check (`inFlightWorkNeedsWordCheck`).
+    // counts from Start, before its claim.
     let isWorkInFlight: @MainActor () -> Bool = {
       [weak drivers, weak engineLease] in
       drivers?.all.contains { $0.currentSessionConfig != nil } == true
@@ -2687,11 +2652,8 @@ package final class WisprBootstrapper {
         (engineLease?.admissionEpoch ?? 0) &+ (fileImportCoordinatorForGates?.generation ?? 0)
       },
       usageMetricsOn: { [settings] in settings.shareUsageMetrics },
-      wordCheckState: { [weak checkerEligibility] in
-        (
-          checkerEligibility?.wordCheck?.isLoadedForTelemetry ?? false,
-          checkerEligibility?.wordCheck?.isWantedForTelemetry ?? false
-        )
+      wordCheckState: { [settings] in
+        (dictionaryJudge.isLoaded, settings.usesDictionaryJudge)
       },
       emit: { [asrManager, drivers] sample in
         TelemetryService.shared.appIdleMemory(
@@ -2748,21 +2710,26 @@ package final class WisprBootstrapper {
       coreAudioStall: debugCoreAudioStall(lane: audioDeviceList.lane),
       audioUnitStall: debugAudioUnitStall(lane: .shared),
       // #996: each real transition into `.recording` cancels a live edit watch.
-      // #3242: and pre-loads the word check so the take's check finds it ready.
+      // #5673: and starts loading the dictionary model for a take whose words it will check.
       // #5537: no polish model loads here: a load beside the capture froze a full Mac and
       // lost the first words. The chain brings the take's engine up after transcription
       // (`TextProcessingRunner`, `LocalPolishRuntime.loadForTake`).
       onRecordingStarted: {
-        [weak learnFromEdits, weak checkerEligibility, weak drivers] in
+        [weak learnFromEdits, weak drivers, customWordsCoordinator] in
         learnFromEdits?.recordingStarted()
         // The take's frozen provider (set at arming), never the mutable setting: the first
         // driver, in roster order, with a take in flight.
         guard
           let config = drivers?.all.lazy.compactMap(\.currentSessionConfig).first
         else { return }
-        checkerEligibility?.wordCheck?.recordingStarted(
-          needsWordCheckForRecording: config.fixLearnedWords && settings.wordCorrectionEnabled
-            && !LearnedWordCheckerEngine.hasOwnChecker(config.llmProvider))
+        // `isAutoLearned`, not `hasCheckerAliases`: the built-in Claude has checked spellings too
+        // (#3339), and it alone must not load the model on every recording. The rare take that
+        // says one of those loads the model at its question.
+        guard config.fixLearnedWords, settings.wordCorrectionEnabled,
+          !LearnedWordCheckerEngine.hasOwnChecker(config.llmProvider),
+          customWordsCoordinator.customWords.contains(where: \.isAutoLearned)
+        else { return }
+        dictionaryJudge.prepare()
       }
     )
 
@@ -3107,13 +3074,11 @@ package final class WisprBootstrapper {
         // import's hold can never be the one released, and the forced reconcile
         // waits for the release rather than being deferred behind it.
         let releaseHold = localPolishRuntimes.releaseImportHold()
-        // #3289: the job is over, so its cached checker selections go; the word check's model is
-        // then held only by the runtime (idle timer) and by any late answer still returning.
+        // #3289: the job is over, so its cached checker selections go.
         fileImportRunner.releaseCheckerSelections()
         engineCoordinator?.poke(.driverStateChanged)
         settingsSync.retryDeferredOllamaEviction(settings: settings)
         settingsSync.retryDeferredOutputClassifierRelease(settings: settings)
-        settingsSync.onWordCheckWorkFinished()
         Task { @MainActor in
           await releaseHold?.value
           // #2772: FORCED. An import that started its own bundled polisher armed no
@@ -3143,14 +3108,6 @@ package final class WisprBootstrapper {
         fileImportRunner.freeze(
           settings: snapshot, vocabulary: customWordsPropagator.corrector,
           cloudModelList: cloudModelList.snapshot?.list, openAIAuth: settings.openAIAuthMode)
-        // #3289: Start and Clean it again both come through here, after the claim; preload the word
-        // check now for a run whose FROZEN engine has no checker of its own, so the first part finds
-        // it loading or ready. Opening the page or a refused claim never reaches this line.
-        checkerEligibility.wordCheck?.fileImportStarted(
-          needsWordCheck: snapshot.allowsLearnedFixes
-            && !LearnedWordCheckerEngine.hasOwnChecker(
-              LLMProvider(rawValue: snapshot.llmProvider) ?? .none)
-        )
         var configuration = FileImportSettingsFreeze.configuration(
           for: snapshot,
           ollamaModelIsRemote: snapshot.llmProvider == LLMProvider.ollama.rawValue
@@ -3253,26 +3210,6 @@ package final class WisprBootstrapper {
     }
     fileImportCoordinatorForGates = fileImportCoordinator
     self.fileImportCoordinator = fileImportCoordinator
-    // #3242: the word check never idle-unloads while a dictation that uses it is in flight, and a
-    // take keeps the check its FROZEN provider selects. The drivers' session config is the in-flight
-    // authority: it lives from arming to the terminal, unlike the published pipeline state (an
-    // external error can show `.error` while the kernel is still processing).
-    // #3289: a file import holding the engine counts too, from its claim until its work exits (which
-    // outlasts Stop), with the need read from the run's FROZEN provider. Wired here, after the
-    // coordinator exists, so the closure can see it.
-    checkerEligibility.wordCheck?.inFlightWorkNeedsWordCheck = {
-      [
-        weak drivers, weak fileImportCoordinator, weak fileImportRunner
-      ] in
-      WordCheckRuntime.workNeedsWordCheck(
-        dictationProviders: (drivers?.all ?? []).compactMap(\.currentSessionConfig)
-          .filter(\.fixLearnedWords).map(\.llmProvider),
-        importHoldsEngine: fileImportCoordinator?.isEngineHeld == true
-          || transcriptRetranscriptionForGates?.isEngineHeld == true
-          || historyRepolishForGates?.heldRun != nil,
-        importProvider: fileImportRunner?.frozenAllowsLearnedFixes == true
-          ? fileImportRunner?.frozenLLMProvider : nil)
-    }
     let setupOwners = OnboardingLiveOwners(
       settings: settings, modelDelivery: modelDelivery, whisperSetup: setup.whisperSetup,
       speechModels: speechModels,
@@ -3825,11 +3762,6 @@ package final class WisprBootstrapper {
           fileImportRunner.freeze(
             settings: snapshot, vocabulary: customWordsPropagator.corrector,
             cloudModelList: cloudModelList.snapshot?.list, openAIAuth: settings.openAIAuthMode)
-          checkerEligibility.wordCheck?.fileImportStarted(
-            needsWordCheck: snapshot.allowsLearnedFixes
-              && !LearnedWordCheckerEngine.hasOwnChecker(
-                LLMProvider(rawValue: snapshot.llmProvider) ?? .none)
-          )
           let configuration = FileImportSettingsFreeze.configuration(
             for: snapshot,
             ollamaModelIsRemote: snapshot.llmProvider == LLMProvider.ollama.rawValue
@@ -3869,7 +3801,6 @@ package final class WisprBootstrapper {
         engineCoordinator?.poke(.driverStateChanged)
         settingsSync?.retryDeferredOllamaEviction(settings: settings)
         settingsSync?.retryDeferredOutputClassifierRelease(settings: settings)
-        settingsSync?.onWordCheckWorkFinished()
         Task { @MainActor in
           await releaseHold?.value
           settingsSync?.retryDeferredEGOneDeactivation(
@@ -4521,15 +4452,11 @@ package final class WisprBootstrapper {
         || (engineCoordinator?.isMintingWhisperSession ?? true)
         || (engineLease?.isBusy ?? true)
     }
-    engineCoordinator.onInstalledFactsChanged = { [weak modelDelivery] in
-      modelDelivery?.speechModelUsabilityMayHaveChanged()
-    }
     engineCoordinator.start()
     // #4578: an installation fact changed (a read settled, a removal or install finished):
     // the coordinator re-reads its status and switch gate.
-    speechModels.onInstallationChanged = { [weak engineCoordinator, weak modelDelivery] in
+    speechModels.onInstallationChanged = { [weak engineCoordinator] in
       engineCoordinator?.poke(.setupStateChanged)
-      modelDelivery?.speechModelUsabilityMayHaveChanged()
     }
     speechModels.onModelRemoved = {
       [weak engineCoordinator, weak meetingTranscriptEngineRow] model in
@@ -5083,10 +5010,6 @@ package final class WisprBootstrapper {
     // the stale-sweep in LocalPolishProcessManager.start on next launch.
     localPolishRuntimes.egOne.terminateServerForAppQuit()
     egmSummaryEngine.beginTermination()
-    // #3853: children first, then native runtimes. Drop the word check's MLX model without
-    // waiting (its cleanup runs off this thread), before the lifecycle flush and the
-    // transcribe.cpp release below.
-    checkerEligibility.wordCheck?.releaseForTermination()
     // #5480: attribute install-on-quit only when parked silent update did not
     // already trigger a silent idle relaunch.
     sparkleUpdateController.updateCoordinator?.recordInstallOnQuitBeforeTerminationIfNeeded()

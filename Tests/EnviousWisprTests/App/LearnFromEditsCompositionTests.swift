@@ -148,8 +148,12 @@ struct LearnFromEditsCompositionTests {
     #expect(saira.aliases.isEmpty && f.wiring.coordinator.undoRecord == nil)
   }
 
-  @Test("turning learning off lets the model go; on again loads nothing until the next question (#5673)")
-  func offReleasesTheModel() async throws {
+  /// When this fails, the fix of learned words loses its model while its switch is on, or the
+  /// model stays in memory with nothing left to use it.
+  @Test(
+    "the model is let go only when neither learning nor fixing uses it; on again loads nothing until the next question (#5673)",
+    arguments: [false, true])
+  func lastUserOffReleasesTheModel(byEnableDictionary: Bool) async throws {
     let f = await fixture()
     let edits = EditCaptureFake()
     edits.outcomes = [
@@ -162,10 +166,22 @@ struct LearnFromEditsCompositionTests {
     #expect(await waitUntil { f.telemetry.events.contains(.added(.existingWord, .judge)) })
     #expect(f.loads.withLock { $0 } == 1)
 
-    for isOn in [false, true] {
-      f.settings.learnFromEdits = isOn
-      f.wiring.settingChanged(.learnFromEdits, settings: f.settings)
+    let lastSwitch: SettingsManager.SettingKey =
+      byEnableDictionary ? .wordCorrectionEnabled : .fixLearnedWords
+    func turn(_ key: SettingsManager.SettingKey, on isOn: Bool) {
+      switch key {
+      case .learnFromEdits: f.settings.learnFromEdits = isOn
+      case .fixLearnedWords: f.settings.fixLearnedWords = isOn
+      default: f.settings.wordCorrectionEnabled = isOn
+      }
+      f.wiring.settingChanged(key, settings: f.settings)
     }
+    turn(.learnFromEdits, on: false)
+    #expect(f.judge.isLoaded, "fixing learned words still uses it")
+    turn(lastSwitch, on: false)
+    #expect(f.judge.isLoaded == false)
+    turn(lastSwitch, on: true)
+    turn(.learnFromEdits, on: true)
     #expect(f.judge.loading == nil && f.loads.withLock { $0 } == 1)
 
     f.registry.emit(paste(edits, text: "Ask zorab today"))

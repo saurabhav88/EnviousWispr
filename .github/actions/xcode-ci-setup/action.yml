@@ -125,7 +125,7 @@ runs:
       with:
         xcode-version: '27.2'
 
-    # #3242: the word check runs on MLX, whose Cmlx target compiles Metal shaders; hosted images do
+    # #4473: the EG-1 helper runs on MLX, whose Cmlx target compiles Metal shaders; hosted images do
     # not always carry Xcode's separate Metal toolchain. Owner and the #3344 cache fix:
     # scripts/ci/ensure-metal-toolchain.sh.
     - name: Ensure Metal toolchain

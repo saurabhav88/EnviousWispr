@@ -112,11 +112,11 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
   private let s1MiniRuntime: (any EGOneEndpointProviding)?
   private let checkerSelectionProvider:
     (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)?
-  /// #3289: told the recovered recording's frozen polish engine just before it is transcribed, so
-  /// the word check can start loading behind the transcription, and again when this replay ends on
-  /// any path, so the word check stops counting it as work. Nil in tests that do not care.
-  private let onReplayWillTranscribe: (@MainActor (LLMProvider, Bool) -> Void)?
-  private let onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)?
+  /// #3853: told the recovered recording's frozen polish engine just before it is transcribed, so
+  /// the output classifier can load behind the transcription, and again when this replay ends on
+  /// any path, so the classifier stops counting it as a consumer. Nil in tests that do not care.
+  private let onReplayWillTranscribe: (@MainActor (LLMProvider) -> Void)?
+  private let onReplayFinished: (@MainActor (LLMProvider) -> Void)?
   /// #4578: the active engine when its model is not on this Mac (the job decision), else nil.
   private let activeEngineMissing: (@MainActor () async -> ASRBackendType?)?
   /// #5414 §3.8: the engine this replay runs on. A recorded language lock it does not know
@@ -170,8 +170,8 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
     s1MiniRuntime: (any EGOneEndpointProviding)? = nil,
     checkerSelectionProvider: (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)? = nil,
-    onReplayWillTranscribe: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
-    onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
+    onReplayWillTranscribe: (@MainActor (LLMProvider) -> Void)? = nil,
+    onReplayFinished: (@MainActor (LLMProvider) -> Void)? = nil,
     activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
     activeEngineFamily: (@MainActor () -> ASRBackendType)? = nil,
     now: @escaping @Sendable () -> Date = { Date() },
@@ -427,9 +427,8 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     let result: ASRResult
     // Same fallback as `RecoveryTextProcessor.applySettings`: an unknown saved provider is `.none`.
     let replayProvider = recovered.settings.map { LLMProvider(rawValue: $0.llmProvider) ?? .none }
-    let allowsLearnedFixes = recovered.settings?.allowsLearnedFixes == true
-    if let replayProvider { onReplayWillTranscribe?(replayProvider, allowsLearnedFixes) }
-    defer { if let replayProvider { onReplayFinished?(replayProvider, allowsLearnedFixes) } }
+    if let replayProvider { onReplayWillTranscribe?(replayProvider) }
+    defer { if let replayProvider { onReplayFinished?(replayProvider) } }
     do {
       result = try await activeEngine.transcribe(recovered.samples, options, nil)
     } catch {

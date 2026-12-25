@@ -37,8 +37,6 @@ struct LearnedCheckerSettingsStatusTests {
       #expect(status.canRetry == retry)
       #expect(status.readiness == readiness)
     }
-    // #5006: the shared word check's own ready status, read without its model.
-    #expect(LearnedCheckerSettingsStatus(checkedBy: egOne).readiness == .ready)
   }
 
   @Test("with Enable Dictionary off the row shows no word-check status (#3255)")

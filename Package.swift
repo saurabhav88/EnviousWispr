@@ -73,12 +73,11 @@ let package = Package(
     .package(
       url: "https://github.com/saurabhav88/FluidAudio.git",
       revision: "8e64f574c772632c4ebfd037585e5d14c3910c68", traits: ["Diarizer"]),
-    // #3242: the learned-word check for engines without their own (Kev, a Qwen3.5 decision model) runs on
-    // MLX, through two forks each carrying the smallest change on top of upstream. #4473 P2 adds what the
-    // EnviousDecode engine needs to the same two forks:
+    // #4473 P2: the EnviousDecode engine (EG-1) runs on MLX, through two forks each carrying the smallest
+    // change on top of upstream:
     // - mlx-swift-lm (upstream ee673d6): two access changes in Qwen35.swift so the final-norm hidden
-    //   states are reachable without lm_head (Kev's backbone call, kept as it is), and its mlx-swift
-    //   dependency pointed at the fork below. For #4473: a gated-delta tape-recording hook and its
+    //   states are reachable without lm_head (`EnviousDecodeWordCheck` reads them), and its mlx-swift
+    //   dependency pointed at the fork below. Also a gated-delta tape-recording hook and its
     //   forwarding through Qwen 3.5 (an armed cache leaves the compiled single-token routes), a capturing
     //   forward with public read access to the embedding and the output head, MambaCache open so a
     //   rollback cache can subclass it from another module, and test bounds sized by measured float32
@@ -362,21 +361,6 @@ let package = Package(
       ],
       path: "Sources/EnviousWisprEG1Engine"
     ),
-    // #3242: the learned-word check for polish engines that have none of their own. A leaf over Core
-    // so MLX never reaches the eval harnesses that link EnviousWisprLLM or EnviousWisprPipeline.
-    .target(
-      name: "EnviousWisprWordCheck",
-      dependencies: [
-        "EnviousWisprCore",
-        .product(name: "MLX", package: "mlx-swift"),
-        .product(name: "MLXNN", package: "mlx-swift"),
-        .product(name: "MLXLLM", package: "mlx-swift-lm"),
-        .product(name: "MLXLMCommon", package: "mlx-swift-lm"),
-        // Qwen's tokenizer through the same public Argmax surface the output classifier uses.
-        .product(name: "ArgmaxOSS", package: "argmax-oss-swift"),
-      ],
-      path: "Sources/EnviousWisprWordCheck"
-    ),
     .target(
       name: "EnviousWisprPipeline",
       dependencies: [
@@ -417,8 +401,6 @@ let package = Package(
         "EnviousWisprPipeline",
         "EnviousWisprContacts",
         "EnviousWisprNoteApps",
-        // #3242: composition only. `WordCheckRuntime` owns the Kev model's load and unload.
-        "EnviousWisprWordCheck",
         "FluidAudio",
         "Sparkle",
       ],
@@ -494,7 +476,7 @@ let package = Package(
       dependencies: [
         "EnviousDecodeKit",
         .product(name: "MLX", package: "mlx-swift"),
-        // The model folder's tokenizer, through the public Argmax surface the word check uses.
+        // The model folder's tokenizer, through the public Argmax surface the output classifier uses.
         // The kit takes it as two closures and has no tokenizer edge of its own.
         .product(name: "ArgmaxOSS", package: "argmax-oss-swift"),
       ],
@@ -553,8 +535,6 @@ let package = Package(
         "EnviousWisprAppKitTestSupport",
         "EnviousWisprContacts",
         "EnviousWisprNoteApps",
-        // #3242: KevEncodingTests exercise the word check's encoder directly.
-        "EnviousWisprWordCheck",
         // #4473 P2: DFlashTapeRollbackTests check the kit's tape kernels and rollback cache
         // against the library's ordinary gated-delta computation.
         "EnviousDecodeKit",

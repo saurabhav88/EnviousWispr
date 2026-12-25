@@ -48,9 +48,6 @@ package enum CorrectionJudgeBypass: String, Sendable, Equatable, CaseIterable {
   /// The judge cannot answer in this run of the app (its model did not load, was let go
   /// while the question waited, or gave no number).
   case unavailable
-  /// The shared permit was never granted (the caller was cancelled while
-  /// queued behind other model work).
-  case notGranted
   /// The watcher's time limit ended first, the load of the model included.
   case deadline
   /// The caller was cancelled while the judge worked.

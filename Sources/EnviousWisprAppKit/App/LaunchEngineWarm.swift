@@ -8,7 +8,7 @@ import EnviousWisprCore
 /// person chose an engine; a person who then picked Whisper got a download they never asked
 /// for (fresh-Mac UAT 2026-11-13). Until first-run Setup completes, Setup owns every speech
 /// download and warm-up (`OnboardingDownloads.startSpeech`, the Getting ready warm), the same
-/// rule the EG-1 upgrade and the word check already follow.
+/// rule the EG-1 upgrade already follows.
 enum LaunchEngineWarm {
   static func allowed(selectedBackend: ASRBackendType, onboardingState: OnboardingState) -> Bool {
     guard onboardingState == .completed else { return false }
