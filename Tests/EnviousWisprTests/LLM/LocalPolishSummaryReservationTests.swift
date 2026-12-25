@@ -9,7 +9,7 @@ import Testing
 @testable import EnviousWisprPostProcessing
 
 /// #4319: when these fail, an EnviousMeet summary on EG-1 shares the bundled server with a
-/// dictation polish, a word check, an import or a health probe (and one of them is cut off or
+/// dictation polish, an import or a health probe (and one of them is cut off or
 /// answered by the wrong weights), a provider switch unloads EG-1 in the middle of a summary,
 /// or the server stays closed to dictation after the summary ends.
 @Suite(
@@ -38,7 +38,7 @@ struct LocalPolishSummaryReservationTests {
     #expect(await coordinator.isReservedForSummary())
 
     guard case .changing = await coordinator.acquireLease(for: .egOne, purpose: .inference) else {
-      Issue.record("a word check was admitted during a summary")
+      Issue.record("a request was admitted during a summary")
       return
     }
     guard case .changing = await coordinator.acquireLease(for: .egOne, purpose: .residency) else {
@@ -495,13 +495,12 @@ struct LocalPolishSummaryReservationTests {
     let original = try #require(await coordinator.endpoint(for: .egOne))
     let reservation = try #require(Self.granted(await coordinator.reserveForSummary(.egOne)))
     await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
-    let changed = LocalPolishTarget(
-      configuration: fixture.configuration(adapterURL: fixture.adapter))
+    let changed = LocalPolishTarget(configuration: fixture.configuration(contextTokens: 8192))
     await coordinator.transition(
       to: .run(changed), intent: coordinator.claimIntent(), reservation: reservation)
     let replacement = try #require(await coordinator.endpoint(for: .egOne))
     #expect(replacement != original)
-    #expect(replacement.hasLearnedWordAdapter)
+    #expect(replacement.contextTokens == 8192)
     await coordinator.releaseSummaryReservation(reservation)
     await coordinator.awaitSelectionAfterSummaryForTesting()
     #expect(await coordinator.endpoint(for: .egOne) == nil)
@@ -587,52 +586,5 @@ struct LocalPolishSummaryReservationTests {
     await coordinator.releaseSummaryReservation(reservation)
     await coordinator.awaitSelectionAfterSummaryForTesting()
     #expect(await coordinator.residentModelForTesting == .egOne, "the deferred start runs at release")
-  }
-
-  /// The lease seam `LocalPolishRuntime` provides, over a bare coordinator.
-  @MainActor
-  final class Server: EGOneLeaseProviding, Sendable {
-    let coordinator: LocalPolishServerCoordinator
-    init(_ coordinator: LocalPolishServerCoordinator) { self.coordinator = coordinator }
-    func loadForTake() async {}
-    func memoryPauseMiss() async -> OutsideStopContext? { nil }
-    func activeEndpoint() async -> LocalPolishEndpoint? { await coordinator.endpoint(for: .egOne) }
-    func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
-      await coordinator.acquireLease(for: .egOne, purpose: .inference)
-    }
-    func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {
-      await coordinator.releaseLease(lease)
-    }
-    func beginPolishAttempt(takeID: String?) async -> LocalPolishAttempt {
-      let (admission, availability) = await coordinator.admitPolish(for: .egOne, takeID: takeID)
-      return LocalPolishAttempt(
-        admission: admission, endpoint: availability.endpoint, missedOutsideStop: nil,
-        recoveryOutsideStop: nil)
-    }
-  }
-
-  @MainActor
-  @Test("a word check during a summary is refused by the server and leaves the text unchanged")
-  func composedCheckerRefusal() async throws {
-    let coordinator = await Self.resident(.egOne)
-    let reservation = try #require(Self.granted(await coordinator.reserveForSummary(.egOne)))
-    let server = Server(coordinator)
-    let checker = LlamaLearnedWordChecker(threshold: 0.5, style: .s1Mini(language: nil)) {
-      await LlamaLearnedWordChecker.hold(on: server)
-    }
-    let step = LearnedWordCheckStep()
-    step.correctorVocabulary = CorrectorVocabulary(
-      terms: [
-        CustomWord(
-          canonical: "Tuist", aliases: ["toast"], learnedAliases: ["toast"],
-          learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
-      ], generation: 1)
-    step.checker = { checker }
-    step.wordCorrectionEnabled = true
-    let text = "The plot twist surprised me more than the day toast regenerated my project."
-    let result = try await step.process(TextProcessingContext(text: text, language: "en"))
-    #expect(result.text == text)
-    #expect(step.lastOutcome?.fallbackReason == .checkerError)
-    await coordinator.releaseSummaryReservation(reservation)
   }
 }

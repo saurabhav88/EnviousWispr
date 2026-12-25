@@ -18,11 +18,10 @@ public struct LlamaServerEngine: LocalPolishEngine {
 
   public var makeLaunchConfiguration: LocalPolishLaunchConfigurationFactory {
     let sleepIdleSeconds = sleepIdleSeconds
-    return { modelID, identity, binary, model, context, adapter in
+    return { modelID, identity, binary, model, context in
       LlamaServerLaunchBuilder.makeConfiguration(
         modelID: modelID, artifactIdentity: identity, serverBinaryURL: binary, modelURL: model,
-        contextTokens: context, learnedWordAdapterURL: adapter,
-        sleepIdleSeconds: sleepIdleSeconds())
+        contextTokens: context, sleepIdleSeconds: sleepIdleSeconds())
     }
   }
 

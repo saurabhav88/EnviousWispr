@@ -15,20 +15,15 @@ public struct LocalPolishEndpoint: Sendable, Equatable {
   /// input-size preflight reads this so an over-budget dictation skips
   /// whole (silent raw fallback), never truncates silently.
   public let contextTokens: Int
-  public let hasLearnedWordAdapter: Bool
   /// Where the helper exchange connects, with the bearer it sends.
   public var address: LocalPolishHelperAddress {
     LocalPolishHelperAddress(socketPath: socketPath, authToken: authToken)
   }
 
-  public init(
-    socketPath: String, authToken: String, contextTokens: Int,
-    hasLearnedWordAdapter: Bool = false
-  ) {
+  public init(socketPath: String, authToken: String, contextTokens: Int) {
     self.socketPath = socketPath
     self.authToken = authToken
     self.contextTokens = contextTokens
-    self.hasLearnedWordAdapter = hasLearnedWordAdapter
   }
 }
 
@@ -54,13 +49,6 @@ public enum EGOneHealth: Sendable, Equatable {
 /// #286/#295 Ollama dual-residency incident is the precedent), and every
 /// failure surfaces to dictation as a silent raw-text fallback.
 public actor LocalPolishProcessManager {
-  /// Closed startup diagnosis for the checker. Polish can continue after this.
-  public enum CheckerFailureReason: String, Sendable, Equatable {
-    case adapterMissing = "adapter_missing"
-    case adapterServerExited = "adapter_server_exited"
-    case adapterServerNeverReady = "adapter_server_never_ready"
-  }
-
   public enum ServerState: Sendable, Equatable {
     case stopped
     case starting
@@ -199,14 +187,6 @@ public actor LocalPolishProcessManager {
       copy.readinessPollInterval = .milliseconds(20)
       return copy
     }
-
-    /// The execution copy for a bare-base fallback: the same controls, the spec without its
-    /// adapter. The caller's requested configuration is not changed.
-    func withoutLearnedWordAdapter() -> Configuration {
-      var fallback = self
-      fallback.spec = spec.withoutLearnedWordAdapter()
-      return fallback
-    }
   }
 
   private(set) var state: ServerState = .stopped
@@ -230,7 +210,6 @@ public actor LocalPolishProcessManager {
   /// The engine the current process was launched for (#3988). Evidence and
   /// attribution are handed only to that engine, checked here at the authority.
   private var owner: LocalPolishModelID?
-  public private(set) var checkerFailureReason: CheckerFailureReason?
   /// Monotonic spawn token (#1271 matrix gap 1): `stop()` / memory-pressure
   /// pause / a newer spawn bump it, so a spawn whose readiness await resumes
   /// AFTER its generation ended can neither tear down a successor's process
@@ -394,33 +373,27 @@ public actor LocalPolishProcessManager {
     _ = await startAndReport(configuration: configuration)
   }
 
-  typealias StartReport = (event: LocalPolishLifecycleEvent, checkerFailure: CheckerFailureReason?, repairable: Bool)
-
-  /// One manager turn reports the live endpoint and checker together. Only a failure of the
-  /// requested base launch can authorize repair, and only while its failure is still current.
-  func startAndReport(configuration: Configuration) async -> StartReport {
+  /// Starts the server and reports the state it settled in. Only a failure of the requested
+  /// launch can authorize repair, and only while its failure is still current.
+  func startAndReport(
+    configuration: Configuration
+  ) async -> (event: LocalPolishLifecycleEvent, repairable: Bool) {
     switch state {
-    case .starting, .ready: return liveStartReport()
+    case .starting, .ready: return (currentEvent(), false)
     case .stopped, .pausedForMemoryPressure, .failed, .stoppedOutside: break
     }
     restartedOnceThisGeneration = false
-    checkerFailureReason = nil
     let failureOrder = OSAllocatedUnfairLock<Int?>(initialState: nil)
     await spawn(configuration: configuration) { rejected in
-      if rejected, self.checkerFailureReason == nil {
+      if rejected {
         let order = self.currentEvent().order
         failureOrder.withLock { $0 = order }
       }
     }
-    // A restart can finish while startup is suspended. Its serving endpoint and checker
-    // supersede the old launch's readiness, never its authorization to recheck model bytes.
-    let report = liveStartReport()
-    let repairable = failureOrder.withLock { $0 == report.event.order }
-    return (report.event, report.checkerFailure, repairable)
-  }
-
-  func liveStartReport() -> StartReport {
-    (currentEvent(), checkerFailureReason, false)
+    // A restart can finish while startup is suspended. Its serving endpoint supersedes the old
+    // launch's readiness, never its authorization to recheck model bytes.
+    let event = currentEvent()
+    return (event, failureOrder.withLock { $0 == event.order })
   }
 
   /// Returns the exact event this stop published (#3988), so a caller that
@@ -571,16 +544,9 @@ public actor LocalPolishProcessManager {
       resolved?(true)
       return
     }
-    if let adapter = configuration.spec.learnedWordAdapterURL,
-      !FileManager.default.fileExists(atPath: adapter.path)
-    {
-      checkerFailureReason = .adapterMissing
-      await spawn(configuration: configuration.withoutLearnedWordAdapter(), resolved: resolved)
-      return
-    }
 
-    // #4493: the launch's private connection, made here and nowhere else: after the binary,
-    // model and adapter checks (nothing exists for them to release) and before the child.
+    // #4493: the launch's private connection, made here and nowhere else: after the binary and
+    // model checks (nothing exists for them to release) and before the child.
     if !leftoversRemoved {
       leftoversRemoved = true
       configuration.launchHome.removeLeftovers()
@@ -674,8 +640,7 @@ public actor LocalPolishProcessManager {
 
     let endpoint = LocalPolishEndpoint(
       socketPath: connection.inputs.socketPath, authToken: secret,
-      contextTokens: configuration.spec.contextTokens,
-      hasLearnedWordAdapter: configuration.spec.learnedWordAdapterURL != nil)
+      contextTokens: configuration.spec.contextTokens)
     // Wait for the HTTP surface to come up (model load can take seconds;
     // poll /health until 200, the process dying, or budget exhausted).
     let healthy = await Self.awaitServerUp(
@@ -696,12 +661,6 @@ public actor LocalPolishProcessManager {
     // down the successor's process (#1271 matrix gap 1).
     guard generation == launchGeneration else { return }
     guard healthy else {
-      if configuration.spec.learnedWordAdapterURL != nil {
-        checkerFailureReason = proc.isRunning ? .adapterServerNeverReady : .adapterServerExited
-        tearDownProcess()
-        await spawn(configuration: configuration.withoutLearnedWordAdapter(), resolved: resolved)
-        return
-      }
       // The termination handler may have already routed a startup death to
       // `.failed(crashed_during_start)`; do not overwrite its diagnosis.
       let repairable = Self.eligibleStartupFailure(proc, spec: spec)
@@ -716,10 +675,10 @@ public actor LocalPolishProcessManager {
       return
     }
     // A child can answer /health and exit before promotion. It never became
-    // a ready process, so an adapter launch still needs the bare-base retry.
+    // a ready process.
     guard case .starting = state, proc.isRunning else {
-      await failBeforePromotion(
-        configuration: configuration, generation: generation, process: proc, resolved: resolved)
+      failBeforePromotion(
+        spec: spec, generation: generation, process: proc, resolved: resolved)
       return
     }
 
@@ -745,8 +704,8 @@ public actor LocalPolishProcessManager {
     guard generation == launchGeneration else { return }
     // This launch's child died or its state changed while the watch was set up: its own exit.
     guard case .starting = state, proc.isRunning else {
-      await failBeforePromotion(
-        configuration: configuration, generation: generation, process: proc, resolved: resolved)
+      failBeforePromotion(
+        spec: spec, generation: generation, process: proc, resolved: resolved)
       return
     }
     if watchFailed {
@@ -768,23 +727,17 @@ public actor LocalPolishProcessManager {
   }
 
   /// The exit of a launch that answered health but is not promotable: its child died or the
-  /// state moved on. An adapter launch takes the bare-base retry; any other releases its own
-  /// launch and keeps whatever failure the termination handler publishes.
+  /// state moved on. It releases its own launch and keeps whatever failure the termination
+  /// handler publishes.
   private func failBeforePromotion(
-    configuration: Configuration, generation: Int, process: Process, resolved: ((Bool) -> Void)?
-  ) async {
-    if configuration.spec.learnedWordAdapterURL != nil {
-      checkerFailureReason = .adapterServerExited
-      tearDownProcess()
-      await spawn(configuration: configuration.withoutLearnedWordAdapter(), resolved: resolved)
-      return
-    }
+    spec: LocalPolishLaunchSpec, generation: Int, process: Process, resolved: ((Bool) -> Void)?
+  ) {
     // Capture this child’s pre-promotion exit before releasing its launch.
     let startupDeath = state == .starting && launch?.generation == generation && launch?.process.isRunning == false
     releaseOwnLaunch(generation)
     if startupDeath { transition(to: .failed(reason: "crashed_during_start")) }
     if state == .failed(reason: "crashed_during_start") {
-      resolved?(Self.eligibleStartupFailure(process, spec: configuration.spec))
+      resolved?(Self.eligibleStartupFailure(process, spec: spec))
     }
   }
 
@@ -799,7 +752,7 @@ public actor LocalPolishProcessManager {
       && (spec.draftModelURL.map { startupLocationExists($0, needsDirectory: true) } ?? true)
   }
 
-  /// Classify the requested base's startup failure while the child is still ours.
+  /// Classify the requested launch's startup failure while the child is still ours.
   /// A missing path can be observed before Foundation publishes the child's exit,
   /// including when the helper rejects its arguments before reading stdin.
   private static func eligibleStartupFailure(

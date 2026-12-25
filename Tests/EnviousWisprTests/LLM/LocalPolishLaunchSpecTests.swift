@@ -12,8 +12,7 @@ extension LocalPolishLaunchSpec {
   /// to name the artifact it pretends to serve. Values are taken as given; nothing is derived.
   static func fixture(
     modelID: LocalPolishModelID = .singleModel(for: .egOne), identityRevision: String = "fixture-a",
-    serverBinaryURL: URL, modelURL: URL, contextTokens: Int, learnedWordAdapterURL: URL? = nil,
-    extraArguments: [String] = [], learnedWordAdapterArguments: [String] = []
+    serverBinaryURL: URL, modelURL: URL, contextTokens: Int, extraArguments: [String] = []
   ) -> LocalPolishLaunchSpec {
     LocalPolishLaunchSpec(
       engineKind: .llamaServer, modelID: modelID,
@@ -21,8 +20,7 @@ extension LocalPolishLaunchSpec {
         family: .egOne, name: "fixture", revision: identityRevision, variant: "fixture",
         runtimeABI: "fixture"),
       serverBinaryURL: serverBinaryURL, modelURL: modelURL, contextTokens: contextTokens,
-      learnedWordAdapterURL: learnedWordAdapterURL, extraArguments: extraArguments,
-      learnedWordAdapterArguments: learnedWordAdapterArguments)
+      extraArguments: extraArguments)
   }
 }
 
@@ -33,7 +31,7 @@ extension LocalPolishLaunchSpec {
 /// answering after the user picked another size or after an update installed new bytes (polish
 /// comes from a model the app says is not selected), and a false difference restarts the model
 /// on every restatement (launch, settings open), so the next dictation pastes unpolished text
-/// while the model reloads. Encounter: every model switch, model update and checker arrival.
+/// while the model reloads. Encounter: every model switch and model update.
 /// Owner: plan #4473 §3.1.1 S10 (one resident model). Rig: the existing lifecycle fixture, whose
 /// fake server writes one line per real launch, so the count is the process's own record.
 @Suite("A different launch spec is a different process (#4473)", .serialized, .tags(.driftGuard))
@@ -42,12 +40,11 @@ struct LocalPolishLaunchSpecTests {
 
   /// One representative change per field the comparison covers.
   enum Difference: String, CaseIterable, Sendable {
-    case modelID, artifactIdentity, executable, modelFile, contextTokens, baseFlags, adapter
-    case adapterArguments
+    case modelID, artifactIdentity, executable, modelFile, contextTokens, baseFlags
   }
 
   private static func base(_ fixture: Fixture) -> LocalPolishLaunchSpec {
-    fixture.configuration(adapterURL: fixture.adapter).spec
+    fixture.configuration().spec
   }
 
   /// The base spec with exactly one field changed.
@@ -60,9 +57,7 @@ struct LocalPolishLaunchSpecTests {
     var binary = base.serverBinaryURL
     var model = base.modelURL
     var context = base.contextTokens
-    var adapter = base.learnedWordAdapterURL
     var flags = base.extraArguments
-    var adapterFlags = base.learnedWordAdapterArguments
     switch difference {
     case .modelID:
       modelID = .egOne(.mini)
@@ -79,16 +74,10 @@ struct LocalPolishLaunchSpecTests {
       context = 8192
     case .baseFlags:
       flags.append("--fixture-flag")
-    case .adapter:
-      adapter = nil
-      adapterFlags = []
-    case .adapterArguments:
-      adapterFlags.append("--fixture-adapter-flag")
     }
     return .fixture(
       modelID: modelID, identityRevision: revision, serverBinaryURL: binary, modelURL: model,
-      contextTokens: context, learnedWordAdapterURL: adapter, extraArguments: flags,
-      learnedWordAdapterArguments: adapterFlags)
+      contextTokens: context, extraArguments: flags)
   }
 
   /// #4493: one short launch home for this suite's launches, in the test folder.
@@ -154,33 +143,5 @@ struct LocalPolishLaunchSpecTests {
     #expect(try fixture.launches().count == 2, "\(difference.rawValue) did not start a new process")
     #expect(try fixture.lastPID() != firstPID)
     await coordinator.transition(to: .idle(changed.modelID), intent: coordinator.claimIntent())
-  }
-
-  /// About 1.59 seconds, measured: three real launches of the fake server (the adapter launch
-  /// that fails, its bare-base fallback, then the changed request), each a real child process.
-  @Test("after a fallback the coordinator still remembers the request WITH the checker")
-  func requestedSpecSurvivesFallback() async throws {
-    let fixture = try Fixture()
-    let coordinator = LocalPolishServerCoordinator()
-    defer { fixture.cleanup() }
-    try Data().write(to: fixture.root.appendingPathComponent("fail_adapter"))
-    let adapted = Self.base(fixture)
-    await coordinator.transition(to: .run(Self.target(adapted)), intent: coordinator.claimIntent())
-    // One failed launch with the checker, one launch without it.
-    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == false)
-    #expect(try fixture.launches().count == 2)
-
-    // Asking for the checker again is the SAME request, so nothing restarts.
-    await coordinator.transition(to: .run(Self.target(adapted)), intent: coordinator.claimIntent())
-    #expect(try fixture.launches().count == 2)
-
-    // Asking for no checker is a DIFFERENT request, although the running process already has
-    // none: had the fallback copy replaced the remembered request, this would not restart.
-    let bare = try Self.changed(.adapter, fixture)
-    #expect(bare == adapted.withoutLearnedWordAdapter())
-    await coordinator.transition(to: .run(Self.target(bare)), intent: coordinator.claimIntent())
-    #expect(try fixture.launches().count == 3)
-    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == false)
-    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
   }
 }

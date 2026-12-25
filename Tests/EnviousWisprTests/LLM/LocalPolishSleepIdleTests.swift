@@ -29,12 +29,12 @@ struct LocalPolishSleepIdleTests {
     EnviousDecodeEngine(
       draftModelURL: draft, draftArtifactIdentity: identity, cacheLimitBytes: 1024,
       sleepIdleSeconds: seconds
-    ).makeLaunchConfiguration(.egOne(.mini), identity, binary, model, 8192, nil).spec
+    ).makeLaunchConfiguration(.egOne(.mini), identity, binary, model, 8192).spec
   }
 
   static func s1Spec(_ seconds: @escaping @Sendable () -> Int?) -> LocalPolishLaunchSpec {
     LlamaServerEngine(sleepIdleSeconds: seconds).makeLaunchConfiguration(
-      .singleModel(for: .s1Mini), identity, binary, model, 16384, nil
+      .singleModel(for: .s1Mini), identity, binary, model, 16384
     ).spec
   }
 
@@ -98,10 +98,10 @@ struct LocalPolishSleepIdleTests {
     func specs() -> (LocalPolishLaunchSpec, LocalPolishLaunchSpec) {
       (
         egOne.makeLaunchConfiguration(
-          .egOne(.mini), Self.identity, Self.binary, Self.model, 8192, nil
+          .egOne(.mini), Self.identity, Self.binary, Self.model, 8192
         ).spec,
         s1.makeLaunchConfiguration(
-          .singleModel(for: .s1Mini), Self.identity, Self.binary, Self.model, 16384, nil
+          .singleModel(for: .s1Mini), Self.identity, Self.binary, Self.model, 16384
         ).spec
       )
     }
@@ -126,9 +126,9 @@ struct LocalPolishSleepIdleTests {
         ? EnviousDecodeEngine(
           draftModelURL: Self.draft, draftArtifactIdentity: Self.identity, cacheLimitBytes: 1024,
           sleepIdleSeconds: { 300 }
-        ).makeLaunchConfiguration(.egOne(.mini), Self.identity, Self.binary, Self.model, 8192, nil)
+        ).makeLaunchConfiguration(.egOne(.mini), Self.identity, Self.binary, Self.model, 8192)
         : LlamaServerEngine(sleepIdleSeconds: { 300 }).makeLaunchConfiguration(
-          .singleModel(for: .s1Mini), Self.identity, Self.binary, Self.model, 16384, nil)
+          .singleModel(for: .s1Mini), Self.identity, Self.binary, Self.model, 16384)
       let arguments = configuration.makeLaunch(configuration.spec, inputs).arguments
       #expect(arguments.contains("--sleep-idle-seconds"))
       #expect(

@@ -205,7 +205,6 @@ struct FileImportReplayRunner {
     var retired = full
     retired["EW_REPLAY_MINI_PORT"] = "47000"
     #expect(throws: (any Error).self) { try Self.miniEndpoint(arm: .mini, env: retired) }
-    #expect(endpoint.hasLearnedWordAdapter == false)
     #expect(throws: (any Error).self) { try Self.miniEndpoint(arm: .mini, env: [:]) }
     #expect(throws: (any Error).self) { try Self.miniEndpoint(arm: .egOne, env: full) }
     #expect(try Self.miniEndpoint(arm: .egOne, env: [:]) == nil)
@@ -244,8 +243,7 @@ struct FileImportReplayRunner {
     let token = try need("EW_REPLAY_MINI_TOKEN")
     _ = try need("EW_REPLAY_MINI_SHA256")
     return LocalPolishEndpoint(
-      socketPath: socketPath, authToken: token, contextTokens: context,
-      hasLearnedWordAdapter: false)
+      socketPath: socketPath, authToken: token, contextTokens: context)
   }
 
 

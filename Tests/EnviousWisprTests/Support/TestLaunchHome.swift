@@ -37,8 +37,8 @@ enum TestLaunchHome {
   {
     let launch = engine.makeLaunchConfiguration
     var homed = TestLocalPolishEngine(
-      makeLaunchConfiguration: { model, identity, binary, modelURL, context, adapter in
-        launch(model, identity, binary, modelURL, context, adapter).inLaunchHome(home)
+      makeLaunchConfiguration: { model, identity, binary, modelURL, context in
+        launch(model, identity, binary, modelURL, context).inLaunchHome(home)
       },
       makeHealthProbe: engine.makeHealthProbe)
     #if DEBUG

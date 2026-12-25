@@ -7,7 +7,6 @@ import Testing
 
 @testable import EnviousDecodeKit
 @testable import EnviousWisprEG1Engine
-@testable import EnviousWisprLlamaEngine
 
 /// #4473 P2: the request mapper. The app sends the new engine the same chat request it sends
 /// `llama-server` today. The mapper turns that request into the model's prompt tokens and
@@ -214,15 +213,17 @@ struct EnviousDecodeRequestMapperTests {
     #expect(
       Self.refusal(try changed { $0["top_p"] = 0.9 }, configuration)
         == .unsupported(field: "top_p", reason: "not served"))
-    // The body llama-server is sent when it holds a word-check adapter (S1-mini today): its
-    // two extra fields are not served here, and they are not dropped.
-    let withAdapter = try LlamaChatRequest.makeBody(
-      system: system, user: user,
-      config: LLMProviderConfig(
-        model: LLMProvider.egOneModelName, apiKeyKeychainId: nil, outputTokens: .capped(300),
-        temperature: 0, thinking: nil), hasLearnedWordAdapter: true)
+    // A field that belongs to another server (llama-server's slot number) is refused, not
+    // dropped.
+    let withSlot: [String: Any] = [
+      "model": "eg-1",
+      "messages": [
+        ["role": "system", "content": system], ["role": "user", "content": user],
+      ],
+      "max_tokens": 300, "temperature": 0, "id_slot": 0,
+    ]
     #expect(
-      Self.refusal(try Self.data(withAdapter), configuration)
+      Self.refusal(try Self.data(withSlot), configuration)
         == .unsupported(field: "id_slot", reason: "not served"))
 
     let systemTurn: [String: Any] = ["role": "system", "content": system]

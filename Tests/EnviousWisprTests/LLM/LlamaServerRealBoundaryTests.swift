@@ -56,7 +56,7 @@ struct LlamaServerRealBoundaryTests {
       family: .s1Mini, name: "s1-mini", revision: "installed", variant: "gguf",
       runtimeABI: "llama")
     var configuration = LlamaServerEngine().makeLaunchConfiguration(
-      .s1Mini, identity, server, s1MiniModel, 4096, nil)
+      .s1Mini, identity, server, s1MiniModel, 4096)
     configuration.readinessBudgetSeconds = 120
     return configuration.inLaunchHome(TestLaunchHome.make().home)
   }

@@ -4,7 +4,6 @@ import Foundation
 import Testing
 import os
 
-@testable import EnviousWisprEG1Engine
 @testable import EnviousWisprLLM
 @testable import EnviousWisprLlamaEngine
 @testable import EnviousWisprLocalPolish
@@ -30,14 +29,14 @@ import os
 /// compared byte for byte; a body the site builds from a dictionary is compared as parsed JSON,
 /// so key order is not frozen.
 ///
-/// Customer harm when a row breaks: a polish or word check that asks the helper a
+/// Customer harm when a row breaks: a polish that asks the helper a
 /// different question, or reads its answer differently, after a change that was meant to move
 /// only the connection.
 @Suite("Local polish carrier characterization (#4493)", .serialized, .tags(.driftGuard))
 struct LocalPolishCarrierCharacterizationTests {
   private static let token = "tok-1"
   private static let endpoint = LocalPolishEndpoint(
-    socketPath: "/t/4242.sock", authToken: token, contextTokens: 8192, hasLearnedWordAdapter: true)
+    socketPath: "/t/4242.sock", authToken: token, contextTokens: 8192)
 
   private final class Captured: Sendable {
     private let requests = OSAllocatedUnfairLock(
@@ -53,13 +52,6 @@ struct LocalPolishCarrierCharacterizationTests {
     try JSONSerialization.data(
       withJSONObject: JSONSerialization.jsonObject(with: json, options: [.fragmentsAllowed]),
       options: [.sortedKeys, .fragmentsAllowed])
-  }
-
-  private static func question() -> LearnedWordCheckQuestion {
-    let sentence = "I said toast"
-    return LearnedWordCheckQuestion(
-      id: 7, sentence: sentence, range: sentence.range(of: "toast")!,
-      contextRange: sentence.startIndex..<sentence.endIndex, word: "Tuist")
   }
 
   // MARK: - 1. chat
@@ -147,102 +139,7 @@ struct LocalPolishCarrierCharacterizationTests {
     #expect(test.readinessPollInterval == .milliseconds(20))
   }
 
-  // MARK: - 3. EnviousDecode word check
-
-  @Test("EnviousDecode word check: REQUEST-OBJECT POST /v1/wordcheck, 60 s default, answer read")
-  func enviousDecodeWordCheck() async throws {
-    let captured = Captured()
-    let hold = EnviousDecodeWordChecker.Hold(endpoint: Self.endpoint) {}
-    let answer = Data(#"{"scores":[{"id":7,"pA":0.25,"pB":0.75}]}"#.utf8)
-    let checker = EnviousDecodeWordChecker(threshold: 0.5, hold: { hold }) { request, endpoint in
-      captured.append(request, endpoint)
-      return LocalPolishHelperResponse(status: 200, body: answer)
-    }
-    let decisions = try await checker.decide([Self.question()])
-    #expect(decisions == [LearnedWordCheckDecision(questionID: 7, approved: true, score: 0.75)])
-    let (request, endpoint) = try #require(captured.all.first)
-    #expect(captured.all.count == 1)
-    #expect(endpoint == Self.endpoint)
-    #expect(request.method == .post)
-    #expect(request.path == "/v1/wordcheck")
-    // C0 observed `URLRequest`'s own 60 s here (no limit set at the site); C3 states it.
-    #expect(request.timeout == .seconds(60))
-    let expected = Data(
-      #"{"model":"eg-1","questions":[{"id":7,"word":"Tuist","context":"I said toast","rewritten":"I said Tuist"}]}"#
-        .utf8)
-    #expect(try Self.canonical(try #require(request.body)) == Self.canonical(expected))
-
-    let refused = EnviousDecodeWordChecker(threshold: 0.5, hold: { hold }) { _, _ in
-      LocalPolishHelperResponse(status: 401, body: Data(#"{"error":"unauthorized"}"#.utf8))
-    }
-    await #expect(throws: EnviousDecodeWordChecker.CheckerError.invalidResponse) {
-      _ = try await refused.decide([Self.question()])
-    }
-  }
-
-  // MARK: - 4. llama word check (S1-mini)
-
-  /// About one second: it starts the lifecycle fixture's fake helper as a real child.
-  @Test("llama word check: WIRE POST /completion with the bearer, answer bytes read, 500 refused")
-  func llamaWordCheck() async throws {
-    let fixture = try EGOneAdapterLifecycleTests.Fixture()
-    let manager = LocalPolishProcessManager()
-    defer { fixture.cleanup() }
-    await manager.start(configuration: fixture.configuration())
-    let live = try #require(await manager.activeEndpoint(), "fake helper never became ready")
-    let endpoint = LocalPolishEndpoint(
-      socketPath: live.socketPath, authToken: live.authToken, contextTokens: live.contextTokens,
-      hasLearnedWordAdapter: true)
-    let checker = LlamaLearnedWordChecker(threshold: 0.5, style: .s1Mini(language: nil)) {
-      EGOneCheckerHold(endpoint: endpoint) {}
-    }
-    // ln(0.75) and ln(0.25): the answer the checker reads as pB 0.75 and pA 0.25.
-    try Data(
-      #"{"index":0,"content":"B","completion_probabilities":[{"id":33,"token":"B","logprob":-0.2876820724517809,"top_logprobs":[{"id":33,"token":"B","logprob":-0.2876820724517809},{"id":32,"token":"A","logprob":-1.3862943611198906}]}]}"#
-        .utf8
-    ).write(to: fixture.root.appendingPathComponent("completion_reply"))
-    let decisions = try await checker.decide([Self.question()])
-    let decision = try #require(decisions.first)
-    #expect(decisions.count == 1)
-    #expect(decision.questionID == 7)
-    #expect(decision.approved)
-    #expect(abs(try #require(decision.score) - 0.75) < 1e-9)
-
-    let posts = try Self.posts(fixture)
-    let post = try #require(posts.last)
-    #expect(posts.count == 1)
-    #expect(post.path == "/completion")
-    #expect(post.authorization == "Bearer \(live.authToken)")
-    #expect(post.content_type == "application/json")
-    let prompt =
-      "<|im_start|>system\n[Task: check] A word from the user's dictionary may have been misheard in a dictated sentence. A is the sentence as transcribed. B writes the dictionary word at one spot. Answer B only if the speaker meant the dictionary word there; otherwise answer A. Answer with one letter.<|im_end|>\n<|im_start|>user\nDictionary word: Tuist\nA: I said toast\nB: I said Tuist<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
-    let expected: [String: Any] = [
-      "prompt": prompt, "id_slot": 1, "n_predict": 1, "n_probs": 20, "temperature": 0,
-      "cache_prompt": true, "lora": [["id": 0, "scale": 1]],
-    ]
-    #expect(
-      try Self.canonical(Data(post.body.utf8))
-        == JSONSerialization.data(withJSONObject: expected, options: [.sortedKeys]))
-
-    try Data("500".utf8).write(to: fixture.root.appendingPathComponent("post_status"))
-    await #expect(throws: LlamaLearnedWordChecker.CheckerError.invalidResponse) {
-      _ = try await checker.decide([Self.question()])
-    }
-    await manager.stop()
-  }
-
-  /// C0 observed no limit at this site (`URLRequest`'s own 60 s); C3 states that value.
-  @Test("llama word check: SOURCE GUARD 60 s, the limit the request always had")
-  func llamaWordCheckLimit() throws {
-    let text = try Self.functionText(
-      in: "Sources/EnviousWisprLlamaEngine/LlamaLearnedWordChecker.swift",
-      signature: "private func decide(")
-    #expect(Self.count("LocalPolishHelperRequest(", in: text) == 1)
-    #expect(Self.count("timeout: .seconds(60)", in: text) == 1)
-    #expect(text.contains(#"method: .post, path: "/completion","#))
-  }
-
-  // MARK: - 5. DEBUG slots
+  // MARK: - 3. DEBUG slots
 
   #if DEBUG
     @Test("DEBUG slots: REQUEST-OBJECT GET /slots with the bearer, 2 s, answer and refusal read")
@@ -282,7 +179,7 @@ struct LocalPolishCarrierCharacterizationTests {
     }
   #endif
 
-  // MARK: - 6. the helper exchange on the private socket (C4)
+  // MARK: - 4. the helper exchange on the private socket (C4)
 
   /// What every operation's request becomes on the private socket: C0's bearer, content type
   /// and body, as the bytes a helper receives.
@@ -291,8 +188,6 @@ struct LocalPolishCarrierCharacterizationTests {
     arguments: [
       (LocalPolishHelperRequest.Method.post, "/v1/chat/completions", true),
       (.get, "/health", false),
-      (.post, "/v1/wordcheck", true),
-      (.post, "/completion", true),
       (.get, "/slots", false),
     ])
   func ownerWire(method: LocalPolishHelperRequest.Method, path: String, hasBody: Bool)
@@ -339,13 +234,6 @@ struct LocalPolishCarrierCharacterizationTests {
     let authorization: String?
   }
 
-  private struct Post: Decodable {
-    let path: String
-    let body: String
-    let authorization: String?
-    let content_type: String?
-  }
-
   private static func lines(_ url: URL) throws -> [Data] {
     guard FileManager.default.fileExists(atPath: url.path) else { return [] }
     return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map {
@@ -356,12 +244,6 @@ struct LocalPolishCarrierCharacterizationTests {
   private static func gets(_ fixture: EGOneAdapterLifecycleTests.Fixture) throws -> [Get] {
     try lines(fixture.root.appendingPathComponent("gets.jsonl")).map {
       try JSONDecoder().decode(Get.self, from: $0)
-    }
-  }
-
-  private static func posts(_ fixture: EGOneAdapterLifecycleTests.Fixture) throws -> [Post] {
-    try lines(fixture.root.appendingPathComponent("posts.jsonl")).map {
-      try JSONDecoder().decode(Post.self, from: $0)
     }
   }
 

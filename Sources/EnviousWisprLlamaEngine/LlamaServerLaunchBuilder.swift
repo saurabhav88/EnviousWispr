@@ -57,54 +57,18 @@ package struct LlamaServerLaunchBuilder: Sendable {
     }
   }
 
-  /// The checker adapter loads at scale 0, so a request that names no adapter
-  /// runs the base model; only the checker's own request raises it to 1.
-  /// `--lora-init-without-apply` does NOT do this on the bundled server
-  /// (fdb1db8): measured 2026-09-26 (#3105 §11.1), `/lora-adapters` read 1.0
-  /// and an S1-mini polish without a `lora` field came back as garbage, while
-  /// `--lora-scaled <path>:0` read 0.0 and matched a no-adapter server on both
-  /// engines, before and after a checker request.
-  ///
-  /// The server splits that argument on `,` and `:`, so a path holding either
-  /// cannot be passed: the engine then boots without its checker (nil), never
-  /// with a mangled path.
-  package static func launchArguments(
-    for provider: LLMProvider, learnedWordAdapterURL: URL?
-  ) -> [String] {
-    let engine = engineArguments(for: provider)
-    guard let learnedWordAdapterURL else { return engine }
-    switch provider {
-    case .s1Mini: break
-    case .egOne, .egM, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return engine
-    }
-    let path = learnedWordAdapterURL.path
-    guard !path.contains(","), !path.contains(":") else { return engine }
-    return engine + [
-      "--lora-scaled", "\(path):0",
-      "-np", String(EGOneSlots.totalCount), "--kv-unified", "--no-cache-idle-slots",
-    ]
-  }
-
-  /// The launch spec for a bundled model on llama-server (#4473). `learnedWordAdapterURL` is the
-  /// adapter the caller wants loaded; a path the server cannot take (it holds `,` or `:`) yields
-  /// a spec WITHOUT the adapter, so the endpoint never claims a checker the launch did not load.
+  /// The launch spec for a bundled model on llama-server (#4473).
   package static func makeSpec(
     modelID: LocalPolishModelID, artifactIdentity: ModelIdentity, serverBinaryURL: URL,
-    modelURL: URL, contextTokens: Int, learnedWordAdapterURL: URL?, sleepIdleSeconds: Int? = nil
+    modelURL: URL, contextTokens: Int, sleepIdleSeconds: Int? = nil
   ) -> LocalPolishLaunchSpec {
     // #3853: the idle-sleep flag is an engine flag, so a different choice is a different spec and
     // the runtime replaces a resident server launched with another one.
-    let baseArguments =
-      engineArguments(for: modelID.provider)
-      + LocalPolishSleepIdle.arguments(seconds: sleepIdleSeconds)
-    let adapterArguments = launchArguments(
-      for: modelID.provider, learnedWordAdapterURL: learnedWordAdapterURL
-    ).dropFirst(engineArguments(for: modelID.provider).count)
-    return LocalPolishLaunchSpec(
+    LocalPolishLaunchSpec(
       engineKind: .llamaServer, modelID: modelID, artifactIdentity: artifactIdentity,
       serverBinaryURL: serverBinaryURL, modelURL: modelURL, contextTokens: contextTokens,
-      learnedWordAdapterURL: adapterArguments.isEmpty ? nil : learnedWordAdapterURL,
-      extraArguments: baseArguments, learnedWordAdapterArguments: Array(adapterArguments))
+      extraArguments: engineArguments(for: modelID.provider)
+        + LocalPolishSleepIdle.arguments(seconds: sleepIdleSeconds))
   }
 
   /// The launch configuration for a bundled model on llama-server (#4473): the spec above with
@@ -112,26 +76,24 @@ package struct LlamaServerLaunchBuilder: Sendable {
   /// `LocalPolishLaunchConfigurationFactory`; it adds no rule of its own.
   package static func makeConfiguration(
     modelID: LocalPolishModelID, artifactIdentity: ModelIdentity, serverBinaryURL: URL,
-    modelURL: URL, contextTokens: Int, learnedWordAdapterURL: URL?, sleepIdleSeconds: Int? = nil
+    modelURL: URL, contextTokens: Int, sleepIdleSeconds: Int? = nil
   ) -> LocalPolishProcessManager.Configuration {
     LocalPolishProcessManager.Configuration(
       spec: makeSpec(
         modelID: modelID, artifactIdentity: artifactIdentity, serverBinaryURL: serverBinaryURL,
-        modelURL: modelURL, contextTokens: contextTokens,
-        learnedWordAdapterURL: learnedWordAdapterURL, sleepIdleSeconds: sleepIdleSeconds),
+        modelURL: modelURL, contextTokens: contextTokens, sleepIdleSeconds: sleepIdleSeconds),
       makeLaunch: launch)
   }
 
   /// The launch for one spawn (#4473, #4493): model, the launch's private socket as the host,
-  /// context capacity and the launch's key file, then the engine's flags and the adapter's
-  /// flags in that order. `llama-server` listens on a Unix socket when its host ends in
-  /// `.sock`, and reads the bearer from the key file, so the secret is never in its arguments.
+  /// context capacity and the launch's key file, then the engine's flags. `llama-server`
+  /// listens on a Unix socket when its host ends in `.sock`, and reads the bearer from the key
+  /// file, so the secret is never in its arguments.
   /// `EW_STOP_ON_STDIN_EOF` turns on the carried `llama-server` change (#4493 C5a,
   /// `llama-server-PROVENANCE.md`): the server stops itself when its standard input (the app's
   /// pipe) ends, so it does not outlive an app that died.
   /// The socket path and the key file belong to the launch connection the process manager made
-  /// for this spawn; they are not part of the spec. Renders the spec it is GIVEN, so a
-  /// bare-base fallback copy (adapter arguments cleared) renders without the adapter.
+  /// for this spawn; they are not part of the spec.
   package static func launch(
     spec: LocalPolishLaunchSpec, inputs: LocalPolishLaunchConnection.Inputs
   ) -> LocalPolishLaunchCommand {
@@ -141,7 +103,7 @@ package struct LlamaServerLaunchBuilder: Sendable {
         "--host", inputs.socketPath,
         "-c", String(spec.contextTokens),
         "--api-key-file", inputs.keyFileURL.path,
-      ] + spec.extraArguments + spec.learnedWordAdapterArguments,
+      ] + spec.extraArguments,
       environment: ["EW_STOP_ON_STDIN_EOF": "1"],
       writesKeyFile: true)
   }

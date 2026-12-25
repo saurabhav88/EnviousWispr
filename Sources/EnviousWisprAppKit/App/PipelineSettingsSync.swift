@@ -690,13 +690,8 @@ final class PipelineSettingsSync {
     // #2649: a deferred REMOVAL belongs to whichever model the user asked to remove, so every
     // runtime is retried. Retrying only EG-1 left an S1-mini removal pending forever, with the
     // model still on disk and nothing saying so.
-    let selected = settings.polishModelID(for: settings.llmProvider)
     for runtime in localRuntimes {
       runtime.retryPendingRemoval()
-      // #4473: only an EG-1 size has this retry, and only the selected one.
-      if runtime.modelID == selected, selected.provider == .egOne {
-        runtime.retryPendingAdapterReconfiguration()
-      }
     }
     if forceReconciliation || egOneDeactivationPending {
       reconcileEGOneActivation(settings: settings)

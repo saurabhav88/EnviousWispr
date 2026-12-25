@@ -9,17 +9,17 @@ func helperLog(_ line: String) {
 }
 
 /// The one owner of the loaded models. It is an actor, and a request's work on the models (the
-/// generation or the word-check scoring) never suspends, so one request runs to its end before
-/// the next one starts: the session is never used by two requests at once. The only place a
-/// request waits is the wake below, before any work on the models; every request waiting there
-/// shares ONE load and then runs its work one at a time. A request is worked on inside the
-/// connection's own task, so when the client goes away and that task is cancelled, generation
-/// stops at its next round and a request waiting for the models stops waiting.
+/// generation) never suspends, so one request runs to its end before the next one starts: the
+/// session is never used by two requests at once. The only place a request waits is the wake
+/// below, before any work on the models; every request waiting there shares ONE load and then
+/// runs its work one at a time. A request is worked on inside the connection's own task, so when
+/// the client goes away and that task is cancelled, generation stops at its next round and a
+/// request waiting for the models stops waiting.
 ///
-/// #3853: with `--sleep-idle-seconds` the helper frees the models (and the word-check adapter
-/// and the instruction snapshot with them) after that long without use, and keeps running.
-/// The next request that needs the models loads them again and waits for it; a request that
-/// does not need them (`/health`, a refused request) neither loads nor counts as use.
+/// #3853: with `--sleep-idle-seconds` the helper frees the models (and the instruction snapshot
+/// with them) after that long without use, and keeps running. The next request that needs the
+/// models loads them again and waits for it; a request that does not need them (`/health`, a
+/// refused request) neither loads nor counts as use.
 actor HelperService {
   private let arguments: HelperArguments
   /// The loaded pair, or nil while the helper sleeps.
@@ -37,26 +37,14 @@ actor HelperService {
   private let tokenizer: EnviousDecodeTokenizer
   private let configuration: EnviousDecodeRequestConfiguration
   private let token: String
-  /// The ids of the two answer letters, when a word-check adapter is loaded.
-  private let wordCheckAnswers: (a: Int, b: Int)?
   private var served = 0
 
   /// The models could not be loaded for a request: the helper stays asleep and answers 503,
   /// and the next request that needs them tries again.
   private struct WakeFailure: Error {}
 
-  /// What can stop the helper from starting besides a model that does not load.
-  enum StartError: Error, CustomStringConvertible {
-    case answerLettersAreNotSingleTokens
-    var description: String {
-      "the tokenizer does not hold the two word-check answer letters as one token each"
-    }
-  }
-
-  /// Loads the tokenizer, both models and, when its folder is given, the word-check adapter.
-  /// Any failure is thrown: there is no other model or adapter to fall back to and nothing is
-  /// downloaded. An adapter that does not fit the polish model stops the start; the app then
-  /// starts the helper again without one.
+  /// Loads the tokenizer and both models. Any failure is thrown: there is no other model to fall
+  /// back to and nothing is downloaded.
   init(arguments: HelperArguments, token: String) async throws {
     self.arguments = arguments
     idle = EnviousDecodeIdleSleep(
@@ -67,22 +55,8 @@ actor HelperService {
     tokenizer = loaded.tokenizer
     configuration = loaded.configuration
     self.token = token
-    if arguments.wordCheckAdapterFolder != nil {
-      let a = loaded.tokenizer.encode(HelperWordCheck.answers.a)
-      let b = loaded.tokenizer.encode(HelperWordCheck.answers.b)
-      guard a.count == 1, b.count == 1, a != b else {
-        throw StartError.answerLettersAreNotSingleTokens
-      }
-      wordCheckAnswers = (a[0], b[0])
-    } else {
-      wordCheckAnswers = nil
-    }
     session = try await EnviousDecodeSession.load(
-      targetDirectory: arguments.modelFolder, draftDirectory: arguments.draftFolder,
-      wordCheckAdapterDirectory: arguments.wordCheckAdapterFolder)
-    if let wordCheckAnswers {
-      helperLog("word check loaded answer_tokens=\(wordCheckAnswers.a),\(wordCheckAnswers.b)")
-    }
+      targetDirectory: arguments.modelFolder, draftDirectory: arguments.draftFolder)
     idle.noteUse(at: Self.nowNanoseconds())
     startIdleWatcher()
   }
@@ -108,7 +82,7 @@ actor HelperService {
       idle.shouldSleep(
         at: Self.nowNanoseconds(), modelsLoaded: session != nil, isLoading: loadTask != nil)
     else { return }
-    // The session goes first: it holds the models, the checker and the instruction snapshot.
+    // The session goes first: it holds the models and the instruction snapshot.
     // The cache is cleared after, so the buffers the models held are returned to the system.
     session = nil
     MLX.Memory.clearCache()
@@ -159,8 +133,7 @@ actor HelperService {
     let result: Result<Void, any Error>
     do {
       session = try await EnviousDecodeSession.load(
-        targetDirectory: arguments.modelFolder, draftDirectory: arguments.draftFolder,
-        wordCheckAdapterDirectory: arguments.wordCheckAdapterFolder)
+        targetDirectory: arguments.modelFolder, draftDirectory: arguments.draftFolder)
       let finishedAt = Self.nowNanoseconds()
       idle.noteUse(at: finishedAt)
       helperLog("waking ms=\((finishedAt - startedAt) / 1_000_000)")
@@ -198,8 +171,6 @@ actor HelperService {
       return HelperResponse(status: 200, body: Data(#"{"status":"ok"}"#.utf8))
     case ("POST", "/v1/chat/completions"):
       break
-    case ("POST", HelperWordCheck.path):
-      return await respondToWordCheck(request, number: number, milliseconds: milliseconds)
     case ("POST", Self.wakePath):
       // The body the app sends is an empty JSON object; anything else is refused before it can
       // load a model.
@@ -209,7 +180,7 @@ actor HelperService {
         return refuse(400, "invalid_request_error", "the wake body must be an empty JSON object")
       }
       return await respondToWake(number: number, milliseconds: milliseconds)
-    case (_, "/health"), (_, "/v1/chat/completions"), (_, HelperWordCheck.path), (_, Self.wakePath):
+    case (_, "/health"), (_, "/v1/chat/completions"), (_, Self.wakePath):
       return refuse(405, "invalid_request_error", "method not served on this path")
     default:
       return refuse(404, "invalid_request_error", "no such path")
@@ -270,7 +241,7 @@ actor HelperService {
   /// transcription and never at the key press (#5537), so the first take after a sleep finds the
   /// models loaded before its cleanup (#3853).
   private static let wakePath = "/wake"
-  private static let paths = ["/health", "/v1/chat/completions", HelperWordCheck.path, wakePath]
+  private static let paths = ["/health", "/v1/chat/completions", wakePath]
 
   private func respondToWake(number: Int, milliseconds: () -> Int) async -> HelperResponse? {
     modelRequestsInFlight += 1
@@ -289,72 +260,6 @@ actor HelperService {
     } catch {
       helperLog("request \(number) POST \(Self.wakePath) status=503 type=model_unavailable")
       return .error(503, type: "model_unavailable", message: "the model could not be loaded")
-    }
-  }
-
-  /// The answer to one learned-word request. It runs on this actor like a polish request, so
-  /// the two never run at once; the questions are scored in the checker's own model tree and
-  /// leave nothing behind for polish.
-  private func respondToWordCheck(
-    _ request: HelperRequest, number: Int, milliseconds: () -> Int
-  ) async -> HelperResponse? {
-    func refuse(_ status: Int, _ type: String, _ message: String) -> HelperResponse {
-      helperLog(
-        "request \(number) POST \(HelperWordCheck.path) status=\(status) type=\(type) ms=\(milliseconds())"
-      )
-      return .error(status, type: type, message: message)
-    }
-    let questions: [HelperWordCheck.Question]
-    do {
-      questions = try HelperWordCheck.parse(
-        body: request.body, modelName: configuration.modelName)
-    } catch let refusal as HelperWordCheck.Refusal {
-      return refuse(400, "invalid_request_error", refusal.message)
-    } catch {
-      return refuse(400, "invalid_request_error", "the request could not be read")
-    }
-    // Whether this helper has a checker is fixed by its launch (the adapter folder), not by
-    // whether the models are loaded right now.
-    guard let wordCheckAnswers, arguments.wordCheckAdapterFolder != nil else {
-      return refuse(503, "word_check_unavailable", "this helper has no word-check adapter")
-    }
-    let prompts = questions.map { tokenizer.encode(HelperWordCheck.prompt(for: $0)) }
-    let longest = prompts.map(\.count).max() ?? 0
-    // The same limit and the same answer as a polish prompt that does not fit.
-    guard longest < configuration.contextTokens else {
-      let error = EnviousDecodeRequestError.contextExceeded(
-        promptTokens: longest, contextTokens: configuration.contextTokens)
-      helperLog(
-        "request \(number) POST \(HelperWordCheck.path) status=400 type=\(error.errorType)")
-      let body = (try? EnviousDecodeRequestMapper.errorBody(for: error)) ?? Data()
-      return HelperResponse(status: 400, body: body)
-    }
-    helperLog(
-      "request \(number) wordcheck begin questions=\(questions.count) longest_prompt_tokens=\(longest)"
-    )
-    modelRequestsInFlight += 1
-    defer { modelRequestsInFlight -= 1 }
-    do {
-      let session = try await awake()
-      try Task.checkCancellation()
-      defer { idle.noteUse(at: Self.nowNanoseconds()) }
-      let scores = try session.wordCheckScores(
-        promptTokenIDs: prompts, answerTokenIDs: wordCheckAnswers)
-      guard
-        let body = HelperWordCheck.responseBody(
-          ids: questions.map(\.id), scores: scores.map { (pA: $0.pA, pB: $0.pB) })
-      else { return refuse(500, "server_error", "the scores are not usable numbers") }
-      helperLog("request \(number) wordcheck end status=200 ms=\(milliseconds())")
-      return HelperResponse(status: 200, body: body)
-    } catch is CancellationError {
-      helperLog("request \(number) wordcheck end status=cancelled ms=\(milliseconds())")
-      return nil
-    } catch is WakeFailure {
-      return refuse(503, "model_unavailable", "the model could not be loaded")
-    } catch EnviousDecodeWordCheckError.requestRefused(let reason) {
-      return refuse(400, "invalid_request_error", reason)
-    } catch {
-      return refuse(500, "server_error", "scoring failed")
     }
   }
 

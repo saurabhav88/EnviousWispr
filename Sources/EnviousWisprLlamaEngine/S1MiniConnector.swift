@@ -61,9 +61,7 @@ public struct S1MiniConnector: TranscriptPolisher {
   private func send(
     system: String, user: String, config: LLMProviderConfig
   ) async throws -> LLMResult {
-    let body = try LlamaChatRequest.makeBody(
-      system: system, user: user, config: config,
-      hasLearnedWordAdapter: endpoint.hasLearnedWordAdapter)
+    let body = try LlamaChatRequest.makeBody(system: system, user: user, config: config)
     let bytes = try JSONSerialization.data(withJSONObject: body)
     let data: Data
     do {

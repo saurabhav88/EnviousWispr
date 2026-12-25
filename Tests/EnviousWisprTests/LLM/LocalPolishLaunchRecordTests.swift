@@ -130,21 +130,6 @@ struct LocalPolishLaunchRecordTests {
     #expect(fixture.launchFolders().isEmpty)
   }
 
-  @Test("an adapter launch that never becomes ready falls back with the first folder released")
-  func adapterFallbackReleases() async throws {
-    let fixture = try Fixture()
-    defer { fixture.cleanup() }
-    try Data().write(
-      to: fixture.adapter.deletingLastPathComponent().appendingPathComponent("hang_adapter"))
-    let (manager, _, endpoint) = try await Self.ready(
-      fixture,
-      configuration: fixture.configuration(adapterURL: fixture.adapter, readinessBudgetSeconds: 1))
-    #expect(!endpoint.hasLearnedWordAdapter)
-    #expect(fixture.launchFolders().count == 1, "\(fixture.launchFolders())")
-    await manager.stop()
-    #expect(fixture.launchFolders().isEmpty)
-  }
-
   @Test("a binary that cannot be started fails as a spawn failure with no launch folder")
   func runThrowsReleases() async throws {
     let fixture = try Fixture()
@@ -460,8 +445,7 @@ struct LocalPolishLaunchRecordTests {
       engineKind: .enviousDecode, modelID: .egOne,
       artifactIdentity: configuration.spec.artifactIdentity,
       serverBinaryURL: fixture.binary, modelURL: fixture.root,
-      contextTokens: 4096, learnedWordAdapterURL: nil,
-      extraArguments: [], learnedWordAdapterArguments: [],
+      contextTokens: 4096, extraArguments: [],
       draftModelURL: fixture.root.appendingPathComponent("missing-draft"))
     let manager = LocalPolishProcessManager()
     let attempt = await manager.startAndReport(configuration: configuration)
@@ -487,8 +471,7 @@ struct LocalPolishLaunchRecordTests {
       engineKind: .enviousDecode, modelID: .egOne,
       artifactIdentity: fixture.configuration().spec.artifactIdentity,
       serverBinaryURL: fixture.binary, modelURL: fixture.root,
-      contextTokens: 4096, learnedWordAdapterURL: nil,
-      extraArguments: [], learnedWordAdapterArguments: [], draftModelURL: draft)
+      contextTokens: 4096, extraArguments: [], draftModelURL: draft)
     let configuration = LocalPolishProcessManager.Configuration(
       spec: spec, makeLaunch: { _, _ in
         // The fixture never reads stdin. More than a pipe buffer ensures the
@@ -504,18 +487,16 @@ struct LocalPolishLaunchRecordTests {
     await manager.stop()
   }
 
-  @Test("a refresh inherits the repair allowance regardless of checker retry", arguments: [false, true])
-  func preparingRefreshKeepsSpentRepairAllowance(retryChecker: Bool) async throws {
+  @Test("a refresh inherits the spent repair allowance")
+  func preparingRefreshKeepsSpentRepairAllowance() async throws {
     let fixture = try Fixture()
     defer { fixture.cleanup() }
     let coordinator = LocalPolishServerCoordinator()
     let target = LocalPolishTarget(configuration: fixture.configuration())
-    let request = LocalPolishTarget(
-      configuration: target.configuration, retriesAdapterFallback: retryChecker)
     let first = coordinator.claimActivationIntent(for: .egOne)
     try FileManager.default.removeItem(at: fixture.model)
     guard case .failed(let evidence?) = await coordinator.startForDictation(
-      request, intent: first, canRepair: true, onHold: {})
+      target, intent: first, canRepair: true, onHold: {})
     else {
       Issue.record("the first missing model did not produce repair evidence")
       return

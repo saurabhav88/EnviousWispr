@@ -111,18 +111,15 @@ struct LocalPolishCarrierDriftTests {
     let decode = EnviousDecodeEngine(
       draftModelURL: URL(fileURLWithPath: "/models/draft", isDirectory: true),
       draftArtifactIdentity: identity, cacheLimitBytes: 1)
-    var result: [(String, LocalPolishLaunchCommand)] = []
-    for adapter in [nil, URL(fileURLWithPath: "/models/checker/adapters.safetensors")] {
-      let egOne = decode.makeLaunchConfiguration(
-        .egOne(.full), identity, URL(fileURLWithPath: "/h"),
-        URL(fileURLWithPath: "/models/eg1", isDirectory: true), 4096, adapter)
-      result.append(("envious-decode", egOne.makeLaunch(egOne.spec, inputs)))
-      let s1 = LlamaServerEngine().makeLaunchConfiguration(
-        .s1Mini, identity, URL(fileURLWithPath: "/s"), URL(fileURLWithPath: "/m.gguf"), 4096,
-        adapter.map { _ in URL(fileURLWithPath: "/models/s1-checker.gguf") })
-      result.append(("llama-server", s1.makeLaunch(s1.spec, inputs)))
-    }
-    return result
+    let egOne = decode.makeLaunchConfiguration(
+      .egOne(.full), identity, URL(fileURLWithPath: "/h"),
+      URL(fileURLWithPath: "/models/eg1", isDirectory: true), 4096)
+    let s1 = LlamaServerEngine().makeLaunchConfiguration(
+      .s1Mini, identity, URL(fileURLWithPath: "/s"), URL(fileURLWithPath: "/m.gguf"), 4096)
+    return [
+      ("envious-decode", egOne.makeLaunch(egOne.spec, inputs)),
+      ("llama-server", s1.makeLaunch(s1.spec, inputs)),
+    ]
   }
 
   @Test(

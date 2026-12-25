@@ -36,17 +36,9 @@ public struct LocalPolishTarget: Sendable {
   /// this, so one size of EG-1 never answers for another.
   public var modelID: LocalPolishModelID { configuration.spec.modelID }
   public let configuration: LocalPolishProcessManager.Configuration
-  /// Set only by delivery's adapter-availability signal. A resident server that
-  /// fell back to the bare base keeps the requested adapter URL, so an ordinary
-  /// restatement (launch, provider switch, settings open) must not reboot it on
-  /// every call; this request may, once, to load an adapter delivery replaced.
-  public let retriesAdapterFallback: Bool
 
-  public init(
-    configuration: LocalPolishProcessManager.Configuration, retriesAdapterFallback: Bool = false
-  ) {
+  public init(configuration: LocalPolishProcessManager.Configuration) {
     self.configuration = configuration
-    self.retriesAdapterFallback = retriesAdapterFallback
   }
 }
 
@@ -66,8 +58,7 @@ public struct LocalPolishServerLease: Sendable {
 /// What a lease holds the server for (#4319). Both kinds defer a process change; only inference
 /// sends requests, so only inference is drained before an EnviousMeet summary takes the server.
 public enum LocalPolishLeasePurpose: Sendable, Equatable {
-  /// Requests in flight: a polish attempt (live, recovery or import part) or a learned-word
-  /// check.
+  /// Requests in flight: a polish attempt (live, recovery or import part).
   case inference
   /// A whole file import's hold across its parts. It sends nothing itself, and its owner may
   /// be waiting on part inference a summary would refuse, so a summary never drains it: it
@@ -477,11 +468,6 @@ public actor LocalPolishServerCoordinator {
   }
 
   private var removalWaiters: [CheckedContinuation<Void, Never>] = []
-  /// #3105: per engine, because each local engine boots its own checker adapter
-  /// and one engine's fallback must not describe the other's.
-  private var recordedCheckerFailures:
-    [LocalPolishModelID: LocalPolishProcessManager.CheckerFailureReason] = [:]
-  /// The resident process was asked for an adapter and runs the bare base.
 
   /// One observer per model. See `setStateObserver(for:_:)` for why a single
   /// slot was a regression rather than merely a limitation.
@@ -518,13 +504,11 @@ public actor LocalPolishServerCoordinator {
   private struct IntentClock: Sendable {
     var stamp = 0
     var activations: [Int: LocalPolishModelID] = [:]
-    var checkerAvailability: (model: LocalPolishModelID, intent: Int)?
   }
   private nonisolated let intentClock = OSAllocatedUnfairLock(initialState: IntentClock())
   private struct AcceptedSelection {
     let model: LocalPolishModelID
     let firstIntent: Int
-    var adapterRetry: LocalPolishLaunchSpec?
   }
   private var acceptedSelection: AcceptedSelection?
   private var honouredIntent = 0 { didSet { mirrorAdmission() } }
@@ -539,17 +523,10 @@ public actor LocalPolishServerCoordinator {
     }
   }
 
-  nonisolated func claimActivationIntent(
-    for model: LocalPolishModelID, retriesAdapterFallback: Bool = false
-  ) -> Int {
+  nonisolated func claimActivationIntent(for model: LocalPolishModelID) -> Int {
     intentClock.withLock {
       $0.stamp += 1
       $0.activations[$0.stamp] = model
-      if retriesAdapterFallback {
-        $0.checkerAvailability = (model, $0.stamp)
-      } else if $0.checkerAvailability?.model != model {
-        $0.checkerAvailability = nil
-      }
       return $0.stamp
     }
   }
@@ -583,8 +560,8 @@ public actor LocalPolishServerCoordinator {
   /// sees changing before it freezes its local-polish choice.
   /// #4319: no default purpose, so an import's whole-run hold can never be counted as
   /// inference by omission. While a summary holds the server every admission is refused, and
-  /// each caller takes its existing changing fallback (polish unchanged, word check skipped,
-  /// import cleanup refused).
+  /// each caller takes its existing changing fallback (polish unchanged, import cleanup
+  /// refused).
   public func acquireLease(
     for model: LocalPolishModelID, purpose: LocalPolishLeasePurpose
   ) -> LocalPolishLeaseAdmission {
@@ -851,40 +828,15 @@ public actor LocalPolishServerCoordinator {
   }
 
   /// Equivalent refreshes can share an inference only while the selection is continuous.
-  private func acceptSelection(
-    _ model: LocalPolishModelID, intent: Int, target: LocalPolishTarget? = nil
-  ) {
+  private func acceptSelection(_ model: LocalPolishModelID, intent: Int) {
     if acceptedSelection?.model != model {
       acceptedSelection = AcceptedSelection(model: model, firstIntent: intent)
-    }
-    let checkerBecameAvailable = intentClock.withLock { clock in
-      guard let availability = clock.checkerAvailability, availability.intent <= intent,
-        availability.model != model || target != nil
-      else { return false }
-      clock.checkerAvailability = nil
-      return availability.model == model
-    }
-    if let target {
-      let spec = target.configuration.spec
-      if target.retriesAdapterFallback || checkerBecameAvailable, spec.learnedWordAdapterURL != nil
-      {
-        acceptedSelection?.adapterRetry = spec
-      } else if acceptedSelection?.adapterRetry != spec {
-        acceptedSelection?.adapterRetry = nil
-      }
     }
     honouredIntent = intent
   }
 
   private func invalidate(_ model: LocalPolishModelID, through intent: Int) {
     idleIntents[model] = max(idleIntents[model] ?? -1, intent)
-    intentClock.withLock { clock in
-      if let availability = clock.checkerAvailability,
-        availability.model == model, availability.intent <= intent
-      {
-        clock.checkerAvailability = nil
-      }
-    }
     if acceptedSelection?.model == model, intent >= honouredIntent { acceptedSelection = nil }
     if resident == model, intent >= residentIntent {
       // A stop belongs to this residency. The logical invalidation above also applies
@@ -915,15 +867,15 @@ public actor LocalPolishServerCoordinator {
     } else {
       guard !Task.isCancelled, isCurrentSelection(model, intent: intent) else { return .deferred }
       if intent > honouredIntent {
-        if let current = residentTarget, !sameStart(current, target) {
+        if let current = residentTarget, current.configuration.spec != target.configuration.spec {
           refreshCanInheritStart = false
         }
         transferCacheRepair(to: model, target: target, intent: intent)
         discardPendingSelection()
-        acceptSelection(model, intent: intent, target: target)
+        acceptSelection(model, intent: intent)
       }
     }
-    var changesProcess = residentTarget?.configuration.spec != target.configuration.spec
+    let changesProcess = residentTarget?.configuration.spec != target.configuration.spec
     var held: Bool { !leases.isEmpty || (summaryReservation != nil && reservation == nil) }
     var summaryNeedsTurn: Bool {
       reservation == nil && summaryReservation.map { $0.model != model } == true
@@ -938,7 +890,7 @@ public actor LocalPolishServerCoordinator {
       // The selection already owns this resident. An older idle can arrive during the
       // manager read, so record the selection first without closing admission.
       if reservation == nil { residentIntent = intent }
-      let live = await manager.liveStartReport()
+      let live = await manager.currentEvent()
       if changing || summaryNeedsTurn
         || residentTarget?.configuration.spec != target.configuration.spec
       {
@@ -949,19 +901,9 @@ public actor LocalPolishServerCoordinator {
       guard reservation != nil || isCurrentSelection(model, intent: intent) else {
         return .deferred
       }
-      recordCheckerState(live.checkerFailure, target: target)
-      changesProcess =
-        live.checkerFailure != nil
-        && (reservation == nil
-          ? acceptedSelection?.adapterRetry == target.configuration.spec
-          : target.retriesAdapterFallback && target.configuration.spec.learnedWordAdapterURL != nil)
-      if !changesProcess {
-        switch live.event.lifecycle.state {
-        case .ready, .starting:
-          if reservation == nil { acceptedSelection?.adapterRetry = nil }
-          return .probe(live.event)
-        default: break
-        }
+      switch live.lifecycle.state {
+      case .ready, .starting: return .probe(live)
+      default: break
       }
       if held {
         return await deferRun(
@@ -979,7 +921,6 @@ public actor LocalPolishServerCoordinator {
     if !closedForQuit.withLock({ $0 })
       && (reservation != nil || isCurrentSelection(model, intent: intent))
     {
-      if reservation == nil { acceptedSelection?.adapterRetry = nil }
       setResident(model)
       residentTarget = target
       residentIntent = selectionIntent
@@ -990,7 +931,6 @@ public actor LocalPolishServerCoordinator {
       refreshCanInheritStart = reservation == nil
       let boot = await manager.startAndReport(configuration: configuration)
       mirrorLifecycle(boot.event, for: model)
-      recordCheckerState(boot.checkerFailure, target: target)
       switch boot.event.lifecycle.state {
       case .ready, .starting: result = .probe(boot.event)
       case .failed:
@@ -999,11 +939,10 @@ public actor LocalPolishServerCoordinator {
       default: result = .deferred
       }
       if refreshCanInheritStart, let pendingRun, let replayReply,
-        pendingRun.intent == replayReply.intent, sameStart(pendingRun.target, target),
-        boot.checkerFailure == nil || acceptedSelection?.adapterRetry != target.configuration.spec,
+        pendingRun.intent == replayReply.intent,
+        pendingRun.target.configuration.spec == target.configuration.spec,
         ownsSelection(model, intent: pendingRun.intent)
       {
-        acceptedSelection?.adapterRetry = nil
         residentIntent = pendingRun.intent
         self.pendingRun = nil
         settleReplay(result, for: pendingRun)
@@ -1015,19 +954,6 @@ public actor LocalPolishServerCoordinator {
     await retryDeferredReconfiguration()
     guard reservation != nil || isCurrentSelection(model, intent: intent) else { return .deferred }
     return result
-  }
-
-  private func recordCheckerState(
-    _ failure: LocalPolishProcessManager.CheckerFailureReason?, target: LocalPolishTarget
-  ) {
-    if failure != nil || target.configuration.spec.learnedWordAdapterURL != nil {
-      recordedCheckerFailures[target.modelID] = failure
-    }
-  }
-
-  private func sameStart(_ lhs: LocalPolishTarget, _ rhs: LocalPolishTarget) -> Bool {
-    lhs.configuration.spec == rhs.configuration.spec
-      && lhs.retriesAdapterFallback == rhs.retriesAdapterFallback
   }
 
   private func deferRun(
@@ -1066,7 +992,7 @@ public actor LocalPolishServerCoordinator {
     return residentStopIntent >= residentIntent
   }
 
-  public func retryDeferredReconfiguration() async {
+  private func retryDeferredReconfiguration() async {
     guard !changing else { return }
     guard summaryReservation == nil, leases.isEmpty else {
       if let pendingRun, pendingRun.intent == replayReply?.intent { replayReply?.onHold() }
@@ -1094,8 +1020,7 @@ public actor LocalPolishServerCoordinator {
   }
 
   /// Resume the next unfinished phase. A hold can take the helper without replacing it.
-  /// If it did replace the helper, reconcile the requested model again. The adapter retry
-  /// was already spent by the completed start and need not be requested again.
+  /// If it did replace the helper, reconcile the requested model again.
   private func resume(_ run: PendingRun) async -> StartResult {
     let target = run.target
     guard ownsSelection(target.modelID, intent: run.intent) else { return .deferred }
@@ -1107,10 +1032,6 @@ public actor LocalPolishServerCoordinator {
         return selectedProbeTarget(target.modelID, intent: run.intent) == .unavailable
           ? .deferred : .probe(started)
       }
-      let restore = LocalPolishTarget(configuration: target.configuration)
-      return await self.run(
-        restore, intent: run.intent, reservation: nil,
-        canRepair: run.canRepair, onHold: nil)
     }
     return await self.run(
       target, intent: run.intent, reservation: nil,
@@ -1128,12 +1049,6 @@ public actor LocalPolishServerCoordinator {
       return
     }
     finishReplay(result)
-  }
-
-  public func checkerFailureReason(for model: LocalPolishModelID) -> LocalPolishProcessManager
-    .CheckerFailureReason?
-  {
-    recordedCheckerFailures[model]
   }
 
   enum SelectionProbeAttempt: Sendable {
@@ -1563,8 +1478,8 @@ public final class LocalPolishRuntimeSet {
 
   /// #3105: the file import's whole-run hold on its bundled server. Each part
   /// also holds one through its own inference; this one covers the gaps
-  /// between parts, so a provider switch or adapter change made mid-import
-  /// waits for the run's end instead of landing between two parts.
+  /// between parts, so a provider or model switch made mid-import waits for
+  /// the run's end instead of landing between two parts.
   private var importHold: (runtime: LocalPolishRuntime, lease: LocalPolishServerLease)?
 
   /// Takes the import's hold once its server is ready. False when the server
