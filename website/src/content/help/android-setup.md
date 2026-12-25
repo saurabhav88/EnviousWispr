@@ -29,9 +29,9 @@ Setup runs in a fixed order. The model downloads and the microphone and Accessib
 
 ### Additional models and features after setup
 
-Once setup finishes, you can download more on-device models in Settings without changing your keyboard or default setup:
+Once setup finishes, you can add more on-device models and features in Settings while keeping your own keyboard:
 
-- **Cohere Small.** Download this 488.5 MB speech model for 14 languages under the **Transcription** tab.
+- **Cohere Small.** This 488.5 MB speech model supports 14 languages. Use **Get & use** on the **Transcription** tab to download it and switch to it ([Model Downloads and Updates on Android](/help/android-model-downloads/#available-on-device-models)).
 - **EG-1 Micro.** Download Envious Labs' own on-device AI polish model (EG-1 Community Model License; 607.4 MB download, about 1.4 GB on your phone with its weight cache) under **AI Polish** > **This phone**. See [AI Polish on Android](/help/android-ai-polish/) and [cleanup benchmarks](/benchmarks/).
 - **Learn from my edits.** Turn on **Self-Learning Dictionary** under **Dictionary** settings to learn spellings from words you fix after dictating.
 
