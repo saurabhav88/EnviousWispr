@@ -99,8 +99,7 @@ def stage_one_shape_drop(original: str, replacement: str) -> bool:
     """Python mirror of the shipped `EditRunShape.isCasingOrPunctuationOnly`
     (plan §3.1 step 5): the two runs differ only in letter case, punctuation
     or symbols with the same word count. Alignment drops such runs before any
-    judge; the trainer's development scoring and the eval runner apply the
-    same rule so every number describes the shipped path. Parity with the
+    judge. Parity with the
     Swift rule is pinned by `test_stage_one_shape_drop_matches_the_swift_fixtures`."""
     def words(text: str) -> list[str]:
         out = []
