@@ -426,10 +426,6 @@ internal final class TextProcessingRunner {
     }
 
     let logger = self.logger
-    // #5537: a live take loads its bundled model here, once, after its words exist and only
-    // before a polish that will ask it. Nothing loads it at the key press, where the load ran
-    // beside the capture and lost words on a full Mac.
-    var takeLoad: TakeModelLoad?
 
     for step in steps {
       let stepName = step.name
@@ -444,7 +440,11 @@ internal final class TextProcessingRunner {
         }
         continue
       }
-      if context.takeID != nil, takeLoad == nil, let polishStep = step as? LLMPolishStep,
+      // #5537: a live take loads its bundled model here, after its words exist and only before a
+      // polish that will ask it. Nothing loads it at the key press, where the load ran beside
+      // the capture and lost words on a full Mac.
+      var takeLoad: TakeModelLoad?
+      if context.takeID != nil, let polishStep = step as? LLMPolishStep,
         let runtime = await Self.runtimeToLoad(for: polishStep, context)
       {
         takeLoad = await loadTakeModel(runtime, for: polishStep, context)
@@ -460,7 +460,7 @@ internal final class TextProcessingRunner {
       var budgetSeconds = Self.seconds(stepBudget)
       // #5537: the polish budget covers the load the take waited for, so a take waits no
       // longer for cleanup than before.
-      if step is LLMPolishStep, case .finished(let spent)? = takeLoad {
+      if case .finished(let spent)? = takeLoad {
         budgetSeconds = max(0, budgetSeconds - Self.seconds(spent))
       }
       let loadGaveUp = takeLoad == .gaveUp

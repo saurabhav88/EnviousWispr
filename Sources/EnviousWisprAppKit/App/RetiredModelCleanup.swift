@@ -36,9 +36,12 @@ struct RetiredModelCleanup: Sendable {
     }
   }
 
-  /// `<Application Support>/EnviousWispr`; nil when no location may be written to.
-  var dataDirectory: URL? =
-    StorageRoot.live.isUnavailable ? nil : StorageRoot.live.dataDirectory
+  /// Every `EnviousWispr` folder that can hold a retired model; none when no location may be
+  /// written to. The app can keep its data in the home folder (`StorageRoot`), but it always
+  /// installed the word checks of EG-1 and S1-mini in the standard folder.
+  var dataDirectories: Set<URL> =
+    StorageRoot.live.isUnavailable
+    ? [] : [StorageRoot.live.dataDirectory, StorageRoot.standardDirectory]
   /// The system `<Caches>` folder.
   var cachesDirectory: URL? =
     FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -67,7 +70,7 @@ struct RetiredModelCleanup: Sendable {
   /// In deletion order, so a stop in the middle leaves only files that nothing reads.
   private func leftovers(of model: Model) async -> [URL] {
     var found: [URL] = []
-    if let data = dataDirectory {
+    for data in dataDirectories {
       if let metadata = Self.realFolder(in: data, "ModelDelivery") {
         found += await entries(of: metadata) {
           $0.lastPathComponent.hasPrefix(model.prefix)
