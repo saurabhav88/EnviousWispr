@@ -130,7 +130,7 @@ PAIRS = {
     "next-dictation": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "deletion-only": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
     "punctuated-join": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
-    "learned-check": Pair("The day Tuist regenerated my whole project", "project", "day", "regenerated", "Tuist"),
+    "learned-check": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
 }
 
 results = []
@@ -381,10 +381,9 @@ def seeded_words_like(snapshot, canonical):
 
 # The misspellings a user would already have fixed for the learned-check word:
 # the check asks only where one of them reappears (founder 2026-09-25, known
-# aliases only). "twist" and "Twoist" are hearings of Tuist from the founder's own
-# dictionary; "toast" is the unit tests' twin. A take whose hearing is none of them
-# aborts as an instrument result, never a failure.
-LEARNED_ALIASES = ["toast", "twist", "Twoist"]
+# aliases only). A made-up name, so the model has no everyday meaning to prefer. A take
+# with another hearing aborts as an instrument result, never a failure.
+LEARNED_ALIASES = ["Clarenthal"]
 
 
 def learned_word_seed(snapshot, canonical):
@@ -1320,8 +1319,8 @@ CHECKER_ARM = "dictionary_judge"
 
 def case_learned_check(path):
     """#3105 wiring, end to end in the real app: the step runs after Word Correction, asks the
-    dictionary model where a seeded misspelling reappears, and logs its counts. Whether the model
-    approves the word is its own answer; the text must follow that answer."""
+    dictionary model where a seeded misspelling reappears, and the learned spelling is pasted.
+    The model approves this sentence every time it is asked (#5673)."""
     pair = PAIRS["learned-check"]
     mark, text, _ = dictate(path, "learned-check", pair, need_heard=False)
     reached = wait_for("the take's terminal", lambda: has(mark, "Pipeline timing TOTAL"), deadline=20.0)
@@ -1337,8 +1336,8 @@ def case_learned_check(path):
     if not line:
         return check("learned-check", False, f"no LearnedWordCheck line (the step did not run) delivered={text!r}")
     flagged, applied, arm, reason = int(line.group(1)), int(line.group(3)), line.group(6), line.group(7)
-    ok = (arm == CHECKER_ARM and reason == "none" and flagged >= 1
-          and (pair.correct.lower() in text.lower()) == (applied > 0))
+    ok = (arm == CHECKER_ARM and reason == "none" and flagged >= 1 and applied >= 1
+          and pair.correct.lower() in text.lower())
     return check("learned-check", ok, f"heard={heard!r} line={line.group(0)} delivered={text!r}")
 
 

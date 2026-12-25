@@ -264,7 +264,7 @@ struct CustomWordsPropagatorTests {
     let wordCorrection = WordCorrectionStep()
     wordCorrection.wordCorrectionEnabled = true
     let learnedWordCheck = LearnedWordCheckStep()
-    learnedWordCheck.checker = ApprovingChecker()
+    learnedWordCheck.checker = { ApprovingChecker() }
     learnedWordCheck.wordCorrectionEnabled = true
     propagator.register(wordCorrection)
     propagator.register(learnedWordCheck)

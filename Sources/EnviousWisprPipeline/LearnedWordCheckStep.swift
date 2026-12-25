@@ -100,9 +100,8 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
   }
 
   /// Runner cap. A checker answer that arrives later is discarded by the
-  /// runner and the text continues unchanged. To be set from the measured
-  /// per-question latency on the support floor before a checker is installed
-  /// (plan §2.5 item 5); this value only bounds the inert step.
+  /// runner and the text continues unchanged. The dictionary model answers a
+  /// question in about 4 ms on an M1 (#5673); the rest is room for its load.
   public var maxDuration: Duration { .milliseconds(1500) }
 
   /// The step's OWN answer deadline, inside `maxDuration`. The runner's
