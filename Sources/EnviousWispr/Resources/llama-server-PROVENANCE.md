@@ -1,6 +1,6 @@
 # llama-server binary provenance (#1271)
 
-The committed `llama-server` is the EG-1 native inference engine, built
+The committed `llama-server` runs S1-mini and the meeting summary, built
 from source (founder-approved 2026-07-02) rather than a downloaded
 release binary, for full control over flags and supply chain.
 
@@ -16,10 +16,11 @@ release binary, for full control over flags and supply chain.
 | Size | ~15 MB, single static binary |
 | Dynamic deps | macOS system frameworks ONLY (verified `otool -L`: no Homebrew/OpenSSL — `LLAMA_OPENSSL=OFF` exists precisely because the first build linked `/opt/homebrew` dylibs that do not exist on user Macs) |
 
-Runtime flags are owned by `LlamaServerLaunchBuilder` (`EnviousWisprLlamaEngine` module), NOT baked in:
-`-fa on --cache-type-k q8_0 --cache-type-v q8_0` + `-c` from the manifest;
-EG-1 also gets `--spec-type ngram-simple` (word-copying, #3363). Exact lists:
-`LlamaServerLaunchBuilder.engineArguments(for:)` and `launchArguments(for:learnedWordAdapterURL:)`.
+Runtime flags are NOT baked in. S1-mini's are owned by `LlamaServerLaunchBuilder`
+(`EnviousWisprLlamaEngine` module): `-fa on --cache-type-k q8_0 --cache-type-v q8_0`,
+`--jinja --chat-template-kwargs {"enable_thinking":false}` and a zero prompt cache,
++ `-c` from the manifest. Exact list: `LlamaServerLaunchBuilder.engineArguments(for:)`.
+The meeting summary has its own launch, with its own adapter (`EGMSummaryEngine`).
 Measured 2026-07-02 on the real EG-1 v1 GGUF (M4 Pro): 4.1 GB RSS at
 16384 context (vs 7.4 GB naive 32768/fp16), ~9 s cold start, ~0.2 s warm
 inference on the probe sentence, correct probe transformation.
@@ -41,10 +42,9 @@ from a side thread, which aborts inside `ggml_metal_rsets_free` and leaves
 a macOS crash report on every stop (measured 2026-11-11, #4493).
 
 A rebuilt binary is qualified against the binary it replaces before it is
-committed: launch flags as `LlamaServerLaunchBuilder` renders them, each
-bundled model with its checker adapter absent and present, deterministic
-chat answers, checker token probabilities, chat after checker use, and the
-stop orders (stdin end-of-file, SIGTERM, both in either order, during model
+committed: S1-mini with its launch flags as `LlamaServerLaunchBuilder`
+renders them, the meeting summary with its own flags and its adapter,
+deterministic chat answers, and the stop orders (stdin end-of-file, SIGTERM, both in either order, during model
 load, during a long answer), on this Mac and on macOS 14. Any unexplained
 difference stops the change. The real-boundary test that starts the bundled
 server (#4493 R2) fails if a later rebuild loses the stop behavior.

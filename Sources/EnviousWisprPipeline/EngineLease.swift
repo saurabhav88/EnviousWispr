@@ -3,12 +3,14 @@ import Foundation
 /// #2648 — the single arbiter of workload overlap on the shared ASR-and-polish
 /// resource.
 ///
-/// EG-1's server is launched with no `-np`, so it has ONE slot and serialises
-/// every inference request. A file import sends a 500-word part into that slot
-/// for roughly twelve seconds; live dictation's polish budget is fifteen. A
-/// dictation arriving mid-part would queue behind it and silently lose its
-/// polish. The founder's call (2026-09-04) is to LOCK dictation for the
-/// duration of an import rather than hand the engine back and forth mid-flight.
+/// EG-1's helper serves one inference request at a time. S1-mini's llama-server is
+/// launched with no `-np`, so it has the server's own default, four slots, but all
+/// of them share one GPU. A file import sends a 500-word part that keeps the engine
+/// busy for roughly twelve seconds; live dictation's polish budget is fifteen. A
+/// dictation arriving mid-part would queue behind it, or share the GPU with it,
+/// and could silently lose its polish. The founder's call (2026-09-04) is to LOCK
+/// dictation for the duration of an import rather than hand the engine back and
+/// forth mid-flight.
 ///
 /// **This is not `EngineRecoveryGate`, and the deciding property is that gate's
 /// `mutationCount`** (`EngineRecoveryGate.swift:56-59`): it deliberately admits

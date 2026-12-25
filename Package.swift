@@ -75,9 +75,10 @@ let package = Package(
       revision: "8e64f574c772632c4ebfd037585e5d14c3910c68", traits: ["Diarizer"]),
     // #4473 P2: the EnviousDecode engine (EG-1) runs on MLX, through two forks each carrying the smallest
     // change on top of upstream:
-    // - mlx-swift-lm (upstream ee673d6): two access changes in Qwen35.swift so the final-norm hidden
-    //   states are reachable without lm_head (`EnviousDecodeWordCheck` reads them), and its mlx-swift
-    //   dependency pointed at the fork below. Also a gated-delta tape-recording hook and its
+    // - mlx-swift-lm (upstream ee673d6): two access changes in Qwen35.swift, the wrapper's
+    //   `languageModel` (`Qwen35+DFlash.swift` reads it) and the inner model's forward without
+    //   lm_head (nothing here calls it since #5673), and its mlx-swift dependency pointed at the
+    //   fork below. Also a gated-delta tape-recording hook and its
     //   forwarding through Qwen 3.5 (an armed cache leaves the compiled single-token routes), a capturing
     //   forward with public read access to the embedding and the output head, MambaCache open so a
     //   rollback cache can subclass it from another module, and test bounds sized by measured float32
@@ -332,8 +333,8 @@ let package = Package(
       ],
       path: "Sources/EnviousWisprLLM"
     ),
-    // #4473: the llama-server engine: connectors, launch arguments, health probe, slot reader,
-    // learned-word checker and summary call for models served by the bundled `llama-server`.
+    // #4473: the llama-server engine: connectors, launch arguments, health probe and slot reader
+    // for models served by the bundled `llama-server`.
     // It sits ABOVE LLM and LocalPolish and is imported only by the app shell (composition)
     // and the unit tests; LLM, LocalPolish and Pipeline never import it. Mirrors Project.swift.
     .target(
