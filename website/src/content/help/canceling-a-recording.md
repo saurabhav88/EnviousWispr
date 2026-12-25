@@ -6,45 +6,54 @@ section: "Recording"
 order: 5
 keywords: ["cancel", "stop without pasting", "throw away", "discard", "escape", "abort", "undo", "didnt mean to record", "delete recording", "cancel recording", "started recording by accident", "cancel button", "triple press"]
 related: ["recording-won-t-stop-or-seems-stuck", "escape-recovery"]
-updated: 2026-12-20
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
-To stop a recording without pasting anything, press your cancel keybind, Escape by default. EnviousWispr keeps what you said for 24 hours in case you want it back. To throw it away for good, click **Cancel** in the main EnviousWispr window.
+To stop a recording without pasting anything, press your cancel keybind (Escape by default). By default, **Escape Recovery** keeps what you said in **History** for 24 hours if a transcript is saved, in case you cancelled by mistake.
+
+Recordings cancelled during startup, takes that are too short, or takes with no detectable speech can still end without a recoverable transcript. To discard cancelled recordings immediately instead, switch off **Escape Recovery** under **Keybinds**, or press your cancel keybind a second time while transcription is still running.
 
 ### Cancel a recording I started by accident
 
-Press **Escape** while the recording is running. The recording bar disappears and nothing is pasted. Your cursor is left untouched.
+Press your cancel keybind (Escape by default) while recording is active. The recording bar disappears, nothing is pasted into your app, and your cursor stays untouched.
 
-This works in **Push to Talk**, in **Toggle**, and in a hands-free recording. In each mode you have these options:
+How you cancel depends on your current recording mode:
 
-- **Push to Talk:** press Escape. Or, when you start a recording, press your recording keybind three times within half a second.
-- **Toggle:** press Escape. Your recording keybind stops the recording and pastes the text.
-- **Hands-free** (a locked recording in Push to Talk): press Escape. A single press of your recording keybind stops the recording and pastes the text.
+| Mode | How to cancel without pasting | What stops and pastes instead |
+| :--- | :--- | :--- |
+| **Push to Talk** | Press your cancel keybind (Escape by default), or press your recording keybind three times within half a second when starting. | Releasing your recording keybind stops and pastes. |
+| **Toggle** | Press your cancel keybind (Escape by default) while recording. | Pressing your recording keybind again stops and pastes. |
+| **Hands-free** (locked in Push to Talk) | Press your cancel keybind (Escape by default) while recording, or press your recording keybind a third time within half a second of starting a double-press. | After half a second has passed since locking, pressing your recording keybind once stops and pastes. |
 
-### Get back a recording I cancelled with Escape
+### Get back a recording I cancelled
 
-By default, Escape keeps the recording. EnviousWispr finishes transcribing it and shows a **Dictation cancelled** notice with an **Undo** button. If you miss the notice, the text waits in your History for 24 hours.
+By default, your cancel keybind (Escape by default) uses **Escape Recovery** instead of discarding immediately. When the take has enough audio with speech to process, EnviousWispr finishes transcribing and polishing it. Only a successful **Escape Recovery** save creates the **Dictation cancelled** notice with an **Undo** button, and when saved, you can also find the transcript in **History** for 24 hours.
 
-This is a setting called **Escape Recovery**, and it is on from the start. [Escape Recovery](/help/escape-recovery/) explains it in full.
+This behavior is controlled by **Escape Recovery**, which is on by default. [Escape Recovery](/help/escape-recovery/) explains recovery, retention and cloud polish usage in full.
 
-Because the recording is kept, a new recording cannot start until the old one finishes processing, the same as after any dictation. If you use a cloud provider for AI polish, that polish runs under your own account and counts towards your usage, as a normal dictation would.
+Because the recording is kept and processed, a new recording cannot start until the cancelled one finishes processing, the same as after any dictation. If you use a cloud provider for AI polish, polish runs under your own account and counts toward your usage as with any normal dictation.
 
 ### Throw a recording away for good
 
-Click **Cancel** in the main EnviousWispr window, next to **Stop** under the recording timer. The recording is dropped right away. Nothing is transcribed, nothing is pasted, and nothing is saved to History.
+The floating recording bar has no Cancel button, and the main window toolbar only shows **Stop**. Depending on your setup, you can discard a recording permanently in several ways:
 
-This button always discards, whatever your settings say. The floating recording bar has no Cancel button.
+- **Switch off Escape Recovery:** With **Escape Recovery** off in **Keybinds**, pressing your cancel keybind drops the recording immediately without transcribing, pasting or saving to History.
+- **Press your cancel keybind again while transcribing:** If **Escape Recovery** is on, pressing your cancel keybind (Escape by default) a second time while the recording is still being transcribed discards the result as soon as transcription finishes (before AI polish begins).
+- **Press another ordinary key (bare-modifier Push to Talk only):** During the first second of a recording started with a single modifier key, pressing another ordinary key outside configured shortcuts and Space dismisses and discards the take at once.
+- **Delete from History:** If a cancelled dictation already reached **History**, click **···** on its card and choose **Delete dictation**.
 
-### Make Escape discard the recording too
+### Make your cancel keybind discard the recording too
 
-1. Click the EnviousWispr icon in your menu bar and choose **Open EnviousWispr**.
-2. Open **Keybinds**.
-3. Switch off **Escape Recovery**, the row below **Cancel recording**.
+1. **Open EnviousWispr.** Click the EnviousWispr icon in your menu bar and choose **Open EnviousWispr**.
+2. **Open Keybinds.** Click **Keybinds** in the sidebar.
+3. **Switch off Escape Recovery.** Turn off the **Escape Recovery** switch below **Cancel recording**.
 
-After that, pressing Escape discards the recording immediately, the same as the **Cancel** button.
+The switch turns off immediately and applies starting with your next recording. After that, pressing your cancel keybind (Escape by default) discards the recording at once without transcribing or saving it.
 
 ### Change the cancel key
 
-1. Click the EnviousWispr icon in your menu bar and choose **Open EnviousWispr**.
-2. Open **Keybinds**.
-3. Click the keys field in the **Cancel recording** row and press a different key.
+1. **Open EnviousWispr.** Click the EnviousWispr icon in your menu bar and choose **Open EnviousWispr**.
+2. **Open Keybinds.** Click **Keybinds** in the sidebar.
+3. **Set a new key.** Click the keys field (labeled **Change**) in the **Cancel recording** row and press the key you want to use.
+
+The new key saves immediately and appears in the field. Pressing that key during your next recording cancels it.

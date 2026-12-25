@@ -6,61 +6,63 @@ section: "Input Configuration"
 order: 2
 keywords: ["airpods", "air pods", "bluetooth", "wireless headphones", "headphones", "earbuds", "sounds muffled", "quality drops", "music stops", "beats", "headset", "music sounds worse", "first word missing", "bluetooth tips", "built-in microphone instead", "voiceover", "keyboard only", "menu bar"]
 related: ["choosing-your-microphone"]
-updated: 2026-12-12
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
-AirPods and Bluetooth headsets work with EnviousWispr. Expect two side effects: your headset's sound quality drops while the microphone is in use, and the microphone needs a moment to wake up after it has been idle.
+AirPods and Bluetooth headsets work with EnviousWispr, with two hardware trade-offs: sound quality drops while the microphone is open, and a Bluetooth microphone may take 1 to 2 seconds to wake after an idle period.
 
 ### My music sounds worse when I dictate with AirPods
 
-A Bluetooth headset has a music mode and a microphone mode, and it cannot do both at once. When EnviousWispr uses the microphone, the headset switches to microphone mode and the sound quality drops.
+A Bluetooth headset uses separate modes for listening to music and sending microphone audio, and it cannot run both at once. When EnviousWispr opens the microphone, your headset switches to microphone mode and playback quality drops.
 
-The quality stays low until EnviousWispr lets go of the microphone. With **Microphone readiness** at its default of 30 sec, that can be up to 30 seconds after you finish dictating.
+The quality stays low until EnviousWispr releases the microphone. With **Microphone readiness** at its default of **30 sec**, your headset can stay in microphone mode for up to 30 seconds after you finish dictating.
 
-To get your music back right away:
+To bring music quality back as soon as you finish:
 
-1. Go to **Dictation Settings** \> **Microphone**.
-2. Set **Microphone readiness** to **Off**.
+1. **Open Microphone settings.** Go to **Dictation Settings** > **Microphone**.
+2. **Turn readiness off.** Under **Microphone readiness**, select **Off**.
 
-With readiness off, the first word of your next dictation is more likely to go missing. Read [_First Word Gets Cut Off_](/help/first-word-gets-cut-off/) if that happens.
+The **Off** segment stays selected, and EnviousWispr releases the microphone after each dictation so your headset can return to music mode. Because the microphone must wake up from scratch on the next recording, the first word is more likely to be clipped if you start speaking immediately. Read [First Word Gets Cut Off](/help/first-word-gets-cut-off/) if that happens.
 
-You can also record from your Mac's built-in microphone. Your headset then stays in music mode the whole time. Choose the built-in microphone under **Dictation Settings** > **Microphone**.
+You can also avoid the mode switch completely by recording from your Mac's built-in microphone while listening through your headset.
 
 ### Use my Mac's microphone instead of my AirPods
 
-With **Auto** selected, EnviousWispr records from whatever input your Mac is set to. If that is your AirPods, it records from your AirPods.
+With **Auto** selected in **Input device**, EnviousWispr records from whatever input macOS is using. If your AirPods are set as your Mac's input, EnviousWispr uses them.
 
-To use the built-in microphone instead, do either of these:
+To keep your AirPods in music mode and dictate through your Mac's built-in microphone instead, use either method:
 
-- Change the input in **System Settings** \> **Sound**.
-- Choose the built-in microphone in **Dictation Settings** \> **Microphone** in EnviousWispr.
+| Method | Where to change it | Effect |
+| :--- | :--- | :--- |
+| **Change in EnviousWispr** | **Dictation Settings** > **Microphone** > **Input device** | Locks EnviousWispr to your built-in mic without changing other apps. |
+| **Change in macOS** | **System Settings** > **Sound** > **Input** | Changes the system input for EnviousWispr (**Auto**) and other Mac apps. |
 
-Read [_Choosing Your Microphone_](/help/choosing-your-microphone/) for more on how the choice works.
+Read [Choosing Your Microphone](/help/choosing-your-microphone/) for more on how **Auto** and fixed device choices behave.
 
 ### The first word is missing with my Bluetooth headset
 
-After the microphone has been idle, a Bluetooth headset takes a moment to switch into microphone mode. If you speak straight away, the start of your sentence can be lost. This can happen after any idle stretch, not only the first recording after you connect.
+After the microphone has been idle, a Bluetooth headset takes a moment to switch into microphone mode. If you speak right away, the start of your sentence can be lost. This can happen after any idle stretch, not only on the first recording after you connect.
 
-Wait 1 to 2 seconds after pressing your keybind before you start talking. In push to talk mode, keep the key held during that pause. In toggle mode, press the key once and wait.
+Wait 1 to 2 seconds after pressing your keybind before you start talking. In **Push to Talk** mode, keep holding the keybind during that pause. In **Toggle** mode, press the keybind once and wait before speaking.
 
-Keeping **Microphone readiness** on its default of 30 sec (or setting it to 60 sec or **Always**) also keeps follow-up dictations ready. A built-in or wired microphone usually avoids the delay completely.
+Keeping **Microphone readiness** on **30 sec** (the default), **60 sec** or **Always** also keeps follow-up dictations ready without the wake delay. A built-in or wired microphone avoids this startup delay completely.
 
 ### Turn off the Bluetooth tips
 
-When a Bluetooth microphone is your input, EnviousWispr shows a short reminder of these tips once per launch. To stop it:
+When a Bluetooth microphone is your active input, EnviousWispr can show a **Bluetooth mic detected** reminder at most once per launch. You can switch off the launch reminder while keeping the Bluetooth guide accessible in Settings.
 
-1. Go to **Dictation Settings** \> **Microphone**.
-2. Under **Using a Bluetooth microphone?**, click **Learn more**.
-3. Switch off **Show Bluetooth tips**.
+1. **Open Microphone settings.** Go to **Dictation Settings** > **Microphone**.
+2. **Open the Bluetooth guide.** Under **Using a Bluetooth microphone?**, click **Learn more**.
+3. **Disable the launch reminder.** Switch off **Show Bluetooth tips**.
 
-The guide itself stays on the **Microphone** tab.
+The **Show Bluetooth tips** switch turns off immediately, stopping the once-per-launch card while leaving the guide itself available under **Learn more**.
 
-While the **Bluetooth mic detected** card is on screen, its choices, **Got it** and **Adjust settings**, are also in the EnviousWispr menu bar menu, near the top. To reach that menu with the keyboard, press **Control-F8** (or **Fn-Control-F8**) to move to the status menus, then move to the EnviousWispr icon and open its menu. With VoiceOver, press **VO-M-M**.
+While the **Bluetooth mic detected** card is on screen, its **Got it** and **Adjust settings** buttons are also near the top of the EnviousWispr menu bar menu. To reach that menu with the keyboard, press **Control-F8** (or **Fn-Control-F8**) to focus the status menus, move to the EnviousWispr icon, and open its menu. With VoiceOver, press **VO-M-M**.
 
 ### My headset disconnected during a recording
 
-EnviousWispr keeps and transcribes whatever it had recorded before the disconnect, rather than throwing the whole recording away.
+If your Bluetooth headset disconnects mid-take, EnviousWispr tries to transcribe the audio it captured before the disconnect instead of discarding the recording.
 
 ### Dictation is less accurate on my headset
 
-Bluetooth microphones are lower quality than your Mac's built-in one. For long or important dictations, the built-in microphone is usually the better choice.
+Bluetooth headset microphones capture lower-bandwidth audio than your Mac's built-in microphone or a wired USB microphone. For long or important dictations, choosing your Mac's built-in microphone or a wired mic gives the speech engine cleaner audio.

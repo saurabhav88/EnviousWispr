@@ -6,41 +6,52 @@ section: "Audio Processing"
 order: 4
 keywords: ["auto stop", "stops on silence", "stops too early", "cuts me off", "pause", "silence", "vad", "keeps going after i stop", "waits too long", "voice activity detection", "stop recording on silence", "pause duration", "stops mid sentence"]
 related: ["hands-free-mode-long-dictation", "first-word-gets-cut-off"]
-updated: 2026-12-20
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
-EnviousWispr can end a recording by itself once you stop talking, so you do not have to press your keybind again. This is off by default. Switch it on first.
+EnviousWispr can end a recording by itself once you stop talking, so you do not have to press your keybind again. **Stop recording on silence** is off by default and must be switched on in **Dictation Settings** > **Engine**.
 
-With auto-stop off, a connected microphone that sends only digital silence never ends a recording; with auto-stop on, silence after you have spoken counts as a pause like any other. While the recording is still running, the pill shows a notice (when **Warn when the microphone is silent** is on). See [Empty or Missing Transcription](/help/empty-or-missing-transcription/).
+With auto-stop off, exact silence does not itself end a take, though the one-hour (60-minute) cap still applies. With auto-stop on, silence after you have spoken counts as a pause and ends the take once it reaches your **Pause duration**. While a silent recording is still running, the recording pill shows a notice when **Warn when the microphone is silent** is on. See [Empty or Missing Transcription](/help/empty-or-missing-transcription/).
 
 ### Turn on auto-stop
 
-1. Go to **Dictation Settings** \> **Engine**.
-2. Under **APPLIES TO ALL MODELS**, switch on **Stop recording on silence**.
-3. Use the **Pause duration** slider to set how long a pause has to be, from half a second to five seconds. The default is one and a half seconds.
+Enable auto-stop when you use **Toggle** or hands-free mode and want recordings to finish automatically after a pause.
 
-A longer setting gives you more time to pause mid-sentence and makes auto-stop wait longer after you finish speaking.
+1. **Open Engine settings.** Go to **Dictation Settings** > **Engine**.
+2. **Switch on auto-stop.** Under **APPLIES TO ALL MODELS**, turn on **Stop recording on silence**.
+3. **Set your pause length.** Move the **Pause duration** slider to set how long a silence ends the recording, from half a second (`0.5s`) to five seconds (`5.0s`). The default is `1.5s`.
+
+The toggle stays on, and the EnviousWispr menu bar menu confirms **Auto-stop on silence: On** (and shows **Auto-stop: Active** with your timeout while a recording is running). A longer **Pause duration** gives you more time to think mid-sentence and waits longer after you finish speaking.
 
 ### Choose a pause length
 
 | Setting | What it does |
 | :--- | :--- |
-| **Half a second** | Ends recordings quickly, but an ordinary pause for thought is often enough to stop it. |
-| **One and a half seconds** | A reliable starting point for normal speech. |
-| **Up to five seconds** | Suits speakers who pause often in the middle of a sentence. |
+| **0.5s (half a second)** | Ends recordings quickly, though an ordinary pause for thought is often enough to stop it. |
+| **1.5s (one and a half seconds)** | The default starting point for normal speech. |
+| **Up to 5.0s (five seconds)** | Suits speakers who pause often in the middle of a sentence. |
 
 ### Recording stops while I am still thinking
 
-Raise **Pause duration** on the **Engine** tab of **Dictation Settings**, up to five seconds. Or switch **Stop recording on silence** off and end every recording yourself with your keybind.
+Raise **Pause duration** under **Dictation Settings** > **Engine**, up to `5.0s`. If pauses vary widely, switch **Stop recording on silence** off and end each recording manually with your keybind.
 
 ### Recording does not stop by itself
 
-Check that **Stop recording on silence** is switched on. It is off by default. If it is on and recordings still run long, lower **Pause duration**, or end the recording with your keybind.
+Verify that **Stop recording on silence** is turned on under **Dictation Settings** > **Engine**, since it is off by default. If it is on and recordings still run long after you finish, lower **Pause duration**, or end the recording with your keybind.
 
 ### Silence is cut out of my dictation
 
-EnviousWispr identifies speech so it can trim silence before a batch transcription. Parakeet Ultra can remove gaps between speech; Whisper can trim the beginning and end. The Cohere models do not trim silence this way. When trimming would remove too much or has no usable speech range, the app can use the full recording instead. Faster Transcription processes audio while you speak, so it does not use the same trimming path.
+EnviousWispr uses on-device speech detection to trim silence around batch transcriptions when streaming is not used. How silence is trimmed depends on your active model and settings:
 
-This trimming happens whether or not auto-stop is switched on. It runs entirely on your Mac and needs no setup. It works from a copy of your audio with low rumble (fans, engines, air conditioners) taken out. That rumble filter is used only to detect speech. It is not applied to the audio the speech engine transcribes.
+| Path | Silence trimming behavior |
+| :--- | :--- |
+| **Parakeet Ultra** (batch) | Can remove silence gaps between segments of speech. |
+| **Whisper** (batch) | Can trim leading and trailing silence using detected speech timestamps. |
+| **Cohere Large / Small** | Decodes the full recording without trimming silence this way. |
+| **Faster Transcription** | Skips batch trimming when streaming is available and processes audio as you speak instead. |
 
-If a noisy room is the problem, read [_Noise Suppression_](/help/noise-suppression/).
+When trimming would drop too much audio, EnviousWispr passes the full recording to the speech engine instead. A take with no detectable speech or usable audio signal can finish without transcription.
+
+Silence detection runs automatically on your Mac whether auto-stop is on or off. It inspects a copy of your audio with low rumble (fans, engines, air conditioners) filtered out. That rumble filter is used only to detect speech and is never applied to the audio your speech engine transcribes.
+
+If background noise is hurting accuracy in a noisy room, read [Noise Suppression](/help/noise-suppression/).
