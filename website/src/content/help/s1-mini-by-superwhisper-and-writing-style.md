@@ -6,7 +6,7 @@ section: "Polish"
 order: 4
 keywords: ["s1-mini", "s1 mini", "superwhisper", "writing style", "tone", "casual", "formal", "lists", "prose", "email", "context", "lightweight", "small model", "8 gb mac", "on-device polish", "bullet points", "too formal", "too casual", "polish skipped on long dictation"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "model-downloads-and-management", "using-ollama-for-fully-offline-ai-polish"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 S1-mini is a small AI model, made by Superwhisper, that tidies up dictated text. It is the smallest of the built-in downloadable polish models, next to the three EG-1 sizes. It runs entirely on your Mac, it is free, and there is no API key to manage. To use it, open **AI Polish**, make sure **Enable AI Polish** is on, click **Change** and pick **S1-mini**. If a **Download** button appears, click it.
@@ -44,7 +44,13 @@ Set **Context** in the same S1-mini settings.
 - **General** is the default and changes nothing about layout.
 - **Email** lays out a greeting line and a sign-off block when you dictate them. It is intended to format the greeting and sign-off you dictated, rather than invent them. Like any AI polish, it can still make a mistake, so check the result before sending it.
 
-Every writing style setting starts on its default. If you leave them unchanged, S1-mini uses the defaults described above.
+Every writing style setting starts on its default. If you leave them unchanged, S1-mini uses **Semi-formal**, **Lists**, and **General**.
+
+| Setting | Options | Default |
+| --- | --- | --- |
+| **Tone** | **Casual**, **Semi-casual**, **Semi-formal**, **Formal** | **Semi-formal** |
+| **Structure** | **Lists**, **Prose** | **Lists** |
+| **Context** | **General**, **Email** | **General** |
 
 ### Use S1-mini through Ollama
 
@@ -52,4 +58,4 @@ If you pulled S1-mini into Ollama yourself as `hf.co/superwhisper/s1-mini-GGUF` 
 
 ### Where does the S1-mini name and licence appear?
 
-Superwhisper's licence asks that the model is identified as S1-mini wherever it appears, and EnviousWispr does that. The licence and notice files ship inside the app under **App Settings** > **Licenses** > **Third-Party Notices**.
+S1-mini is licensed under Apache-2.0 with a term requiring the exact name and credit 'S1-mini by Superwhisper'. You can read the licence and notices inside the app under **App Settings** > **Licenses** > **View notices**.

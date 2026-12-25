@@ -6,7 +6,7 @@ section: "Privacy"
 order: 4
 keywords: ["api key", "chatgpt sign-in", "where is my key stored", "keychain", "secret", "token", "is my key safe", "billing", "remove api key", "delete api key", "revoke key", "clear key"]
 related: ["using-your-chatgpt-plan-for-ai-polish", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 An API key is a private password that lets EnviousWispr use your own account with OpenAI, Gemini or Claude to polish your dictation. This page covers where that key is kept and how to take it back out. The on-device options, EG-1, Apple Intelligence and S1-mini, need no key at all. Neither does OpenAI when you [use your ChatGPT plan](/help/using-your-chatgpt-plan-for-ai-polish/); that sign-in is kept in the Keychain too.
@@ -28,9 +28,9 @@ After setup, EnviousWispr checks the saved key for the cloud provider you use fo
 
 ### How do I remove my API key?
 
-1. Open **AI Polish**.
-2. Choose your provider. For OpenAI, also choose **API key** on the card.
-3. Click **Clear** beside the key field. The stored key goes with it.
+1. **Open AI Polish.** Click **AI Polish** in EnviousWispr, and turn on **Enable AI Polish** if it is off.
+2. **Choose your provider.** Click **Change**, then select the cloud provider whose key you want to remove. For OpenAI, also choose **API key** on the card.
+3. **Remove the saved key.** Click **Remove key…**, then click **Remove key** to confirm. The field clears and the stored key is removed from your Keychain.
 
 ### How do I revoke my API key?
 

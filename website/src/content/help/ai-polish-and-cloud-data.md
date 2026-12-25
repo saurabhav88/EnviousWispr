@@ -7,7 +7,7 @@ order: 3
 keywords: ["cloud", "does it send my text anywhere", "sent to openai", "sent to google", "leaves my mac", "third party", "who sees my text", "confidential", "work data", "hipaa", "turn off ai polish", "keep my text private", "meeting summary", "enviousmeet summary", "what does a meeting summary send"]
 related: ["privacy-overview", "using-your-chatgpt-plan-for-ai-polish", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
 seeAlso: "cloud-ai-polish-not-stored"
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
 Whether your text leaves your Mac for polishing depends on which AI Polish option you picked. Your audio never leaves your Mac on any option. To check your choice, open **AI Polish**.
@@ -30,8 +30,7 @@ OpenAI, Gemini, Claude, and Ollama's hosted models run on the provider's servers
 For a dictation:
 
 - The text that needs polishing.
-- The instructions for cleaning it up, plus your custom words.
-- The name of the app you are dictating into.
+- The instructions for cleaning it up, which can include your custom words and the name of the app you are dictating into when available.
 - Your API key, a private password from the provider that shows the request is yours. If you use OpenAI with your ChatGPT plan, your ChatGPT sign-in is used instead. Ollama's hosted models use your Ollama sign-in.
 
 For a file you transcribe, the provider receives the transcript and the cleanup instructions, with the same key or sign-in. Your custom words and the name of an app are not sent.
@@ -53,7 +52,16 @@ Pick an option that stays on your Mac: Apple Intelligence, EG-1, S1-mini, or an 
 
 Meeting summaries have their own choice, under **Summary engine** on the **Summaries** tab of the EnviousMeet page. It is separate from AI Polish, and turning off **Enable AI Polish** does not turn off meeting summaries.
 
-EG-M, Apple Intelligence and an Ollama model you downloaded keep the summary on your Mac. A cloud summary engine (OpenAI, Gemini, Claude, or an Ollama hosted model) receives, straight from your Mac: the meeting transcript, your notes, any optional **About you** details you entered in **EnviousMeet > Summaries**, and meeting details such as the start time, recorded length and call app, plus, when available, the calendar event's title and the invited people's names and email details. If you leave **Your name** blank, a cloud summary can still include your name from the matched calendar invite or, if that gives none, from your macOS account. Envious Labs never receives any of it. To keep summaries on your Mac, choose an on-Mac summary engine. See [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/).
+EG-M, Apple Intelligence, and an Ollama model you downloaded keep the summary on your Mac.
+
+A cloud summary engine (OpenAI, Gemini, Claude, or an Ollama hosted model) sends data straight from your Mac to that provider. Envious Labs never receives any of it. It receives:
+
+- The meeting transcript and your notes.
+- Any optional **About you** details you entered in **EnviousMeet** > **Summaries**.
+- Meeting details such as the start time, recorded length, and call app, plus, when available, the calendar event's title and the invited people's names and email details.
+- Your name from **Your name**, or if you leave it blank, from the matched calendar invite or your macOS account.
+
+To keep summaries on your Mac, choose an on-Mac summary engine. See [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/).
 
 ### What do I get if AI Polish fails?
 

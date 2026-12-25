@@ -6,14 +6,14 @@ section: "Polish"
 order: 2
 keywords: ["turn off ai", "turn ai off", "disable ai", "no ai", "none", "provider", "openai", "chatgpt", "gemini", "claude", "apple intelligence", "ollama", "s1-mini", "superwhisper", "eg-1", "which ai", "api key", "faster polish", "fast mode", "speed up polish", "change provider", "stop rewriting my words"]
 related: ["using-your-chatgpt-plan-for-ai-polish", "ai-polish-and-cloud-data", "api-key-security", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 AI Polish tidies up your dictation after transcription, and you choose which provider does the work. Your audio stays on your Mac on every option. Open **AI Polish** to choose.
 
 ### Which AI Polish option should I pick?
 
-- **macOS 26 or later, on a Mac that supports Apple Intelligence:** Apple Intelligence is a free option built into macOS. The on-device model must be available. Check its status in **AI Polish**. Read [_Apple Intelligence Setup_](/help/apple-intelligence-setup/) for the steps for your macOS version.
+- **macOS 26 or later, on a Mac that supports Apple Intelligence:** Apple Intelligence is a free option built into macOS. The on-device model must be available. Check its status in **AI Polish**. Read [Apple Intelligence Setup](/help/apple-intelligence-setup/) for the steps for your macOS version.
 - **macOS 14 or 15, or a Mac that does not support Apple Intelligence:** choose EG-1. Apple Intelligence polish needs macOS 26, so on an older macOS the AI step is skipped and you get the cleaned-up text without AI polish.
 - **A Mac with little free space or memory:** choose EG-1 Micro, the smallest EG-1 size, or S1-mini, the smallest built-in download.
 
@@ -23,9 +23,9 @@ Turn off **Enable AI Polish** at the top of **AI Polish**. There is no separate 
 
 ### Which options keep my text on my Mac?
 
-- **Apple Intelligence.** Free. The on-device model must be available. Check its status in **AI Polish**, or read [_Apple Intelligence Setup_](/help/apple-intelligence-setup/). It needs macOS 26 or later on a Mac that supports Apple Intelligence.
-- **EG-1.** The model Envious Labs built for dictation, marked **Recommended** on the AI Polish page. It is free and comes in three sizes: EG-1 (a 4.7 GB download), EG-1 Mini (2.1 GB) and EG-1 Micro (805 MB). Download the size you want from the AI Polish page; one size is marked **Best for this Mac**, and the cards show how much memory each size needs and warn when one may strain your Mac.
-- **S1-mini.** A small model made by Superwhisper, and the smallest built-in on-device download. It is free. Download it from the AI Polish page. It takes about 484 MB and has three writing style settings. See [_S1-mini by Superwhisper and Its Writing Style Settings_](/help/s1-mini-by-superwhisper-and-writing-style/).
+- **Apple Intelligence.** Free. The on-device model must be available. Check its status in **AI Polish**, or read [Apple Intelligence Setup](/help/apple-intelligence-setup/). It needs macOS 26 or later on a Mac that supports Apple Intelligence.
+- **EG-1.** The model Envious Labs built for dictation, marked **Recommended** on the AI Polish page. It is free and comes in three sizes: EG-1 (a 4.7 GB download), EG-1 Mini (2.1 GB) and EG-1 Micro (805 MB). Download the size you want from the AI Polish page; one size is marked **Best for this Mac**, and the cards show how much memory each size needs and warn when one may strain your Mac. The combined EG-1 models are offered under the EG-1 Community Model License.
+- **S1-mini.** A small model made by Superwhisper, and the smallest built-in on-device download. It is free. Download it from the AI Polish page. It takes about 484 MB and has three writing style settings. See [S1-mini by Superwhisper and Its Writing Style Settings](/help/s1-mini-by-superwhisper-and-writing-style/).
 
 ### How do I use Ollama?
 
@@ -33,18 +33,19 @@ Ollama is a free app that runs AI models on your Mac. You install it yourself, t
 
 ### Which options send my text to a company?
 
-OpenAI, Gemini, and Claude. Your transcribed text goes to them, never your audio.
+OpenAI, Google Gemini, Claude, and hosted Ollama models receive your transcribed text. Your audio stays on your Mac.
 
-- **OpenAI** works with your ChatGPT Plus or Pro plan, so you need no API key. Read [_Using Your ChatGPT Plan for AI Polish_](/help/using-your-chatgpt-plan-for-ai-polish/). It also works with an OpenAI API key.
-- **Gemini and Claude** need an account and an API key from that company.
+- **OpenAI** works with your ChatGPT Plus or Pro plan, so you need no API key. Read [Using Your ChatGPT Plan for AI Polish](/help/using-your-chatgpt-plan-for-ai-polish/). It also works with an OpenAI API key.
+- **Google Gemini and Claude** need an account and an API key from that company.
+- **Hosted Ollama models** appear under **Runs on Ollama's servers** in Ollama's model list and use your Ollama sign-in.
 
 An API key is a private password that lets EnviousWispr use your account. With a key, you pay the company directly for what you use.
 
-With OpenAI and Gemini, EnviousWispr also asks them not to keep a copy of your request. For the full list of what is sent, read [_AI Polish and Cloud Data_](/help/ai-polish-and-cloud-data/).
+With OpenAI and Gemini, EnviousWispr also asks them not to keep a copy of your request. For the full list of what is sent, read [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/).
 
 ### What does Faster polish do?
 
-**Faster polish** is a switch for dictation on the OpenAI and Claude cards, for people who use an API key. It asks OpenAI or Anthropic to put your cleanup in its fast lane, and the company charges its higher fast-lane rate when it serves the request that way. The rate depends on the model. When the fast lane is busy or slow, EnviousWispr polishes at normal speed instead.
+**Faster polish** is a switch for dictation on the OpenAI and Claude cards, for people who use an API key. It asks OpenAI or Anthropic to put your cleanup in its fast lane, and the company charges twice its usual price when it serves the request that way. When the fast lane is busy or slow, EnviousWispr polishes at normal speed instead.
 
 The switch is off until you turn it on, and only some models have a fast lane. In the model menu, those models are marked **Fast mode**. With any other model, the switch is greyed out and says **This model has no fast mode.** This option is not available with a ChatGPT plan, and the switch does not apply to files or meeting summaries.
 
