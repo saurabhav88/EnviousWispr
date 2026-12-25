@@ -3,7 +3,7 @@
 // address on this page, so keep it.
 export default {
   h1: ['Best dictation app for Mac:', 'pick by what you need.'],
-  lead: 'There is no single best app. There is a good one for what you do. We make EnviousWispr, one of these nine, so we also say when a different app fits you better.',
+  lead: 'Nine Mac dictation apps compared side by side by price, privacy, AI cleanup, and everyday workflow so you can pick the one built for how you work.',
   tableTitle: 'Nine Mac dictation apps at a glance',
   source: 'best-apps-hub',
   picks: [
@@ -67,6 +67,6 @@ export default {
     { q: 'Is there a dictation app for an Intel Mac?', a: 'Yes. Handy and MacWhisper run on Intel Macs, and so does FluidVoice with its Whisper models. EnviousWispr needs Apple Silicon, so it does not.' },
     { q: 'Can I control my whole Mac by voice?', a: 'That is a different job. Look at Voice Control, which is part of macOS, under Accessibility in System Settings. The apps here turn speech into text.' },
   ],
-  how: 'We looked at price, where your audio goes, AI cleanup, devices, meetings and files. We chose one app for each need, not one winner. The facts come from each maker’s own pages, and each side by side page lists its sources and its check date. We make EnviousWispr, so the choices are our opinion.',
+  how: 'We looked at price, where your audio goes, AI cleanup, devices, meetings and files. Each pick matches a specific need, backed by each maker’s own pages with sources and check dates on every side-by-side comparison. Envious Labs makes EnviousWispr, and our choices reflect how we prioritize privacy and local control.',
   related: [['Free Wispr Flow alternatives', '/compare/wisprflow-alternatives/'], ['VoiceInk', '/compare/voiceink/'], ['TypeWhisper', '/compare/typewhisper/'], ['Spokenly', '/compare/spokenly/'], ['Dragon', '/compare/dragon/']],
 };

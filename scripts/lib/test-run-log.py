@@ -18,6 +18,9 @@ and, once fetched, the results folder whose lane/ copy is read the same way.
 backup Mac's dispatch slot), as the queue helper measured it. A backup Mac's own queue
 wait, when that Mac is busy with its own runs, is not included: it shows in the run's
 streamed output as that Mac's `==> phase local CI queue wait:` line.
+--state is run-memory.py's note about the request: filters, content tree, worktree, session
+and rerun reason. Its `reused` marks a request answered from a saved result: nothing ran, so
+its kind and outcome are both "reused", never one of the kinds a statistic counts as a run.
 --receipt is a local run's validation receipt: its tree is recorded only when it
 was written during this run. Recording is advice only: every failure prints a warning and exits 0, so
 it can never change a test run's result. Routing itself is not built: the
@@ -172,6 +175,14 @@ def remote_note(path):
     return tree, lane
 
 
+def read_object(path):
+    try:
+        data = json.loads(Path(path).read_text()) if path else None
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def build_entry(opts, now=None):
     now = time.time() if now is None else now
     if opts.remote_file:
@@ -179,12 +190,17 @@ def build_entry(opts, now=None):
     else:
         tree, lane = receipt_tree(opts.receipt, opts.started), opts.lane_dir
     host, load, ncpu = execution_sample(lane, opts.started)
+    asked = read_object(opts.state)
+    result = read_object(lane and current(Path(lane) / "run-result.json", opts.started))
+    reused = asked.get("reused") is True
     return {
-        "run_id": opts.run_id, "tree": tree, "kind": opts.kind,
+        **{key: asked.get(key) for key in ("filters", "content_tree", "worktree", "session", "rerun_reason")},
+        **{key: result.get(key) for key in ("build_seconds", "test_seconds")}, "reused": reused,
+        "run_id": opts.run_id, "tree": tree, "kind": "reused" if reused else opts.kind,
         "host": opts.host, "execution_host": host, "load1": load, "ncpu": ncpu,
         "elapsed_seconds": round(now - opts.started, 1) if opts.started else None,
         "queue_wait_seconds": opts.queue_wait,
-        "outcome": outcome(opts.exit), "exit": opts.exit,
+        "outcome": "reused" if reused else outcome(opts.exit), "exit": opts.exit,
         "flaky_retried": flaky_count(lane, opts.started), "ended": round(now, 1),
     }
 
@@ -297,6 +313,7 @@ def parse_args_parser():
     rec.add_argument("--lane-dir")
     rec.add_argument("--remote-file")
     rec.add_argument("--receipt")
+    rec.add_argument("--state")
     rec.add_argument("--queue-wait", type=parse_queue_wait, default=None)
     return parser
 

@@ -10,6 +10,28 @@ export const cleanupTestUpdated = data.updated;
 export const pct = (n) => `${n.toFixed(1)}%`;
 export const languageTest = data.language_test;
 
+export const androidPaired = {
+  englishPct: 91,
+  englishExactPct: 91.4,
+  englishCases: 1462,
+  englishSerious: 60,
+  s1EnglishPct: 87,
+  s1EnglishExactPct: 86.8,
+  s1EnglishSerious: 116,
+  otherLangsCount: 10,
+  otherLangsPct: 69,
+  otherLangsExactPct: 68.6,
+  otherLangsCases: 2890,
+  otherLangsSerious: 231,
+  s1OtherLangsPct: 59,
+  s1OtherLangsExactPct: 58.6,
+  s1OtherLangsSerious: 302,
+  speedCases: 40,
+  eg1Speed: '1.3 to 2.2 s',
+  s1Speed: '0.8 to 1.2 s',
+  devices: 'Galaxy S24, Galaxy A26 5G, and Pixel 8',
+};
+
 export const model = (key) => {
   const found = data.models.find((m) => m.key === key);
   if (!found) throw new Error(`cleanup test: no model ${key}`);

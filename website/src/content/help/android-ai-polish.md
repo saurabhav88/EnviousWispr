@@ -26,13 +26,13 @@ Under **This phone**, **2 · MODEL** lets you choose between two on-device polis
 | Model | Download and phone space | Key behavior |
 |---|---|---|
 | **S1-mini** | 484.2 MB download (installed during setup) | Faster on short dictations (0.8 to 1.2 s median in our 40-case phone test) and includes **Tone**, **Structure**, and **Context** controls. |
-| **EG-1 Micro** | 607.4 MB download, about 1.4 GB total on this phone with its working weight cache | Higher accuracy in our benchmark (91% English and 69% other languages vs 87% and 59% for S1-mini); polishes longer dictations in parts and keeps finished parts if time runs out. |
+| **EG-1 Micro** | 607.4 MB download, about 1.4 GB total on this phone with its working weight cache | Our own custom-trained dictation AI model (EG-1 Community Model License). Leads in our benchmark (92.4% on our 1,462-dictation Mac cleanup test; 91% English and 69% across 10 other languages vs 87% and 59% for S1-mini in our paired test of the Android models); polishes longer dictations in parts and keeps finished parts if time runs out. See [cleanup benchmarks](/benchmarks/). |
 
 1. **Choose a model.** Under **2 · MODEL**, tap **S1-mini** or **EG-1 Micro**.
 2. **Download if needed.** If the selected model is not on your phone yet, tap **Download** (or **Download now on mobile data** if waiting for Wi-Fi). You can **Uninstall** an optional model from the same card to free storage.
 3. **Adjust processing if needed.** With **S1-mini** selected, use **Processing preference** to choose **Automatic** or **Custom order** when available. On phones with less memory, you can also enable **Memory saver** under **Transcription** > **Memory and processing**.
 
-On some mid-range phones, setup and **AI Polish** note that dictation and on-device AI polish may be slow. It still works, though each dictation takes a few seconds longer. If an on-device polish model is unavailable or times out, your words fall back to basic cleanup rather than failing.
+If an on-device polish model is unavailable or times out, your words fall back to basic cleanup rather than failing. See [Android phone requirements](/help/android-phone-requirements/) for supported device details.
 
 ### Set S1-mini's writing style
 

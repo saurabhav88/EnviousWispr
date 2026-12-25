@@ -7,7 +7,7 @@
 // The `more` rows about dictionary, hands-free and insights were checked 2026-10-17.
 export default {
   rival: { name: 'Wispr Flow', mark: '/home/marks/wisprflow.png' },
-  lead: 'Both apps turn your voice into clean text. Here they are side by side, in nine rounds. We make EnviousWispr, so we also show you where Wispr Flow wins.',
+  lead: 'Both apps turn speech into clean, formatted text. Compare EnviousWispr’s free, on-device dictation and EG-1 AI polish with Wispr Flow’s cloud subscription across nine rounds.',
   answer:
     'Choose EnviousWispr if you want dictation, AI polish, file transcripts and meeting notes in one free Mac app, with your audio kept on your Mac. Choose Wispr Flow if you need one account across Mac, Windows, Linux, iPhone and Android, or shared tools for a team.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

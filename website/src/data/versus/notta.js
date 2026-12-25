@@ -21,7 +21,7 @@
 // regional variants. The page follows notta.ai.
 export default {
   rival: { name: 'Notta', mark: '/home/marks/notta.png' },
-  lead: 'Notta is a meeting notes service. EnviousWispr is a dictation app that also records meetings on your Mac, with EnviousMeet in Beta. We make EnviousWispr, so we also show you where Notta wins.',
+  lead: 'Notta is a cloud meeting notes service. EnviousWispr pairs free on-device dictation with EnviousMeet (Beta) for bot-free meeting notes on your Mac.',
   answer:
     'Choose EnviousWispr if you want free dictation that types into your apps, plus meeting audio that stays on your Mac. Choose Notta if your team shares meeting notes, wants a bot to join calls, or needs one account on the web, computers and phones.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
