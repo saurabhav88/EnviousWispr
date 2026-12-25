@@ -1,5 +1,4 @@
 import EnviousWisprCore
-import EnviousWisprEG1Engine
 import EnviousWisprLlamaEngine
 import EnviousWisprModelDelivery
 import Foundation
@@ -143,29 +142,5 @@ struct EngineLaunchArgumentTests {
     // Execution controls the factory does not set keep their defaults.
     #expect(configuration.readinessBudgetSeconds == 60)
     #expect(configuration.owningProvider == nil)
-  }
-
-  /// #5673: EG-1's helper is given its two models and nothing else to load. An argument it does
-  /// not know ends the helper at start, so EG-1 would never become ready.
-  @Test("EG-1's complete launch, word for word", arguments: [nil, 300] as [Int?])
-  func egOneCompleteLaunch(sleepIdleSeconds: Int?) {
-    let identity = ModelIdentity(
-      family: .egOne, name: "fixture", revision: "fixture-a", variant: "fixture",
-      runtimeABI: "fixture")
-    let configuration = EnviousDecodeEngine(
-      draftModelURL: URL(fileURLWithPath: "/tmp/ew-factory/draft", isDirectory: true),
-      draftArtifactIdentity: identity, cacheLimitBytes: 268_435_456,
-      sleepIdleSeconds: { sleepIdleSeconds }
-    ).makeLaunchConfiguration(
-      .egOne(.full), identity, URL(fileURLWithPath: "/tmp/ew-factory/helper"),
-      URL(fileURLWithPath: "/tmp/ew-factory/model", isDirectory: true), 8192)
-
-    #expect(
-      configuration.makeLaunch(configuration.spec, Self.inputs).arguments
-        == [
-          "--model", "/tmp/ew-factory/model", "--draft-model", "/tmp/ew-factory/draft",
-          "--model-name", "eg-1", "--socket", "/l/ewlp/7-1-1-abcdef01/s.sock",
-          "--ctx-size", "8192", "--cache-limit-bytes", "268435456",
-        ] + (sleepIdleSeconds == nil ? [] : ["--sleep-idle-seconds", "300"]))
   }
 }
