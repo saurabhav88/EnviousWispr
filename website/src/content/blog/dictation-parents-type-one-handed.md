@@ -3,7 +3,7 @@ title: "Dictation for Parents With One Hand Free"
 description: "Reply to daycare emails, keep grocery lists, and catch up quietly beside a sleeping baby on Mac or Android."
 topic: writing-productivity
 pubDate: 2026-03-15
-updatedDate: 2026-12-19
+updatedDate: 2026-12-25
 tags: ["parents", "dictation", "hands-free", "privacy"]
 draft: false
 author: "Saurabh Vaish"
@@ -11,55 +11,42 @@ author: "Saurabh Vaish"
 
 When a baby is asleep on one shoulder or a toddler is tugging your sleeve, both hands are rarely free at once. Trying to thumb-type a daycare note or peck out a grocery list on a laptop turns a short reply into typos, autocorrect slips, and another chore pushed until midnight.
 
-EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, paired with a separate free app for Android. It gives parents a quiet, one-handed way to answer messages, track errands, and capture quick reminders without waking the room or uploading family audio.
+EnviousWispr gives you a quiet, one-handed way to clear messages and lists without waking the room or uploading family audio. It's a free, open-source (GPLv3) dictation app for Mac with a separate free [Android app](/android/), and everything you say is transcribed on your own device.
 
-## Quiet and whispered dictation beside a sleeping baby
+## Whispering beside a sleeping baby
 
-Dictation used to fail parents during nap time or late evenings. Speaking at full office volume wakes a light sleeper. Whispering into older tools often left half the sentence blank or cut off the opening word.
+Older voice tools forced a bad trade during nap time: speak up and wake a light sleeper, or whisper and watch half the sentence vanish or clip on the first word.
 
-EnviousWispr picks up soft and whispered speech automatically, including quiet opening words and speech beside a fan or white-noise machine. There is no whisper toggle to hunt for in settings. Hold your keybind, speak softly, and let go. One honest edge case: if a sudden loud bang like a door slam happens mid-whisper, recognition can still stumble. Read how quiet capture works in [Dictate in a Whisper: Capturing Soft and Quiet Speech](/blog/dictate-in-a-whisper-soft-speech/).
+EnviousWispr picks up soft and whispered speech automatically with no whisper toggle to hunt for in settings, including quiet opening words and speech beside a fan or white-noise machine. A sudden loud noise like a door slam mid-whisper can still trip recognition up. If your very first word after launching the app ever clips, raising **Microphone readiness** under **Dictation Settings > Microphone** keeps the mic warm longer ([First Word Gets Cut Off](/help/first-word-gets-cut-off/)). Read more on quiet capture in [Dictate in a Whisper](/blog/dictate-in-a-whisper-soft-speech/).
 
 ## One-handed and hands-free modes when kids interrupt
 
-Parents rarely get an uninterrupted minute, so knowing how to start, stop, or cancel cleanly matters:
+Parents rarely get an uninterrupted minute, so knowing how to start, pause, or cancel with one hand matters:
 
-- **Push to Talk (default):** Hold one key with a single finger, such as Right Option, say what you need, and let go. Releasing the key finishes the take and starts processing it for delivery.
-- **Stop without pasting:** When someone yells from the hallway mid-sentence, press your cancel key (**Escape** by default) to stop without pasting. When **Escape Recovery** is turned on (default on), EnviousWispr holds the text in **History** for 24 hours with an **Undo** notice. A selected cloud polisher can still run before holding that text. With **Escape Recovery** off, the cancel key discards the take. To throw a take away for good either way, click **Cancel** in the main EnviousWispr window next to **Stop**.
-- **Hands-free lock:** When both hands are busy with a bottle, double-press your keybind within half a second to lock recording on, or hold a single modifier key and press **Space**. Press once to finish. You can also switch to **Toggle** mode under **Keybinds** so one tap starts and another stops. See [Hands-Free Mode (Long Dictation)](/help/hands-free-mode-long-dictation/).
+- **Push to Talk (default):** Hold one key with a single finger, such as **Right Option**, speak softly, and let go. Releasing the key turns it into text and pastes it.
+- **Stop without pasting:** If someone yells from the hallway mid-sentence, press **Escape** (your default cancel key) to stop without pasting. **Escape Recovery** stays on by default and holds that text in **History** for 24 hours so nothing is lost if you still want it, though a cloud polisher can still run first; to throw a take away immediately, click **Cancel** next to **Stop** in the main window ([Escape Recovery](/help/escape-recovery/)).
+- **Hands-free lock:** When both hands are busy with a bottle, double-press your keybind within half a second to lock recording on, or hold a single modifier key and press **Space**, then press once to finish. You can also switch to **Toggle** mode under **Keybinds** ([Hands-Free Mode](/help/hands-free-mode-long-dictation/)).
 
-## A realistic daycare reply in one breath
+## Real parenting moments off the keyboard
 
-**What you whisper while holding a baby:**
-> hi ms chen yes liam can go on the field trip next week and we are fine with the bus I can volunteer as a chaperone if you still need parents oh and quick reminder he has a tree nut allergy so please keep snacks nut free thanks
+When Meera Patel is holding a sleeping toddler in the kitchen, she clicks into Mail, holds **Right Option**, and whispers a quick schedule update to daycare: "Hey Ms. Kapoor, Zara will be in around nine tomorrow after her checkup, and yes we signed the field trip form." Mail receives a clean note ready to send before she even shifts shoulders.
 
-**What pastes into Mail:**
-> Hi Ms. Chen, yes, Liam can go on the field trip next week, and we are fine with the bus. I can volunteer as a chaperone if you still need parents. Quick reminder that he has a tree nut allergy, so please keep snacks nut-free. Thanks!
+Those short windows add up across the day:
 
-You answered the email before the kettle finished boiling, with one hand free.
+- **By the fridge with wet hands:** Add milk, cheddar cheese, oat pouches, and dishwasher pods straight into Notes before closing the door.
+- **During nap time on the couch:** Clear quick work replies in Slack softly instead of dragging out a laptop typing session.
+- **Before the thought vanishes:** Drop a reminder to book a pediatrician follow-up next Tuesday while walking down the hall.
 
-## Everyday spots parents reach for voice
+## When only your phone is in reach
 
-- **Kitchen lists while checking the fridge:** Speak `"milk, eggs, cheddar cheese, oat pouches, and dishwasher pods"` into Notes or Reminders while standing by the counter.
-- **Work catch-up during nap time:** Clear Slack replies and quick approvals softly from the sofa instead of dragging out a keyboard session.
-- **Capturing quick reminders:** Speak `"book dentist checkup for Liam Tuesday"` before the next distraction pushes it out of your head.
+Often your laptop sits in another room and only your phone is within reach. The separate free [EnviousWispr for Android](/android/) app on Google Play (Android 13+, 64-bit ARM, 6 GB+ RAM, about 1.2 GB storage) puts a floating bubble beside your regular keyboard. Tap it (then tap the check) or hold and release to reply in Gmail, WhatsApp, or Messages in compatible text fields.
 
-## Also on your phone: EnviousWispr for Android
+Audio stays on your phone, local **S1-mini** polish runs offline, optional cloud polish uses your own API key, and there's no account and no ads ([Privacy on Android](/help/android-privacy/)). Because there's no account, Mac and Android keep separate **History** and **Dictionary** lists with no sync.
 
-Often your laptop sits across the room and only your phone is within reach. The separate free [EnviousWispr for Android](/android/) app on Google Play runs on Android 13 or later (64-bit ARM, 6 GB+ memory, about 1.2 GB storage) and puts a floating bubble beside your regular keyboard. Tap or hold it to speak replies in Gmail, WhatsApp, or Messages while holding your child.
+## What happens to room noise and your words
 
-Like the Mac app, audio stays on your phone, local S1-mini polish runs offline, and there is no account or ads. Because there is no account, Mac and Android keep separate History and Dictionary lists with no sync.
+In **Push to Talk**, EnviousWispr stops listening the moment you lift your finger, and your voice audio never leaves your Mac or phone. Local recordings stay in **History** on your Mac until your configured retention period expires, storage cleanup removes unkept audio, or you delete them, and you can turn off **Save new dictation audio** under **App Settings > Recordings** to stop saving new takes ([History](/help/transcript-history/)).
 
-## Keeping family background noise private
+Under **AI Polish**, turning **Enable AI Polish** off runs basic cleanup with no AI step, and on-Mac options (**EG-1**, **S1-mini**, downloaded **Ollama** models, or **Apple Intelligence** on macOS 26+) keep your text on your Mac too. Choosing a cloud polisher (hosted Ollama, OpenAI via ChatGPT plan or API key, Gemini, or Claude) sends your text straight to that provider while your audio stays on your device ([Privacy Overview](/help/privacy-overview/), [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)).
 
-Family life is noisy, and microphones sit near everything: a partner on a call, toddler chatter, or a baby monitor. Your audio stays on your Mac (or Android phone) and never uploads to external transcription servers.
-
-Under **Dictation Settings > Microphone**, **Microphone readiness** defaults to 30 seconds and can be set to **Always**. When the microphone is already awake, EnviousWispr can include up to half a second before you press the key so opening words are less likely to clip.
-
-On Mac, an encrypted backup stays locally during recording, and deletion is requested once text saves. Playable dictation recordings stay in **History** until deleted or per **App Settings > Recordings**, where you can turn saving off.
-
-Under **AI Polish**, you decide where cleanup runs:
-
-- **Keep text on your Mac:** Turn **Enable AI Polish** off for deterministic cleanup only. Or pick EG-1, S1-mini, or an Ollama model downloaded to your Mac. Apple Intelligence also stays on your Mac on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup instead.
-- **Opt-in cloud polish:** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Any cloud polish choice sends your selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider while audio stays local.
-
-[Download EnviousWispr free](/#download) on your Mac (or grab the [Android app](/android/)) and clear one lingering message during today's quiet window.
+[Download EnviousWispr free](/#download) for Apple Silicon Macs (macOS 14 or later), or grab the [Android app](/android/), and clear one lingering message during the next nap.

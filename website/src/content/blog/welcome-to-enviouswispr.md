@@ -3,7 +3,7 @@ title: "EnviousWispr: Free, Private Dictation for Mac"
 description: "EnviousWispr is a free, open-source dictation app for Apple Silicon Macs with local speech recognition, on-device AI polish, and private meeting notes."
 topic: getting-started
 pubDate: 2026-03-25
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["announcement", "privacy", "dictation", "macos", "on-device"]
 draft: false
 author: "Saurabh Vaish"
@@ -15,65 +15,58 @@ keywords:
   - "open source dictation mac"
 ---
 
-Most dictation apps ask for two things you should not have to give up: a monthly bill and your microphone recordings sent to someone else's server.
+Most dictation apps ask for two things you shouldn't have to give up: a monthly bill and your microphone recordings sent to someone else's server.
 
-EnviousWispr is a free, open-source dictation app for Mac. Hold a key, talk naturally, and let go. Your Mac turns your voice into clean text and drops it where your cursor was when you started. There is no account, no trial timer, and no usage limit.
-
-If you also dictate on your phone, there is a separate free [EnviousWispr for Android](/android/) app on Google Play.
+EnviousWispr gives you another way to work on Mac. Hold a key, talk naturally, and let go. Your Mac transcribes your speech locally, cleans it up, and drops finished text right where your cursor sat when you started. It's free, open source under GPLv3, and skips accounts, trial timers, and usage caps. If you also dictate on a phone, there's a separate free [EnviousWispr for Android](/android/) app on Google Play.
 
 ## What your Mac needs
-
-EnviousWispr is licensed under GPLv3 and built for Apple Silicon Macs.
 
 | Requirement | What you need |
 |---|---|
 | Mac hardware | Apple Silicon M1 or newer; Intel Macs are not supported |
 | macOS version | macOS 14 Sonoma or later |
-| Phone companion | Separate free Android app for Android 13+, 64-bit, 6 GB+ memory |
+| Phone companion | Separate free Android app for Android 13+, 64-bit ARM, 6 GB+ memory |
 
 ## How local dictation works
 
-1. **Record.** Hold Right Option to speak, or set another key under **Keybinds** > **Recording**. To go hands-free for up to an hour, double-press your keybind or press Space while holding a standalone modifier key. If your mic is still warm from a recent dictation, a half-second pre-roll buffer catches your first syllable.
-2. **Transcribe.** Speech recognition runs on your Mac with one of four speech models. Parakeet Ultra covers 25 European languages with sub-second transcription for short dictations. Cohere Large and Cohere Small cover 14 languages, and Whisper Large v3 Turbo covers 99+ languages on your Mac's GPU. British spelling works with every model when you pick **English (UK)** as your language.
-3. **Clean up and polish.** Filler removal, number and date formatting, and custom words run locally first in plain code. Across 2,064 English formatting test cases, those rules matched 99.7% of expected text ([how we test EnviousWispr](/help/how-we-test-enviouswispr/)). Optional AI polish tidies grammar, paragraphs, and lists afterward, adding time that scales with length.
-4. **Paste.** With Accessibility permission granted, EnviousWispr aims for the text box where your cursor sat when recording began. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If a window closed or an app blocks paste, EnviousWispr leaves the text on your clipboard and alerts you. A few apps do not expose cursor state, so a missed paste there can go unnoticed.
+1. **Record.** Hold Right Option to speak, or pick another key under **Keybinds > Recording**. Double-press your keybind or press Space while holding a standalone modifier key to go hands-free for up to an hour. When your mic is already warm from a recent take, a half-second pre-roll buffer helps catch an early start.
+2. **Transcribe.** Speech recognition runs on your Mac with four local models. Parakeet Ultra handles 25 European languages with sub-second transcription for short dictations. Cohere Large and Cohere Small cover 14 languages, and Whisper Large v3 Turbo covers 99+ languages on your Mac's GPU. **English (UK)** works across every model for British spelling.
+3. **Clean up and polish.** Filler removal, number and date formatting, and custom words run locally first in plain code, matching 99.7% of expected formatting across 2,064 English test cases ([how we test EnviousWispr](/help/how-we-test-enviouswispr/)). AI polish tidies grammar, paragraphs, and lists afterward, taking a bit longer on longer takes.
+4. **Paste.** With Accessibility permission granted, EnviousWispr pastes into the text box where your cursor was when recording began, and **Restore clipboard after paste** puts your previous clipboard back in local apps. If a window closed or an app refuses paste, it leaves the text on your clipboard and alerts you. See [Clipboard Preservation](/help/clipboard-preservation/) for app-specific edge cases.
 
-**What you say:**
-> hey just wanted to follow up on the design review from this morning um the team agreed to go with the simplified navigation and we're cutting the sidebar for now Alex is going to update the mockups by Thursday and I'll schedule a final review for Friday afternoon
+Say you're wrapping up an afternoon and tell Diana: "Hey Diana, quick update on the Q1 hardware shipment, um the supplier pushed delivery to Wednesday morning, let me know if we need to move the staging test." Mail receives clean text ready to send without a second pass: "Hey Diana, quick update on the Q1 hardware shipment. The supplier pushed delivery to Wednesday morning. Let me know if we need to move the staging test."
 
-**What gets pasted:**
-> Following up on this morning's design review. The team agreed to go with simplified navigation; the sidebar is cut for now. Alex will update the mockups by Thursday, and I'll schedule a final review for Friday afternoon.
+## AI polish on your Mac or with your own key
 
-## AI polish: on your Mac or with your own key
-
-Pick where text rewriting runs under **AI Polish**:
+Click the menu bar icon and choose **Open EnviousWispr**, then open **AI Polish** to decide where rewriting runs:
 
 | Option | Where it runs | What to know |
 |---|---|---|
-| **EG-1** | On your Mac | Our free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+: EG-1, EG-1 Mini, and EG-1 Micro |
-| **Apple Intelligence** | On your Mac | Free and built in on macOS 26+ when Apple Intelligence is turned on in System Settings; older macOS skips to local basic cleanup |
-| **S1-mini** | On your Mac | Free ~484 MB download for macOS 14+ with tone, structure, and context options |
-| **Ollama (downloaded)** | On your Mac | Models pulled to your Mac run free and offline |
+| **EG-1** | On your Mac | Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+: EG-1, EG-1 Mini, and EG-1 Micro |
+| **Apple Intelligence** | On your Mac | Free and built in on macOS 26+ when turned on in System Settings; earlier macOS skips to basic local cleanup |
+| **S1-mini** | On your Mac | Free ~484 MB download for macOS 14+ with Tone, Structure, and Context controls |
+| **Ollama (downloaded)** | On your Mac | Models you pull to your Mac run free and offline |
 | **Ollama (hosted)** | Ollama's servers | Listed under **Runs on Ollama's servers**; needs Ollama sign-in and may need a paid plan |
-| **OpenAI, Gemini, or Claude** | Provider's servers | Opt-in; text goes straight from your Mac to that provider. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
+| **OpenAI, Gemini, or Claude** | Provider's servers | Opt-in; text goes straight from your Mac. OpenAI works with a ChatGPT Plus or Pro sign-in (no API key) or your own API key; Gemini and Claude use your own API key. |
 
-You can also switch **Enable AI Polish** off to keep local filler cleanup, formatting, and custom words alone.
+You can also switch **Enable AI Polish** off to stick with local filler cleanup, formatting, and custom words alone.
 
-## Built-in tools in v2.6.3
+## Built-in tools in v2.6.4
 
-- **Self-Learning Dictionary.** When you fix a misheard word in a supported field, EnviousWispr can check the edit locally and save it to **Dictionary** > **Your Words**. You can also turn on Vocabulary Packs, sync Contacts, or highlight a readable word and press **Control Shift W** to open the **Quick Add** confirmation panel.
-- **Snippets.** Say your keyword, `backslash` by default, plus a trigger to paste saved blocks or live `{{date}}`, `{{time}}`, and `{{clipboard}}` fill-ins.
-- **EnviousMeet (Beta, for Mac).** No bot joins your call, and everything runs free and open source inside the dictation app you already use: audio stays on your Mac, and your transcript, notes, and details stay local when using an on-Mac summary engine. Those engines include **EG-M** on Macs with 16 GB+ memory, **Apple Intelligence** on macOS 26+ with Apple Intelligence turned on, or a downloaded Ollama model. Cloud summary engines send transcript text, notes, and meeting details to your chosen provider. Always tell participants and get consent where the law requires it. See the [EnviousMeet page](/meetings/).
-- **Transcribe a File.** Drop audio or video files into **Transcribe a File**, or use **Share** > **Transcribe with EnviousWispr** in Finder or Voice Memos, for local transcription, speaker labels, and SRT or WebVTT subtitles.
-- **Record and translate.** Set an optional translation keybind under **Keybinds** > **Recording** to translate into 100 languages with OpenAI, Gemini, Claude, or an eligible Ollama hosted model. This option is greyed out when a local AI Polish model is selected. Your normal record key never translates.
-- **Remote desktop paste.** Apple Screen Sharing pastes with `Cmd+V` when **Use Shared Clipboard** is on. Other recognized remote desktop and VM apps start at **Off (copy only)** under **Dictation Settings** > **Clipboard** > **Remote desktop paste**. Turn on clipboard sharing in the remote app, then choose `Ctrl+V (Windows / Linux)` or `Cmd+V (Mac)`. EnviousWispr leaves the dictation on your Mac clipboard after pasting into a recognized remote screen.
+- **Self-Learning Dictionary.** Fix a misheard word in a supported field and EnviousWispr can check the edit locally and save it under **Dictionary > Your Words**. Turn on Vocabulary Packs, import Contacts, or highlight a readable word and press **Control Shift W** for **Quick Add**.
+- **Snippets.** Say your keyword (backslash by default) plus a trigger to paste saved blocks or live `{{date}}`, `{{time}}`, and `{{clipboard}}` fill-ins.
+- **EnviousMeet (Beta, for Mac).** Free, open-source meeting notes inside the dictation app you already use: no bot joins your call, audio stays on your Mac, and transcripts are written locally. Summaries stay local with **EG-M** (16 GB+ memory), **Apple Intelligence** (macOS 26+), or a downloaded Ollama model, or go to your chosen cloud summary provider while audio still stays on your Mac. On macOS 14.2 or later, EnviousMeet can also offer to record 22 browser calling services such as Google Voice. Always tell participants and get consent where required ([EnviousMeet](/meetings/)).
+- **Transcribe a File.** Drop audio or video files into **Transcribe a File**, or choose **Share > Transcribe with EnviousWispr** in Finder or Voice Memos, for local transcription, speaker labels, and SRT or WebVTT subtitles.
+- **Record and translate.** Set an optional translation keybind under **Keybinds > Recording** to translate into 100 languages with OpenAI (ChatGPT Plus or Pro sign-in or API key), Gemini, Claude, or a confirmed hosted Ollama model. If no cloud model is active, Keybinds shows the inline note **To turn this on, choose a cloud model in AI Polish.**
+- **Faster polish and quiet updates.** OpenAI and Claude API-key users get an optional **Faster polish** switch under **AI Polish**, and **App Settings > Appearance** adds **Install updates automatically** so updates can install while the app is idle.
+- **Remote desktop paste.** Apple Screen Sharing pastes with `Cmd+V` when **Use Shared Clipboard** is on. Other recognized remote desktop and VM apps start at **Off (copy only)** under **Dictation Settings > Clipboard > Remote desktop paste**, with optional `Ctrl+V (Windows / Linux)` or `Cmd+V (Mac)` shortcuts.
 
 ## Privacy and real-world checks
 
-Your voice recording never leaves your Mac. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. By default, **Save dictation recordings** is also on so playback recordings stay in **History** on your Mac until you delete them or change **App Settings** > **Recordings**.
+Your voice recording never leaves your Mac. A temporary encrypted backup protects audio while you speak and is marked for deletion once text saves. By default, **Save new dictation audio** is also on under **App Settings > Recordings** so playback clips stay on your **Dictations** cards in **History** until you delete them or change your retention window.
 
-Envious Labs never receives your audio, transcripts, or custom words. Separate anonymous usage and crash diagnostics contain no dictated text and can be switched off under **App Settings** > **Privacy** (with **Share usage metrics** on, filtered Settings search text may be sent if a search returns no results or you pick a sidebar page). Read our [privacy overview](/help/privacy-overview/) and [on-device vs cloud guide](/blog/on-device-vs-cloud-dictation-privacy/).
+Envious Labs never receives your audio, transcripts, or custom words. Anonymous usage and crash diagnostics carry no dictated text and can be turned off under **App Settings > Privacy** (for the narrow non-dictation exceptions on Settings search and Send Feedback, see our [privacy overview](/help/privacy-overview/) and [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)). You can also compare local vs cloud paths in [on-device vs cloud dictation](/blog/on-device-vs-cloud-dictation-privacy/).
 
-In an independent seven-app test on an M2 MacBook Pro, the Mostly Mac YouTube channel scored EnviousWispr joint first at 8.5 out of 10. It was also the only app in that test to get dictated app names right. Browse [our dictation comparisons](/compare/).
+In an independent seven-app test on an M2 MacBook Pro, the Mostly Mac YouTube channel scored EnviousWispr joint first at 8.5 out of 10, and it was the only app tested to get dictated app names right. Browse [our dictation comparisons](/compare/).
 
-Download the `.dmg` from the [download section](/#download) or run `brew install --cask enviouswispr`. Next, read our [Mac setup guide](/blog/getting-started-enviouswispr-under-2-minutes/) or browse the code on [GitHub](https://github.com/saurabhav88/EnviousWispr).
+Download the `.dmg` from the [download section](/#download) or run `brew install --cask enviouswispr`. When you're ready, follow our [Mac setup guide](/blog/getting-started-enviouswispr-under-2-minutes/) or inspect the code on [GitHub](https://github.com/saurabhav88/EnviousWispr).

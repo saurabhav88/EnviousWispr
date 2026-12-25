@@ -3,7 +3,7 @@ title: "On-Device Mac Dictation for Healthcare Charting"
 description: "How clinicians use local Mac dictation for SOAP notes, referrals, and discharge summaries while keeping patient audio on their Mac."
 topic: privacy-offline
 pubDate: 2026-04-30
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["healthcare", "dictation", "privacy", "charting", "hipaa"]
 draft: false
 author: "Saurabh Vaish"
@@ -14,78 +14,64 @@ keywords:
   - "healthcare voice to text mac"
 faqs:
   - question: "Does EnviousWispr make my clinic HIPAA compliant?"
-    answer: "No. EnviousWispr is a free local dictation app, not a compliance certification or an EMR. Patient audio always stays on your Mac, and clinical text stays on your Mac during polish only when AI Polish is off or an on-Mac model is selected, while your clinic still manages its EMR, BAA obligations, access controls, screen lock, and local History."
+    answer: "No. EnviousWispr is a free local dictation app, not a compliance certification or an EMR. Your clinic still manages its EMR, BAA obligations, access controls, screen lock, and local History."
   - question: "Does patient audio ever leave my Mac?"
-    answer: "No. All four speech models run on Apple Silicon on your Mac. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, Save dictation recordings is on by default so playback recordings stay in History until you delete them or change App Settings > Recordings."
+    answer: "No. All four speech models run on Apple Silicon on your Mac. By default, Save new dictation audio keeps playback clips locally in History under App Settings > Recordings until you delete them or change your keep period."
   - question: "Which AI Polish options keep clinical text on my Mac?"
-    answer: "Apple Intelligence (on macOS 26 or later with Apple Intelligence turned on), EG-1 in all three sizes, S1-mini, and Ollama models you download to your Mac all process text locally. You can also turn AI Polish off and rely on local filler removal, formatting, and your dictionary."
+    answer: "EG-1 in all three sizes, Apple Intelligence on macOS 26 or later when turned on, S1-mini, and Ollama models you download to your Mac all process text locally. You can also turn Enable AI Polish off for local cleanup and custom words alone."
   - question: "Can EnviousWispr learn specialized drug names and clinical terms?"
-    answer: "Yes. You can turn on the Medical vocabulary pack, add terms in Dictionary under Your Words, highlight a word and press Control Shift W to open Quick Add, or fix a misheard spelling inside a supported pasted field so the local Self-Learning Dictionary can learn it."
+    answer: "Yes. You can turn on the Medical vocabulary pack, add terms in Dictionary > Your Words, highlight a word and press Control Shift W for Quick Add, or fix a misheard spelling inside a supported field so Self-Learning Dictionary learns it locally."
 ---
 
-Clinical documentation often outlasts the clinic day. Between SOAP notes, referral letters, and discharge summaries, typing every entry slows you down right when you want to finish and go home.
+Finishing clinic at 5:30 p.m. instead of typing SOAP notes at 9:00 p.m. comes down to getting assessment narratives into your EMR right after you step out of the exam room. Legacy medical suites often carry per-clinician annual fees, while cloud dictation apps upload patient names and exam-room audio to third-party servers. Built-in Apple Dictation also lacks custom clinical dictionaries and reusable note templates.
 
-EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). Click into an EMR field, hold a keybind, speak your note, and release. Speech recognition runs on your Mac, and EnviousWispr delivers the text to the field where your cursor was when recording started.
-
-## Why clinics look for a local alternative
-
-Legacy medical dictation software works well, yet often brings per-clinician annual fees and vendor lock-in. Cloud dictation tools upload patient names, visit details, and background room audio to remote servers. Built-in Mac dictation also routes audio off-device in some setups and lacks custom clinical dictionaries or reusable templates.
-
-If you are weighing categories neutrally across cost and architecture, see [compare dictation tools](/compare/).
+EnviousWispr keeps speech recognition on your Apple Silicon Mac (M1 or later, macOS 14 Sonoma or newer) and ships free under GPLv3, with no account or per-seat license. You click into an EMR field, hold a keybind, speak your note, and release. If you want to compare categories across cost and architecture, see [compare dictation tools](/compare/).
 
 ## Where the privacy boundary sits
 
-All four speech models run directly on your Mac. Parakeet Ultra covers 25 European languages, Cohere Large and Cohere Small cover 14, and Whisper Large v3 Turbo runs via `transcribe.cpp` across 99+ languages. With Parakeet Ultra, short notes transcribe in under a second, while optional AI polish adds time that scales with length. Once models finish downloading, dictation works offline in basement exam rooms, rural clinics, or restricted hospital networks.
+All four speech models run on your Mac: Parakeet Ultra (25 European languages), Cohere Large (14 languages), Cohere Small (14 languages), and Whisper (99+ languages). Once your chosen models finish downloading, dictation works offline in basement exam rooms, rural clinics, and restricted hospital networks. On a modern Apple Silicon Mac with AI Polish off, short notes transcribe in a fraction of a second (Parakeet Ultra measured 0.2 s after 30 s of speech on an M6 Mac mini with 16 GB; older Macs take longer).
 
-Here is the honest line between software architecture and healthcare compliance:
+Here is what stays local and what your clinic still owns:
 
-- **Patient audio stays on your Mac:** During recording, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** is on by default so playback recordings stay in **History** until you delete them or change **App Settings** > **Recordings**.
-- **Clinical text depends on your polish choice:** Patient audio never leaves your Mac. Clinical text stays on your Mac during polish only when **Enable AI Polish** is off or you select an on-Mac model. Those on-Mac models are **EG-1**, **Apple Intelligence** on macOS 26+ with Apple Intelligence turned on, **S1-mini**, or a downloaded **Ollama** model.
-- **No HIPAA or BAA claim:** EnviousWispr is a local dictation app, not HIPAA certification, SOC 2 attestation, or an EMR. Your clinic manages its EMR, BAA obligations ([HHS cloud computing guidance](https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html)), access controls, screen lock, spoken privacy, and clearing local **History** and recordings.
-- **Optional diagnostics:** Anonymous usage and crash diagnostics contain no audio or dictated words and can be switched off under **App Settings** > **Privacy**. See [Privacy Overview](/help/privacy-overview/).
+- **Patient audio stays on your Mac:** While you record, a temporary encrypted backup protects audio on your Mac and is marked for deletion once text saves. Separately, **Save new dictation audio** is on by default under **App Settings > Recordings > Keep audio > Dictations** (default keep period: **Until I delete them**, changeable to **1 day**, **7 days**, or **30 days**) so playback clips stay in **History** until deleted or expired ([History](/help/transcript-history/)).
+- **Clinical text depends on your polish choice:** Text stays on your Mac when **Enable AI Polish** is off or when you pick an on-Mac model (**EG-1**, **Apple Intelligence** on macOS 26+ when turned on, **S1-mini**, or a downloaded **Ollama** model).
+- **No HIPAA or BAA claim:** EnviousWispr is a local dictation app, not HIPAA certification, SOC 2 attestation, an EMR, or a BAA-covered vendor. Your clinic manages its EMR, BAA obligations ([HHS cloud computing guidance](https://www.hhs.gov/hipaa/for-professionals/special-topics/health-information-technology/cloud-computing/index.html)), access controls, screen lock, exam-room privacy, and clearing **History**.
+- **Diagnostics and clipboard managers:** Under **App Settings > Privacy**, **Share usage metrics** (stops immediately) and **Send crash reports** (applies on restart) carry no audio or dictated words; for the two non-dictation text exceptions (filtered failed Settings searches and **Send Feedback** help checks to TypeSafe), see [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/). Under **Dictation Settings > Clipboard**, **Hide dictations from clipboard manager apps** starts off, so third-party clipboard tools like Raycast, Maccy, or Paste can keep pasted text unless you enable it, and missed-paste fallbacks remain unmarked ([Clipboard Preservation](/help/clipboard-preservation/)).
 
-## Charting workflows: SOAP notes, referrals, and discharge summaries
+## Charting notes, referrals, and discharge summaries
 
-With Accessibility permission granted, EnviousWispr aims for the field where your cursor sat when you began speaking, inside web EMRs and Mac clients alike. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If a field refuses paste, EnviousWispr leaves your text on the clipboard and notifies you, though a few custom apps do not confirm missed pastes.
+With Accessibility permission allowed, EnviousWispr aims for the text box where your cursor sat when you started speaking, whether in a web EMR or a Mac client, and restores your previous clipboard afterward in local apps ([How Text Gets Pasted](/help/how-text-gets-pasted-into-your-app/)).
 
-### SOAP notes
-
-Click into an assessment field, hold your keybind, and speak naturally:
+When Dr. Elena Vasquez finishes an outpatient follow-up, she clicks into the assessment field, holds Right Option, and dictates the visit before moving to the next room. After local cleanup removes filler words and formats numbers, the chart entry lands ready for review:
 
 > "58-year-old female with two weeks of exertional dyspnea, denies chest pain or fever. Exam shows bilateral lower extremity edema and a new S3 gallop. EKG shows new left bundle branch block; BNP is 1,400. Likely new heart failure with reduced ejection fraction. Starting guideline-directed therapy and referring to cardiology for echocardiogram. Follow up in two weeks."
 
-Local cleanup removes filler words, formats numbers and dates, and lands readable chart notes ready to review.
+For referral letters or longer discharge summaries, double-press your keybind or press **Space** while holding a single-modifier keybind to lock hands-free mode, or switch to **Toggle** mode under **Keybinds** (one take runs up to one hour, with a one-minute warning before stopping).
 
-### Referrals and discharge summaries
+## Teaching it drug names and clinic terms
 
-For referral letters, speak the greeting, clinical summary, question, and sign-off in one pass. For longer discharge summaries covering hospital course and medications, double-press your keybind in Push to Talk to lock hands-free mode. You can also switch to Toggle mode and record for up to one hour per session.
+EnviousWispr doesn't ship specialty-tuned medical acoustic models like legacy medical suites, so rare drug names and clinic acronyms benefit from a minute of setup:
 
-## Clinical terms: Custom Words and Self-Learning Dictionary
+1. **Vocabulary Packs:** Turn on **Medical** and **Names** under **Dictionary > Vocabulary Packs**.
+2. **Your Words and Quick Add:** Add clinic drugs or shorthand in **Dictionary > Your Words**, or highlight a term in an app that exposes selections and press **Control Shift W** for **Quick Add**.
+3. **Self-Learning Dictionary:** Fix a misheard word inside a supported field and EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) can learn both the spelling and mishearing locally on your Mac.
 
-One honest trade-off: EnviousWispr does not ship specialty-tuned medical acoustic models like legacy medical suites. General models handle standard phrasing well, while rare drug names benefit from quick setup:
-
-1. **Vocabulary Packs:** Turn on **Medical** and **Names** under **Dictionary** > **Vocabulary Packs**.
-2. **Your Words and Quick Add:** Add clinic drugs or acronyms in **Dictionary** > **Your Words**. You can also highlight a misheard term in a readable app and press **Control Shift W** to open the **Quick Add** confirmation panel.
-3. **Self-Learning Dictionary:** Fix a misheard word inside a field that shares edits via Accessibility. EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) **can** then learn both the spelling and mishearing locally on your Mac.
-
-## Repeatable templates with Snippets
-
-Under **Snippets**, save normal-exam blocks, patient instructions, or referral closings behind `backslash` plus a trigger. Live fill-ins like `{{date}}`, `{{time}}`, and `{{clipboard}}` insert current values, and AI Polish leaves saved snippet text untouched word for word. See [Using Snippets](/help/using-snippets/).
+Under **Snippets**, save normal-exam blocks (such as `backslash normal exam`), patient instructions, or referral closings behind `backslash` plus a trigger. Live fill-ins like `{{date}}`, `{{time}}`, and `{{clipboard}}` fill automatically, and AI Polish leaves saved snippet text untouched ([Using Snippets](/help/using-snippets/)).
 
 ## Choosing an AI Polish option for clinical notes
 
-You can turn **Enable AI Polish** off and rely purely on local filler cleanup, formatting, and your dictionary. If you keep AI Polish on, pick an option that matches your clinic's rules:
+Turn **Enable AI Polish** off to rely purely on local filler cleanup, formatting, and your dictionary, or pick an option under **AI Polish** that fits your clinic's policy:
 
 | Option | Where clinical text goes | Notes for clinics |
 |---|---|---|
-| **AI Polish off** | Stays on your Mac | Runs local filler removal, numbers/dates, and custom words only |
-| **EG-1** | Stays on your Mac | Free download in three sizes for macOS 14+ with a **Best for this Mac** badge |
-| **Apple Intelligence** | Stays on your Mac | Free and built into macOS 26+ when Apple Intelligence is turned on; older macOS skips to local basic cleanup |
+| **AI Polish off** | Stays on your Mac | Local filler removal, numbers/dates, and custom words only |
+| **EG-1** | Stays on your Mac | Free download in three sizes for macOS 14+ (4.7 GB, 2.1 GB, or 805 MB) |
+| **Apple Intelligence** | Stays on your Mac | Free and built into macOS 26+ when turned on; older macOS skips to local basic cleanup |
 | **S1-mini** | Stays on your Mac | Free ~484 MB download for macOS 14+ with Tone, Structure, and Context controls |
-| **Ollama (downloaded)** | Stays on your Mac | Free local models pulled directly to your Mac |
-| **Ollama (hosted)** | Ollama's servers | Listed separately; sends clinical text to Ollama and requires sign-in |
-| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in; sends clinical text straight to that provider. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
+| **Ollama (downloaded)** | Stays on your Mac | Free local models pulled to your Mac |
+| **Ollama (hosted)** | Ollama's servers | Listed under **Runs on Ollama's servers**; requires Ollama sign-in and may need a paid plan |
+| **OpenAI, Gemini, or Claude** | Provider's servers | Opt-in; OpenAI works with a ChatGPT Plus or Pro plan ([guide](/help/using-your-chatgpt-plan-for-ai-polish/)) or API key, and Gemini and Claude use your API key |
 
-Avoid any cloud polish route unless your organization explicitly approves and covers that provider.
+Cloud polish requests send clinical text straight to that provider along with custom words, destination app name, and chosen language ([AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)). Only turn on a cloud option if your clinic explicitly approves and covers that provider.
 
-You can [download EnviousWispr free](/#download), grant Microphone and Accessibility permissions, and test a note in your EMR with no account or per-seat license.
+Click the menu bar icon and choose **Open EnviousWispr** whenever you want to adjust models, or [download EnviousWispr free](/#download) (Apple Silicon, macOS 14+, Microphone and Accessibility permissions) and clear your charts before heading home.
