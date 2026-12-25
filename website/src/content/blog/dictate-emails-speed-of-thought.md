@@ -1,52 +1,63 @@
 ---
 title: "How to dictate emails on your Mac"
-description: "A practical workflow for speaking your message, reviewing it, and sending it."
+description: "Speak email replies on your Mac with hands-free keybinds, snippets for sign-offs, and a dictionary for names while audio stays local."
 topic: writing-productivity
 pubDate: 2026-03-13
-updatedDate: 2026-09-12
-tags: ["dictation", "email", "productivity", "executive", "privacy"]
+updatedDate: 2026-12-25
+tags: ["dictation", "email", "productivity", "privacy"]
+keywords:
+  - "dictate emails on mac"
+  - "email dictation mac"
+  - "voice to text email mac"
+  - "enviouswispr email"
 draft: false
 author: "Saurabh Vaish"
 ---
 
-Dictating an email starts in the same place as typing one: an empty message and something you want to say. Speak a few sentences, check that the words match your meaning, and make your final edits before sending.
+At 4:45 p.m., six straightforward replies are sitting in your inbox. You already know what you want to tell each person, yet your fingers drag at the thought of typing out six polite paragraphs before you close your laptop.
 
-## Start with the message, not the wording
+Speaking those replies out loud clears the queue in a few minutes. EnviousWispr, a free Mac dictation app (open source, Apple Silicon, macOS 14 or later), turns your voice into clean text right at your cursor while keeping your audio on your Mac.
 
-Before recording, decide what the other person needs to know. It might be a short update, a question, or a clear next step. You do not need to compose every sentence in your head first.
+## Say the point before you polish the phrasing
 
-For a longer email, jot down three points. Speaking through a small outline makes it easier to keep your message on track.
+When you type an email, it's tempting to draft and edit every clause at the same time. When you dictate, it's easier to name the person, give the update, and state the next step cleanly. You don't need to rehearse full sentences in your head first.
 
-<aside class="reading-note"><strong>A useful starting point</strong><p>What happened? What does it mean? What needs to happen next?</p></aside>
+<aside class="reading-note"><strong>Pause without getting cut off</strong><p>Under <strong>Dictation Settings > Engine</strong>, <strong>Stop recording on silence</strong> is off by default. You can stop mid-sentence to check a date in your calendar without the mic shutting off.</p></aside>
 
-## Speak a first draft
+## From spoken take to finished reply
 
-With your cursor in the message, use your dictation shortcut and speak naturally. Include the greeting and sign-off if you want them in the draft. Pause to think when you need to.
+Suppose you need to push a project review back a day for a stakeholder named Nina and drop your sign-off at the end. You might say:
+
+> Hi Nina, quick update on the Q2 timeline, we need one extra day to finish the vendor cost check so Thursday afternoon won't work anymore, wait actually let's move our review to Friday at 10 a.m. if that still fits your calendar, backslash my signature
+
+And this is the reply that pastes into Mail or Gmail:
 
 <div class="email-example">
-<span class="example-label">An example email</span>
-<div class="example-subject">Subject <strong>A quick update on the draft</strong></div>
-<p>Hi Maya,</p>
-<p>The first draft is ready for your review. Could you take a look at the introduction and share your thoughts by Thursday?</p>
-<p>Thanks,<br>Alex</p>
+<span class="example-label">Pasted reply</span>
+<div class="example-subject">Subject <strong>Moving Thursday's review to Friday morning</strong></div>
+<p>Hi Nina,</p>
+<p>Quick update on the Q2 timeline: we need one extra day to finish the vendor cost check, so let's move our review to Friday at 10 a.m. if that still fits your calendar.</p>
+<p>Thanks,<br>Jordan Lee</p>
 </div>
 
-## Review before sending
+Notice that you don't have to stop and retype when you change your mind mid-sentence, and your saved signature expands verbatim right at the end.
 
-Read the result once before you send it. Check names, dates, numbers, and anything that could change the meaning of your message. Dictation is a way to get a draft down; you still make the final call on what it says.
+## Speak quick replies or longer updates
 
-- **Names:** Is the recipient's name spelled correctly?
-- **Details:** Are dates, amounts, and deadlines right?
-- **Tone:** Does it sound like something you would write?
+Click into your compose box in Apple Mail, Gmail, or Outlook and use your **keybind** (default **Right Option**):
 
-## Choose where polishing happens
+- **Short replies:** Hold Right Option in **Push to Talk**, speak your message, and let go to paste.
+- **Longer emails:** Lock hands-free recording by double-pressing your keybind within half a second, or by holding a standalone modifier keybind and pressing **Space**. You can speak for up to an hour (with a one-minute warning) and press the keybind once when you're done. See [Hands-Free Mode (Long Dictation)](/help/hands-free-mode-long-dictation/).
+- **Sign-offs and links:** Save addresses, booking URLs, or email signatures under **Snippets** behind the `backslash` keyword (like `backslash my email` or `backslash my signature`). **AI Polish** never rewrites saved snippet text, so line breaks and links paste exactly as you wrote them. See [Using Snippets](/help/using-snippets/).
 
-EnviousWispr transcribes your audio on your Mac. You can also choose how your text is polished. Local polishing keeps the text on your Mac; if you choose a cloud polishing provider, the selected text goes directly to that provider under your own account.
+## One quick read before hitting Send
 
-Learn more about [on-device and cloud dictation](/blog/on-device-vs-cloud-dictation-privacy/) before deciding what fits your work.
+Give the finished message one scan for names, dates, and tone before you click Send. When a colleague's name or internal project term comes out wrong, fix it once right in the email, or highlight the word and press **Control Shift W** to save it via **Quick Add** to **Dictionary > Your Words**. EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) can also pick up fixes you make directly inside pasted text, so you don't keep correcting the same name tomorrow. See [Adding a Word From Your Selection](/help/adding-a-word-from-your-selection/) if you use Quick Add often.
 
-## Make it part of your day
+## Where your audio and text go
 
-Start with an everyday reply rather than your most important email. Try a short update, a thank-you, or a follow-up after a meeting. You can mix speaking and typing in whatever way feels comfortable.
+EnviousWispr transcribes your speech locally on your Mac on every setting, so your voice audio never leaves your computer. Local polish options (off, **EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) keep that dictation's text on your Mac too. If you opt into a cloud provider (**OpenAI** with an eligible ChatGPT Plus or Pro plan or API key, **Gemini** or **Claude** with your own API key, or a hosted **Ollama** model under your Ollama sign-in), that dictation's text, cleanup instructions, and custom words go straight from your Mac to the provider under your own account.
 
-If you are new to the app, the [getting started guide](/blog/getting-started-enviouswispr-under-2-minutes/) walks through your first dictation. You can also [explore EnviousWispr's dictation features](/features/dictation/).
+Read [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/), [Privacy Overview](/help/privacy-overview/), and [On-Device vs. Cloud Dictation Privacy](/blog/on-device-vs-cloud-dictation-privacy/) before picking what fits your inbox.
+
+If you're new to dictating mail, try knocking out one low-stakes follow-up today instead of changing your whole routine at once. Follow [Your First Dictation](/help/your-first-dictation/) or the [Mac setup guide](/blog/getting-started-enviouswispr-under-2-minutes/) to get started.
