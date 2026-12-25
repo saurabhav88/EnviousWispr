@@ -142,15 +142,20 @@ def build_unigram(tokenizer: dict) -> bytes:
     model = tokenizer["model"]
     if model.get("type") != "Unigram" or model.get("byte_fallback"):
         sys.exit("tokenizer model is not a Unigram model without byte fallback")
-    if (tokenizer.get("normalizer") or {}).get("type") != "Precompiled":
-        sys.exit("tokenizer normalizer is not Precompiled")
-    expected_pre = [
-        {"type": "WhitespaceSplit"},
-        {"type": "Metaspace", "replacement": "\u2581", "prepend_scheme": "always", "split": True},
-    ]
+    # Newer tokenizer files (the dictionary model, #5673) squeeze spaces in the normalizer and have
+    # no WhitespaceSplit. The Swift tokenizer gives the same pieces for both forms, but for one case:
+    # with this form a text that ends in white space has one more piece at its end.
+    normalizer = tokenizer.get("normalizer") or {}
+    steps = normalizer.get("normalizers", [normalizer])
+    squeeze = {"type": "Replace", "pattern": {"Regex": " {2,}"}, "content": " "}
+    if not steps or steps[0].get("type") != "Precompiled" or steps[1:] not in ([], [squeeze]):
+        sys.exit("tokenizer normalizer is not Precompiled, with or without a squeeze of spaces")
+    metaspace = {
+        "type": "Metaspace", "replacement": "\u2581", "prepend_scheme": "always", "split": True}
     pre = tokenizer.get("pre_tokenizer") or {}
-    if pre.get("type") != "Sequence" or pre.get("pretokenizers") != expected_pre:
-        sys.exit("tokenizer pre-tokenizer is not WhitespaceSplit then Metaspace(always, split)")
+    if pre.get("pretokenizers", [{"type": "WhitespaceSplit"}, pre]) != [
+        {"type": "WhitespaceSplit"}, metaspace]:
+        sys.exit("tokenizer pre-tokenizer is not Metaspace(always, split)")
     expected_single = [
         {"SpecialToken": {"id": "<s>", "type_id": 0}},
         {"Sequence": {"id": "A", "type_id": 0}},
@@ -171,7 +176,7 @@ def build_unigram(tokenizer: dict) -> bytes:
         sys.exit("tokenizer vocabulary has duplicate pieces")
     scores = [score for _, score in vocab]
     float32 = all(struct.unpack("<f", struct.pack("<f", s))[0] == s for s in scores)
-    charsmap = base64.b64decode(tokenizer["normalizer"]["precompiled_charsmap"])
+    charsmap = base64.b64decode(steps[0]["precompiled_charsmap"])
     trie_bytes = struct.unpack("<I", charsmap[:4])[0]
     if trie_bytes % 4 or 4 + trie_bytes > len(charsmap):
         sys.exit("normalizer table is malformed")

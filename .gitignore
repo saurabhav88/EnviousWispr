@@ -133,6 +133,11 @@ EnviousWispr.app/
 !Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/
 !Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/**
 
+# #5673: the dictionary model and its word list are COMMITTED too, for the same reason. 42 MB + 7 MB.
+!Sources/EnviousWisprLLM/Resources/DictionaryJudge.mlpackage/
+!Sources/EnviousWisprLLM/Resources/DictionaryJudge.mlpackage/**
+!Sources/EnviousWisprLLM/Resources/DictionaryJudgeData/words.bin
+
 # #1224 (#1543: relocated to the app target when audio capture came in-process):
 # the bundled Silero VAD model is COMMITTED (embed, never download — same
 # rationale as the classifier above). Re-include this one .mlmodelc + its inner
@@ -176,6 +181,8 @@ scripts/*
 !scripts/cloud-models/
 # #4506: the design-book token generator ships so every checkout can regenerate tokens from DESIGN.md.
 !scripts/design/
+# #5673: builds the dictionary model's files and the answers that its tests compare with.
+!scripts/dictionary-judge/
 # #4528: the Setup rules signing tool and its interop fixtures (SetupRulesStoreTests reads them).
 !scripts/setup-rules/
 # #2374 Phase 2: the view-split equivalence proof and its two-way control. The
