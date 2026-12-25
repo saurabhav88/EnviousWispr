@@ -159,13 +159,54 @@ import Testing
   }
 
   /// What `ObservedCorrectionWatcher.judgeBurst` hands the judge for these surviving runs: the
-  /// cores, numbered from 1. Building the request is the real consumer check.
-  private func request(for runs: [EditAlignment.Run]) throws -> CorrectionJudgeRequest {
+  /// cores and their places in `pasted`, numbered from 1. Building the request is the real
+  /// consumer check.
+  private func request(for runs: [EditAlignment.Run], in pasted: String) throws
+    -> CorrectionJudgeRequest
+  {
     let candidates = runs.enumerated().map { index, run in
       CorrectionCandidate(
         id: index + 1, original: run.coreOriginal, replacement: run.coreReplacement)
     }
-    return try CorrectionJudgeRequest(candidates: candidates, context: "ctx", language: "en")
+    let questions = try runs.enumerated().map { index, run in
+      LearnedWordCheckQuestion(
+        id: index + 1, sentence: pasted,
+        range: try #require(EditAlignment.coreSpan(of: run, in: pasted)),
+        contextRange: pasted.startIndex..<pasted.endIndex, word: run.coreReplacement)
+    }
+    return try CorrectionJudgeRequest(candidates: candidates, questions: questions)
+  }
+
+  @Test(
+    "the place of a run's core in the pasted text: the same words as the core, the edges cut the same way (#5673)",
+    arguments: [
+      // Edge punctuation stays outside; punctuation inside the run stays inside.
+      ("Hi (sarah), are you in?", "Hi (Saira), are you in?", ["Hi (", "sarah", "), are you in?"]),
+      ("use co-operaton, now", "use co-operation, now", ["use ", "co-operaton", ", now"]),
+      ("ask mary, ann. now", "ask Marianne now", ["ask ", "mary, ann", ". now"]),
+      // A possessive ending that both sides share is not part of the word (#3953).
+      ("this is Quentin's.", "this is Qwen's.", ["this is ", "Quentin", "'s."]),
+      ("we met James there", "we met James's there", ["we met ", "James", " there"]),
+      // Two words, with the spaces that the user pasted.
+      ("run cuber  netties today", "run Kubernetes today", ["run ", "cuber  netties", " today"]),
+      // The second of two equal words gives the second place.
+      ("sarah met sarah.", "sarah met Saira.", ["sarah met ", "sarah", "."]),
+      // Emoji, and accents that are two scalars each.
+      ("\u{1F469}\u{200D}\u{1F680} jose\u{301} rang \u{1F600}", "\u{1F469}\u{200D}\u{1F680} Yossi rang \u{1F600}",
+        ["\u{1F469}\u{200D}\u{1F680} ", "jose\u{301}", " rang \u{1F600}"]),
+    ])
+  func coreSpan(pasted: String, edited: String, parts: [String]) throws {
+    let runs = EditAlignment.align(pasted: pasted, edited: edited).runs
+    let run = try #require(runs.count == 1 ? runs.first : nil)
+    let span = try #require(EditAlignment.coreSpan(of: run, in: pasted))
+    #expect([pasted[..<span.lowerBound], pasted[span], pasted[span.upperBound...]] == parts.map { $0[...] })
+  }
+
+  @Test("a text that does not hold the run's words at their place gives no place (#5673)")
+  func coreSpanOfAnotherText() throws {
+    let run = try #require(EditAlignment.align(pasted: "ask sarah", edited: "ask Saira").runs.first)
+    #expect(EditAlignment.coreSpan(of: run, in: "sarah asks") == nil)
+    #expect(EditAlignment.coreSpan(of: run, in: "ask") == nil)
   }
 
   @Test(
@@ -181,17 +222,17 @@ import Testing
     #expect(result.dropped.map(\.reason) == [.decorationOnly])
     // Whatever survives must build a request. On the parent this run survived and the request
     // threw emptyRun(id: 1).
-    if !result.runs.isEmpty { _ = try request(for: result.runs) }
+    if !result.runs.isEmpty { _ = try request(for: result.runs, in: "a b c") }
   }
 
   @Test("a blank edit beside a real fix keeps the real fix for the judge (#3470)")
   func blankRunDoesNotCostItsSibling() throws {
-    let result = EditAlignment.align(
-      pasted: "meet Sarah and Tom now", edited: "meet Saira and \u{200B} now")
+    let pasted = "meet Sarah and Tom now"
+    let result = EditAlignment.align(pasted: pasted, edited: "meet Saira and \u{200B} now")
     #expect(result.runs.map { "\($0.original)→\($0.replacement)" } == ["Sarah→Saira"])
     #expect(result.dropped.map(\.reason) == [.decorationOnly])
     // On the parent both runs survived, the request threw emptyRun(id: 2), and Sarah→Saira was lost.
-    let built = try request(for: result.runs)
+    let built = try request(for: result.runs, in: pasted)
     #expect(built.candidates.map(\.replacement) == ["Saira"])
   }
 
@@ -201,7 +242,7 @@ import Testing
     // U+FEFF is trimmed by neither predicate: producer and judge request still agree it is a run.
     let bom = EditAlignment.align(pasted: "a b c", edited: "a \u{FEFF} c")
     #expect(bom.dropped.isEmpty)
-    _ = try request(for: bom.runs)
+    _ = try request(for: bom.runs, in: "a b c")
   }
 
   @Test(

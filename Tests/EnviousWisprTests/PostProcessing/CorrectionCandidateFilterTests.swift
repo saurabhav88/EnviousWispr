@@ -268,8 +268,15 @@ import Testing
     #expect(prepared.candidates.map(\.id) == [1, 2, 3, 4])
     #expect(prepared.overflow.map(\.run.replacement) == ["ff", "jj"])
     #expect(prepared.byID[1]?.run.original == "cc" && prepared.byID[4]?.run.original == "aa")
+    let sentence = "aa cc ee gg ii kk"
+    let whole = sentence.startIndex..<sentence.endIndex
     let request = try CorrectionJudgeRequest(
-      candidates: prepared.candidates, context: "aa cc ee gg ii kk", language: "en")
+      candidates: prepared.candidates,
+      questions: prepared.candidates.map {
+        LearnedWordCheckQuestion(
+          id: $0.id, sentence: sentence, range: try #require(sentence.range(of: $0.original)),
+          contextRange: whole, word: $0.replacement)
+      })
     #expect(request.candidates.count == 4)
     // Fewer than four: no padding, ids still 1...n.
     let two = F.prepare(F.filter(runs: [run("x", "y"), run("p", "q")], inputs: inputs()))

@@ -36,28 +36,24 @@ struct SettleEvidenceTests {
     }
   }
 
-  @Test("weak evidence needs the higher judge score; strong evidence and a scoreless arm do not")
+  @Test("weak evidence needs the higher judge score; strong evidence takes the verdict alone")
   func acceptance() {
-    let t = ObservedCorrectionWatcher.weakEvidenceThreshold
-    #expect(t == 0.95)
-    func accepts(_ verdict: CorrectionJudgeClass, _ p: Double?, _ e: SettleEvidence) -> Bool {
+    // P(correction) at the raw score 5.5 (plan §3.6), worked out outside the app.
+    let cutoff = 0.9959298622841
+    #expect(abs(ObservedCorrectionWatcher.weakEvidenceThreshold - cutoff) < 1e-9)
+    func accepts(_ isCorrection: Bool, _ p: Double, _ e: SettleEvidence) -> Bool {
       ObservedCorrectionWatcher.accepts(
-        CorrectionJudgeDecision(id: 1, verdict: verdict, probability: p), evidence: e)
+        CorrectionJudgeDecision(id: 1, isCorrection: isCorrection, probability: p), evidence: e)
     }
-    // Strong: today's rule, the verdict alone.
-    #expect(accepts(.correctionButUnsafe, 0.70, .strong))
-    #expect(accepts(.correctionButUnsafe, nil, .strong))
-    #expect(accepts(.notCorrection, 0.99, .strong) == false)
+    // Strong: the verdict alone.
+    #expect(accepts(true, 0.97, .strong))
+    #expect(accepts(false, 0.96, .strong) == false)
     // Weak: the score must reach the threshold.
-    #expect(accepts(.correctionButUnsafe, t, .weak))
-    #expect(accepts(.correctionButUnsafe, 0.996, .weak))
-    #expect(accepts(.correctionButUnsafe, 0.949, .weak) == false)
-    #expect(accepts(.correctionButUnsafe, 0.70, .weak) == false)
-    #expect(accepts(.notCorrection, 0.99, .weak) == false)
-    // A scoreless arm (rules, Apple) keeps today's behaviour.
-    #expect(accepts(.correctionButUnsafe, nil, .weak))
+    #expect(accepts(true, 0.9960, .weak))
+    #expect(accepts(true, 0.9959, .weak) == false)
+    #expect(accepts(false, 0.9999, .weak) == false)
     // A malformed score never passes.
-    #expect(accepts(.correctionButUnsafe, .nan, .weak) == false)
-    #expect(accepts(.correctionButUnsafe, 1.5, .weak) == false)
+    #expect(accepts(true, .nan, .weak) == false)
+    #expect(accepts(true, 1.5, .weak) == false)
   }
 }

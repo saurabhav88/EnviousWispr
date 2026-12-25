@@ -7,6 +7,7 @@ import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLLM
 
 // MARK: - Fakes
 
@@ -190,37 +191,18 @@ final class JudgeFake: CorrectionJudging, @unchecked Sendable {
   var requests: [CorrectionJudgeRequest] { lock.withLock { _requests } }
   /// Verdict for every candidate id: true = correction.
   var answer: (Int) -> Bool = { _ in true }
-  /// The score every decision carries (#3101); nil = a scoreless arm.
-  var probability: Double?
+  /// The score every decision carries (#3101): at first high enough for weak evidence too.
+  var probability = 0.999
+  /// A score that is enough for a finished edit and not for one that may be half typed.
+  static let heldOnWeakEvidence = 0.98
   var bypass: CorrectionJudgeBypass?
   private var gate: CheckedContinuation<Void, Never>?
   var holdAnswers = false
-  /// Hold the capabilities read too, to stage an interruption at that boundary.
-  var holdCapabilities = false
-  private var _capabilitiesRequests = 0
-  var capabilitiesRequests: Int { lock.withLock { _capabilitiesRequests } }
-
-  var capabilities: CorrectionJudgeCapabilities {
-    get async {
-      // The count and the parked continuation land under one lock, so a test
-      // that saw the count can always release the hold. Counting first let a
-      // release() arrive before the gate was stored and do nothing.
-      if holdCapabilities {
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-          lock.withLock {
-            _capabilitiesRequests += 1
-            gate = c
-          }
-        }
-      } else {
-        lock.withLock { _capabilitiesRequests += 1 }
-      }
-      return CorrectionJudgeCapabilities(canRunOnThisMac: true, executionIdentity: ["arm": "fake"])
-    }
-  }
 
   func judge(_ request: CorrectionJudgeRequest) async -> CorrectionJudgeOutcome {
-    // Same pairing as `capabilities`: a visible request is always releasable.
+    // The request and the parked continuation land under one lock, so a test
+    // that saw the request can always release the hold. Recording first let a
+    // release() arrive before the gate was stored and do nothing.
     if holdAnswers {
       await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
         lock.withLock {
@@ -237,8 +219,7 @@ final class JudgeFake: CorrectionJudging, @unchecked Sendable {
     return .verdict(
       request.candidates.map {
         CorrectionJudgeDecision(
-          id: $0.id, verdict: answer($0.id) ? .correctionAndSafe : .notCorrection,
-          probability: probability)
+          id: $0.id, isCorrection: answer($0.id), probability: probability)
       })
   }
 
@@ -299,9 +280,9 @@ struct ObservedCorrectionWatcherTests {
   final class Knobs {
     var toggle = true
     var judgeAvailable = true
-    /// Production: the AFM judge's own deadline plus one second. A test that
-    /// holds the judge shortens it so a wedged judge is proven bounded fast.
-    var judgeDeadlineSeconds: Double = WordSuggestionService.correctionJudgeDeadlineSeconds + 1
+    /// Production's limit. A test that holds the judge shortens it so a wedged
+    /// judge is proven bounded fast.
+    var judgeDeadlineSeconds: Double = 6
     /// #3423: the front application and, when set, a confirmed focus owner in another process.
     var frontmost: ActiveApplication? = ActiveApplication(
       pid: 42, bundleID: "com.apple.Notes", isFocusOwner: false)
@@ -325,17 +306,15 @@ struct ObservedCorrectionWatcherTests {
   /// The live "Saira" word after a learn: the sound-alike landed and is marked.
   func learnedSaira() -> CustomWord? { library.userWords.first { $0.id == saira.id } }
 
-  func makeWatcher() -> ObservedCorrectionWatcher {
-    let judge = judge
+  func makeWatcher(judge answering: (any CorrectionJudging)? = nil) -> ObservedCorrectionWatcher {
+    let judge = answering ?? self.judge
     let knobs = knobs
     let observer = observer
     let clock = clock
     let library = library
     var deps = ObservedCorrectionWatcherDependencies(
       isLearnFromEditsOn: { knobs.toggle },
-      selectJudge: {
-        knobs.judgeAvailable ? SelectedCorrectionJudge(arm: .rules, judge: judge) : nil
-      },
+      selectJudge: { knobs.judgeAvailable ? judge : nil },
       // The real supplier rule, over the knobs: front first, the owner only when front is not
       // the destination's bundle.
       activeApplications: { destination in
@@ -502,19 +481,6 @@ struct ObservedCorrectionWatcherTests {
     }
   }
 
-  @Test("the watcher asks only after every gate, including a judge-capability answer that is late")
-  func captureWaitsForTheGates() async {
-    judge.holdCapabilities = true
-    let watcher = makeWatcher()
-    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
-    watcher.pasteCompleted(paste())
-    #expect(await waitUntil { judge.capabilitiesRequests == 1 })
-    #expect(edits.requests.isEmpty, "no Accessibility work while the capability answer is pending")
-    judge.release()
-    #expect(await waitUntil { observer.starts == 1 })
-    #expect(edits.requests.count == 1, "asked once, after the gate")
-  }
-
   @Test("the toggle going off while the session answers: one toggle_off, no start")
   func toggleOffDuringTheAwait() async {
     let watcher = makeWatcher()
@@ -589,19 +555,6 @@ struct ObservedCorrectionWatcherTests {
     #expect(telemetry.takeIDs == ["TAKE-L", "TAKE-F"])
   }
 
-  @Test("the judge removed while the session answers: the capture stops, no start, no row")
-  func modelLossDuringTheAwait() async {
-    let watcher = makeWatcher()
-    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
-    await pasteAndPark(watcher)
-    watcher.modelBecameUnavailable()
-    #expect(edits.cancels == 1, "the pending capture stops reading")
-    edits.release()
-    #expect(await waitUntil { !edits.isParked })
-    #expect(await waitUntil { watcher.isWatching == false })
-    #expect(observer.starts == 0 && telemetry.events.isEmpty)
-  }
-
   @Test("a destination change while the session answers: destination_mismatch, no start")
   func destinationChangeDuringTheAwait() async {
     let watcher = makeWatcher()
@@ -674,10 +627,12 @@ struct ObservedCorrectionWatcherTests {
     #expect(
       request.candidates.map(\.original) == ["sarah"]
         && request.candidates.map(\.replacement) == ["Saira"])
+    let question = try #require(request.questions.first)
     #expect(
-      request.context == "Ask sarah today" && request.language == "en",
-      "the judge's `Sentence:` is the PASTED text; the edit reaches it only as the pair")
-    #expect(telemetry.events.contains(.judged(.rules, .verdict, 1, 1)))
+      question.sentence == "Ask sarah today" && question.sentence[question.range] == "sarah"
+        && question.word == "Saira",
+      "the judge reads the PASTED text; the edit reaches it only as the new word")
+    #expect(telemetry.events.contains(.judged(.classifier, .verdict, 1, 1)))
     #expect(telemetry.events.contains(.added(.existingWord, .judge)))
     #expect(presenter.offers.count == 1 && presenter.offers.first?.canonical == "Saira")
     #expect(presenter.offers.first?.kind == .updated && presenter.offers.first?.wordID == saira.id)
@@ -700,7 +655,7 @@ struct ObservedCorrectionWatcherTests {
   )
   func weakEvidenceHeldThenReleased() async throws {
     let watcher = makeWatcher()
-    judge.probability = 0.80
+    judge.probability = JudgeFake.heldOnWeakEvidence
     edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
     watcher.pasteCompleted(paste())
     #expect(await waitUntil { observer.starts == 1 })
@@ -709,9 +664,9 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask Saira today", evidence: .weak))
     #expect(await waitForEvents(telemetry, count: 1))
     #expect(
-      telemetry.events.contains(.judged(.rules, .verdict, 1, 0)), "accepted counts both gates")
+      telemetry.events.contains(.judged(.classifier, .verdict, 1, 0)), "accepted counts both gates")
     #expect(telemetry.judgedEvidence == [.weak])
-    #expect(presenter.offers.isEmpty, "held back: nothing saved on weak evidence at p 0.80")
+    #expect(presenter.offers.isEmpty, "held back: nothing saved on weak evidence at p 0.98")
 
     // The same unchanged text now ends in a strong way (a send): saved, not re-judged.
     observer.fire(.settled(region: "Ask Saira today", evidence: .strong))
@@ -725,11 +680,33 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
+    "the learn cutoffs on the model's raw score: 3.3652 for a finished edit, 5.5 for one that may be half typed (#5673)",
+    arguments: [
+      (3.3651, SettleEvidence.strong, false), (3.3652, .strong, true),
+      (3.3652, .weak, false), (5.4999, .weak, false), (5.5, .weak, true),
+    ])
+  func learnCutoffs(score: Double, evidence: SettleEvidence, learned: Bool) async {
+    let watcher = makeWatcher(judge: DictionaryJudge(load: { LearnScoreFake(learn: score) }))
+    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
+    watcher.pasteCompleted(paste())
+    #expect(await waitUntil { observer.starts == 1 })
+    observer.fire(.changed(region: "Ask Saira today"))
+    observer.fire(.settled(region: "Ask Saira today", evidence: evidence))
+    #expect(await waitUntil { watcher.judgeAnswersFinished == 1 })
+    #expect(telemetry.events.contains(.judged(.classifier, .verdict, 1, learned ? 1 : 0)))
+    if learned {
+      #expect(await waitUntil { presenter.offers.count == 1 })
+    } else {
+      #expect(presenter.offers.isEmpty && library.saves.isEmpty)
+    }
+  }
+
+  @Test(
     "#3101: a held-back fix whose capitals change later is saved with the spelling the text holds at release"
   )
   func weakHeldSavesCurrentSpelling() async throws {
     let watcher = makeWatcher()
-    judge.probability = 0.80
+    judge.probability = JudgeFake.heldOnWeakEvidence
     edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask zorab today", pastedAtMs: 0))]
     watcher.pasteCompleted(paste())
     #expect(await waitUntil { observer.starts == 1 })
@@ -748,7 +725,7 @@ struct ObservedCorrectionWatcherTests {
   @Test("#3101: a held-back fix survives an edit to the NEIGHBOURING word that merges into one run")
   func weakHeldSurvivesNeighbourEdit() async throws {
     let watcher = makeWatcher()
-    judge.probability = 0.80
+    judge.probability = JudgeFake.heldOnWeakEvidence
     edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
     watcher.pasteCompleted(paste())
     #expect(await waitUntil { observer.starts == 1 })
@@ -766,7 +743,7 @@ struct ObservedCorrectionWatcherTests {
   @Test("#3953: a held-back possessive name fix is saved as the bare name once, after a neighbour edit")
   func weakHeldPossessiveSurvivesNeighbourEdit() async throws {
     let watcher = makeWatcher()
-    judge.probability = 0.80
+    judge.probability = JudgeFake.heldOnWeakEvidence
     edits.outcomes = [
       .captured(ObserverFake.target(pasted: "Ask Quentin's team today", pastedAtMs: 0))
     ]
@@ -798,7 +775,7 @@ struct ObservedCorrectionWatcherTests {
   )
   func weakHeldSurvivesAnotherEdit() async throws {
     let watcher = makeWatcher()
-    judge.probability = 0.80
+    judge.probability = JudgeFake.heldOnWeakEvidence
     edits.outcomes = [
       .captured(ObserverFake.target(pasted: "Ask sarah about today", pastedAtMs: 0))
     ]
@@ -822,7 +799,7 @@ struct ObservedCorrectionWatcherTests {
   )
   func strongEvidenceBeforeTheAnswer() async throws {
     let watcher = makeWatcher()
-    judge.probability = 0.80
+    judge.probability = JudgeFake.heldOnWeakEvidence
     judge.holdAnswers = true
     edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
     watcher.pasteCompleted(paste())
@@ -837,7 +814,7 @@ struct ObservedCorrectionWatcherTests {
     judge.release()
     #expect(await waitUntil { presenter.offers.count == 1 })
     #expect(judge.requests.count == 1)
-    #expect(telemetry.events.contains(.judged(.rules, .verdict, 1, 1)))
+    #expect(telemetry.events.contains(.judged(.classifier, .verdict, 1, 1)))
     #expect(telemetry.judgedEvidence == [.strong])
   }
 
@@ -906,7 +883,7 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask Saira today"))
     #expect(await waitForEvents(telemetry, count: 1))
     #expect(judge.requests.count == 1, "the judge was asked once")
-    #expect(telemetry.events.last == .judged(.rules, .deadline, 1, 0))
+    #expect(telemetry.events.last == .judged(.classifier, .deadline, 1, 0))
     #expect(presenter.offers.isEmpty && library.saves.isEmpty)
     judge.release()  // the abandoned call finishes in the background; its answer is discarded
     await Task.yield()
@@ -1064,7 +1041,7 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
-    "toggle off is honoured without an observer event: through the setting entry point, after the judge answers, and after the capabilities read"
+    "toggle off is honoured without an observer event: through the setting entry point, and after the judge answers"
   )
   func toggleOffWithoutObserverEvent() async {
     // 1. The settings observer entry point while the judge holds.
@@ -1099,21 +1076,6 @@ struct ObservedCorrectionWatcherTests {
     #expect(observer.stops == 2 && watcher2.toggledOffMidWatch == 1)
     #expect(telemetry.events == [.skipped(.toggleOff), .skipped(.toggleOff)])
     #expect(presenter.offers.isEmpty)
-
-    // 3. Off during the capabilities read: nothing is captured, the paste is a skip.
-    knobs.toggle = true
-    judge.holdAnswers = false
-    judge.holdCapabilities = true
-    let watcher3 = makeWatcher()
-    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
-    watcher3.pasteCompleted(paste())
-    #expect(await waitUntil { judge.capabilitiesRequests == 3 })
-    knobs.toggle = false
-    judge.release()
-    #expect(await waitForEvents(telemetry, count: 3))
-    #expect(telemetry.events.last == .skipped(.toggleOff))
-    #expect(
-      edits.requests.count == 2 && watcher3.isWatching == false, "no AX work after the toggle")
   }
 
   @Test(
@@ -1191,7 +1153,7 @@ struct ObservedCorrectionWatcherTests {
     #expect(await waitUntil { observer.starts == 1 })
     observer.fire(.settled(region: "Ask Saira today"))
     #expect(await waitForEvents(telemetry, count: 1))
-    #expect(telemetry.events.last == .judged(.rules, .deadline, 1, 0))
+    #expect(telemetry.events.last == .judged(.classifier, .deadline, 1, 0))
     #expect(presenter.offers.isEmpty)
   }
 
@@ -1981,9 +1943,9 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
-    "toggle off mid-watch stops capture at the next event; the context excerpt never splits a grapheme at 600 units"
+    "toggle off mid-watch stops capture at the next event"
   )
-  func toggleOffMidWatchAndExcerpt() async {
+  func toggleOffMidWatch() async {
     let watcher = makeWatcher()
     edits.outcomes = [
       .captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))
@@ -1995,160 +1957,86 @@ struct ObservedCorrectionWatcherTests {
     #expect(observer.stops == 1 && watcher.isWatching == false && watcher.toggledOffMidWatch == 1)
     #expect(telemetry.events.last == .skipped(.toggleOff), "counted, not dropped from the funnel")
     #expect(judge.requests.isEmpty)
-
-    let flags = String(repeating: "🇩🇪", count: 200)  // 4 UTF-16 units each
-    let excerpt = ObservedCorrectionWatcher.contextExcerpt(flags)
-    #expect(excerpt.utf16.count == 600 && excerpt.count == 150)
-    let odd = String(repeating: "x", count: 599) + "🇩🇪"
-    #expect(ObservedCorrectionWatcher.contextExcerpt(odd).utf16.count == 599)
-    // A long region is centred on the candidate, backed up to a word boundary,
-    // so a fix at the END of a paragraph reaches the judge with its sentence.
-    let filler = String(repeating: "word ", count: 300)  // 1,500 units
-    let long = filler + "please ask Saira about the invoices today"
-    // "Saira" is token 302 (300 fillers, "please", "ask").
-    let centred = ObservedCorrectionWatcher.contextExcerpt(long, focusTokens: 302..<303)
-    #expect(centred.utf16.count <= 600 && centred.contains("ask Saira about the invoices today"))
-    #expect(centred.hasPrefix("word "), "starts on a word boundary")
-    #expect(
-      centred.hasSuffix("today"), "the end of the text is kept when the window is clamped there")
-    #expect(
-      ObservedCorrectionWatcher.contextExcerpt(long, focusTokens: 900..<901).hasPrefix("word word"),
-      "no such token: the prefix")
-    #expect(
-      ObservedCorrectionWatcher.contextExcerpt(long).hasPrefix("word word"), "no focus: the prefix")
-    let early = "ask Saira today " + filler
-    #expect(
-      ObservedCorrectionWatcher.contextExcerpt(early, focusTokens: 1..<2).hasPrefix(
-        "ask Saira today"))
-    // tokenSpan counts the way the aligner splits: any whitespace, runs collapsed.
-    let spaced = "a  b\tc\nd"
-    let span = ObservedCorrectionWatcher.tokenSpan(2..<4, in: spaced)
-    #expect(span.map { String(spaced[$0]) } == "c\nd")
-    #expect(ObservedCorrectionWatcher.tokenSpan(4..<5, in: spaced) == nil)
   }
 
   @Test(
-    "two eligible edits more than a judge window apart are judged in TWO requests, each with its own sentence; two inside one window share a request"
+    "edits far apart share one judge call, and each question carries the PASTED sentence around its own place (#5673)"
   )
-  func distantCandidatesGetTheirOwnWindow() async throws {
+  func eachEditCarriesItsOwnSentence() async throws {
     let watcher = makeWatcher()
-    let filler = String(repeating: "word ", count: 300)  // 1,500 units, over two windows
-    let pasted = "ask sara today " + filler + "call sarah tonight"
-    let edited = "ask Saira today " + filler + "call Saira tonight"
+    let filler = String(repeating: "word ", count: 300)
+    let pasted = "Ask sara today. " + filler + "call sarah tonight, then sarah again."
+    let edited = "Ask Saira today. " + filler + "call Saira tonight, then Saira again."
     edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
     watcher.pasteCompleted(paste())
     #expect(await waitUntil { observer.starts == 1 })
     observer.fire(.changed(region: edited))
     observer.fire(.settled(region: edited))
-    #expect(await waitUntil { judge.requests.count == 2 })
-    // The two requests are asked from two tasks; the judge records them in
-    // completion order, so find each by its candidate rather than by position.
-    let first = try #require(judge.requests.first { $0.candidates.map(\.original) == ["sara"] })
-    let second = try #require(judge.requests.first { $0.candidates.map(\.original) == ["sarah"] })
-    #expect(first.context.contains("ask sara today"))
-    #expect(second.context.contains("call sarah tonight"))
-    #expect(!first.context.contains("sarah") && !second.context.contains("sara today"))
     #expect(
       await waitUntil { learnedSaira()?.learnedAliases.count == 2 },
       "both sound-alikes landed on Saira")
+    #expect(judge.requests.count == 1)
+    let request = try #require(judge.requests.first)
+    #expect(request.candidates.map(\.original) == ["sara", "sarah"], "the same fix twice is asked once")
+    #expect(request.questions.map(\.id) == request.candidates.map(\.id))
+    #expect(request.questions.allSatisfy { $0.sentence == pasted && $0.word == "Saira" })
+    let near = request.questions[0]
+    #expect(near.sentence[near.range] == "sara" && near.contextText == "Ask sara today.")
+    let far = request.questions[1]
+    #expect(far.sentence[far.range] == "sarah")
+    #expect(far.contextText.contains("word call sarah tonight, then sarah again."))
+    #expect(far.contextText.contains("sara today") == false)
+    #expect(
+      far.sentence[..<far.range.lowerBound].hasSuffix("call "), "the first place of the two")
+  }
 
-    // Control: two edits inside one window share one request.
-    let watcher2 = makeWatcher()
-    edits.outcomes = [
-      .captured(ObserverFake.target(pasted: "ask jon today and call tomm tonight", pastedAtMs: 0))
+  @Test("the first four pairs go in one judge call and the next four in a second; a ninth is not asked (#5673)")
+  func fourPairsPerCallTwoCalls() async throws {
+    judge.answer = { _ in false }
+    let watcher = makeWatcher()
+    // Changed words with an unchanged word between them. Capitalised new words go first.
+    let pairs = [
+      ("alfa", "alpha"), ("brafo", "Bravo"), ("tcharly", "charlie"), ("deltah", "Delta"),
+      ("ekko", "echo"), ("foxtrott", "Foxtrot"), ("gulf", "golf"), ("hottel", "Hotel"),
+      ("injia", "india"),
     ]
-    watcher2.pasteCompleted(paste("ask jon today and call tomm tonight"))
-    #expect(await waitUntil { observer.starts == 2 })
-    observer.fire(.settled(region: "ask John today and call Tom tonight"))
-    #expect(await waitUntil { judge.requests.count == 3 })
-    #expect(judge.requests.last?.candidates.map(\.original) == ["jon", "tomm"])
-  }
-
-  @Test(
-    "windowGroups: the anchor always owns its window; runs inside join it; the rest anchor the next"
-  )
-  func windowGroupsPartition() {
-    let filler = String(repeating: "word ", count: 300)
-    let pasted = "ask sara today " + filler + "call sarah tonight"
-    let edited = "ask Saira today " + filler + "call Saira tonight"
-    let runs = EditAlignment.align(pasted: pasted, edited: edited).runs
-    let inputs = CorrectionCandidateFilter.Inputs(
-      userWords: [], packTerms: [])
-    let filtered = CorrectionCandidateFilter.filter(runs: runs, inputs: inputs)
-    let groups = ObservedCorrectionWatcher.windowGroups(filtered, in: pasted)
-    #expect(groups.map { $0.map(\.run.coreOriginal) } == [["sara"], ["sarah"]])
-    let near = CorrectionCandidateFilter.filter(
-      runs: EditAlignment.align(
-        pasted: "ask sara and call sarah", edited: "ask Saira and call Saira"
-      ).runs,
-      inputs: inputs)
-    #expect(ObservedCorrectionWatcher.windowGroups(near, in: "ask sara and call sarah").count == 1)
-
-    // The anchor is the run `prepare` puts first (a capitalised replacement
-    // outranks a lowercase one in source order), so the group's window is the
-    // request's window: "sarah -> Saira" far away anchors group 1 and "jon ->
-    // john" (lowercase) anchors group 2, and every request's candidates sit
-    // inside its own context.
-    let mixed = "ask jon today " + filler + "call sarah tonight"
-    let mixedRuns = CorrectionCandidateFilter.filter(
-      runs: EditAlignment.align(
-        pasted: mixed, edited: "ask john today " + filler + "call Saira tonight"
-      ).runs,
-      inputs: inputs)
-    let mixedGroups = ObservedCorrectionWatcher.windowGroups(mixedRuns, in: mixed)
-    #expect(mixedGroups.map { $0.map(\.run.coreOriginal) } == [["sarah"], ["jon"]])
-    for group in mixedGroups {
-      let prepared = CorrectionCandidateFilter.prepare(group)
-      let anchor = prepared.byID[prepared.candidates[0].id]!
-      let window = ObservedCorrectionWatcher.excerptWindow(
-        mixed, focusTokens: anchor.run.originalRange)
-      for f in group {
-        let span = ObservedCorrectionWatcher.tokenSpan(f.run.originalRange, in: mixed)!
-        #expect(span.lowerBound >= window.lowerBound && span.upperBound <= window.upperBound)
-      }
+    let pasted = pairs.map { "then \($0.0)" }.joined(separator: " ")
+    let edited = pairs.map { "then \($0.1)" }.joined(separator: " ")
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    watcher.pasteCompleted(paste(pasted))
+    #expect(await waitUntil { observer.starts == 1 })
+    observer.fire(.settled(region: edited))
+    #expect(await waitUntil { watcher.judgeAnswersFinished == 2 })
+    // The two calls run at the same time, so they are told apart by what they ask.
+    let asked = Set(judge.requests.map { $0.candidates.map(\.replacement) })
+    #expect(
+      asked == [["Bravo", "Delta", "Foxtrot", "Hotel"], ["alpha", "charlie", "echo", "golf"]])
+    for request in judge.requests {
+      #expect(
+        request.questions.map { String($0.sentence[$0.range]) } == request.candidates.map(\.original))
+      #expect(request.questions.map(\.word) == request.candidates.map(\.replacement))
     }
-
-    // The same pair twice, far apart, is one candidate in one group.
-    let twice = "ask sarah today " + filler + "call sarah tonight"
-    let twiceRuns = CorrectionCandidateFilter.filter(
-      runs: EditAlignment.align(
-        pasted: twice, edited: "ask Saira today " + filler + "call Saira tonight"
-      ).runs,
-      inputs: inputs)
-    #expect(twiceRuns.count == 2)
-    let twiceGroups = ObservedCorrectionWatcher.windowGroups(twiceRuns, in: twice)
-    #expect(twiceGroups.map { $0.map(\.run.coreOriginal) } == [["sarah"]])
   }
 
-  @Test(
-    "a long region's judge context is centred on a PREPARED candidate, not on an earlier run the filter dropped"
-  )
-  func contextCentredOnAPreparedCandidate() async throws {
-    // The first edit is a pair the word already covers (the filter drops it
-    // before the judge); the second, 1,500 units later, is the candidate.
+  @Test("an edit the filter drops is not asked; the question of the other edit marks that one")
+  func droppedEditIsNotAsked() async throws {
+    // The first edit is a pair the word already covers; the second is the candidate.
     library.userWords = [CustomWord(id: saira.id, canonical: "Saira", aliases: ["sara"])]
     let watcher = makeWatcher()
-    let filler = String(repeating: "word ", count: 300)
-    let pasted = "ask sara today " + filler + "call sarah tonight"
-    let edited = "ask Saira today " + filler + "call Saira tonight"
+    let pasted = "ask sara today and call sarah tonight"
+    let edited = "ask Saira today and call Saira tonight"
     edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
     watcher.pasteCompleted(paste())
     #expect(await waitUntil { observer.starts == 1 })
     observer.fire(.changed(region: edited))
     observer.fire(.settled(region: edited))
-    #expect(await waitUntil { !judge.requests.isEmpty })
-    let request = try #require(judge.requests.first)
-    #expect(request.candidates.map(\.original) == ["sarah"])
-    #expect(
-      request.context.contains("call sarah tonight"),
-      "the judge sees the PASTED sentence around the candidate: its `Sentence:` contract")
-    #expect(
-      !request.context.contains("Saira"),
-      "the edited spelling reaches the judge only inside the `Edit:` pair, never in the sentence")
-    #expect(request.context.utf16.count <= CorrectionJudgeRequest.maxContextUTF16)
     // The candidate pair is the one saved.
     #expect(await waitUntil { learnedSaira()?.learnedAliases == ["sarah"] })
     #expect(learnedSaira()?.aliases == ["sara", "sarah"])
+    let request = try #require(judge.requests.count == 1 ? judge.requests.first : nil)
+    #expect(request.candidates.map(\.original) == ["sarah"])
+    let question = try #require(request.questions.first)
+    #expect(question.sentence == pasted && question.sentence[question.range] == "sarah")
   }
 
   @Test(

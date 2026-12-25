@@ -4,7 +4,7 @@ import Foundation
 import os
 
 /// The one owner of the dictionary model that ships in the app (#5673). One model answers two
-/// questions about an edited or heard text: "is this edit a word to learn?" (`learnScores`) and
+/// questions about an edited or heard text: "is this edit a word to learn?" (`judge`) and
 /// "was this learned word meant here?" (`decide`). The two scores are two separate judges: they
 /// are never compared with each other.
 ///
@@ -48,19 +48,30 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
 
   private let state = OSAllocatedUnfairLock(initialState: State.idle)
   private let load: @Sendable () async throws -> any DictionaryScoring
+  private let onUnavailable: @Sendable (OutputClassifierDisabledReason) -> Void
 
-  /// `resourceURL` is normally `Bundle.main.resourceURL`.
-  package convenience init(resourceURL: URL?) {
-    self.init(load: {
-      guard let resourceURL else { throw OutputClassifierError.disabled(.missingFile) }
-      return try await DictionaryModel.load(
-        resourceURL: resourceURL,
-        computeUnits: ScreenNameCheck.computeUnits(ProcessInfo.processInfo.operatingSystemVersion))
-    })
+  /// `resourceURL` is normally `Bundle.main.resourceURL`. `onUnavailable` runs once, off the main
+  /// thread, when a load fails: never for a release or a cancel.
+  package convenience init(
+    resourceURL: URL?,
+    onUnavailable: @escaping @Sendable (OutputClassifierDisabledReason) -> Void = { _ in }
+  ) {
+    self.init(
+      load: {
+        guard let resourceURL else { throw OutputClassifierError.disabled(.missingFile) }
+        return try await DictionaryModel.load(
+          resourceURL: resourceURL,
+          computeUnits: ScreenNameCheck.computeUnits(
+            ProcessInfo.processInfo.operatingSystemVersion))
+      }, onUnavailable: onUnavailable)
   }
 
-  init(load: @escaping @Sendable () async throws -> any DictionaryScoring) {
+  init(
+    load: @escaping @Sendable () async throws -> any DictionaryScoring,
+    onUnavailable: @escaping @Sendable (OutputClassifierDisabledReason) -> Void = { _ in }
+  ) {
     self.load = load
+    self.onUnavailable = onUnavailable
   }
 
   // MARK: - Loading
@@ -132,6 +143,7 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
       for waiter in waiters { waiter.resume(returning: model) }
     case .unavailable(let reason):
       outcome = "unavailable reason=\(reason.rawValue)"
+      onUnavailable(reason)
       for waiter in waiters { waiter.resume(throwing: Failure.unavailable(reason)) }
     case .idle, .loading:
       return
@@ -187,12 +199,14 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
     try await scores(questions).map { id, scores in
       LearnedWordCheckDecision(
         questionID: id, approved: scores.meant >= Self.meant,
-        score: 1 / (1 + exp(-scores.meant)))
+        score: Self.probability(scores.meant))
     }
   }
 
-  /// The raw "is this a word to learn?" score of each question. The caller picks the cutoff:
-  /// `learn` or `learnWeakEvidence`.
+  /// The sigmoid of a raw score, 0 to 1.
+  package static func probability(_ score: Double) -> Double { 1 / (1 + exp(-score)) }
+
+  /// The raw "is this a word to learn?" score of each question.
   package func learnScores(_ questions: [LearnedWordCheckQuestion]) async throws -> [Double] {
     try await scores(questions).map { $0.scores.learn }
   }
@@ -208,6 +222,25 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
       out.append((question.id, try await model.scores(question)))
     }
     return out
+  }
+}
+
+extension DictionaryJudge: CorrectionJudging {
+  /// Is each edit a word to learn? The answer uses the `learn` cutoff; the caller holds weak
+  /// evidence to `learnWeakEvidence` with the probability.
+  package func judge(_ request: CorrectionJudgeRequest) async -> CorrectionJudgeOutcome {
+    do {
+      let scores = try await learnScores(request.questions)
+      let decisions = zip(request.questions, scores).map { question, score in
+        CorrectionJudgeDecision(
+          id: question.id, isCorrection: score >= Self.learn, probability: Self.probability(score))
+      }
+      return .validated(decisions, for: request)
+    } catch is CancellationError {
+      return .bypass(.cancelled)
+    } catch {
+      return .bypass(.unavailable)
+    }
   }
 }
 

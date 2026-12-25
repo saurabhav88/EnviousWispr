@@ -4,6 +4,7 @@ import Foundation
 
 @testable import EnviousWisprAppKit
 import EnviousWisprAppKitTestSupport
+@testable import EnviousWisprLLM
 @testable import EnviousWisprPostProcessing
 
 // MARK: - Test doubles shared by the watcher, wiring and composition suites (#996)
@@ -74,6 +75,14 @@ final class WorkerHold: @unchecked Sendable {
   }
 }
 
+/// The dictionary model's answer, typed in by the test: one raw learn score for every edit.
+struct LearnScoreFake: DictionaryScoring {
+  let learn: Double
+  func scores(_ question: LearnedWordCheckQuestion) async throws -> DictionaryScores {
+    DictionaryScores(learn: learn, meant: 0)
+  }
+}
+
 /// Records every learn-from-edits emission the watcher and the learned
 /// coordinator make: the runtime sink's nine events, nothing else.
 @MainActor
@@ -97,6 +106,7 @@ final class LearnTelemetrySpy: LearnFromEditsRuntimeTelemetrySink {
   private(set) var takeIDs: [String?] = []
   /// #3101: the completion evidence each judge call reported.
   private(set) var judgedEvidence: [SettleEvidence] = []
+  private(set) var judgeRevisions: [String] = []
   /// The loss detail of every ended observation, in order (#3105).
   private(set) var regionDetails: [PastedRegionEndDetail?] = []
   func learnSkipped(reason: T.SkipReason, takeID: String?) {
@@ -116,10 +126,11 @@ final class LearnTelemetrySpy: LearnFromEditsRuntimeTelemetrySink {
   }
   func learnJudged(
     arm: T.Arm, outcome: T.JudgeOutcome, candidates: Int, accepted: Int, latencyMs: Int,
-    queueWaitMs: Int?, takeID: String?, evidence: SettleEvidence
+    takeID: String?, evidence: SettleEvidence, judgeRevision: String
   ) {
     takeIDs.append(takeID)
     judgedEvidence.append(evidence)
+    judgeRevisions.append(judgeRevision)
     events.append(.judged(arm, outcome, candidates, accepted))
   }
   func learnBlockedSeen(takeID: String?) { events.append(.blockedSeen(takeID)) }

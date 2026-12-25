@@ -45,7 +45,8 @@ package enum EditAlignment {
     /// from each token's edges by the corrector's own boundary convention
     /// (`WordCorrector.stripPunctuationStatic`: leading/trailing punctuation
     /// runs; internal apostrophes, hyphens and identifier punctuation stay).
-    /// Target resolution, ownership, the pair key and the judge read these.
+    /// Target resolution, ownership, the pair key and the judge read these; the judge
+    /// also gets their place in the pasted text (`coreSpan`).
     /// A possessive ending both sides share is not part of the word either
     /// (`learnCores`, #3953): "Quentin's" -> "Qwen's" has the cores "Quentin" -> "Qwen".
     package let coreOriginal: String
@@ -186,7 +187,8 @@ package enum EditAlignment {
   /// word that takes an 's contraction ("he's" -> "she's", "That's" -> "What's" stay whole,
   /// so `CorrectionCandidateFilter` still refuses them as contractions). A fix whose original
   /// has no 's ("James" -> "James's", "dominoes" -> "Domino's") is not peeled.
-  /// The one owner of this rule: `Run.init` and the watcher's held-fix lookup both call it.
+  /// The one owner of this rule: `Run.init` and the watcher's held-fix lookup both call it, and
+  /// `coreSpan` follows what it did to a run.
   package static func learnCores(original: String, replacement: String) -> (
     original: String, replacement: String
   ) {
@@ -231,6 +233,28 @@ package enum EditAlignment {
       .map { WordCorrector.stripPunctuationStatic($0) }
       .filter { !$0.isEmpty }
       .joined(separator: " ")
+  }
+
+  /// Where `run.coreOriginal` stands in `text`, the pasted text that the run was aligned from
+  /// (#5673). Found by token index and not by a text search, so the second of two equal words
+  /// gives the second place. The edges are cut the way the core is (`lexicalCore`, and the
+  /// possessive ending when `learnCores` took it); punctuation between the words stays inside.
+  /// `nil` when `text` does not hold the run's tokens there.
+  package static func coreSpan(of run: Run, in text: String) -> Range<String.Index>? {
+    let tokens = text.split(whereSeparator: { $0.isWhitespace })
+    guard !run.originalRange.isEmpty, run.originalRange.upperBound <= tokens.count else {
+      return nil
+    }
+    let original = tokens[run.originalRange]
+    guard original.joined(separator: " ") == run.original else { return nil }
+    let edge = WordCorrector.edgePunctuation
+    let words = original.compactMap { token -> Substring? in
+      let word = token.drop(while: edge.contains)
+      return word.lastIndex(where: { !edge.contains($0) }).map { word[...$0] }
+    }
+    guard let first = words.first, let last = words.last else { return nil }
+    let possessive = lexicalCore(run.original).count - run.coreOriginal.count
+    return first.startIndex..<text.index(last.endIndex, offsetBy: -possessive)
   }
 
   /// Han, Hiragana, Katakana and Hangul blocks: scripts written without

@@ -1,6 +1,5 @@
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
-import EnviousWisprLLM
 import EnviousWisprWordCheck
 @preconcurrency import FluidAudio
 import Foundation
@@ -9,6 +8,7 @@ import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprAudio
+@testable import EnviousWisprLLM
 
 /// Proves heavy model, encoder, and VAD resources are destroyed off the main thread
 /// even when `@MainActor` owners drop the last strong reference (#4927, #4972, #5099, #5165).
@@ -235,34 +235,35 @@ struct OffMainModelTeardownTests {
     #expect(lines.contains("kev-preadmit threw=true mlx_cleared=false"))
   }
 
-  @Test("ModelDeliveryHome keeps edit-judge removal fenced while file deletion is pending")
+  private final class LearnScorer: DictionaryScoring {
+    let signal: DeinitSignal
+    init(signal: DeinitSignal) { self.signal = signal }
+    deinit { signal.fire(isMainThread: Thread.isMainThread) }
+    func scores(_ question: LearnedWordCheckQuestion) async throws -> DictionaryScores {
+      DictionaryScores(learn: 0, meant: 0)
+    }
+  }
+
+  @Test("DictionaryJudge drops a model that finishes loading after release, off the main thread")
   @MainActor
-  func modelDeliveryHomeEditJudgeRemovalFence() async throws {
-    let home = ModelDeliveryHome(
-      engineMutationScope: .live(
-        tryBegin: { true }, end: { true }, wake: {}, onRefused: { _ in }),
-      manifestBundle: try ModelDeliveryHomeTests.manifestBundle(),
-      appSupportOverride: try ModelDeliveryHomeTests.tempAppSupport()
-    )
-    guard let handle = home.editJudgeHandle, handle.isEnabled() else { return }
-    let deleteStarted = AsyncStream<Void>.makeStream()
-    let resumeDelete = AsyncStream<Void>.makeStream()
-    home.deleteEditJudgeOverrideForTests = {
-      deleteStarted.continuation.yield()
-      deleteStarted.continuation.finish()
-      _ = await Self.awaitFirst(resumeDelete.stream, named: "resume_judge_delete")
-      return false
-    }
-    let removalTask = Task { @MainActor in
-      await home.removeEditJudge()
-    }
-    let started = await Self.awaitFirst(deleteStarted.stream, named: "edit_judge_delete_start")
-    #expect(started != nil, "expected delete override to start")
-    #expect(home.isRemovingEditJudge, "reload fence must stay up while file deletion is pending")
-    resumeDelete.continuation.yield()
-    resumeDelete.continuation.finish()
-    let outcome = await removalTask.value
-    #expect(outcome == .deliveryRemovalFailed)
-    #expect(!home.isRemovingEditJudge, "reload fence clears once removal reports its outcome")
+  func dictionaryJudgeDropsALateModelOffMain() async throws {
+    let signal = DeinitSignal()
+    let entered = AsyncStream<Void>.makeStream()
+    let proceed = AsyncStream<Void>.makeStream()
+    let judge = DictionaryJudge(load: {
+      entered.continuation.yield()
+      entered.continuation.finish()
+      _ = await Self.awaitFirst(proceed.stream, named: "finish_dictionary_load")
+      return LearnScorer(signal: signal)
+    })
+    judge.prepare()
+    #expect(
+      await Self.awaitFirst(entered.stream, named: "dictionary_load_start") != nil,
+      "the load did not start before the time limit")
+    judge.release()
+    proceed.continuation.yield()
+    proceed.continuation.finish()
+    let ranOnMain = await signal.waitForDeinitThread(named: "late_dictionary_model_deinit")
+    #expect(!ranOnMain)
   }
 }

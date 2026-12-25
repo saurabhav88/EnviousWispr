@@ -59,11 +59,12 @@ import Testing
         "region_side", "region_hits", "value_rows", "needle_distinct_units", "needle_longest_run",
         "edit_budget_ratio",
       ],
-      // `queue_wait_ms` rides only when the arm measured it (see the second test).
       "custom_words.learn_judged": [
-        "arm", "outcome", "candidates", "accepted", "latency_ms", "queue_wait_ms", "take_id",
+        "arm", "outcome", "candidates", "accepted", "latency_ms", "take_id",
         // #3101: how the watch knew the edit was finished.
         "evidence",
+        // #5673: which judge answered.
+        "judge_revision",
       ],
       "custom_words.learn_save_failed": ["reason"],
       // Auto-learn (2026-09-21 plan §3.1 step 11); `via` and `memory` #3975.
@@ -91,8 +92,8 @@ import Testing
               distinctUnits: 3, longestRun: 60),
             editBudgetRatio: 1.4))
         t.learnJudged(
-          arm: .rules, outcome: .verdict, candidates: 3, accepted: 1, latencyMs: 812,
-          queueWaitMs: 0, takeID: "TAKE-1", evidence: .strong)
+          arm: .classifier, outcome: .verdict, candidates: 3, accepted: 1, latencyMs: 812,
+          takeID: "TAKE-1", evidence: .strong, judgeRevision: "dj-1")
         t.learnSaveFailed(reason: .aliasOwnedElsewhere)
         t.learnAdded(state: .packOverride, via: .repeat)
         t.learnUndoShown()
@@ -150,11 +151,11 @@ import Testing
           reason: .editDistanceExceeded, settledBursts: 2, appClass: .manualAccessibility,
           durationMs: 61_000, unfinishedEdits: 1)
         TelemetryService.shared.learnJudged(
-          arm: .afm, outcome: .deadline, candidates: 4, accepted: 0, latencyMs: 5001,
-          queueWaitMs: 120, evidence: .weak)
+          arm: .classifier, outcome: .deadline, candidates: 4, accepted: 0, latencyMs: 5001,
+          evidence: .weak, judgeRevision: "dj-1")
         TelemetryService.shared.learnJudged(
-          arm: .rules, outcome: .verdict, candidates: 1, accepted: 1, latencyMs: 3,
-          queueWaitMs: nil, evidence: .strong)
+          arm: .classifier, outcome: .verdict, candidates: 1, accepted: 1, latencyMs: 3,
+          evidence: .strong, judgeRevision: "dj-1")
         TelemetryService.shared.learnUndone(
           kind: .updated, outcome: .alreadyChanged, via: .judge, memory: nil)
         TelemetryService.shared.learnSaveFailed(reason: .vocabularyWriteFailed)
@@ -170,16 +171,13 @@ import Testing
       #expect(ended.intProps["unfinished_edits"] == 1)
       #expect(ended.stringProps["take_id"] == nil, "no take: the key is absent")
       let judged = try #require(box.values.first { $0.name == "custom_words.learn_judged" })
-      #expect(judged.stringProps["arm"] == "afm" && judged.stringProps["outcome"] == "deadline")
+      #expect(judged.stringProps["arm"] == "classifier" && judged.stringProps["outcome"] == "deadline")
       #expect(judged.intProps["candidates"] == 4 && judged.intProps["accepted"] == 0)
-      #expect(judged.intProps["latency_ms"] == 5001 && judged.intProps["queue_wait_ms"] == 120)
+      #expect(judged.intProps["latency_ms"] == 5001)
       #expect(judged.stringProps["evidence"] == "weak")
-      // Unmeasured queue wait: the key is absent, never zero.
-      let unmeasured = try #require(
-        box.values.last { $0.name == "custom_words.learn_judged" })
-      #expect(unmeasured.intProps["queue_wait_ms"] == nil)
-      #expect(unmeasured.intProps.keys.contains("queue_wait_ms") == false)
-      #expect(unmeasured.stringProps["evidence"] == "strong")
+      #expect(judged.stringProps["judge_revision"] == "dj-1")
+      let last = try #require(box.values.last { $0.name == "custom_words.learn_judged" })
+      #expect(last.stringProps["evidence"] == "strong")
       let undone = try #require(box.values.first { $0.name == "custom_words.learn_undone" })
       #expect(
         undone.stringProps["kind"] == "updated"
@@ -250,7 +248,7 @@ struct LearnFromEditsTelemetryVocabularyTests {
       T.AppClass.allCases.map(\.rawValue) == [
         "native", "manual_accessibility", "browser", "other",
       ])
-    #expect(T.Arm.allCases.map(\.rawValue) == ["rules", "afm", "classifier"])
+    #expect(T.Arm.allCases.map(\.rawValue) == ["classifier"])
     #expect(
       T.JudgeOutcome.allCases.map(\.rawValue) == [
         "verdict", "unavailable", "not_granted", "deadline", "cancelled", "malformed",

@@ -13222,29 +13222,6 @@
         }
       }
     },
-    "Apple Intelligence isn't available for suggestions on this Mac" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Intelligence ist auf diesem Mac für Vorschläge nicht verfügbar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Intelligence n’est pas disponible pour les suggestions sur ce Mac"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Intelligence no puede ofrecer sugerencias en este Mac"
-          }
-        }
-      }
-    },
     "Apple Intelligence isn't available on this Mac" : {
       "comment" : "Short reason, no full stop. Apple Intelligence is a product name.",
       "localizations" : {
@@ -16317,7 +16294,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nMeeting page, send: closes or stops without sending.\nNotion page list: button that goes back to the setup window.\nNotion setup window: button that stops waiting for the browser.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nTranscribe a File: button that leaves a choice page and keeps the earlier choice.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nMeeting page, send: closes or stops without sending.\nNotion page list: button that goes back to the setup window.\nNotion setup window: button that stops waiting for the browser.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nTranscribe a File: button that leaves a choice page and keeps the earlier choice.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17646,29 +17623,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprobando que las etiquetas de participantes funcionan en este Mac."
-          }
-        }
-      }
-    },
-    "Checking the correction model" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Korrekturmodell wird geprüft"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification du modèle de correction"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprobando el modelo de corrección"
           }
         }
       }
@@ -26165,7 +26119,7 @@
       }
     },
     "Download" : {
-      "comment" : "AI Polish, Ollama model list: button that downloads a model to this Mac.\nAI Polish, local model: starts the model download.\nLive Preview settings, Universal engine card: button. It starts the engine download.\nLive Preview settings: pack install.\nSetup Downloads: the eyebrow above the title.\nTranscribe a File, problem pop-up: button that downloads the speech model.\nYour Words, Learn from: the self-learning dictionary row: button that downloads the correction model.",
+      "comment" : "AI Polish, Ollama model list: button that downloads a model to this Mac.\nAI Polish, local model: starts the model download.\nLive Preview settings, Universal engine card: button. It starts the engine download.\nLive Preview settings: pack install.\nSetup Downloads: the eyebrow above the title.\nTranscribe a File, problem pop-up: button that downloads the speech model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27198,58 +27152,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargando modelos"
-          }
-        }
-      }
-    },
-    "Downloading the correction model" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the download has no size yet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Korrekturmodell wird heruntergeladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Téléchargement du modèle de correction"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descargando el modelo de corrección"
-          }
-        }
-      }
-    },
-    "Downloading the correction model (%@ of %@ MB)" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: download progress. The first number is megabytes done, the second the total.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Downloading the correction model (%1$@ of %2$@ MB)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Korrekturmodell wird heruntergeladen (%1$@ von %2$@ MB)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Téléchargement du modèle de correction (%1$@ sur %2$@ Mo)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descargando el modelo de corrección (%1$@ de %2$@ MB)"
           }
         }
       }
@@ -40232,52 +40134,6 @@
         }
       }
     },
-    "Loading the correction model" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Korrekturmodell wird geladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement du modèle de correction"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargando el modelo de corrección"
-          }
-        }
-      }
-    },
-    "Loading the test judge from the UAT door" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch. Developer builds only.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Testbewertung aus dem UAT-Bereich wird geladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chargement de l’évaluateur de test depuis la zone UAT"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargando el evaluador de pruebas a través del acceso de UAT"
-          }
-        }
-      }
-    },
     "Loading the transcript" : {
       "comment" : "History, a ready meeting: waiting for History's first read attempt to finish.",
       "localizations" : {
@@ -42404,29 +42260,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modelo"
-          }
-        }
-      }
-    },
-    "Model downloads are paused by Envious Labs" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modelldownloads wurden von Envious Labs pausiert"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les téléchargements de modèles sont suspendus par Envious Labs"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envious Labs ha pausado las descargas de modelos"
           }
         }
       }
@@ -46222,29 +46055,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No disponible en este Mac."
-          }
-        }
-      }
-    },
-    "Not available on this version of macOS yet" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für diese macOS-Version noch nicht verfügbar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas encore disponible dans cette version de macOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todavía no está disponible en esta versión de macOS"
           }
         }
       }
@@ -56204,29 +56014,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar nombres"
-          }
-        }
-      }
-    },
-    "Remove and download again" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: button that replaces a wrong model.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entfernen und erneut herunterladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer et télécharger à nouveau"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar y volver a descargar"
           }
         }
       }
@@ -68171,144 +67958,6 @@
         }
       }
     },
-    "The correction model could not be downloaded" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Korrekturmodell konnte nicht heruntergeladen werden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle de correction n’a pas pu être téléchargé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo descargar el modelo de corrección"
-          }
-        }
-      }
-    },
-    "The correction model could not be fully removed" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Korrekturmodell konnte nicht vollständig entfernt werden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle de correction n’a pas pu être complètement supprimé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo eliminar por completo el modelo de corrección"
-          }
-        }
-      }
-    },
-    "The correction model could not be loaded" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Korrekturmodell konnte nicht geladen werden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle de correction n’a pas pu être chargé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo cargar el modelo de corrección"
-          }
-        }
-      }
-    },
-    "The correction model downloads after setup finishes" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Korrekturmodell wird nach Abschluss der Einrichtung heruntergeladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle de correction est téléchargé une fois la configuration terminée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modelo de corrección se descarga cuando termina la configuración"
-          }
-        }
-      }
-    },
-    "The correction model downloads after the speech model" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Korrekturmodell wird nach dem Sprachmodell heruntergeladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle de correction est téléchargé après le modèle vocal"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modelo de corrección se descarga después del modelo de voz"
-          }
-        }
-      }
-    },
-    "The correction model is not downloaded yet" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Korrekturmodell wurde noch nicht heruntergeladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle de correction n’est pas encore téléchargé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modelo de corrección aún no se ha descargado"
-          }
-        }
-      }
-    },
     "The dictation key records nothing while a meeting is recording." : {
       "comment" : "EnviousMeet page: the short line under Turn off dictation during meetings.",
       "localizations" : {
@@ -68558,52 +68207,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La descarga se detuvo.\nPulsa “Reanudar las descargas” para volver a intentarlo."
-          }
-        }
-      }
-    },
-    "The download was cancelled" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Download wurde abgebrochen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le téléchargement a été annulé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La descarga se canceló"
-          }
-        }
-      }
-    },
-    "The downloaded correction model is not the one this version was tested with" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das heruntergeladene Korrekturmodell ist nicht das Modell, mit dem diese Version getestet wurde"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle de correction téléchargé n’est pas celui avec lequel cette version a été testée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modelo de corrección descargado no es el que se probó con esta versión"
           }
         }
       }
@@ -70172,29 +69775,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le moteur de résumé de cet onglet utilise la transcription, vos notes, votre nom, les informations saisies sous « Poste ou entreprise » et des détails de la réunion, comme l’heure de début, l’app d’appel, le titre de l’événement du calendrier et les personnes invitées. Si vous ne précisez pas votre nom, il peut provenir de l’invitation ou de votre compte Mac. Si vous choisissez OpenAI, ce service reçoit ces données via votre forfait ChatGPT ou votre clé API. Si vous choisissez Gemini ou Claude, ce service les reçoit via votre clé API. Un modèle Ollama hébergé les envoie aux serveurs d’Ollama. EG-M, Apple Intelligence et les modèles Ollama sur ce Mac conservent ces données sur votre Mac. Désactiver cette option n’arrête pas un résumé déjà commencé. Dans l’Historique, vous pouvez créer un résumé pour toute réunion dont la transcription est disponible."
-          }
-        }
-      }
-    },
-    "The test judge from the UAT door failed to load" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the line under the switch. Developer builds only.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Testbewertung aus dem UAT-Bereich konnte nicht geladen werden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le juge de test de la porte UAT n’a pas pu être chargé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido cargar el evaluador de pruebas del acceso UAT"
           }
         }
       }
@@ -73939,7 +73519,7 @@
       }
     },
     "Try again" : {
-      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nApple Notes setup window: button that asks the Notes app for its folders again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nNotion setup window: button that signs in again, or reads the pages again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
+      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nApple Notes setup window: button that asks the Notes app for its folders again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nNotion setup window: button that signs in again, or reads the pages again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

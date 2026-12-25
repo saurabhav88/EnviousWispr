@@ -12,9 +12,10 @@ import os
 @Suite(.tags(.productOutcome), .timeLimit(.minutes(1)))
 struct DictionaryJudgeLifecycleTests {
   private struct Scorer: DictionaryScoring {
-    let meant: Double
+    var learn = 4.0
+    var meant = 2.0
     func scores(_ question: LearnedWordCheckQuestion) async throws -> DictionaryScores {
-      DictionaryScores(learn: 4, meant: meant)
+      DictionaryScores(learn: learn, meant: meant)
     }
   }
 
@@ -105,17 +106,67 @@ struct DictionaryJudgeLifecycleTests {
   @Test("a failed load answers with its reason and is not tried again")
   func failedLoad() async throws {
     let gate = Gate()
-    let judge = DictionaryJudge(load: {
-      _ = gate.begin()
-      throw OutputClassifierError.disabled(.shapeMismatch)
-    })
+    let told = OSAllocatedUnfairLock(initialState: [OutputClassifierDisabledReason]())
+    let judge = DictionaryJudge(
+      load: {
+        _ = gate.begin()
+        throw OutputClassifierError.disabled(.shapeMismatch)
+      }, onUnavailable: { reason in told.withLock { $0.append(reason) } })
     let failure = DictionaryJudge.Failure.unavailable(.shapeMismatch)
     await #expect(throws: failure) { try await judge.decide([Self.question]) }
     judge.release()
     judge.prepare()
     #expect(judge.loading == nil)
     await #expect(throws: failure) { try await judge.learnScores([Self.question]) }
+    let request = try Self.edit()
+    #expect(await judge.judge(request) == .bypass(.unavailable))
     #expect(gate.loads == 1)
+    #expect(told.withLock { $0 } == [.shapeMismatch], "its owner is told once")
+  }
+
+  /// "Sersha" was changed to "Saoirse": the question the watcher asks about that edit.
+  private static func edit() throws -> CorrectionJudgeRequest {
+    try CorrectionJudgeRequest(
+      candidates: [
+        CorrectionCandidate(id: question.id, original: "Sersha", replacement: question.word)
+      ], questions: [question])
+  }
+
+  @Test(
+    "an edit is a word to learn from its learn score alone, at the cutoff or above it",
+    arguments: [(3.3651, false, 0.96660), (3.3652, true, 0.96660), (5.5, true, 0.99593)])
+  func judgesAnEdit(score: Double, isCorrection: Bool, probability: Double) async throws {
+    let judge = DictionaryJudge(load: { Scorer(learn: score, meant: -9) })
+    let request = try Self.edit()
+    guard case .verdict(let decisions) = await judge.judge(request) else {
+      Issue.record("no verdict")
+      return
+    }
+    let decision = try #require(decisions.count == 1 ? decisions.first : nil)
+    #expect(decision.id == 3 && decision.isCorrection == isCorrection)
+    #expect(abs(decision.probability - probability) < 0.00001)
+  }
+
+  @Test("an edit that is cancelled or let go gives no verdict, and its owner is told nothing")
+  func judgeWithoutAVerdict() async throws {
+    let gate = Gate()
+    let judge = DictionaryJudge(
+      load: {
+        _ = gate.begin()
+        await gate.wait()
+        return Scorer()
+      }, onUnavailable: { Issue.record("told of \($0) with no failed load") })
+    let request = try Self.edit()
+    let cancelled = Task { await judge.judge(request) }
+    let released = Task { await judge.judge(request) }
+    while judge.waiting < 2 { await Task.yield() }
+    let late = try #require(judge.loading)
+    cancelled.cancel()
+    #expect(await cancelled.value == .bypass(.cancelled))
+    judge.release()
+    #expect(await released.value == .bypass(.unavailable))
+    gate.open()
+    await late.value
   }
 
   @Test("a cancelled question ends without waiting for the load")

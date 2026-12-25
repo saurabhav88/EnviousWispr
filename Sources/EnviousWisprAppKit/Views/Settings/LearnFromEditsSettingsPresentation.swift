@@ -1,67 +1,12 @@
-import EnviousWisprPostProcessing
 import SwiftUI
 
-// MARK: - Self-Learning Dictionary: the Settings row's presentation (#996 §3.9, phase D)
+// MARK: - Self-Learning Dictionary: the Settings row's presentation (#996 §3.9)
 
-/// What the "Self-Learning Dictionary" row shows. Derived from the step 7 arm
-/// selection AND, since phase D, from the delivered judge's lifecycle
-/// (download, load, kill switch), by `LearnFromEditsAvailability` in the
-/// composition root. The row never reads Apple Intelligence availability, the
-/// OS version, the qualification table or the delivery layer itself: a second
-/// read could disagree with the one the watcher acts on, and then Settings
-/// would promise a feature the pipeline refuses (or the reverse).
-///
-/// A value, on purpose: it is a picture of one moment; a new moment is a new
-/// value published by the availability object, never a mutation of this one.
-struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
-  /// What the delivered judge is doing, folded into the presentation.
-  enum JudgePhase: Equatable, Sendable {
-    /// No delivered judge exists for this build (manifest absent) and no other
-    /// arm is qualified; the selection alone decides the row.
-    case none
-    case notInstalled
-    case downloading(fractionCompleted: Double, bytesWritten: Int64, totalBytes: Int64)
-    case verifying
-    case loading
-    case downloadedNotLoaded
-    case ready
-    case cancelled
-    case deliveryFailed
-    case loadFailed
-    /// The loaded package is not the examined identity: never enabled.
-    case identityMismatch
-    case pausedByKillSwitch
-    /// Automatic fetch is holding for first-run setup / the speech model.
-    case waitingForOnboarding
-    case waitingForSpeechModel
-    /// The Debug UAT door owns this launch's judge.
-    case debugLoading
-    case debugFailed
-    /// Remove could not delete everything (the compiled cache or the bytes).
-    case removalFailed
-  }
-
-  /// The one action the row offers in this state, if any.
-  enum Action: Equatable, Sendable {
-    case download
-    case cancel
-    case retryLoad
-    case removeAndDownload
-  }
-
-  /// Whether the toggle can be operated. A disabled row still shows the
-  /// user's stored choice; it only says the feature cannot run on this Mac now.
-  let isEnabled: Bool
-  /// The one-line reason under the row when it is disabled; nil when enabled.
-  let secondaryLine: String?
-  let action: Action?
-  /// The short word on the switch's line (#5006), decided here with the state,
-  /// never read back from the copy. The view shows `.off` when the switch is off.
-  let readiness: StatusWord
-
+/// The status words and the copy of the Learn from card, one owner for its views and tests.
+enum LearnFromEditsSettingsPresentation {
   /// The short status word after a Learn from switch's "?" (#5006). One owner
-  /// for both switches: this presentation and `LearnedCheckerSettingsStatus`
-  /// each assign one in their own state branches.
+  /// for both switches: `learningStatus` and `LearnedCheckerSettingsStatus`
+  /// each decide one from their own state.
   enum StatusWord: Equatable, Sendable {
     case ready, off, paused, notReady, notAvailable
 
@@ -185,199 +130,19 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
     localized: "Cancel",
     comment: "Your Words, Learn from: the Reset learning memory confirmation: keeps the memory.")
 
-  init(selection: CorrectionJudgeArmSelection, judge: JudgePhase = .none) {
-    switch (selection, judge) {
-    case (.arm, _):
-      isEnabled = true
-      secondaryLine = nil
-      action = nil
-      readiness = .ready
-    case (.unavailable, .downloadedNotLoaded):
-      isEnabled = true
-      secondaryLine = nil
-      action = nil
-      readiness = .ready
-    case (.unavailable, .notInstalled):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The correction model is not downloaded yet",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = .download
-      readiness = .notReady
-    case (.unavailable, .downloading(_, let written, let total)):
-      isEnabled = false
-      secondaryLine = Self.downloadingLine(written: written, total: total)
-      action = .cancel
-      readiness = .notReady
-    case (.unavailable, .verifying):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "Checking the correction model",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = nil
-      readiness = .notReady
-    case (.unavailable, .loading):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "Loading the correction model",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = nil
-      readiness = .notReady
-    case (.unavailable, .cancelled):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The download was cancelled",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = .download
-      readiness = .notReady
-    case (.unavailable, .deliveryFailed):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The correction model could not be downloaded",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = .download
-      readiness = .notReady
-    case (.unavailable, .loadFailed):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The correction model could not be loaded",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = .retryLoad
-      readiness = .notReady
-    case (.unavailable, .identityMismatch):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The downloaded correction model is not the one this version was tested with",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = .removeAndDownload
-      readiness = .notReady
-    case (.unavailable, .pausedByKillSwitch):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "Model downloads are paused by Envious Labs",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = nil
-      readiness = .notReady
-    case (.unavailable, .waitingForOnboarding):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The correction model downloads after setup finishes",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = nil
-      readiness = .notReady
-    case (.unavailable, .waitingForSpeechModel):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The correction model downloads after the speech model",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = nil
-      readiness = .notReady
-    case (.unavailable, .debugLoading):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "Loading the test judge from the UAT door",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch. Developer builds only."
-      )
-      action = nil
-      readiness = .notReady
-    case (.unavailable, .debugFailed):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The test judge from the UAT door failed to load",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch. Developer builds only."
-      )
-      action = nil
-      readiness = .notReady
-    case (.unavailable, .removalFailed):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "The correction model could not be fully removed",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = .removeAndDownload
-      readiness = .notReady
-    case (.unavailable(.noQualifiedArm), .none), (.unavailable(.noQualifiedArm), .ready):
-      // `.ready` with no arm: the loaded judge is not qualified for THIS macOS.
-      isEnabled = false
-      secondaryLine = String(
-        localized: "Not available on this version of macOS yet",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = nil
-      readiness = .notAvailable
-    case (.unavailable(.afmUnavailableNoRulesFallback), .none),
-      (.unavailable(.afmUnavailableNoRulesFallback), .ready):
-      isEnabled = false
-      secondaryLine = String(
-        localized: "Apple Intelligence isn't available for suggestions on this Mac",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the line under the switch.")
-      action = nil
-      readiness = .notAvailable
-    }
+  /// Learn new words (#5673): Ready means "can answer", also before the model loaded, because a
+  /// question waits for the load. Not available wins over Off: the switch cannot be operated then.
+  static func learningStatus(isAvailable: Bool, isOn: Bool) -> StatusWord {
+    !isAvailable ? .notAvailable : isOn ? .ready : .off
   }
-
-  static func downloadingLine(written: Int64, total: Int64) -> String {
-    guard total > 0 else {
-      return String(
-        localized: "Downloading the correction model",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: the download has no size yet.")
-    }
-    let mb = { (b: Int64) in Int((Double(b) / 1_048_576).rounded()) }
-    return String(
-      localized:
-        "Downloading the correction model (\(String(mb(written))) of \(String(mb(total))) MB)",
-      comment:
-        "Your Words, Learn from: the self-learning dictionary row: download progress. The first number is megabytes done, the second the total."
-    )
-  }
-
-  /// Before the composition root supplies a selection, the row is disabled:
-  /// an unmeasured build has no qualified arm (`CorrectionJudgeArmSelection
-  /// .qualified` is empty), and "not composed yet" must never read as "on".
-  static let unwired = LearnFromEditsSettingsPresentation(selection: .unavailable(.noQualifiedArm))
 }
 
-/// The ONE owner of the row's live picture (phase D grounded review Q3d):
-/// `LearnFromEditsWiring` writes it as the delivery state, the load and the
-/// selection change; `SelfLearningSection` observes it and nothing else. Also
-/// carries the row's actions, so the view never reaches the delivery layer.
+/// Whether the dictionary model can answer learning questions in this run of the app (#5673).
+/// The one value that the watcher's `selectJudge` and the Settings row both read, so Settings
+/// never promises a feature that the pipeline refuses. Only a failed load changes it.
 @Observable @MainActor
 final class LearnFromEditsAvailability {
-  private(set) var presentation: LearnFromEditsSettingsPresentation
-  /// Row actions, bound by the wiring; no-ops until then.
-  var download: @MainActor () -> Void = {}
-  var cancel: @MainActor () -> Void = {}
-  var retryLoad: @MainActor () -> Void = {}
-  var removeAndDownload: @MainActor () -> Void = {}
+  private(set) var isAvailable = true
 
-  init(presentation: LearnFromEditsSettingsPresentation = .unwired) {
-    self.presentation = presentation
-  }
-
-  func publish(_ presentation: LearnFromEditsSettingsPresentation) {
-    self.presentation = presentation
-  }
-
-  func perform(_ action: LearnFromEditsSettingsPresentation.Action) {
-    switch action {
-    case .download: download()
-    case .cancel: cancel()
-    case .retryLoad: retryLoad()
-    case .removeAndDownload: removeAndDownload()
-    }
-  }
+  func judgeBecameUnavailable() { isAvailable = false }
 }

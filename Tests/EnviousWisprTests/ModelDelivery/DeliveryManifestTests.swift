@@ -191,33 +191,6 @@ enum ManifestFixture {
       object["totalBytes"] = 999
     }
     #expect(throws: (any Error).self) { try DeliveryManifest.load(from: badTotal) }
-
-    // v1.4 `runtimeIdentityDigest` (#996 phase D): optional, but when present it
-    // is 64 LOWERCASE ASCII hex characters. Full-width digits are hex to
-    // `Character.isHexDigit` and are refused here (round 17 control).
-    let asciiDigest = String(repeating: "0a", count: 32)
-    let good = try ManifestFixture.manifestJSON(files: ManifestFixture.smallFiles) { object in
-      object["runtimeIdentityDigest"] = asciiDigest
-    }
-    #expect(try DeliveryManifest.load(from: good).runtimeIdentityDigest == asciiDigest)
-    let fullWidth = String(repeating: "\u{FF10}", count: 64)
-    let badWidth = try ManifestFixture.manifestJSON(files: ManifestFixture.smallFiles) { object in
-      object["runtimeIdentityDigest"] = fullWidth
-    }
-    #expect(throws: (any Error).self) { try DeliveryManifest.load(from: badWidth) }
-    let upper = try ManifestFixture.manifestJSON(files: ManifestFixture.smallFiles) { object in
-      object["runtimeIdentityDigest"] = asciiDigest.uppercased()
-    }
-    #expect(throws: (any Error).self) { try DeliveryManifest.load(from: upper) }
-    let short = try ManifestFixture.manifestJSON(files: ManifestFixture.smallFiles) { object in
-      object["runtimeIdentityDigest"] = "abc"
-    }
-    #expect(throws: (any Error).self) { try DeliveryManifest.load(from: short) }
-    // Absent stays fine (every pre-v1.4 manifest).
-    #expect(
-      try DeliveryManifest.load(
-        from: ManifestFixture.manifestJSON(files: ManifestFixture.smallFiles)
-      ).runtimeIdentityDigest == nil)
   }
 
   @Test func everyFamilyRequiresOurCopyFirst() throws {
@@ -508,144 +481,6 @@ enum ManifestFixture {
   }
 }
 
-/// #996 phase D, #3105: the correction judge's delivery manifest, Judge 1 v31.
-/// The byte-level constants were measured from the
-/// STAGED folder (`scripts/build-edit-judge-delivery-manifest.py`, export
-/// `20260925T232551Z-668f45b8` of run `20260925T221706Z-dbc928ac`, fp16), the
-/// same bytes the mirror receives (every hosted object verified by download). The package's own tree digest (what
-/// `CoreMLCorrectionJudge` binds at load) is asserted through the weights
-/// file's SHA-256, which is the one file whose bytes decide the model.
-///
-/// QUALIFIED (2026-09-26) on founder decisions, not exam v2 (see
-/// `CorrectionJudgeArmSelection.qualified`): macOS 27 by its conversion
-/// receipt, 14/15/26 by the founder's "no need to test the judge on older
-/// versions". Every row binds this manifest's `runtimeIdentityDigest`, which is
-/// what turns the download on.
-/// A re-export mints a new package digest even over identical weights (the
-/// package carries a fresh model id), so the identity, the revision and the
-/// golden digest move together and the weights digest need not. The manifest
-/// digest also changes when license metadata changes.
-@Suite(.tags(.driftGuard)) struct EditJudgeManifestTests {
-  static var manifestURL: URL {
-    ParakeetShippedManifestTests.repoRoot.appendingPathComponent(
-      "Sources/EnviousWispr/Resources/edit-judge-delivery-manifest.json")
-  }
-
-  static let goldenDigest = "468eb4ac88d37e534bd2195ceac83f6b74a72be91d5fbdc3be5cee200422a3d7"
-  static let weightsSHA256 = "b43396668bcf616113fe2ecd4b2e2a6186a8105e0345c9c20f94d878683c65a9"
-
-  @Test func editJudgeManifestLoadsAndMatchesGoldenDigest() throws {
-    let data = try Data(contentsOf: Self.manifestURL)
-    let manifest = try DeliveryManifest.load(from: data)
-    #expect(manifest.manifestDigest == Self.goldenDigest)
-    #expect(try DeliveryManifest.canonicalDigest(of: data) == Self.goldenDigest)
-
-    #expect(manifest.identity.family == .editJudge)
-    #expect(manifest.identity.name == "xenc-mmbert-small")
-    #expect(manifest.identity.revision == "dbc928ac-668f45b8")
-    #expect(manifest.identity.variant == "fp16")
-    #expect(manifest.identity.runtimeABI == "coreml-edit-judge-v1")
-    #expect(manifest.files.count == 9)
-    #expect(manifest.totalBytes == 319_801_618)
-    #expect(manifest.optionalFiles.isEmpty)
-    // The runtime identity the fetch policy checks a qualification against
-    // BEFORE downloading: the loader's composite digest, computed from the
-    // staged runtime manifest's own package, tokenizer and config SHA-256s.
-    #expect(
-      manifest.runtimeIdentityDigest
-        == CoreMLCorrectionJudge.classifierIdentityDigest(
-          packageSHA256: "984ac8f85c749e30ccebb1ecfc1170b7fd94d1c90d9ba80f4d3c02c09106013e",
-          tokenizerSHA256: "a068687ff92c2c7d59523d2582f39ded9d12c02a0c0e6d34be29eef9ca93dfdd",
-          configSHA256: "abd9df99745c60dcfe982fda982b25bd486966129893ae4a5f6f249439223f44"))
-    #expect(
-      manifest.runtimeIdentityDigest
-        == "73d1c5147945dff0b7aa8ba0bd5de8669750955eaf4f51895c1741b4575adb2a")
-    // Qualified (2026-09-26): the shipped table names exactly this digest, so
-    // the fetch policy may start the download; the bundled manifest and the
-    // qualification row cannot drift apart without this line going red.
-    #expect(
-      CorrectionJudgeArmSelection.classifierIsQualifiedSomewhere(
-        digest: manifest.runtimeIdentityDigest, osMajor: 27) == true)
-    // One row per supported major, every row naming the delivered bytes and
-    // its own receipt (27: the conversion receipt on the founder's Mac; 26, 15
-    // and 14: the founder's 2026-09-26 decision not to run older macOS).
-    // Every classifier row is validated BEFORE any filtering, so a stray row
-    // with a wrong digest or a second major cannot hide behind the good ones.
-    let classifierRows = CorrectionJudgeArmSelection.qualified.filter { $0.arm == .classifier }
-    #expect(classifierRows.count == 4)
-    #expect(
-      classifierRows.allSatisfy {
-        $0.configDigest == manifest.runtimeIdentityDigest && $0.osMajors.count == 1
-      })
-    #expect(Set(classifierRows.compactMap { $0.osMajors.first }) == [14, 15, 26, 27])
-    #expect(
-      Set(classifierRows.map(\.receipt)).count == classifierRows.count,
-      "each major cites its own receipt")
-    #expect(
-      classifierRows.first { $0.osMajors == [27] }?.receipt
-        == "2026-09-25T23-25-51Z-xenc-mmbert-small-v31-spell-fp16-conversion-macos27")
-    #expect(
-      classifierRows.first { $0.osMajors == [26] }?.receipt
-        == "founder-2026-09-26-no-older-macos-runs-v31-macos26")
-    #expect(
-      classifierRows.first { $0.osMajors == [15] }?.receipt
-        == "founder-2026-09-26-no-older-macos-runs-v31-macos15")
-    #expect(
-      classifierRows.first { $0.osMajors == [14] }?.receipt
-        == "founder-2026-09-26-no-older-macos-runs-v31-macos14")
-
-    let byPath = Dictionary(uniqueKeysWithValues: manifest.files.map { ($0.path, $0) })
-    // Everything `CoreMLCorrectionJudge.load` reads from a delivered folder.
-    // Only what the loader reads: the export's `training-manifest.json` is not staged.
-    #expect(byPath["training-manifest.json"] == nil)
-    for required in [
-      "training-manifest-shaped.json", "verification.json", "tokenizer-contract.json",
-      "tokenizer/tokenizer.json", "tokenizer/tokenizer_config.json",
-      "tokenizer/special_tokens_map.json",
-      "xenc-mmbert-small-fp16.mlpackage/Manifest.json",
-      "xenc-mmbert-small-fp16.mlpackage/Data/com.apple.CoreML/model.mlmodel",
-      "xenc-mmbert-small-fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
-    ] {
-      #expect(byPath[required] != nil, "missing file \(required)")
-    }
-    #expect(
-      byPath["xenc-mmbert-small-fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"]?.sha256
-        == Self.weightsSHA256)
-    #expect(
-      byPath["xenc-mmbert-small-fp16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"]?.sizeBytes
-        == 281_038_400)
-    // Fetch path and install path coincide: the staged folder IS the install layout,
-    // and every file's component is its top path segment (contract §4c).
-    for file in manifest.files {
-      #expect(file.resolvedInstallPath == file.path)
-      #expect(
-        file.component == String(file.path.split(separator: "/")[0]), Comment(rawValue: file.path))
-    }
-    #expect(manifest.admission.entrypointFile == "training-manifest-shaped.json")
-    #expect(manifest.admission.evictPreviousRevisions == true)
-  }
-
-  /// Our own weights, so our mirror is the ONLY source: there is no upstream to
-  /// fall back to and no licence question about re-hosting.
-  @Test func editJudgeSourceIsOurMirrorOnly() throws {
-    let manifest = try DeliveryManifest.load(from: Data(contentsOf: Self.manifestURL))
-    #expect(manifest.sources.count == 1)
-    #expect(manifest.sources.first?.id == "our_copy")
-    #expect(
-      manifest.sources.first?.baseURL.absoluteString
-        == "https://models.enviouswispr.com/edit-judge/dbc928ac-668f45b8/")
-  }
-
-  @Test func editJudgeManifestIsDeclaredAsAppResource() throws {
-    let project = try String(
-      contentsOf: ParakeetShippedManifestTests.repoRoot.appendingPathComponent("Project.swift"),
-      encoding: .utf8)
-    #expect(
-      project.contains("Sources/EnviousWispr/Resources/edit-judge-delivery-manifest.json"),
-      "edit-judge-delivery-manifest.json must be listed in the app target's resources")
-  }
-}
-
 @Suite struct ParakeetShippedManifestTests {
   /// Repo-relative path via #filePath — the ceilings-test house pattern for
   /// reading source-tree files from unit tests.
@@ -868,7 +703,6 @@ enum ManifestFixture {
         manifest.sources[1],
       ],
       admission: manifest.admission,
-      runtimeIdentityDigest: manifest.runtimeIdentityDigest,
       checkerContract: manifest.checkerContract,
       manifestDigest: manifest.manifestDigest)
     let d = defaults()

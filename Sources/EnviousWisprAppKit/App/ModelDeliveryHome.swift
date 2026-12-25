@@ -234,16 +234,9 @@ final class ModelDeliveryHome {
   private(set) var cohereSmallHandle: DeliveredModelHandle?
   private(set) var cohereSmallRegistration: DeliveryRegistration?
 
-  /// #996 phase D: the correction judge (`edit_judge` family). Its install
-  /// directory is its own sibling under `Models/`, for the same reason the
-  /// preview model's is: admission is exhaustive per directory. Nil when the
-  /// bundled manifest failed to load; the learner then reports
-  /// `model_unavailable` and the Settings row says the model is unavailable in
-  /// this build. No mutation claim, no `ProgressFile` bridge: a limb.
-  private(set) var editJudgeHandle: DeliveredModelHandle?
-  private(set) var editJudgeRegistration: DeliveryRegistration?
   /// #3242: the learned-word check for polish engines without their own (`word_check` family,
-  /// Kev on MLX). Its own sibling under `Models/` for the reason the judge's is. Nil when the
+  /// Kev on MLX). Its own sibling under `Models/`, for the same reason the preview model's is:
+  /// admission is exhaustive per directory. Nil when the
   /// bundled manifest failed to load; `WordCheckRuntime` then reports the check unavailable.
   private(set) var wordCheckHandle: DeliveredModelHandle?
   private(set) var wordCheckRegistration: DeliveryRegistration?
@@ -387,10 +380,9 @@ final class ModelDeliveryHome {
 
   /// #996 phase D: fired on every Parakeet `.admitted` (including the launch
   /// replay of an already-admitted copy), so a companion model's fetch policy can
-  /// run "after Parakeet" without polling the mirror. A list because two owners
-  /// wait on it (`LearnFromEditsWiring` for the edit judge, `WordCheckRuntime` for
-  /// the word check, #3242); a single slot let the later assignment silently
-  /// replace the earlier one. #3546: also fired when the upgrade coordinator
+  /// run "after Parakeet" without polling the mirror. A list, because with two owners
+  /// a single slot let the later assignment silently replace the earlier one
+  /// (#3242). #3546: also fired when the upgrade coordinator
   /// reports that usability may have changed (admission, activation,
   /// fallback, rejection, exhaustion, Retry, Resume). Observers re-read
   /// `isParakeetUsable()`; a notification grants nothing.
@@ -405,7 +397,7 @@ final class ModelDeliveryHome {
     speechModelUsabilityMayHaveChanged()
   }
 
-  /// #5414 §3.10: the Word Check and Learn-from-edits downloads wait for a usable speech model,
+  /// #5414 §3.10: the Word Check download waits for a usable speech model,
   /// whichever it is. Observers re-read `isSpeechModelUsable()`; a notification grants nothing.
   private var speechModelUsableObservers: [@MainActor () -> Void] = []
 
@@ -504,8 +496,8 @@ final class ModelDeliveryHome {
   /// #996 phase D: whether Parakeet is usable NOW, from the persisted marker,
   /// not the in-process mirror. A returning user's Parakeet was admitted in a
   /// previous process, and `parakeetState` stays `.notReady` until the first
-  /// dictation calls `ensureAvailable()` (cloud review P2); the judge's "after
-  /// Parakeet" gate must not wait for that. #3546: with an upgrade target the
+  /// dictation calls `ensureAvailable()` (cloud review P2); a companion model's
+  /// "after Parakeet" gate must not wait for that. #3546: with an upgrade target the
   /// coordinator answers (serving readiness, accepted v3, or loadable Ultra);
   /// without one the answer is the v3 mirror and marker, as before.
   func isParakeetUsable() async -> Bool {
@@ -517,17 +509,9 @@ final class ModelDeliveryHome {
     return await controller.isAdmitted(registration)
   }
 
-  /// #996 phase D: fired once the judge's launch probe (baseline + adopt-only
+  /// #3242: fired once the word check's launch probe (baseline + adopt-only
   /// admission) has finished, so the automatic fetch never races the
-  /// first-run baseline (round 16 finding 1). Replays if set after the fact.
-  /// No state mirror lives here: `LearnFromEditsWiring` observes the handle
-  /// directly and owns the Settings picture.
-  var onEditJudgeLaunchProbeFinished: (@MainActor () -> Void)? {
-    didSet { if editJudgeLaunchProbeDidFinishForTests { onEditJudgeLaunchProbeFinished?() } }
-  }
-  package private(set) var editJudgeLaunchProbeDidFinishForTests = false
-
-  /// #3242: the word check's launch probe finished (same contract as the judge's above).
+  /// first-run baseline. Replays if set after the fact.
   var onWordCheckLaunchProbeFinished: (@MainActor () -> Void)? {
     didSet { if wordCheckLaunchProbeDidFinishForTests { onWordCheckLaunchProbeFinished?() } }
   }
@@ -897,46 +881,9 @@ final class ModelDeliveryHome {
       }
     }
 
-    // #996 phase D: the correction judge, registered beside its siblings for
-    // the reason the preview model is (one owner of "which models exist and
-    // where they install"). Same launch sequence: observer, first-run
-    // baseline, then the adopt-only probe that can never start a download.
-    // Whether a download STARTS is `EditJudgeFetchPolicy`'s decision, made in
-    // `LearnFromEditsWiring` from qualification, onboarding, Parakeet admission
-    // and the kill switch; this block only makes the registration exist.
-    do {
-      let manifest = try DeliveryManifest.loadBundled(
-        resource: "edit-judge-delivery-manifest", bundle: manifestBundle)
-      let appSupport = appSupportRoot
-      let registration = DeliveryRegistration(
-        manifest: manifest,
-        installDirectory: appSupport.appendingPathComponent(
-          "EnviousWispr/Models/edit-judge", isDirectory: true),
-        metadataDirectory: appSupport.appendingPathComponent(
-          "EnviousWispr/ModelDelivery", isDirectory: true))
-      editJudgeRegistration = registration
-      Task { await controller.sweepSupersededStaging(registration) }
-      editJudgeHandle = DeliveredModelHandle(
-        controller: controller, registration: registration, defaults: deliveryFlagDefaults)
-      let judgeHome = self
-      Task {
-        await judgeHome.recordFirstRunBaseline(for: registration)
-        _ = await judgeHome.controller.admitIfComplete(registration)
-        judgeHome.editJudgeLaunchProbeDidFinishForTests = true
-        judgeHome.onEditJudgeLaunchProbeFinished?()
-      }
-    } catch {
-      Task {
-        await AppLogger.shared.log(
-          "Correction judge delivery manifest unavailable — learn-from-edits will report "
-            + "model_unavailable and no download can supply what this build never shipped: "
-            + "\(error)",
-          level: .info, category: "Delivery")
-      }
-    }
-
-    // #3242: the word check for polish engines without their own. Same launch sequence as
-    // the judge above; whether a download STARTS is `WordCheckFetchPolicy`'s decision, made in
+    // #3242: the word check for polish engines without their own. Same launch sequence as the
+    // preview model's: observer, first-run baseline, then the adopt-only probe that can never
+    // start a download. Whether a download STARTS is `WordCheckFetchPolicy`'s decision, made in
     // `WordCheckRuntime`.
     do {
       let manifest = try DeliveryManifest.loadBundled(
@@ -1150,26 +1097,10 @@ final class ModelDeliveryHome {
     return checker.installDirectory.appendingPathComponent(contract.adapterFileName)
   }
 
-  // MARK: - #996 phase D: the correction judge's own controls
+  // MARK: - #3242: the word check's own controls
 
-  /// Start, resume or retry the judge download. Kill-switch guarded like the
+  /// #3242: start, resume or retry the word check download. Kill-switch guarded like the
   /// preview's door (`ensureAvailable` does not enforce the flag itself).
-  /// Callers: `EditJudgeFetchPolicy` (automatic) and the Settings row (manual).
-  func startEditJudgeDownload() {
-    guard let handle = editJudgeHandle else { return }
-    guard handle.isEnabled() else {
-      Task {
-        await AppLogger.shared.log(
-          "Correction judge download refused: the edit_judge delivery kill switch is off "
-            + "(modelDelivery.edit_judge.enabled = false)",
-          level: .info, category: "Delivery")
-      }
-      return
-    }
-    Task { _ = await handle.ensureAvailable() }
-  }
-
-  /// #3242: start, resume or retry the word check download. Kill-switch guarded like the judge's.
   func startWordCheckDownload() {
     guard let handle = wordCheckHandle else { return }
     guard handle.isEnabled() else {
@@ -1189,79 +1120,6 @@ final class ModelDeliveryHome {
   func cancelWordCheckDownload() {
     guard let handle = wordCheckHandle else { return }
     Task { await handle.cancelActiveFetch() }
-  }
-
-  func cancelEditJudgeDownload() {
-    guard let handle = editJudgeHandle else { return }
-    Task { await handle.cancelActiveFetch() }
-  }
-
-  /// Awaited BEFORE the judge's files are deleted: the loaded Core ML model must
-  /// be released first, for the reason `drainPreviewHoldersBeforeRemoval`
-  /// records (unlinking an open mapping reclaims nothing). Set by
-  /// `LearnFromEditsWiring`.
-  /// Returns whether the runtime side (loaded judge, compiled cache) was fully
-  /// released; a false makes the whole removal report failure even when the
-  /// delivered bytes went (round 17).
-  var drainEditJudgeHoldersBeforeRemoval: (() async -> Bool)?
-  package private(set) var editJudgeRemovalStepsForTests: [String] = []
-  private var editJudgeRemovalTask: Task<EditJudgeRemovalOutcome, Never>?
-  var isRemovingEditJudge: Bool { editJudgeRemovalTask != nil }
-  package var deleteEditJudgeOverrideForTests: (() async -> Bool)?
-
-  /// Why a removal did not fully remove (round 18): each outcome renders as
-  /// its own truthful row, never as "paused by Envious Labs" for a failed delete.
-  enum EditJudgeRemovalOutcome: Equatable, Sendable {
-    case removed
-    case killSwitchOff
-    /// The loaded judge or its compiled cache could not be released/deleted.
-    case runtimeCleanupFailed
-    /// The delivery layer could not delete the delivered bytes.
-    case deliveryRemovalFailed
-    case notRegistered
-  }
-
-  /// Delete the judge's delivered bytes. Refused BEFORE the drain when the
-  /// family kill switch is off, so a stood-down delivery layer never releases
-  /// a loaded judge for nothing (round 16 finding 4). Single-flight: a second
-  /// call joins the first.
-  func removeEditJudge() async -> EditJudgeRemovalOutcome {
-    guard let handle = editJudgeHandle else { return .notRegistered }
-    guard handle.isEnabled() else {
-      editJudgeRemovalStepsForTests.append("refused")
-      Task {
-        await AppLogger.shared.log(
-          "Correction judge removal refused: the edit_judge delivery kill switch "
-            + "is off (modelDelivery.edit_judge.enabled = false)",
-          level: .info, category: "Delivery")
-      }
-      return .killSwitchOff
-    }
-    if let task = editJudgeRemovalTask { return await task.value }
-    editJudgeRemovalStepsForTests = []
-    let task = Task<EditJudgeRemovalOutcome, Never> { [weak self] in
-      let runtimeRemoved = await self?.drainEditJudgeHoldersBeforeRemoval?() ?? true
-      self?.editJudgeRemovalStepsForTests.append(runtimeRemoved ? "drain" : "drain_failed")
-      var deliveredOutcome: EditJudgeRemovalOutcome? = nil
-      if let substitute = self?.deleteEditJudgeOverrideForTests {
-        deliveredOutcome = await substitute() ? nil : .deliveryRemovalFailed
-      } else {
-        // The flag is read fresh per attempt by `remove()`, so a false after
-        // the drain is EITHER a failed delete OR the switch flipping off during
-        // the drain (round 19); re-read it to say which.
-        let removed = await handle.remove()
-        deliveredOutcome =
-          removed ? nil : (handle.isEnabled() ? .deliveryRemovalFailed : .killSwitchOff)
-      }
-      self?.editJudgeRemovalStepsForTests.append(
-        deliveredOutcome == nil ? "delete" : "delete_failed")
-      if !runtimeRemoved { return .runtimeCleanupFailed }
-      return deliveredOutcome ?? .removed
-    }
-    editJudgeRemovalTask = task
-    let outcome = await task.value
-    editJudgeRemovalTask = nil
-    return outcome
   }
 
   /// Mirror the PREVIEW model's delivery state (#2123).

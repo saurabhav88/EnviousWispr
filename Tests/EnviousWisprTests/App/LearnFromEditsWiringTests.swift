@@ -6,6 +6,7 @@ import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLLM
 
 /// The ask-first ledger's files are removed once at launch (2026-09-21 plan
 /// §3.1 step 12), by name, and a failure never stops the feature composing.
@@ -47,13 +48,14 @@ struct LearnFromEditsWiringTests {
     let telemetry = LearnTelemetrySpy()
     let wiring = LearnFromEditsWiring(
       settings: settings, customWords: customWords, packs: packs, overlay: overlay,
-      pasteCompletionRegistry: registry, telemetry: telemetry,
-      legacyLedgerDirectory: dir, legacyCleanup: cleanup, osMajor: 27,
+      pasteCompletionRegistry: registry,
+      judge: DictionaryJudge(load: { LearnScoreFake(learn: 9) }),
+      availability: LearnFromEditsAvailability(), telemetry: telemetry,
+      legacyLedgerDirectory: dir, legacyCleanup: cleanup,
       observer: observer, scheduler: ObserverClock(),
       activeApplications: { _ in
         [ActiveApplication(pid: 42, bundleID: "com.apple.Notes", isFocusOwner: false)]
-      },
-      selectJudgeForTests: nil, debugExportPath: nil)
+      })
     return Fixture(
       wiring: wiring, settings: settings, packs: packs, customWords: customWords,
       registry: registry, observer: observer, telemetry: telemetry)
@@ -113,7 +115,7 @@ struct LearnFromEditsWiringTests {
       log: { logs.append($0) })
     let f = compose(dir: dir, cleanup: cleanup)
     #expect(calls == 1 && logs == ["learn_legacy_ledger_removal_failed"])
-    #expect(f.wiring.selection == .unavailable(.noQualifiedArm))
+    f.wiring.availability.judgeBecameUnavailable()
     f.registry.emit(
       PasteCompletionEvent(pastedText: "Ask sarah today", destinationBundleID: "com.apple.Notes", language: "en"))
     let reached = await waitUntil { f.telemetry.events.contains(.skipped(.modelUnavailable)) }
@@ -134,7 +136,7 @@ struct LearnFromEditsWiringTests {
     #expect(seen == [dir])
     #expect(f.customWords.customWords.isEmpty == false, "the words coordinator has loaded its built-ins")
     f.wiring.recordingStarted()
-    f.wiring.onboardingDidComplete()
+    f.wiring.settingChanged(.learnFromEdits, settings: f.settings)
     #expect(seen.count == 1, "no later event re-runs it")
   }
 

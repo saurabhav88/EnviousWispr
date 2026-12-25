@@ -524,7 +524,7 @@ public enum LearnedWordCandidates: Sendable {
   }
 
   /// The sentence around `spot`, cut to a window that every word check can read.
-  static func contextRange(
+  package static func contextRange(
     in text: String, around spot: Range<String.Index>
   ) -> Range<String.Index> {
     let scalars = text.unicodeScalars

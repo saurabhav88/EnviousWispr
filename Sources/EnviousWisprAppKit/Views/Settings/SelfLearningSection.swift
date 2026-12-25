@@ -91,10 +91,8 @@ struct LearnedCheckerSettingsStatus: Equatable {
 /// (`.learn-row`); #5007 gives each its own tab.
 struct SelfLearningSection: View {
   @Environment(SettingsManager.self) private var settings
-  /// #996 §3.9 / phase D: the row's enabled state, its reason line and its one
-  /// action come from `LearnFromEditsAvailability`, the composition root's live
-  /// picture; this view never reads the selection, the OS or the delivery
-  /// layer itself.
+  /// #996 §3.9: whether Learn new words can work comes from `LearnFromEditsAvailability`,
+  /// the value the watcher reads too; this view never asks the model itself.
   @Environment(LearnFromEditsAvailability.self) private var availability
   @Environment(LearnedWordCheckerEligibility.self) private var checkerEligibility
   /// #3975: owns the learning memory the Forget row reads and clears.
@@ -178,63 +176,40 @@ struct SelfLearningSection: View {
   /// Learn new words (#996 §3.9; "Learn from my edits" until 2026-09-21): one
   /// line with its status word (#5006). The toggle is the stored choice; a
   /// disabled row keeps showing it, and the choice applies again on a Mac that
-  /// can act on it. A state with an action keeps one visible line and its button;
-  /// any other reason, and the article link, live in the "?".
+  /// can act on it. The article link lives in the "?".
   private func editsLine(settings: Bindable<SettingsManager>) -> some View {
-    let learnFromEdits = availability.presentation
-    let isOn = settings.wrappedValue.learnFromEdits
-    let word = isOn ? learnFromEdits.readiness : .off
-    // One decision for where the reason shows: the visible action line, or else the "?".
-    let showsActionLine = isOn && learnFromEdits.secondaryLine != nil && learnFromEdits.action != nil
-    return VStack(alignment: .leading, spacing: DesignSpacing.md) {
-      LearnLine(title: LearnFromEditsSettingsPresentation.rowTitle, status: word.text) {
-        SettingsInfoButton(rowTitle: LearnFromEditsSettingsPresentation.rowTitle, tooltip: nil) {
-          VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-            SettingsHelpText(text: LearnFromEditsSettingsPresentation.learningSwitchHelp)
-            if !showsActionLine, let reason = learnFromEdits.secondaryLine {
-              SettingsHelpText(text: reason)
-            }
-            // Which apps it works in, how the on-device judge runs and what a
-            // remembered word reaches are the article's job, not the card's.
-            SettingsHelpArticleLink(
-              url: URL(string: LearnFromEditsSettingsPresentation.learnMoreURL),
-              label: LearnFromEditsSettingsPresentation.learnMoreLabelResource,
-              accessibilityLabel: LearnFromEditsSettingsPresentation.learnMoreAccessibilityLabel)
-          }
-        }
-        // The "Learn more" search result lands on this "?", which holds the
-        // article link (#5006, founder 2026-11-26: keep the search result).
-        .settingsArrivalFocusControl()
-        .settingsMapRegistration(.selfLearningDictionaryLearnMore)
-      } trailing: {
-        Toggle("", isOn: settings.learnFromEdits)
-          .toggleStyle(BrandedToggleStyle())
-          .labelsHidden()
-          // BrandedToggleStyle wraps label-Spacer-track in a content shape so
-          // a labelled row is clickable end to end. With the label hidden its
-          // Spacer claims the whole remaining row, which would make the empty
-          // middle of this card toggle the switch. `fixedSize` collapses it.
-          .fixedSize()
-          .accessibilityLabel(LearnFromEditsSettingsPresentation.rowTitle)
-      }
-      .settingsMapRegistration(.selfLearningDictionary)
-      if showsActionLine, let reason = learnFromEdits.secondaryLine, let action = learnFromEdits.action {
-        HStack(alignment: .center, spacing: DesignSpacing.md) {
-          Text(reason)
-            .font(.stHelper)
-            .foregroundStyle(.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-          Spacer(minLength: DesignSpacing.md)
-          Button {
-            availability.perform(action)
-          } label: {
-            EnviousButtonLabel(verbatim: Self.actionTitle(action))
-          }
-          .settingsButton(isEnabled: true)
-          .settingsArrivalWithoutInheritedPlace()
+    let isAvailable = availability.isAvailable
+    let word = LearnFromEditsSettingsPresentation.learningStatus(
+      isAvailable: isAvailable, isOn: settings.wrappedValue.learnFromEdits)
+    return LearnLine(title: LearnFromEditsSettingsPresentation.rowTitle, status: word.text) {
+      SettingsInfoButton(rowTitle: LearnFromEditsSettingsPresentation.rowTitle, tooltip: nil) {
+        VStack(alignment: .leading, spacing: DesignSpacing.lg) {
+          SettingsHelpText(text: LearnFromEditsSettingsPresentation.learningSwitchHelp)
+          // Which apps it works in, how the on-device judge runs and what a
+          // remembered word reaches are the article's job, not the card's.
+          SettingsHelpArticleLink(
+            url: URL(string: LearnFromEditsSettingsPresentation.learnMoreURL),
+            label: LearnFromEditsSettingsPresentation.learnMoreLabelResource,
+            accessibilityLabel: LearnFromEditsSettingsPresentation.learnMoreAccessibilityLabel)
         }
       }
+      // The "Learn more" search result lands on this "?", which holds the
+      // article link (#5006, founder 2026-11-26: keep the search result).
+      .settingsArrivalFocusControl()
+      .settingsMapRegistration(.selfLearningDictionaryLearnMore)
+    } trailing: {
+      Toggle("", isOn: settings.learnFromEdits)
+        .toggleStyle(BrandedToggleStyle())
+        .labelsHidden()
+        // BrandedToggleStyle wraps label-Spacer-track in a content shape so
+        // a labelled row is clickable end to end. With the label hidden its
+        // Spacer claims the whole remaining row, which would make the empty
+        // middle of this card toggle the switch. `fixedSize` collapses it.
+        .fixedSize()
+        .disabled(!isAvailable)
+        .accessibilityLabel(LearnFromEditsSettingsPresentation.rowTitle)
     }
+    .settingsMapRegistration(.selfLearningDictionary)
     .padding(.vertical, DesignSpacing.lg)
   }
 
@@ -372,37 +347,6 @@ struct SelfLearningSection: View {
           .allowsHitTesting(false)
       )
   }
-
-  /// The row's one verb per state (phase D); copy lives with the state table.
-  static func actionTitle(_ action: LearnFromEditsSettingsPresentation.Action) -> String {
-    switch action {
-    case .download:
-      return String(
-        localized: "Download",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: button that downloads the correction model."
-      )
-    case .cancel:
-      return String(
-        localized: "Cancel",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: button that stops the download."
-      )
-    case .retryLoad:
-      return String(
-        localized: "Try again",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: button that retries loading the model."
-      )
-    case .removeAndDownload:
-      return String(
-        localized: "Remove and download again",
-        comment:
-          "Your Words, Learn from: the self-learning dictionary row: button that replaces a wrong model."
-      )
-    }
-  }
-
 }
 
 /// One Learn from line (#5006): title, its "?", a short status word and a trailing

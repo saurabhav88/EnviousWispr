@@ -6,14 +6,16 @@ import EnviousWisprStorage
 import Foundation
 import SwiftUI
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLLM
 
 /// The composed learn-from-edits runtime (#996 chunk 5h): one holder, built
 /// the way `WisprBootstrapper` builds it, with a scripted paste observer in
-/// place of the accessibility API. What a paste, a toggle and a recording
-/// start do once the pieces are wired; what production selects; what the
-/// Settings environment receives.
+/// place of the accessibility API and a typed-in score in place of the model.
+/// What a paste, a toggle, a recording start and a failed load do once the
+/// pieces are wired; what the Settings environment receives.
 @MainActor
 @Suite("Learn from edits: composition (#996 chunk 5h)", .tags(.productOutcome), .serialized)
 struct LearnFromEditsCompositionTests {
@@ -32,15 +34,16 @@ struct LearnFromEditsCompositionTests {
     let registry: PasteCompletionRegistry
     let observer: ObserverFake
     let clock: ObserverClock
-    let judge: JudgeFake
+    let judge: DictionaryJudge
+    /// How many times the model was loaded, and the cause of every Sentry report.
+    let loads: OSAllocatedUnfairLock<Int>
+    let reports: OSAllocatedUnfairLock<[String]>
     let telemetry: LearnTelemetrySpy
     let wiring: LearnFromEditsWiring
     let dir: URL
   }
 
-  private func fixture(
-    judgeServes: Bool = false, debugExportPath: String? = nil, osMajor: Int = 27
-  ) async -> Fixture {
+  private func fixture(modelLoads: Bool = true) async -> Fixture {
     let dir = TestTemporaryDirectory.url
       .appendingPathComponent("ew-learn-composition-\(UUID().uuidString)", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -65,34 +68,43 @@ struct LearnFromEditsCompositionTests {
     let registry = PasteCompletionRegistry()
     let observer = ObserverFake()
     let clock = ObserverClock()
-    let judge = JudgeFake()
+    let loads = OSAllocatedUnfairLock(initialState: 0)
+    let reports = OSAllocatedUnfairLock(initialState: [String]())
+    let availability = LearnFromEditsAvailability()
+    let judge = DictionaryJudge(
+      load: {
+        loads.withLock { $0 += 1 }
+        guard modelLoads else { throw OutputClassifierError.disabled(.missingFile) }
+        return LearnScoreFake(learn: 9)
+      },
+      onUnavailable: LearnFromEditsWiring.judgeUnavailableHandler(
+        availability: availability,
+        reporter: LearnJudgeFailureReporter(osMajor: 27) { _, cause, _ in
+          reports.withLock { $0.append(cause) }
+        }))
     let telemetry = LearnTelemetrySpy()
     let activeApplications: @MainActor (String?) -> [ActiveApplication] = { _ in
       [ActiveApplication(pid: 42, bundleID: "com.apple.Notes", isFocusOwner: false)]
     }
-    var selectJudgeForTests: (@MainActor () -> SelectedCorrectionJudge?)? = nil
-    if judgeServes {
-      selectJudgeForTests = { SelectedCorrectionJudge(arm: .rules, judge: judge) }
-    }
     let wiring = LearnFromEditsWiring(
       settings: settings, customWords: customWords, packs: packs, overlay: overlay,
-      pasteCompletionRegistry: registry, telemetry: telemetry,
-      legacyLedgerDirectory: dir, osMajor: osMajor,
+      pasteCompletionRegistry: registry, judge: judge, availability: availability,
+      telemetry: telemetry, legacyLedgerDirectory: dir,
       observer: observer, scheduler: clock,
-      activeApplications: activeApplications,
-      selectJudgeForTests: selectJudgeForTests,
-      debugExportPath: debugExportPath)
+      activeApplications: activeApplications)
     return Fixture(
       settings: settings, customWords: customWords, packs: packs, overlay: overlay,
-      overlayHost: overlayHost, registry: registry, observer: observer, clock: clock, judge: judge, telemetry: telemetry,
-      wiring: wiring, dir: dir)
+      overlayHost: overlayHost, registry: registry, observer: observer, clock: clock, judge: judge,
+      loads: loads, reports: reports, telemetry: telemetry, wiring: wiring, dir: dir)
   }
 
   /// A delivered paste; `edits` stands in for its arrival session, which answers #996's capture
   /// request (#3106 PR A).
-  private func paste(_ edits: EditCaptureFake? = nil) -> PasteCompletionEvent {
+  private func paste(
+    _ edits: EditCaptureFake? = nil, text: String = "Ask sarah today"
+  ) -> PasteCompletionEvent {
     PasteCompletionEvent(
-      pastedText: "Ask sarah today", destinationBundleID: "com.apple.Notes", language: "en",
+      pastedText: text, destinationBundleID: "com.apple.Notes", language: "en",
       editCapture: edits)
   }
 
@@ -114,23 +126,60 @@ struct LearnFromEditsCompositionTests {
         == .blocked)
   }
 
-  @Test("production selects no judge on every macOS major (the qualification table is empty), and the Settings row is disabled with its reason")
-  func productionSelectsNothing() async {
-    for major in [14, 15, 26, 27] {
-      let f = await fixture(osMajor: major)
-      #expect(f.wiring.selection == .unavailable(.noQualifiedArm), "macOS \(major)")
-      #expect(f.wiring.selectJudge() == nil, "macOS \(major): model_unavailable")
-      #expect(f.wiring.availability.presentation == .unwired, "macOS \(major)")
-      #expect(f.wiring.availability.presentation.secondaryLine == "Not available on this version of macOS yet")
-      #if DEBUG
-        #expect(f.wiring.debugDoor == nil && f.wiring.debugOverride == nil, "no env var, no door")
-      #endif
+  @Test("a model that does not load: the edit is not learned, Settings says Not available, Sentry hears it once, and the next paste is not watched (#5673)")
+  func failedLoadLearnsNothing() async throws {
+    let f = await fixture(modelLoads: false)
+    #expect(f.wiring.availability.isAvailable && f.loads.withLock { $0 } == 0, "no question yet")
+    let edits = EditCaptureFake()
+    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
+    f.registry.emit(paste(edits))
+    try #require(await waitUntil { f.observer.starts == 1 })
+    f.observer.fire(.settled(region: "Ask Saira today"))
+    #expect(
+      await waitUntil { f.telemetry.events.contains(.judged(.classifier, .unavailable, 1, 0)) },
+      "\(f.telemetry.events)")
+    #expect(await waitUntil { !f.wiring.availability.isAvailable })
+    f.observer.fire(.ended(.focusChanged))
+
+    f.registry.emit(paste(edits))
+    #expect(await waitUntil { f.telemetry.events.contains(.skipped(.modelUnavailable)) })
+    #expect(f.observer.starts == 1 && f.loads.withLock { $0 } == 1)
+    #expect(f.reports.withLock { $0 } == ["missing_file"])
+    let saira = try #require(f.customWords.customWords.first { $0.canonical == "Saira" })
+    #expect(saira.aliases.isEmpty && f.wiring.coordinator.undoRecord == nil)
+  }
+
+  @Test("turning learning off lets the model go; on again loads nothing until the next question (#5673)")
+  func offReleasesTheModel() async throws {
+    let f = await fixture()
+    let edits = EditCaptureFake()
+    edits.outcomes = [
+      .captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0)),
+      .captured(ObserverFake.target(pasted: "Ask zorab today", pastedAtMs: 0)),
+    ]
+    f.registry.emit(paste(edits))
+    try #require(await waitUntil { f.observer.starts == 1 })
+    f.observer.fire(.settled(region: "Ask Saira today"))
+    #expect(await waitUntil { f.telemetry.events.contains(.added(.existingWord, .judge)) })
+    #expect(f.loads.withLock { $0 } == 1)
+
+    for isOn in [false, true] {
+      f.settings.learnFromEdits = isOn
+      f.wiring.settingChanged(.learnFromEdits, settings: f.settings)
     }
+    #expect(f.judge.loading == nil && f.loads.withLock { $0 } == 1)
+
+    f.registry.emit(paste(edits, text: "Ask zorab today"))
+    try #require(await waitUntil { f.observer.starts == 2 })
+    f.observer.fire(.settled(region: "Ask Saurabh today"))
+    #expect(await waitUntil { f.telemetry.events.contains(.added(.newWord, .judge)) })
+    #expect(f.loads.withLock { $0 } == 2, "the first model was let go")
+    #expect(f.reports.withLock { $0 }.isEmpty)
   }
 
   @Test("the graph is retained and wired: a paste with no judge is counted as model_unavailable, and a judged fix is saved at once and offered with Undo")
   func graphIsWired() async throws {
-    let f = await fixture(judgeServes: true)
+    let f = await fixture()
     #expect(f.wiring.coordinator.undoRecord == nil)
     // The registry holds the watcher weakly; the wiring is what keeps it alive.
     #expect(f.settings.learnFromEdits, "on by default")
@@ -150,10 +199,12 @@ struct LearnFromEditsCompositionTests {
     let saira = try #require(f.customWords.customWords.first { $0.canonical == "Saira" })
     #expect(saira.aliases == ["sarah"] && saira.learnedAliases == ["sarah"], "durably saved and marked")
     #expect(f.telemetry.events.contains(.added(.existingWord, .judge)))
+    #expect(f.telemetry.judgeRevisions == ["dj-1"])
     #expect(f.wiring.coordinator.undoRecord?.pillID == pill.id)
     f.overlay.dismissCurrent(.silent)
 
     let g = await fixture()
+    g.wiring.availability.judgeBecameUnavailable()
     g.registry.emit(paste())
     #expect(await waitUntil { g.telemetry.events.contains(.skipped(.modelUnavailable)) }, "the paste reached the watcher and found no judge: \(g.telemetry.events)")
   }
@@ -162,7 +213,7 @@ struct LearnFromEditsCompositionTests {
     "× on the offered pill, through the composed graph, closes it and ends the Undo offer while the saved word stays; Undo then has nothing to claim"
   )
   func closeKeepsTheWordAndEndsTheOffer() async throws {
-    let f = await fixture(judgeServes: true)
+    let f = await fixture()
     let edits = EditCaptureFake()
     edits.outcomes = [
       .captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))
@@ -193,7 +244,7 @@ struct LearnFromEditsCompositionTests {
 
   @Test("with a serving judge a paste starts a watch; the toggle fan-out cancels it as toggle_off; a recording start finishes the next as next_dictation_started")
   func toggleAndRecordingReachTheWatcher() async {
-    let f = await fixture(judgeServes: true)
+    let f = await fixture()
     let edits = EditCaptureFake()
     edits.outcomes = [
       .captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0)),
@@ -221,46 +272,26 @@ struct LearnFromEditsCompositionTests {
     #expect(f.telemetry.events.last == .observationEnded(.nextDictationStarted, 0, .native))
   }
 
-  @Test("the Settings environment carries the selection's presentation")
+  @Test("the Settings environment carries the availability that the watcher reads")
   func settingsEnvironment() async {
     let f = await fixture()
     struct Probe: View {
       @Environment(LearnFromEditsAvailability.self) var availability: LearnFromEditsAvailability?
-      let report: @MainActor (LearnFromEditsSettingsPresentation?) -> Void
+      let report: @MainActor (LearnFromEditsAvailability?) -> Void
       var body: some View {
-        Color.clear.onAppear { report(availability?.presentation) }
+        Color.clear.onAppear { report(availability) }
       }
     }
     final class Seen {
-      var presentation: LearnFromEditsSettingsPresentation?
+      var availability: LearnFromEditsAvailability?
     }
     let seen = Seen()
-    let root = Probe { p in seen.presentation = p }
+    let root = Probe { seen.availability = $0 }
       // Only what the bootstrapper injects now.
       .environment(f.wiring.availability)
     let host = NSHostingView(rootView: AnyView(root.frame(width: 10, height: 10)))
     host.layoutSubtreeIfNeeded()
     _ = host.fittingSize
-    #expect(seen.presentation == f.wiring.availability.presentation)
+    #expect(seen.availability === f.wiring.availability)
   }
-
-  #if DEBUG
-    @Test("the Debug door: a relative path is rejected, a missing directory fails to load, and neither publishes an override")
-    func debugDoorStates() async {
-      let relative = await fixture(debugExportPath: "relative/export")
-      let rejected = try? #require(relative.wiring.debugDoor)
-      #expect(rejected?.state == .rejected("not an absolute path"))
-      #expect(relative.wiring.selectJudge() == nil)
-
-      let missing = await fixture(debugExportPath: "/nonexistent/ew-\(UUID().uuidString)/fp32")
-      let door = missing.wiring.debugDoor
-      #expect(door != nil && door?.state == .loading)
-      #expect(
-        await waitUntil(deadlineMs: 5000) {
-          if case .failed = door?.state { return true }
-          return false
-        }, "a missing export directory fails the load: \(String(describing: door?.state))")
-      #expect(missing.wiring.selectJudge() == nil && missing.wiring.debugOverride == nil)
-    }
-  #endif
 }

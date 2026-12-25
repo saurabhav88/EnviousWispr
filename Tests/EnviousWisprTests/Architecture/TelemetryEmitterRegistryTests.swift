@@ -366,8 +366,12 @@ struct TelemetryEmitterRegistryTests {
   /// only, no name, folder, title, domain, path or id. No existing row can carry it:
   /// meeting.summary_finished is written before a send exists. Reader: founder and Claude, two
   /// weeks after release.
+  /// #5673: `learnJudged` lost `queueWaitMs` and gained `judgeRevision`, which changes the
+  /// enclosing-function identity of the same single `custom_words.learn_judged` site. No new site,
+  /// no new event, same cadence; one closed token (`dj-1`), String on the wire, no text; registry
+  /// row updated.
   static let sitesFingerprint =
-    "39f3628a70e9964ac5087b471e2baec3f1cf22028d62f859df156a85c244b308"
+    "9e12b933efb971e26097dcc67229e23457052e8be715edb7227314067ad26954"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

@@ -579,7 +579,6 @@ struct ModelDeliveryHomeTests {
         totalBytes: checker.manifest.totalBytes,
         sources: [.init(id: id, baseURL: try #require(URL(string: url)))],
         admission: checker.manifest.admission,
-        runtimeIdentityDigest: checker.manifest.runtimeIdentityDigest,
         checkerContract: checker.manifest.checkerContract,
         manifestDigest: checker.manifest.manifestDigest)
     }
@@ -590,7 +589,7 @@ struct ModelDeliveryHomeTests {
       ModelDeliveryHome.checkerHostIsConfigured(
         try hosted("https://models.enviouswispr.com\(prefix)checker/next/"), engine: engine))
     for refused in [
-      "https://models.enviouswispr.com/edit-judge/x/", "http://models.enviouswispr.com\(prefix)x/",
+      "https://models.enviouswispr.com/word-check/x/", "http://models.enviouswispr.com\(prefix)x/",
       "https://models.enviouswispr.com.evil.test\(prefix)x/",
       "https://adapter-host-pending.invalid\(prefix)",
       // The pre-#3271 host: installed older builds still use it, new builds must not.
