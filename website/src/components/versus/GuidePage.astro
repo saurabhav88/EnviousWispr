@@ -1,11 +1,14 @@
 ---
-// The two list pages (/compare/best-dictation-apps-for-mac/ and /compare/wisprflow-alternatives/).
+// The list pages (/compare/best-dictation-apps-for-mac/, /compare/wisprflow-alternatives/,
+// and /compare/best-offline-voice-to-text-android/).
 // They ask what the reader needs, then name one app for each need, also when it is another app than ours.
 // The table and the pictures come from each app's own comparison file, so a fact has one owner.
 import DownloadButton from '../features/DownloadButton.astro';
+import PlayButton from '../PlayButton.astro';
 import RoundVisual from './RoundVisual.astro';
 import DownloadClosing from '../DownloadClosing.astro';
-import { ours } from '../../data/versus/ours.js';
+import { ours as oursMac } from '../../data/versus/ours.js';
+import { oursAndroid } from '../../data/versus/ours-android.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
 import { getImage } from 'astro:assets';
 import dawn from '../../assets/features/dawn-landscape.png';
@@ -15,6 +18,9 @@ import '../../styles/versus-scenes.css';
 import '../../styles/versus-guide.css';
 const [day, night] = await Promise.all([dawn, dusk].map((src) => getImage({ src, width: 1500, format: 'webp' })));
 const { data: d } = Astro.props;
+const phone = d.platform === 'android';
+const ours = phone ? oursAndroid : oursMac;
+const ourCompare = d.ourCompare ?? (phone ? 'gboard-voice-typing' : 'wisprflow');
 const files = import.meta.glob('../../data/versus/*.js', { eager: true });
 const cols = [['price', 'Price'], ['privacy', 'Your audio'], ['polish', 'AI polish'], ['devices', 'Works on']];
 const picks = d.picks.map((p) => {
@@ -28,8 +34,8 @@ const picks = d.picks.map((p) => {
     return [label, text];
   });
   const shown = round(p.show);
-  if (!shown || (!mine && !shown.visual)) throw new Error(`guide: ${p.slug} has no "${p.show}" picture`);
-  return { ...p, mine, cells, name: mine ? 'EnviousWispr' : app.rival.name, mark: mine ? '/favicon.svg' : app.rival.mark, visual: shown.visual, href: `/compare/${mine ? 'wisprflow' : p.slug}/` };
+  if (!shown || ((!mine || phone) && !shown.visual)) throw new Error(`guide: ${p.slug} has no "${p.show}" picture`);
+  return { ...p, mine, cells, name: mine ? 'EnviousWispr' : app.rival.name, mark: mine ? '/favicon.svg' : app.rival.mark, visual: shown.visual, href: `/compare/${mine ? ourCompare : p.slug}/` };
 });
 if (/[–—]/.test(JSON.stringify(d))) throw new Error('guide: a long dash in the words');
 ---
@@ -78,9 +84,9 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error('guide: a long dash in t
             <p class="gd-name"><img src={p.mark} alt="" width="40" height="40" loading="lazy" />{p.name}</p>
             <p set:html={faqAnswerHtml(p.text)} />
             <p class="gd-catch"><strong>Before you choose it</strong>{p.catch}</p>
-            {p.mine ? <DownloadButton source={d.source} label="Try EnviousWispr free" /> : <a class="text-link" href={p.href}>{p.name} and EnviousWispr, side by side ↗</a>}
+            {p.mine ? (phone ? <PlayButton source={d.source} label="Get it on Google Play" /> : <DownloadButton source={d.source} label="Try EnviousWispr free" />) : <a class="text-link" href={p.href}>{p.name} and EnviousWispr, side by side ↗</a>}
           </div>
-          <div class={p.mine ? 'is-ours' : 'is-theirs'}><RoundVisual side={p.mine ? 'ours' : 'theirs'} id={p.show} mark={p.mark} visual={p.mine ? undefined : p.visual} /></div>
+          <div class={p.mine ? 'is-ours' : 'is-theirs'}><RoundVisual side={p.mine && !phone ? 'ours' : 'theirs'} id={p.show} mark={p.mark} visual={p.mine && !phone ? undefined : p.visual} phone={phone} /></div>
         </div>
       </section>
     ))}
@@ -117,7 +123,7 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error('guide: a long dash in t
     <div><h2>How we chose</h2><p set:html={faqAnswerHtml(d.how)} /><p>By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>. See <a href="/help/how-we-test-enviouswispr/">how we test</a>.</p></div>
   </footer>
 </div>
-<DownloadClosing title="Make room for your words." source="compare-closing" android="button" />
+<DownloadClosing title="Make room for your words." source="compare-closing" android={phone ? 'primary' : 'button'} description={phone ? 'Free, private dictation for Android. No account. No subscription.' : undefined} />
 
 <script>
   import '../../scripts/versus/scenes.js';

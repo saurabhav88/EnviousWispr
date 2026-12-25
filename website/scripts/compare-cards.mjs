@@ -22,6 +22,7 @@ const cards = fs.readdirSync(data).filter((f) => f.endsWith('.js')).flatMap((f) 
 const guides = [
   { slug: 'best-dictation-apps-for-mac', title: 'Dictation apps for Mac', sub: 'Which one fits you?', marks: ['wisprflow', 'handy', 'superwhisper', 'fluidvoice', 'macwhisper'] },
   { slug: 'wisprflow-alternatives', title: 'Wispr Flow alternatives', sub: 'Which one fits you?', marks: ['handy', 'fluidvoice', 'juno', 'apple-dictation'] },
+  { slug: 'best-offline-voice-to-text-android', title: 'Offline voice to text on Android', sub: 'Which one fits you?', marks: ['openwispr', 'futo-voice-input', 'gboard-voice-typing'] },
 ].map((g) => ({ ...g, marks: g.marks.map((slug) => cards.find((c) => c.slug === slug).marks[0]) }));
 
 const html = ({ title, sub, marks }) => `<!doctype html><meta charset="utf-8"><style>

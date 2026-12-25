@@ -1,0 +1,19 @@
+---
+import VersusLayout from '../../layouts/VersusLayout.astro';
+import VersusPage from '../../components/versus/VersusPage.astro';
+import data from '../../data/versus/openwispr.js';
+
+const meta = {
+  slug: 'openwispr',
+  title: 'EnviousWispr vs OpenWispr: Offline Android Dictation',
+  description: 'Compare EnviousWispr and OpenWispr on Android: EG-1 Micro vs Qwen3-0.6B AI polish, Cohere Small, Snippets, selection rewrites, and open licenses.',
+  headline: 'EnviousWispr vs OpenWispr: Offline Android Dictation',
+  breadcrumb: 'EnviousWispr vs OpenWispr',
+  datePublished: '2026-12-25T00:00:00Z',
+  dateModified: '2026-12-25T00:00:00Z',
+};
+---
+
+<VersusLayout meta={meta} faqs={data.faqs}>
+  <VersusPage data={data} />
+</VersusLayout>
