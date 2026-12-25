@@ -22,7 +22,7 @@ import Testing
 ///
 /// Every case goes through the same calls `WisprBootstrapper.beginRun` makes:
 /// `FileImportSettingsFreeze.snapshot`, `FileImportRunner.freeze` with the corrector vocabulary
-/// the custom-words seed builds, the word-check preload, the bundled server's activation and
+/// the custom-words seed builds, the bundled server's activation and
 /// import hold, then `process(part:engineLanguage:)`. The engine's own objects are built the way
 /// the composition root builds them, rooted in a temporary Application Support whose model
 /// files are hard links to the installed ones, so the user's real install is never written.
@@ -448,25 +448,8 @@ struct RecordingPlanner: PromptPlanning {
   }
 }
 
-/// Resumes one waiter with the first value fired; later fires are ignored.
-@MainActor
-final class ReplayOnceSignal {
-  private var value: Bool?
-  private var waiter: CheckedContinuation<Bool, Never>?
-  func fire(_ v: Bool) {
-    guard value == nil else { return }
-    value = v
-    waiter?.resume(returning: v)
-    waiter = nil
-  }
-  func wait() async -> Bool {
-    if let value { return value }
-    return await withCheckedContinuation { waiter = $0 }
-  }
-}
-
 /// The settings the runtime callbacks read. Each case installs its own settings here before it
-/// freezes, so Word Check residency and EG-1 activation see the same settings the case froze.
+/// freezes, so EG-1 activation sees the same settings the case froze.
 @MainActor
 final class ReplaySettingsBox {
   var settings: SettingsManager
@@ -487,7 +470,6 @@ final class ReplayRig {
   private let runner: FileImportRunner
   private let checkerEligibility: LearnedWordCheckerEligibility
   private let localPolish: LocalPolishRuntimeSet
-  private let wordCheck: WordCheckRuntime
   private let classifierHolder: OutputClassifierHolder
   private let appResources: URL
   private var lastChecker: [String: String] = [:]
@@ -505,7 +487,7 @@ final class ReplayRig {
     arm: FileImportReplayRunner.Arm, identity: [String: Any], root: URL, settingsSuiteName: String,
     settingsPlist: [String: Any]?, corrector: CorrectorVocabulary, runner: FileImportRunner,
     checkerEligibility: LearnedWordCheckerEligibility, localPolish: LocalPolishRuntimeSet,
-    wordCheck: WordCheckRuntime, classifierHolder: OutputClassifierHolder, appResources: URL
+    classifierHolder: OutputClassifierHolder, appResources: URL
   ) {
     self.arm = arm
     self.identity = identity
@@ -516,7 +498,6 @@ final class ReplayRig {
     self.runner = runner
     self.checkerEligibility = checkerEligibility
     self.localPolish = localPolish
-    self.wordCheck = wordCheck
     self.classifierHolder = classifierHolder
     self.appResources = appResources
   }
@@ -583,7 +564,7 @@ final class ReplayRig {
     // (`Models/eg-1` under the temporary Application Support).
     let egOneRegistration = try EGOneArtifactCatalog.modelRegistration(
       .full, manifest: egOneDelivery, appSupport: appSupport)
-    for name in ["eg-1", "eg-1-checker", "word-check"] {
+    for name in ["eg-1", "eg-1-checker"] {
       try linkTree(
         from: modelsDir.appendingPathComponent(name, isDirectory: true),
         to: dataDir.appendingPathComponent("Models/\(name)", isDirectory: true))
@@ -594,12 +575,6 @@ final class ReplayRig {
     let egOneAdmitted = await egOneAdapter.adoptIfPresent()
     let checkerRegistration = try #require(home.checkerRegistrations[.egOne(.full)])
     let checkerAdmitted = await home.controller.admitIfComplete(checkerRegistration)
-    let wordCheckAdmitted: Bool
-    if let registration = home.wordCheckRegistration {
-      wordCheckAdmitted = await home.controller.admitIfComplete(registration)
-    } else {
-      wordCheckAdmitted = false
-    }
 
     let promptTemplateID = egOneManifest.promptTemplateID
     let egOneRuntime = LocalPolishRuntime(
@@ -618,50 +593,15 @@ final class ReplayRig {
       engine: LlamaServerEngine(),
       coordinator: egOneRuntime.serverCoordinator, modelID: .s1Mini)
     let localPolish = LocalPolishRuntimeSet(egOne: egOneRuntime, s1Mini: s1MiniRuntime)
+    // The dictionary model the built app carries; the first question loads it.
     let checkerEligibility = LearnedWordCheckerEligibility(
-      delivery: home,
+      delivery: home, dictionaryJudge: DictionaryJudge(resourceURL: resources),
+      availability: LearnFromEditsAvailability(),
       engines: [
         .egOne(.full): .init(
           base: egOneRegistration, promptTemplateID: promptTemplateID, runtime: egOneRuntime,
           debugThreshold: nil)
       ])
-    let wordCheck = WordCheckRuntime(
-      delivery: home,
-      isDictionaryEnabled: { settingsBox.settings.wordCorrectionEnabled },
-      someEngineLacksOwnChecker: {
-        let settings = settingsBox.settings
-        return !LearnedWordCheckerEngine.hasOwnChecker(settings.llmProvider)
-          || !LearnedWordCheckerEngine.hasOwnChecker(settings.effectiveFileImportLLMProvider)
-      },
-      isOnboardingComplete: { true })
-    checkerEligibility.wordCheck = wordCheck
-    // The word check learns its model is admitted through an asynchronous state replay. In the
-    // app that lands long before any import; here the first case can arrive first and read
-    // "downloading". Wait for the controller's own replay, then require the runtime to report
-    // ready (its status read never loads the model).
-    if wordCheckAdmitted {
-      // Signalled by the word check itself: its delivery-state handler ends with
-      // `onStatusChange`, so readiness is read when the runtime says something changed, after
-      // checking the current status first. The status read never loads the model.
-      let ready = LearnedCheckerSettingsStatus(checkedBy: WordCheckRuntime.judge)
-      if wordCheck.settingsStatus() != ready {
-        let signal = ReplayOnceSignal()
-        let previous = wordCheck.onStatusChange
-        wordCheck.onStatusChange = { [weak wordCheck] in
-          previous()
-          if wordCheck?.settingsStatus() == ready { signal.fire(true) }
-        }
-        // Hang guard only: the controller replays an admitted state to a late observer at once.
-        let guardTask = Task { @MainActor in
-          try? await Task.sleep(for: .seconds(60))
-          signal.fire(false)
-        }
-        let becameReady = await signal.wait()
-        guardTask.cancel()
-        wordCheck.onStatusChange = previous
-        try #require(becameReady, "word check never reported ready: \(wordCheck.settingsStatus())")
-      }
-    }
     let classifierHolder = OutputClassifierHolder()
 
     // The polisher factories are the step's own defaults, wrapped. Read off a throwaway step so
@@ -738,7 +678,7 @@ final class ReplayRig {
     var manifestIdentity: [String: String] = [:]
     for name in [
       "eg1-manifest.json", "eg1-mlx-delivery-manifest.json",
-      "eg1-mlx-checker-delivery-manifest.json", "word-check-delivery-manifest.json",
+      "eg1-mlx-checker-delivery-manifest.json",
     ] {
       let committed = try Data(contentsOf: manifestBundle.bundleURL.appendingPathComponent(name))
       let bundled = try Data(contentsOf: resources.appendingPathComponent(name))
@@ -771,7 +711,6 @@ final class ReplayRig {
       "eg1_model_revision": egOneDelivery.identity.revision,
       "eg1_admitted": egOneAdmitted, "eg1_checker_admitted": checkerAdmitted,
       "eg1_checker_revision": checkerRegistration.manifest.identity.revision,
-      "word_check_admitted": wordCheckAdmitted,
       "settings_source": settingsPlist ?? "fresh-install",
       "words_source": wordsFile ?? "fresh-install",
       "vocabulary_terms": words.count,
@@ -797,7 +736,7 @@ final class ReplayRig {
     let rig = ReplayRig(
       arm: arm, identity: identity, root: root, settingsSuiteName: suiteName,
       settingsPlist: plist, corrector: corrector, runner: runner,
-      checkerEligibility: checkerEligibility, localPolish: localPolish, wordCheck: wordCheck,
+      checkerEligibility: checkerEligibility, localPolish: localPolish,
       classifierHolder: classifierHolder, appResources: resources)
     rig.logStore = rigLog
     rig.settingsBox = settingsBox
@@ -807,7 +746,7 @@ final class ReplayRig {
   private var logStore: ReplayCallLog?
 
   /// One import: fresh settings for the case's backend and the arm's provider, the beginRun
-  /// freeze, the word-check preload, the bundled server's preparation, then the part.
+  /// freeze, the bundled server's preparation, then the part.
   func process(id: String, text: String, backend: ASRBackendType, engineLanguage: String?) async throws
     -> CaseResult
   {
@@ -834,14 +773,6 @@ final class ReplayRig {
         spelling: settings.englishSpelling))
     let snapshotJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(snapshot))
     runner.freeze(settings: snapshot, vocabulary: corrector, cloudModelList: nil)
-    wordCheck.fileImportStarted(
-      needsWordCheck: !LearnedWordCheckerEngine.hasOwnChecker(
-        LLMProvider(rawValue: snapshot.llmProvider) ?? .none))
-    // In the app this preload runs while the file is still decoding and transcribing, so the
-    // first part finds the model loaded. The replay starts from recogniser text, so it waits for
-    // the load the preload started; without this the first case's check outlived the step's
-    // selection deadline and was skipped (round 3, `old-r3/replay_alias_none_fresh.jsonl`).
-    await wordCheck.runningLoadsFinishedForTests()
     let configuration = FileImportSettingsFreeze.configuration(
       for: snapshot, ollamaModelIsRemote: false)
     if configuration.polishProvider == .appleIntelligence {

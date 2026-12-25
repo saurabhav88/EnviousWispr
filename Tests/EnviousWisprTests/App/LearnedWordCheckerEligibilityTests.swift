@@ -1,5 +1,4 @@
 import EnviousWisprCore
-import EnviousWisprLLM
 import EnviousWisprLlamaEngine
 import EnviousWisprLocalPolish
 import EnviousWisprModelDelivery
@@ -7,27 +6,65 @@ import EnviousWisprPipeline
 import EnviousWisprEG1Engine
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLLM
 import EnviousWisprAppKitTestSupport
 
 @MainActor
 @Suite("Learned-word checker eligibility (#3105)", .tags(.productOutcome))
 struct LearnedWordCheckerEligibilityTests {
+  private static func delivery() throws -> ModelDeliveryHome {
+    let root = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent()
+      .deletingLastPathComponent().deletingLastPathComponent()
+    let resources = root.appendingPathComponent("Sources/EnviousWispr/Resources")
+    let temp = URL(fileURLWithPath: TestTemporaryDirectory.path)
+      .appendingPathComponent("ew-3105-eligibility-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+    return ModelDeliveryHome(
+      engineMutationScope: .live(
+        tryBegin: { true }, end: { true }, wake: {}, onRefused: { _ in }),
+      manifestBundle: try #require(Bundle(url: resources)), appSupportOverride: temp)
+  }
+
+  /// When this fails, a user of Apple Intelligence, a cloud model, Ollama or no polish loses the
+  /// check of learned words, or reads in Settings that a check runs when none can.
+  @Test("a polish choice with no checker of its own asks the dictionary model until a load of it failed (#5673)")
+  func dictionaryModelChecksTheOtherChoices() async throws {
+    let loads = OSAllocatedUnfairLock(initialState: 0)
+    let judge = DictionaryJudge(load: {
+      loads.withLock { $0 += 1 }
+      throw OutputClassifierError.disabled(.missingFile)
+    })
+    let availability = LearnFromEditsAvailability()
+    let eligibility = LearnedWordCheckerEligibility(
+      delivery: try Self.delivery(), dictionaryJudge: judge, availability: availability,
+      engines: [:])
+    let choices: [LLMProvider] = [.appleIntelligence, .openAI, .gemini, .claude, .ollama, .none]
+    for isAvailable in [true, false] {
+      if !isAvailable { availability.judgeBecameUnavailable() }
+      for provider in choices {
+        let model = LocalPolishModelID.singleModel(for: provider)
+        let selection = await eligibility.selection(model: model, language: "de")
+        #expect((selection.checker as? DictionaryJudge === judge) == isAvailable, "\(provider)")
+        #expect(selection.identity == (isAvailable ? "dj-1" : nil))
+        #expect(selection.absence == (isAvailable ? nil : .engineHasNoChecker))
+        let status = await eligibility.settingsStatus(model: model)
+        #expect(status.readiness == (isAvailable ? .ready : .notAvailable), "\(provider)")
+        #expect((status.line == "Available with Envious Word Check") == isAvailable)
+        #expect(status.canRetry == false)
+      }
+    }
+    #expect(loads.withLock { $0 } == 0, "asking which checker applies loads nothing")
+  }
+
   #if DEBUG
     @Test("scripted UAT checker bypasses every model gate and wins over the adapter door")
     func scriptedDoorSelection() async throws {
-      let root = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-      let resources = root.appendingPathComponent("Sources/EnviousWispr/Resources")
-      let temp = URL(fileURLWithPath: TestTemporaryDirectory.path)
-        .appendingPathComponent("ew-3105-scripted-\(UUID().uuidString)", isDirectory: true)
-      try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-      let delivery = ModelDeliveryHome(
-        engineMutationScope: .live(
-          tryBegin: { true }, end: { true }, wake: {}, onRefused: { _ in }),
-        manifestBundle: try #require(Bundle(url: resources)), appSupportOverride: temp)
+      let delivery = try Self.delivery()
+      let judge = DictionaryJudge(resourceURL: nil)
       let runtime = LocalPolishRuntime(
         manifest: nil, serverBinaryURL: nil, delivery: nil,
         engine: TestLocalPolishEngine())
@@ -38,7 +75,7 @@ struct LearnedWordCheckerEligibilityTests {
           "EW_LEARNED_CHECK_EG1_THRESHOLD": "0.99",
         ]))
       let eligibility = LearnedWordCheckerEligibility(
-        delivery: delivery,
+        delivery: delivery, dictionaryJudge: judge, availability: LearnFromEditsAvailability(),
         engines: [
           .egOne(.full): .init(
             base: nil, promptTemplateID: nil, runtime: runtime, debugThreshold: 0.99)
@@ -59,7 +96,7 @@ struct LearnedWordCheckerEligibilityTests {
       ])
       #expect(emptyChecker?.armName == nil)
       let emptyEligibility = LearnedWordCheckerEligibility(
-        delivery: delivery,
+        delivery: delivery, dictionaryJudge: judge, availability: LearnFromEditsAvailability(),
         engines: [
           .egOne(.full): .init(
             base: nil, promptTemplateID: nil, runtime: runtime, debugThreshold: nil)
@@ -67,8 +104,8 @@ struct LearnedWordCheckerEligibilityTests {
         debugScriptedChecker: emptyChecker)
       #expect(
         (await emptyEligibility.selection(
-          model: .singleModel(for: .appleIntelligence), language: "de")).absence
-          == .engineHasNoChecker)
+          model: .singleModel(for: .appleIntelligence), language: "de")).identity
+          == DictionaryJudge.revision)
       #expect(
         (await emptyEligibility.selection(model: .s1Mini, language: "de")).absence
           == .engineHasNoChecker, "an engine the owner was not given has no checker")

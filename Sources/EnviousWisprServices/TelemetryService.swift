@@ -885,6 +885,10 @@ public final class TelemetryService {
   /// Numbers and booleans only. `footprint_mb` is this process's `phys_footprint` in MiB and does
   /// not include the EG-1/S1-mini `llama-server` child process. Launch-scoped: no join key.
   ///
+  /// `word_check_loaded`: the dictionary model (#5673) is in memory. `word_check_wanted`: a switch
+  /// uses it (learning, or fixing learned words). Releases with the downloaded word check report that
+  /// model in both.
+  ///
   /// #3546 §3.7 T1: `model` is the speech model loaded at that moment (`loaded: true`), or nil
   /// (keys omitted) when none is loaded.
   public func appIdleMemory(

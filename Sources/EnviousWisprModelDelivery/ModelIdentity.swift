@@ -27,10 +27,6 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
   /// #3105: S1-mini's learned-word checker (D5), a LoRA adapter admitted on
   /// its own like `egOneChecker`, never a member of S1-mini's shard set.
   case s1MiniChecker = "s1_mini_checker"
-  /// #3242: the learned-word check for polish engines without their own (Kev, a Qwen3.5 decision
-  /// model on MLX). A standalone folder, NOT a checker adapter: it runs on no
-  /// base, so it has no `checkerBaseFamily` and no `checkerContract`.
-  case wordCheck = "word_check"
   /// #4355 PR C: the live meeting speaker model (FluidAudio Nemotron3 diarizer, preset `low`),
   /// third-party weights loaded by `LiveSpeakerSession`. Its own family so its folder, marker
   /// and delivery switch are shared with no transcription or polish model.
@@ -58,7 +54,7 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
     case .s1MiniChecker: .s1Mini
     case .egOneMiniChecker: .egOneMini
     case .egOneMicroChecker: .egOneMicro
-    case .parakeet, .whisper, .cohere, .egOne, .s1Mini, .wordCheck, .speakerLive, .egOneMini,
+    case .parakeet, .whisper, .cohere, .egOne, .s1Mini, .speakerLive, .egOneMini,
       .egOneMicro, .egM:
       nil
     }

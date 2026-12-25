@@ -36,7 +36,7 @@ enum LearnedWordCheckerEngine: Hashable, Sendable {
   }
 
   /// Whether a provider's models are checked by their own adapter (EG-1, S1-mini) and not by
-  /// the shared word check. A question about the PROVIDER: it names no size.
+  /// the app's dictionary model. A question about the PROVIDER: it names no size.
   static func hasOwnChecker(_ provider: LLMProvider) -> Bool {
     switch provider {
     case .egOne, .s1Mini: true

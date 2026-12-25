@@ -164,8 +164,8 @@ struct RecoverySpoolReplayerTests {
   private static func makeHarness(
     transcriptDir: URL? = nil,
     now: @escaping @Sendable () -> Date = { Date() },
-    onReplayWillTranscribe: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
-    onReplayFinished: (@MainActor (LLMProvider, Bool) -> Void)? = nil,
+    onReplayWillTranscribe: (@MainActor (LLMProvider) -> Void)? = nil,
+    onReplayFinished: (@MainActor (LLMProvider) -> Void)? = nil,
     currentCloudModelList: @escaping @MainActor () -> CloudModelList? = { nil },
     activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
     activeEngineFamily: (@MainActor () -> ASRBackendType)? = nil,
@@ -401,7 +401,7 @@ struct RecoverySpoolReplayerTests {
   func replayReportsEngineBeforeTranscribing() async throws {
     var reported: [(LLMProvider, Int)] = []
     var asrRef: FakeBatchASR?
-    let h = Self.makeHarness(onReplayWillTranscribe: { provider, _ in
+    let h = Self.makeHarness(onReplayWillTranscribe: { provider in
       reported.append((provider, asrRef?.transcribeCallCount ?? -1))
     })
     asrRef = h.asr
@@ -415,15 +415,15 @@ struct RecoverySpoolReplayerTests {
     #expect(h.asr.transcribeCallCount == 1)
   }
 
-  /// The word check counts a replay as work that needs it from the first hook to the second, so
+  /// The output classifier counts a replay as a consumer from the first hook to the second, so
   /// the second must follow the first on every path, a failed transcription included.
   @Test("a replay that reports its engine reports its end too, when transcription succeeds or fails")
   func replayReportsEndOnEveryPath() async throws {
     for fails in [false, true] {
       var events: [String] = []
       let h = Self.makeHarness(
-        onReplayWillTranscribe: { _, _ in events.append("start") },
-        onReplayFinished: { _, _ in events.append("end") })
+        onReplayWillTranscribe: { _ in events.append("start") },
+        onReplayFinished: { _ in events.append("end") })
       if fails { h.asr.transcribeError = CancellationError() }
       let id = "end-\(fails)-\(UUID().uuidString)"
       try await Self.seedSpool(h, id: id, samples: [0.1, 0.2, 0.3])

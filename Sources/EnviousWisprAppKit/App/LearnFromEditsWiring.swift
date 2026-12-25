@@ -14,9 +14,10 @@ import Foundation
 // what keeps it alive), the paste observer and the watcher (the paste
 // registry holds subscribers WEAKLY, likewise). `WisprBootstrapper` constructs
 // it with the app's one `DictionaryJudge` (#5673) and injects `availability`
-// into the Settings environment. The model loads at the first question; after
-// a failed load the watcher gets no judge (`model_unavailable`) and the
-// Settings row says Not available, both read from `availability`.
+// into the Settings environment. `LearnedWordCheckerEligibility` asks the same
+// model whether a learned word was meant. After a failed load the watcher gets
+// no judge (`model_unavailable`) and the Settings row says Not available, both
+// read from `availability`.
 // The ask-first ledger (`correction-proposals.json`) is no longer read; its
 // file is removed once at launch (plan §3.1 step 12).
 
@@ -273,17 +274,26 @@ final class LearnFromEditsWiring {
       })
   }
 
-  /// `SettingsManager.onChange` fan-out for the one key this feature owns.
+  /// `SettingsManager.onChange` fan-out: the edit watch follows its own switch, and the model is
+  /// let go when no switch uses it any more (#5673). A switch turned on loads nothing: the next
+  /// recording or question does.
   func settingChanged(_ key: SettingsManager.SettingKey, settings: SettingsManager) {
-    guard key == .learnFromEdits else { return }
-    watcher.learnFromEditsChanged(isOn: settings.learnFromEdits)
-    // Learning is the model's only use, so Off lets the model go (#5673). On loads nothing: the
-    // next question does.
-    if !settings.learnFromEdits { judge.release() }
+    if key == .learnFromEdits { watcher.learnFromEditsChanged(isOn: settings.learnFromEdits) }
+    switch key {
+    case .learnFromEdits, .wordCorrectionEnabled, .fixLearnedWords:
+      if !settings.usesDictionaryJudge { judge.release() }
+    default: break
+    }
   }
 
   /// Each real transition into `.recording` (the pipeline-state owner calls it).
   func recordingStarted() {
     watcher.recordingStarted()
   }
+}
+
+extension SettingsManager {
+  /// Whether a switch uses the dictionary model (#5673): learning, or fixing learned words. Not
+  /// whether a question will come: an engine with a checker of its own answers the second itself.
+  var usesDictionaryJudge: Bool { learnFromEdits || (wordCorrectionEnabled && fixLearnedWords) }
 }

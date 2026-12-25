@@ -2,7 +2,7 @@ import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
 
-/// Deletes what a retired on-device dictionary model left on disk (#5673 plan §3.9).
+/// Deletes what the retired on-device dictionary models left on disk (#5673 plan §3.9).
 /// Best effort: a failure is logged and tried again at the next launch.
 struct RetiredModelCleanup: Sendable {
   struct Model: Sendable {
@@ -16,7 +16,8 @@ struct RetiredModelCleanup: Sendable {
 
   /// Literal names on purpose: they must outlive the code of the retired model.
   static let retired = [
-    Model(folder: "edit-judge", prefix: "edit_judge-", cacheFolder: "EditJudge")
+    Model(folder: "edit-judge", prefix: "edit_judge-", cacheFolder: "EditJudge"),
+    Model(folder: "word-check", prefix: "word_check-", cacheFolder: nil),
   ]
 
   static let overrideVariable = "EW_RETIRE_OLD_DICTIONARY_MODELS"

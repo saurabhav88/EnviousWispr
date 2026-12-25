@@ -1,6 +1,4 @@
-import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
-import EnviousWisprWordCheck
 @preconcurrency import FluidAudio
 import Foundation
 import Testing
@@ -12,7 +10,7 @@ import os
 
 /// Proves heavy model, encoder, and VAD resources are destroyed off the main thread
 /// even when `@MainActor` owners drop the last strong reference (#4927, #4972, #5099, #5165).
-/// **When this fails, ARC destructors for Qwen3.5/MLX, Core ML models, and tokenizers run
+/// **When this fails, ARC destructors for Core ML models and tokenizers run
 /// synchronously on the main thread and cause 2s+ app hangs.**
 @Suite("Off-main model & tokenizer teardown (#4927)", .tags(.productOutcome))
 struct OffMainModelTeardownTests {
@@ -205,34 +203,6 @@ struct OffMainModelTeardownTests {
     #expect(outcome == .discardedAfterRelease)
     let ranOnMain = await signal.waitForDeinitThread(named: "stale_classifier_deinit")
     #expect(!ranOnMain)
-  }
-
-  @Test("KevWordCheckModel failure before MLX admission performs no MLX cleanup")
-  func kevFailureBeforeMLXAdmissionPerformsNoMLXCleanup() async throws {
-    let child = await #expect(processExitsWith: .success, observing: [\.standardOutputContent]) {
-      // deadline-fallback: hung child fails instead of stranding the suite
-      DispatchQueue.global().asyncAfter(deadline: .now() + 60) {
-        _exit(1)
-      }
-      let childDir = TestTemporaryDirectory.url
-        .appendingPathComponent("ew-kev-preadmit-\(UUID().uuidString)", isDirectory: true)
-      try? FileManager.default.createDirectory(at: childDir, withIntermediateDirectories: true)
-      defer { try? FileManager.default.removeItem(at: childDir) }
-      var threw = false
-      do {
-        _ = try await KevWordCheckModel(folder: childDir)
-      } catch {
-        threw = true
-      }
-      let cleared = KevWordCheckModel.releaseCachedBuffers()
-      let line = "kev-preadmit threw=\(threw) mlx_cleared=\(cleared)\n"
-      FileHandle.standardOutput.write(Data(line.utf8))
-      exit(0)
-    }
-    let childResult = try #require(child)
-    let output = try #require(String(bytes: childResult.standardOutputContent, encoding: .utf8))
-    let lines = output.split(whereSeparator: \.isNewline).map(String.init)
-    #expect(lines.contains("kev-preadmit threw=true mlx_cleared=false"))
   }
 
   private final class LearnScorer: DictionaryScoring {

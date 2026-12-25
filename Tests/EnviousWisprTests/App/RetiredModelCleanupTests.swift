@@ -6,7 +6,7 @@ import Testing
 @testable import EnviousWisprAppKit
 
 /// #5673 plan §3.9, against temporary folders only.
-/// When one of these fails, the user keeps the old model's dead files on disk, or loses files
+/// When one of these fails, the user keeps an old model's dead files on disk, or loses files
 /// that another model or app still needs.
 @Suite("Retired model cleanup (#5673 §3.9)", .tags(.productOutcome))
 struct RetiredModelCleanupTests {
@@ -28,24 +28,31 @@ struct RetiredModelCleanupTests {
       "Support/EnviousWispr/ModelDelivery/staging/edit_judge-xenc-r2/part.bin",
       "Support/EnviousWispr/Models/edit-judge/weight.bin",
       "Caches/EnviousWispr/EditJudge/abi/model.bin",
+      "Support/EnviousWispr/ModelDelivery/word_check-old-r1.admission.json",
+      "Support/EnviousWispr/ModelDelivery/staging/word_check-old-r2/part.bin",
+      "Support/EnviousWispr/Models/word-check/model.safetensors",
     ]
 
-    /// What must be gone once the four old items are cleaned.
+    /// What must be gone once the old items are cleaned.
     static let removed = [
       "Support/EnviousWispr/ModelDelivery/edit_judge-xenc-r1.admission.json",
       "Support/EnviousWispr/ModelDelivery/staging/edit_judge-xenc-r2",
       "Support/EnviousWispr/Models/edit-judge",
       "Caches/EnviousWispr/EditJudge",
+      "Support/EnviousWispr/ModelDelivery/word_check-old-r1.admission.json",
+      "Support/EnviousWispr/ModelDelivery/staging/word_check-old-r2",
+      "Support/EnviousWispr/Models/word-check",
     ]
 
     static let neighbours = [
       "Support/EnviousWispr/ModelDelivery/eg_one-eg-1-r1.admission.json",
       "Support/EnviousWispr/ModelDelivery/eg_one_checker-eg1c-r1.admission.json",
-      "Support/EnviousWispr/ModelDelivery/word_check-model-r1.admission.json",
+      "Support/EnviousWispr/ModelDelivery/s1_mini_checker-s1c-r1.admission.json",
       "Support/EnviousWispr/ModelDelivery/speaker_live-model-r1.admission.json",
       "Support/EnviousWispr/ModelDelivery/edit_judge-xenc-r1.legacy-migration.json",
       "Support/EnviousWispr/ModelDelivery/staging/eg_one-eg-1-r2/part.bin",
-      "Support/EnviousWispr/Models/word-check/weight.bin",
+      "Support/EnviousWispr/Models/eg-1-checker/weight.bin",
+      "Support/EnviousWispr/Models/s1-mini-checker/weight.bin",
       "Support/EnviousWispr/Models/edit-judge-next/weight.bin",
       "Support/EnviousWispr/Models/eg-1/weight.bin",
       "Caches/EnviousWispr/Other/file.bin",
@@ -92,7 +99,7 @@ struct RetiredModelCleanupTests {
     }
   }
 
-  @Test("deletes the old model's files and spares every name next to them")
+  @Test("deletes the old models' files and spares every name next to them")
   func deletesOldFilesOnly() async throws {
     let rig = Rig()
     try rig.make(Rig.oldItems + Rig.neighbours)
