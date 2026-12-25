@@ -20,6 +20,8 @@ struct RetiredModelCleanupTests {
     let root = TestTemporaryDirectory.url
       .appendingPathComponent("ew-5673-cleanup-\(UUID().uuidString)", isDirectory: true)
     var data: URL { root.appendingPathComponent("Support/EnviousWispr", isDirectory: true) }
+    /// The second folder that `StorageRoot` can choose.
+    var home: URL { root.appendingPathComponent("Home/EnviousWispr", isDirectory: true) }
     var caches: URL { root.appendingPathComponent("Caches", isDirectory: true) }
     let log = Log()
 
@@ -40,6 +42,7 @@ struct RetiredModelCleanupTests {
       "Support/EnviousWispr/Models/eg-1-micro-checker/adapters.safetensors",
       "Support/EnviousWispr/ModelDelivery/s1_mini_checker-s1c-v1-f16.admission.json",
       "Support/EnviousWispr/Models/s1-mini-checker/s1c.gguf",
+      "Home/EnviousWispr/Models/word-check/model.safetensors",
     ]
 
     /// What must be gone once the old items are cleaned.
@@ -60,6 +63,7 @@ struct RetiredModelCleanupTests {
       "Support/EnviousWispr/Models/eg-1-micro-checker",
       "Support/EnviousWispr/ModelDelivery/s1_mini_checker-s1c-v1-f16.admission.json",
       "Support/EnviousWispr/Models/s1-mini-checker",
+      "Home/EnviousWispr/Models/word-check",
     ]
 
     static let neighbours = [
@@ -107,7 +111,7 @@ struct RetiredModelCleanupTests {
       failing: Set<String> = []
     ) -> RetiredModelCleanup {
       RetiredModelCleanup(
-        dataDirectory: data,
+        dataDirectories: [data, home],
         cachesDirectory: caches,
         bundleIdentifier: bundleIdentifier,
         environment: environment,
