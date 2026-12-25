@@ -13,10 +13,10 @@ Dictation gets less accurate when the audio is weak, the wrong microphone is in 
 
 ### The words are wrong, or the phrasing changed
 
-First find out which half went wrong. Open **History** and read the dictation back.
+First find out which half went wrong. Open **History** and click **Show edits** (when available) to compare **Original** and **Polished**, or read the dictation back if AI polish was off.
 
 - **The words themselves are wrong.** That points at the audio, the language setting or the speech engine. Check the microphone, your language setting and your custom words.
-- **The words are right but the phrasing changed.** AI Polish rewrote your text. Go to **AI Polish**, switch **Enable AI Polish** off, and dictate again to confirm.
+- **The words in Original are right, but the phrasing changed in Polished.** AI Polish rewrote your text. Go to **AI Polish**, switch **Enable AI Polish** off, and dictate again to confirm.
 
 ### Get closer to the microphone
 
@@ -25,7 +25,7 @@ Weak audio lowers accuracy. Try a headset microphone, or move nearer to your Mac
 ### It is using the wrong microphone
 
 1. **Open the microphone settings.** Open EnviousWispr and go to **Dictation Settings** > **Microphone**.
-2. **Pick your device.** The **Input device** list starts on **Auto**, which records from whatever input your Mac is set to. That may not be the one you are speaking into. Pick your microphone from the list. The picker then shows its name in place of **Auto**.
+2. **Pick your device.** The **Input device** list starts on **Auto**, which follows the input device your Mac is set to and can use another available microphone if that input is unsuitable. That may not be the one you are speaking into. Pick your microphone from the list. The picker then shows its name in place of **Auto**.
 
 ### The same name or word comes out wrong every time
 

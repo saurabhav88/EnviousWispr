@@ -31,11 +31,11 @@ The first time you open EnviousWispr, Setup starts on the **Welcome** screen. Cl
 
 1. **Language.** On **Which language will you dictate in?**, choose your spoken language or keep **Detect automatically**.
 2. **Speech model.** Setup recommends a speech model for your language and Mac, or click **Compare speech models** to pick **Parakeet Ultra**, **Cohere Large**, **Cohere Small**, or **Whisper**.
-3. **AI polish.** Setup introduces AI polish and recommends an on-device model (such as **EG-1**, **EG-1 Mini**, or **EG-1 Micro**), or click **See all** to pick another on-device option (**Apple Intelligence** on macOS 26 or later, **S1-mini**, or **Ollama**), a cloud provider (**OpenAI**, **Gemini**, or **Claude**), or **Skip AI polish**.
+3. **AI polish.** Setup introduces AI polish and recommends an on-device model (such as **EG-1**, **EG-1 Mini**, or **EG-1 Micro**), or click **See all** to pick another on-device option (**Apple Intelligence** on macOS 26 or later, or **S1-mini**), open the **Cloud** tab for a cloud provider (**OpenAI**, **Gemini**, or **Claude**), or click **Skip AI polish**. To use Ollama, finish Setup, then open **AI Polish**.
 4. **Downloads.** EnviousWispr starts downloading your speech model and any on-device AI polish model you chose. Click **Continue setup**; downloads keep running while you finish the remaining steps.
 5. **Permissions.** Grant **Microphone** and **Accessibility** access so EnviousWispr can hear your voice, recognize a single modifier key, and paste text. See [Granting Permissions](/help/granting-permissions-microphone-accessibility-and-automation/).
 6. **Choose your dictation key.** Keep the default **Right Option** key or click the key card to press a different key or shortcut. Click **Try your first dictation** to go on.
-7. **Almost ready.** Setup waits briefly for the speech engine to warm up and any AI polish download to finish. When it is ready, it opens the practice step.
+7. **Wait if needed.** If **Almost ready** appears, wait until **Try your first dictation** is available, then click it.
 8. **Try your first dictation.** Dictate the sample sentence in the practice box, or click **Skip practice** to test dictation in another app later.
 9. **Quick tips film.** Setup finishes with a short animated walkthrough using the speech model, AI polish, and key you chose. Watch it or skip ahead to open the app.
 

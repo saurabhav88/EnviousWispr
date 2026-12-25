@@ -35,11 +35,13 @@ A pause shorter than your chosen length is ignored. At the half-second setting, 
 
 ### Nothing seems to happen after I stop talking
 
-If the bar still shows it is recording, the recording has not ended: finish it with your recording keybind, click **Stop**, or turn on **Stop recording on silence**. If the bar shows **Transcribing**, the recording has ended and EnviousWispr is turning your speech into text and applying any polish you chose. That takes a moment, especially on the first dictation after opening the app. Give it a few seconds before you start a new one.
+If the bar still shows it is recording, the recording has not ended: finish it with your recording keybind, click **Stop**, or turn on **Stop recording on silence**. If the bar shows **Transcribing...**, the recording has ended and EnviousWispr is turning your speech into text. When AI polish runs next, the bar shows **Polishing...** while it rewrites the text. That takes a moment, especially on the first dictation after opening the app. Give it a few seconds before you start a new one.
 
-### The bar stays on Transcribing
+### The bar stays on Transcribing...
 
-If the recording bar stays on **Transcribing** long after a few seconds, press **Escape**. The bar goes away and nothing is pasted. EnviousWispr stops waiting for that dictation. If the speech engine finishes later, its text is dropped, because you asked to stop waiting. Escape does not interrupt AI polish. Polish has its own time limit and finishes on its own.
+If the recording bar stays on **Transcribing...** long after a few seconds, press **Escape**. The bar goes away and nothing is pasted. EnviousWispr stops waiting for that dictation. If the speech engine finishes later, its text is dropped, because you asked to stop waiting.
+
+If the bar shows **Polishing...**, **Escape** does not interrupt it. AI polish has its own time limit and finishes on its own.
 
 ### I see "A take is stuck. Restart the app."
 

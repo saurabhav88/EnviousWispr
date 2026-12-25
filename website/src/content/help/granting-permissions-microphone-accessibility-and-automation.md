@@ -21,13 +21,13 @@ Setup asks for **Microphone** and **Accessibility** before the practice dictatio
 
 ### EnviousWispr can't hear me: allow the microphone
 
-Microphone permission lets EnviousWispr hear your voice while you dictate. If you skipped the prompt during Setup, grant access from EnviousWispr:
+Microphone permission lets EnviousWispr hear your voice while you dictate. If microphone access is off, grant access from EnviousWispr:
 
 1. **Open Permissions.** Go to **App Settings** > **Permissions** inside EnviousWispr.
 2. **Request Microphone access.** Under **Microphone**, click **Request Access**. If you said no earlier, this button opens System Settings for you.
 3. **Turn EnviousWispr on in System Settings.** In **System Settings** > **Privacy & Security** > **Microphone**, switch EnviousWispr on.
 
-During Setup, the **Microphone** row works the same way: if you said no earlier, its button reads **Open Settings** and opens that page. If access still shows as off after you switch it on, quit and reopen EnviousWispr.
+During Setup, the **Microphone** row shows **Continue** when microphone access has never been requested, and **Open Settings** if access was denied earlier. If access still shows as off after you switch it on in System Settings, quit and reopen EnviousWispr.
 
 You will know it worked when you hold your keybind and the meter on the recording pill moves as you speak. If it still stays flat, see [Empty or Missing Transcription](/help/empty-or-missing-transcription/).
 

@@ -9,16 +9,18 @@ related: ["using-ollama-for-fully-offline-ai-polish"]
 updated: 2026-12-25
 deflection: "can_resolve"
 ---
-When Ollama polish fails to tidy up your dictation, the cause is nearly always that the Ollama app is not running. Work through this checklist in order. Your dictation still arrives while you fix it.
+First check that Ollama is running. Work through the steps below for your model type. Your dictation still arrives while you fix it.
 
-### Fix Ollama polish that fails or gets skipped
+### Fix local Ollama models
 
 1. **Install Ollama.** EnviousWispr cannot send any text to Ollama until the app is installed. Download it from [ollama.com](https://ollama.com) if you have not installed it yet.
 2. **Start Ollama before you record.** Open your Applications folder and launch the Ollama app. Or open Terminal, the app where you type commands, and run `ollama serve`.
-3. **Check that you have a model.** In Terminal, run `ollama list`. It shows the models on your Mac. If the list is empty, run `ollama pull qwen2.5:3b` to download a working one.
-4. **Match the model in EnviousWispr.** Open **AI Polish** and check the model list. The model you select there has to be one that is installed on your Mac.
+3. **Check that you have a model.** In Terminal, run `ollama list`. It shows the local models on your Mac. If the list is empty, run `ollama pull qwen2.5:3b` to download a working one.
+4. **Match the model in EnviousWispr.** Open **AI Polish** and check the model list. For a local model, select one that is installed on your Mac.
 
-If you use a hosted model, one that runs on Ollama's own servers, keep Ollama running and check the four points in this list, because hosted models still go through the Ollama app. Hosted models also need you to sign in with `ollama signin`, and some need a paid Ollama plan.
+### Fix hosted Ollama models
+
+Hosted models run on Ollama's own servers instead of downloading to your Mac, and they still go through the Ollama app. Keep Ollama running, sign in with `ollama signin` in Terminal, and choose the hosted model in **AI Polish** (some hosted models also need a paid Ollama plan).
 
 ### Fix "Ollama isn't signed in"
 
