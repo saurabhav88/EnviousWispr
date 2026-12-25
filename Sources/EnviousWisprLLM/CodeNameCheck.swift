@@ -53,7 +53,8 @@ package final class CodeNameCheck: LearnedWordChecking {
       throw OutputClassifierError.disabled(.tokenizerLoadFailed)
     }
     return SmallModelPieces(start: 1, separator: 2, padding: 0) { text in
-      tokenizer.encode(text: text, addSpecialTokens: false)
+      // The trial reads nothing here; this tokenizer makes one piece.
+      text.allSatisfy(\.isWhitespace) ? [] : tokenizer.encode(text: text, addSpecialTokens: false)
     }
   }
 

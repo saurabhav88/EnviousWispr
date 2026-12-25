@@ -81,6 +81,14 @@ struct CodeNameCheckTests {
     }
   }
 
+  @Test(
+    "no text makes no piece, as where the heard words start or end the sentence",
+    arguments: ["", " ", " \n"])
+  func noText(text: String) async throws {
+    let pieces = try await CodeNameCheck.pieces(resourceURL: Self.resources)
+    #expect(pieces.encode(text) == [])
+  }
+
   @Test("a question without the facts about its code name has no answer")
   func noCodeFacts() async throws {
     let check = await Self.ready()
