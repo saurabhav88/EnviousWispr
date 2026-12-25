@@ -13,7 +13,7 @@
 //    vox-releases LICENSE still ask companies to buy a license. The page follows the website.
 export default {
   rival: { name: 'Vox', mark: '/home/marks/vox.png' },
-  lead: 'Both apps turn speech into text on your own computer, for free. Here they are side by side, in nine rounds. We make EnviousWispr, so we also show you where Vox wins.',
+  lead: 'Both apps turn speech into text on your own computer for free. Compare them across nine rounds on AI polish, meeting notes, file transcription, and workflows.',
   answer:
     'Choose EnviousWispr if you want text pasted where you are typing, plus file transcripts and meeting notes, in one free app. Choose Vox if you want a task list you run by voice, writing modes you can edit, or a Windows app.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

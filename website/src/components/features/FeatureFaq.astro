@@ -1,8 +1,9 @@
 ---
 // Visible questions and answers for a feature page, with the FAQPage JSON-LD
 // built from the same array, so the markup and the page can never drift apart.
-// Answers are plain text: they ship verbatim into structured data.
+// Inline [label](href) links and `code` spans render in HTML and strip cleanly for JSON-LD.
 import '../../styles/features/feature-faq.css';
+import { faqAnswerHtml, faqAnswerText } from '../../utils/compare-faq.js';
 interface Props {
   title?: string;
   items: { q: string; a: string }[];
@@ -12,7 +13,7 @@ if (items.length < 2) throw new Error('FeatureFaq: at least two questions');
 const ld = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: items.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+  mainEntity: items.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: faqAnswerText(a) } })),
 };
 ---
 
@@ -23,7 +24,7 @@ const ld = {
       items.map(({ q, a }) => (
         <details>
           <summary>{q}</summary>
-          <p>{a}</p>
+          <p set:html={faqAnswerHtml(a)} />
         </details>
       ))
     }

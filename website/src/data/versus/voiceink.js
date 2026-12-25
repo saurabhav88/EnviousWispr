@@ -16,7 +16,7 @@ const skill = (key, type) => pct(model(key).by_type[type].good_pct);
 
 export default {
   rival: { name: 'VoiceInk', mark: '/home/marks/voiceink.png' },
-  lead: 'Both apps turn your voice into text, and both are open source. Here they are side by side, in seven rounds. We make EnviousWispr, so we also show you where VoiceInk wins.',
+  lead: 'Both apps turn your voice into text with open-source code. Compare pricing, public AI cleanup benchmark scores, and Mac vs cross-platform support across seven rounds.',
   answer:
     'Choose EnviousWispr if you want a free app with AI polish, subtitle files and meeting notes (in Beta) on your Mac. Choose VoiceInk if you want many more speech models, Modes with your own prompts, or an app for iPhone and iPad.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

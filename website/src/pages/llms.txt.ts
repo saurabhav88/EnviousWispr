@@ -16,7 +16,7 @@ import { HELP_CATEGORIES } from '../data/help-categories';
 import { BLOG_TOPICS } from '../data/blog-topics.js';
 import { getPublishedPosts } from '../utils/posts';
 import { updated as comparisonUpdated } from '../data/compare.js';
-import { cleanupTestUpdated } from '../data/cleanup-test.js';
+import { cleanupTestUpdated, androidPaired } from '../data/cleanup-test.js';
 
 const SITE = 'https://enviouswispr.com';
 
@@ -26,7 +26,7 @@ const CATALOG_NOTES: Record<string, string> = {
   privacy: 'What cloud dictation sends away, what EnviousWispr keeps local, and what goes out only if you choose cloud text polish or cloud meeting summaries.',
   customization: 'Record key, start and stop sounds, how text lands, and the overlay position.',
   meetings: 'EnviousMeet, built into the free Mac app: meeting notes with no bot, a transcript with who said what, and an optional summary that can run on the Mac or use your own AI account.',
-  android: 'The free Android app on Google Play: on-device speech recognition and AI polish, with text inserted where you type. Android 13+, 64-bit, 6 GB memory or more.',
+  android: 'The free, open-source Android app on Google Play: on-device Parakeet Ultra (25 languages) and Cohere Small (14 languages) speech recognition, EG-1 Micro and S1-mini on-device AI polish, Self-Learning Dictionary, Snippets, and keep-your-own-keyboard text insertion. Android 13+, 64-bit ARM, 6 GB memory or more.',
 };
 
 const COMPARISONS: [string, string, string][] = [
@@ -49,7 +49,7 @@ const COMPARISONS: [string, string, string][] = [
   ['notta', 'vs Notta', 'On-device meeting recording and dictation versus a cloud meeting platform.'],
   ['dragon', 'vs Dragon', 'A modern on-device alternative to legacy desktop dictation.'],
   ['google-docs-voice-typing', 'vs Google Docs voice typing', 'System-wide dictation versus Docs-only voice typing.'],
-  ['gboard-voice-typing', 'vs Gboard voice typing', 'Android dictation with on-device AI polish versus the keyboard microphone.'],
+  ['gboard-voice-typing', 'vs Gboard voice typing', 'Android dictation beside your own keyboard with EG-1 Micro AI polish versus Gboard voice typing.'],
   ['whisper-cpp', 'vs whisper.cpp', 'A finished Mac app versus a command-line library.'],
 ];
 
@@ -72,11 +72,11 @@ export async function GET() {
   const out: string[] = [
     '# EnviousWispr',
     '',
-    '> Free, private voice-to-text for macOS. Hold a keybind, speak, release. Polished text lands on your clipboard or pastes directly. Transcription runs on-device with Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages). Optional AI polish can stay on-device with EG-1, Apple Intelligence, or a local Ollama model; Ollama also offers hosted models that run on its servers, and OpenAI (with a ChatGPT Plus or Pro plan or an API key), Gemini and Claude (with an API key) are optional cloud providers under the user\'s own account. EnviousMeet, built in, records calls and in-person meetings on the Mac with no bot (the microphone, plus the sound the Mac plays on macOS 14.2+) and writes a transcript on the Mac and tells speakers apart when it can identify separate voices, with notes and an optional summary written on the Mac with EG-M, Apple Intelligence, or local Ollama, or with an optional cloud summary engine the user picks in EnviousMeet. No account, no subscription. Free download.',
+    `> Free, private voice-to-text for macOS and Android. Hold a keybind on Mac or tap the floating bubble beside your keyboard on Android, speak, and polished text lands where you type. On Mac, transcription runs on-device with Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages). Optional AI polish on Mac is led by EG-1 (our own custom dictation model in three sizes, scoring up to 96.8% on our public 1,462-dictation English benchmark at https://enviouswispr.com/benchmarks/), alongside Apple Intelligence, S1-mini, local or hosted Ollama, and OpenAI (ChatGPT Plus or Pro plan or API key), Gemini, and Claude under your own account. On Android (Google Play: https://play.google.com/store/apps/details?id=com.envi.wispr), transcription runs on-device with Parakeet Ultra (25 European languages) or Cohere Small (14 languages), and AI polish runs on your phone with our EG-1 Micro model (92.4% on our Mac cleanup test; ${androidPaired.englishPct}% English and ${androidPaired.otherLangsPct}% across ${androidPaired.otherLangsCount} other languages in our paired test of the Android models) or S1-mini, plus Self-Learning Dictionary, Snippets, and keep-your-own-keyboard insertion. EnviousMeet, built into the Mac app, records calls and in-person meetings with no bot and writes a transcript and AI summary on your Mac with EG-M, Apple Intelligence, or local Ollama, or with a cloud summary engine you choose. No account, no subscription. Free download.`,
     '',
     'Maker: Envious Labs LLC (Connecticut, USA). Founder: Saurabh Vaish.',
-    'License: GNU General Public License v3 (GPLv3, open source on GitHub).',
-    'Platform: macOS 14 (Sonoma) or later, Apple Silicon only. Android app: Android 13 or later, 64-bit ARM, 6 GB memory or more (Google Play, com.envi.wispr).',
+    'License: Mac and Android apps are open source under GNU General Public License v3 (GPLv3) on GitHub; EG-1, EG-1 Mini, and EG-1 Micro are Envious Labs\' own free on-device models under the EG-1 Community Model License.',
+    'Platform: macOS 14 (Sonoma) or later, Apple Silicon only (https://github.com/saurabhav88/EnviousWispr). Android app: Android 13 or later, 64-bit ARM, 6 GB memory or more (Google Play com.envi.wispr, source at https://github.com/Envious-Labs-LLC/EnviousWispr-Android). Pre-release development repos: Windows (https://github.com/Envious-Labs-LLC/enviouswispr-windows) and iPhone (https://github.com/Envious-Labs-LLC/EnviousWispr-iOS).',
     `Last-updated: ${lastUpdated}`,
     '',
     '## Product',

@@ -24,7 +24,7 @@
 //   sandboxed and keeps its data elsewhere, so the page says "direct download".
 export default {
   rival: { name: 'TypeWhisper', mark: '/home/marks/typewhisper.png' },
-  lead: 'TypeWhisper and EnviousWispr both turn speech into text, have open source Mac apps and a free core. We make EnviousWispr, so we also show you where TypeWhisper wins.',
+  lead: 'TypeWhisper and EnviousWispr both offer open-source Mac dictation with a free core. Compare their AI polish models, platforms, and everyday dictation tools.',
   answer:
     'Choose EnviousWispr if you want AI cleanup with no workflow to build, plus free speaker labels and, in Beta, meeting summaries that can be made on your Mac (EG-M needs 16 GB of memory). Choose TypeWhisper if you want more speech engines, watched folders, workflows you shape yourself, or an app for Windows, iPhone or iPad.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

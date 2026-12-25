@@ -14,7 +14,7 @@
 // No source says Juno shows a notice when it learns a word, so the dictionary picture shows its word list.
 export default {
   rival: { name: 'Juno', mark: '/home/marks/juno.png' },
-  lead: 'Both apps turn your voice into clean text on your Mac, for free. Here they are side by side. We make EnviousWispr, so we also show you where Juno wins.',
+  lead: 'Both apps turn your voice into clean text on a Mac for free. Compare their hardware requirements, AI polish models, file transcription, and everyday workflows.',
   answer:
     'Choose EnviousWispr if you have an M1 Mac, less than 24 GB of memory or macOS 14, or you want file transcripts and meeting notes. Choose Juno if your Mac meets its needs and you want to make reminders, notes and alarms, or rewrite selected text, by voice.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

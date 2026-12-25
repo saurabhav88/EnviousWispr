@@ -20,7 +20,7 @@
 // - SEC filing R15 (Microsoft completed the Nuance acquisition on March 4, 2022).
 export default {
   rival: { name: 'Dragon', mark: '/home/marks/dragon.png' },
-  lead: 'There is no Dragon app for the Mac today. So this page puts EnviousWispr next to the Dragon you can use on a Windows PC. We make EnviousWispr, and we also show you where Dragon wins.',
+  lead: 'There is no Dragon app for the Mac today. Compare EnviousWispr on Mac and Android with Dragon on a Windows PC across pricing, accuracy, and daily workflow.',
   answer:
     'Choose EnviousWispr if you want free dictation on your Mac, with AI polish and your audio kept on the Mac. Choose Dragon if you work on a Windows PC and want to edit and run commands by voice, or need its legal or medical products.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

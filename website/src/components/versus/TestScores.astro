@@ -1,6 +1,6 @@
 ---
 // Our own cleanup test on a /compare/<app>/ page. Scores come from data/cleanup-test.js, by model key.
-// The page passes `test: { keys, heading, copy, method }`. Keep the "our own test" words next to the scores.
+// The page passes `test: { keys, heading, copy, method }`. Attribution and methodology live calmly inside the details below the scores.
 import { cleanupTest, cleanupTestUrl, cleanupTestRepo, languageTest, model, pct } from '../../data/cleanup-test.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
 const { test, rival } = Astro.props;
@@ -17,7 +17,6 @@ const best = (list, code) => list.filter((m) => m.languages[code]).map((m) => m.
     <div>
       <h2 id="scores">{test.heading[0]} <span>{test.heading[1]}</span></h2>
       <p set:html={faqAnswerHtml(test.copy)} />
-      <p><strong>This is our own test.</strong> We make EG-1, we wrote the test, and we used its scores when we chose which EG-1 models to ship.</p>
       <a class="text-link" href="/benchmarks/">See every app we tested ↗</a>
     </div>
     <div class="vs-bars">
@@ -33,6 +32,7 @@ const best = (list, code) => list.filter((m) => m.languages[code]).map((m) => m.
       <p>Each language has {Math.min(...languages.map((l) => l.cases))} to {Math.max(...languages.map((l) => l.cases))} short dictations, so small gaps do not mean much. EG-1 was told the language, as it is in our app. The other model was not told. Native speakers did not check the texts or the grades.</p>
     </details>}
     <details><summary>How we tested, and the limits</summary>
+      <p><strong>This is our own test.</strong> We make EG-1, wrote the benchmark, and used its scores when choosing which EG-1 models to ship.</p>
       {test.method && <p set:html={faqAnswerHtml(test.method)} />}
       <p>AI wrote the test dictations, a computer voice read them aloud, and a real speech recognizer turned them into text. An AI grader scored every answer by the same rules, without seeing which model wrote it, and some answers got a second check. “Correctly” means no mistake, or only a trivial one.</p>
       <p>EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. The other models received the speech recognizer’s text and removed the fillers themselves.</p>
