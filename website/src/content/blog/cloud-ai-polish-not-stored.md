@@ -1,9 +1,9 @@
 ---
 title: "Cloud AI Polish: What Providers Receive and Keep"
-description: "How EnviousWispr handles cloud AI polish with OpenAI, Gemini, Claude, and Ollama in v2.6.3, what store: false does, and what stays on your Mac."
+description: "How EnviousWispr handles cloud AI polish with OpenAI, Gemini, Claude, and Ollama in v2.6.4, what store: false does, and what stays on your Mac."
 topic: privacy-offline
 pubDate: 2026-05-05
-updatedDate: 2026-12-19
+updatedDate: 2026-12-25
 tags: ["privacy", "ai-polish", "byok", "openai", "gemini", "claude", "ollama"]
 draft: false
 author: "Saurabh Vaish"
@@ -15,82 +15,78 @@ keywords:
   - "ollama local vs hosted"
 faqs:
   - question: "What does store: false actually do on OpenAI and Gemini?"
-    answer: "On OpenAI and Gemini, setting store to false asks the provider not to keep that request and response in server-side history, independent of project defaults. It is a request flag; each provider's published API terms govern actual retention."
+    answer: "On OpenAI and Gemini, setting store to false asks the provider not to keep that prompt and reply in server-side request history, regardless of project defaults. It is an API instruction rather than something your Mac can enforce, so each provider's API terms govern actual retention."
   - question: "Does Claude send store: false too?"
-    answer: "No. In EnviousWispr v2.6.3, Claude requests use your own Anthropic API key directly against Anthropic's Messages API without a store: false field. Anthropic's API terms govern request handling and retention."
+    answer: "No. In EnviousWispr v2.6.4, Claude polish requests, Faster polish calls, model probes, and cold session warm-ups connect directly to Anthropic's Messages API with your API key and no store: false field. Anthropic's API terms govern handling and retention."
   - question: "Are all Ollama models local and offline?"
-    answer: "No. Models downloaded to your Mac run locally and never leave your machine. Ollama hosted models run on Ollama's servers, require signing in to Ollama, and may need a paid plan. EnviousWispr lists hosted models separately."
+    answer: "No. Models downloaded to your Mac run locally and never leave your machine. Ollama hosted models appear under Runs on Ollama's servers, require an Ollama sign-in, and may need a paid plan."
   - question: "What does Envious Labs see when I use cloud polish?"
-    answer: "No voice audio, transcript text, custom words, or API keys. Cloud polish requests go straight from your Mac to your chosen provider using your own key or Ollama sign-in. Separate optional usage and crash diagnostics under App Settings > Privacy never include dictated content."
+    answer: "No voice audio, transcript text, custom words, or API keys. Cloud polish connects straight from your Mac to your chosen provider. See What Data Is Collected for optional usage diagnostics and Send Feedback exceptions."
 ---
 
-If you want a cloud model like OpenAI, Gemini, or Claude to polish your dictations, you deserve a plain answer. Here is what leaves your Mac and what happens on the other side.
+Before you paste an API key or sign into a cloud account, you probably want to know one thing: what leaves your Mac? In EnviousWispr, a free, open-source (GPLv3) dictation app for Apple Silicon Macs (macOS 14 Sonoma or later), microphone audio and speech recognition always stay on your Mac. If you turn on opt-in cloud polish under **AI Polish**, your chosen text goes straight from your Mac to that provider, with `"store": false` sent to OpenAI and Gemini, and not sent to Claude.
 
-EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). Speech recognition always runs on your Mac, and AI cleanup runs locally by default. Cloud AI polish is strictly opt-in under **AI Polish**.
+## What leaves your Mac for dictations vs files
 
-Here is how `v2.6.3` handles cloud polish, verified against the code.
+When you pick **OpenAI**, **Gemini**, **Claude**, or an **Ollama hosted model**, EnviousWispr connects straight from your Mac to that provider. Envious Labs never sits in the middle, requires no account, and keeps your API keys and ChatGPT sign-in in the macOS Keychain.
 
-## What leaves your Mac when you pick cloud polish
+What goes across the wire depends on whether you're dictating or importing a file:
 
-When you choose **OpenAI**, **Gemini**, **Claude**, or an **Ollama hosted model**, your Mac connects directly to that provider. Envious Labs does not sit in the middle, requires no account, and never sees your voice, your transcript, or your API key. Keys stay in the macOS Keychain.
+- **Dictation:** Sends the transcript text after local cleanup, cleanup instructions, applicable custom words from **Dictionary** (held back when language detection is uncertain), the destination app name, and any locked or translation language for **Record and translate**, along with your API key, ChatGPT sign-in, or Ollama sign-in and ordinary network details such as your IP address.
+- **Transcribe a File:** Sends only the transcript text, cleanup instructions, and your auth or sign-in. Custom words and the target app name are not sent ([AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)).
 
-A cloud polish request sends:
+Your voice stays on your Mac across every option. A temporary encrypted backup protects audio while you record and is marked for deletion once text saves, while **Save new dictation audio** keeps local playback clips in **History** by default until deleted or expired under **App Settings > Recordings** ([History](/help/transcript-history/)).
 
-- **Your transcript text** for that dictation, after local filler cleanup and dictionary matching.
-- **Cleanup instructions and applicable custom words** from **Dictionary**, held back when language detection is uncertain.
-- **Context fields** such as the target app name, plus your locked language or target language when using **Record and translate**.
-- **Authentication and network details:** Your API key for OpenAI, Gemini, or Claude, or your Ollama sign-in for hosted Ollama models. Requests also carry ordinary internet details like your IP address.
+Remember that [EnviousMeet](/meetings/) has a separate **Summary engine** choice under **EnviousMeet > Summaries**, so turning off **Enable AI Polish** doesn't stop cloud meeting summaries. When a cloud summary engine runs, it receives the meeting transcript, your typed notes, optional **About you** details, start time, recorded length, call app, and (when matched) calendar event title and invited people's names or email details, plus your name from the matched invite or macOS account if **Your name** is blank ([EnviousMeet guide](/help/enviousmeet-record-a-meeting/)).
 
-Your microphone audio never leaves your Mac. While recording, EnviousWispr writes an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** is on by default so local playback recordings stay in **History** until you delete them or change **App Settings** > **Recordings**.
+## How each cloud provider behaves in v2.6.4
 
-Remember that [EnviousMeet](/meetings/) has a separate **Summary engine** choice under **EnviousMeet** > **Summaries**. Choosing a cloud summary engine there sends the meeting transcript, your notes, and meeting details straight to that provider ([AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)).
-
-## How each cloud provider behaves in v2.6.3
-
-| Provider | Connector in `v2.6.3` | Sends `"store": false`? | What to know |
+| Provider | Auth and path in `v2.6.4` | Sends `"store": false`? | Warm-ups and probes |
 |---|---|---|---|
-| **OpenAI** | `OpenAIConnector.swift`, `LLMModelDiscovery.swift`, `LLMNetworkSession.swift` | Yes, on polish, model probes, and session warm-up | Asks OpenAI not to retain request history; model-list `GET` checks have no body |
-| **Google Gemini** | `GeminiConnector.swift`, `LLMModelDiscovery.swift` | Yes, on `generateContent`, `streamGenerateContent`, and model probes | Gemini does not send warm-up requests in `v2.6.3`; model-list `GET` checks have no body |
-| **Anthropic Claude** | `ClaudeConnector.swift` | **No** | Connects directly to `api.anthropic.com/v1/messages` using your `x-api-key` without `"store": false` |
-| **Ollama (hosted)** | Separate **Runs on Ollama's servers** section | N/A | Uses your Ollama sign-in and sends text to Ollama's servers; may need a paid Ollama plan |
+| **OpenAI (ChatGPT plan)** | OAuth sign-in for eligible ChatGPT Plus or Pro accounts; POSTs to `/v1/responses` with `stream: true` | **Yes** | Skips warm-up completely so it never spends your plan allowance ([Using Your ChatGPT Plan](/help/using-your-chatgpt-plan-for-ai-polish/)) |
+| **OpenAI (API key)** | Your API key; `/v1/chat/completions`, or `/v1/responses` with `service_tier: "fast"` when **Faster polish** is on | **Yes** | Sends `"store": false` on model probes (`"Hi"`) and cold API-key warm-ups (`"."`); `GET` model-list checks have no body |
+| **Google Gemini** | Your API key; `generateContent` and `streamGenerateContent?alt=sse` | **Yes** | Sends `"store": false` on model probes (`"Hi"`); sends no warm-up requests; `GET` model-list checks have no body |
+| **Anthropic Claude** | Your API key; `api.anthropic.com/v1/messages` (supports **Faster polish** with `speed: "fast"`) | **No** | Sends model probes and cold session warm-ups (`maxTokens: 1`, `"."`) with no `"store": false`; `GET` model-list checks have no body |
+| **Ollama (hosted)** | Separate **Runs on Ollama's servers** section with Ollama sign-in | N/A | Sends text to Ollama's servers; may require a paid Ollama plan |
 
-`"store": false` tells OpenAI and Gemini not to save your prompt and response in server-side request logs, independent of account defaults. Two limits still apply: it is an API instruction rather than client-enforced encryption, and each provider's API terms govern actual retention.
+On OpenAI and Gemini, `"store": false` is a flag on each request asking the provider not to save your prompt and reply in request history or server logs, regardless of account defaults. EnviousWispr can't enforce or verify what happens on their servers from your Mac, and each provider's published API terms govern actual retention. `GET` checks that ask which models exist on your account send no dictation text.
 
-## Ollama: downloaded models vs hosted models
+## Telling downloaded and hosted Ollama models apart
 
-Because Ollama spans both local and cloud workflows, EnviousWispr separates the two in Settings:
+Ollama is the one name that can run either on your Mac or on someone else's servers, so EnviousWispr splits the two in **AI Polish**:
 
-- **Models downloaded to your Mac:** Run locally on your hardware. Transcripts stay on your Mac, no internet is required after download, and usage is free.
-- **Ollama hosted models:** Listed under **Runs on Ollama's servers** and never picked for you automatically. They send transcript text to Ollama's servers under your Ollama sign-in, need internet, and may require a paid plan.
+- **Models downloaded to your Mac:** Run locally on your hardware. Transcripts stay on your Mac, no internet is needed after download, and usage is free.
+- **Ollama hosted models:** Listed under **Runs on Ollama's servers** and never picked automatically. They send transcript text to Ollama's servers under your Ollama sign-in, need internet, and may require a paid plan.
 
 ## Keeping everything on your Mac
 
-To keep both audio and transcript text on your computer, pick any on-Mac option under **AI Polish**:
+To keep both audio and transcript text on your computer, turn **Enable AI Polish** off for basic local cleanup and custom words alone, or pick an on-Mac option under **AI Polish**:
 
-- **EG-1:** Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+.
-- **Apple Intelligence:** Built-in and free on **macOS 26 or later** when Apple Intelligence is turned on in System Settings. Earlier macOS skips AI polish and runs local deterministic cleanup.
+- **EG-1:** Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+ (EG-1 itself uses its own community license rather than GPLv3).
+- **Apple Intelligence:** Free and built into supported Macs on macOS 26+ when turned on in System Settings; earlier macOS versions skip AI polish and run local cleanup without AI.
 - **S1-mini:** A free ~484 MB download for macOS 14+.
 - **Downloaded Ollama models:** Local models you pull yourself.
-- **AI Polish off:** Turn **Enable AI Polish** off to run filler removal, formatting, and custom words alone.
 
-Envious Labs never receives your audio or dictated words. Optional anonymous usage and crash diagnostics contain no dictated content and can be switched off under **App Settings** > **Privacy**.
+For **EnviousMeet**, keep summaries on your Mac with **EG-M** (16 GB+ memory), **Apple Intelligence**, or a downloaded Ollama model.
 
-Inspect every line in the [v2.6.3 source tree on GitHub](https://github.com/saurabhav88/EnviousWispr/tree/v2.6.3), or read [on-device vs cloud dictation](/blog/on-device-vs-cloud-dictation-privacy/), [offline Mac dictation](/blog/macos-dictation-offline-private/), and [why audio stays local](/why-offline/).
+Envious Labs never receives your audio, transcripts, custom words, or API keys. For full details on optional **App Settings > Privacy** switches and the two narrow non-dictation exceptions (filtered failed Settings searches and **Send Feedback**'s help-article check), read [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/), or compare providers in [Choosing an AI Polish Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
+
+You can inspect the `v2.6.4` connectors directly on GitHub: [`OpenAIConnector.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/OpenAIConnector.swift), [`OpenAIConnector+ChatGPTPlan.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/OpenAIConnector+ChatGPTPlan.swift), [`GeminiConnector.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/GeminiConnector.swift), [`ClaudeConnector.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/ClaudeConnector.swift), [`LLMModelDiscovery.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/LLMModelDiscovery.swift), and [`LLMNetworkSession.swift`](https://github.com/saurabhav88/EnviousWispr/blob/v2.6.4/Sources/EnviousWisprLLM/LLMNetworkSession.swift), or browse the [v2.6.4 source tree](https://github.com/saurabhav88/EnviousWispr/tree/v2.6.4).
 
 ## Frequently asked questions
 
 ### What does `store: false` actually do on OpenAI and Gemini?
 
-On OpenAI and Gemini, setting `store` to `false` asks the provider not to keep that request and response in server-side history, independent of project defaults. It is a request flag; each provider's published API terms govern actual retention.
+On OpenAI and Gemini, setting `store` to `false` asks the provider not to keep that prompt and reply in server-side request history, regardless of project defaults. It is an API instruction rather than something your Mac can enforce, so each provider's API terms govern actual retention.
 
 ### Does Claude send `store: false` too?
 
-No. In EnviousWispr `v2.6.3`, Claude requests use your own Anthropic API key directly against Anthropic's Messages API without a `store: false` field. Anthropic's API terms govern request handling and retention.
+No. In EnviousWispr `v2.6.4`, Claude polish requests, **Faster polish** calls, model probes, and cold session warm-ups connect directly to Anthropic's Messages API with your API key and no `store: false` field. Anthropic's API terms govern handling and retention.
 
 ### Are all Ollama models local and offline?
 
-No. Models downloaded to your Mac run locally and never leave your machine. Ollama hosted models run on Ollama's servers, require signing in to Ollama, and may need a paid plan. EnviousWispr lists hosted models separately.
+No. Models downloaded to your Mac run locally and never leave your machine. Ollama hosted models appear under **Runs on Ollama's servers**, require an Ollama sign-in, and may need a paid plan.
 
 ### What does Envious Labs see when I use cloud polish?
 
-No voice audio, transcript text, custom words, or API keys. Cloud polish requests go straight from your Mac to your chosen provider using your own key or Ollama sign-in. Separate optional usage and crash diagnostics under **App Settings** > **Privacy** never include dictated content.
+No voice audio, transcript text, custom words, or API keys. Cloud polish connects straight from your Mac to your chosen provider. See [What Data Is Collected](/help/what-data-is-collected/) for optional usage diagnostics and **Send Feedback** exceptions.
