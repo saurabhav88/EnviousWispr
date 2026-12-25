@@ -126,7 +126,7 @@ Finishing its download loads it only if a dictation, a file transcription or a r
 
 The watching, judging, and word checks run on your Mac and send nothing off it. Envious Labs never receives the text EnviousWispr watches, the word you fixed, the mishearing it attached, or your voice.
 
-Metadata with no text content, such as counts, timing, and error status, is sent only when you leave **Share usage metrics** or **Send crash reports** on under **App Settings** > **Privacy**. For the full list of what is collected and how to turn those switches off, see [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/).
+Metadata with no text content, such as counts, timing, and error status, is sent only when you leave **Share usage metrics** or **Send crash reports** on under **App Settings** > **Privacy**. For the full list of what is collected and how to turn those switches off, see [What Data Is Collected](/help/what-data-is-collected/#self-learning-dictionary) and [Privacy Overview](/help/privacy-overview/).
 
 Every word check runs locally, including when you use cloud polish. The word check itself sends no text over the network. If you choose cloud polish, the selected text goes directly to your chosen provider under your own account, never through Envious Labs, after any learned-word corrections have been applied on your Mac. Custom words you added yourself may also go to that provider with the selected text.
 

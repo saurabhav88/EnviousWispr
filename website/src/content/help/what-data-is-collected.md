@@ -61,6 +61,17 @@ The search is checked on your Mac first. From version 2.6.2, when EnviousWispr d
 
 If you pick a result, or close a search that still had results, the app never sends the words. Every search report, with or without the words, says how the search ended, how many results it had, the app language and, when available, how long the app took to find related settings. If you picked a page from the sidebar, it also names that page and tab.
 
+### EnviousMeet
+
+With **Share usage metrics** on in **App Settings** > **Privacy**, EnviousMeet can send anonymous usage data about meetings and call offers: how long a meeting was, how many speakers it had, which call app a call offer was about, and how you answered. It never includes meeting audio, words, people's names, window titles, page addresses, or calendar events.
+
+### Self-Learning Dictionary
+
+The watching, judging, and word checks run on your Mac and never send the text EnviousWispr watches, the word you fixed, the mishearing attached to it, or your voice.
+
+- **Only while Share usage metrics is on** (in **App Settings** > **Privacy**): usage reports can include why a watch was skipped or how it ended, how long it lasted, a broad kind of app (native, web-based, browser, or other), counts about the edit and how the watch lost the text (never the text itself), which correction check it tried, whether the check answered or why it did not, how many fixes it was asked about and accepted and how long it took, whether the edit ended clearly (you moved the cursor away, sent the text, or dictated again) or only by a pause or app switch, whether a word was saved (and if not, which of three fixed reasons), whether the saved word was new, existing, or from a pack, whether it was learned by the correction model, from a repeated fix, or from a look-alike fix, whether Undo was shown or pressed and whether it restored the previous dictionary state, whether an Undo, deleted learned word, or removed sound-alike was remembered as a "no" and which of those it was (and whether that blocked the fix), and how often a blocked fix was skipped. Word-check reports can include which check ran, whether it could answer and why not, and counts and timing, with no checked words. Some reports carry the same anonymous ID as that dictation's usage report, which includes the identifier of the app you pasted into. Also only while this switch is on, the app can send one memory report per launch after at least 12 minutes without dictation, file transcription, or other speech-engine work: it reports the main app's memory use, time since launch, whether Envious Word Check is loaded and needed, and any loaded speech model's name, revision, and variant.
+- **Only while Send crash reports is on** (in **App Settings** > **Privacy**): if the correction model fails to load, returns a broken answer, or cannot be asked, the app can send one error report per kind per launch. The report includes the kind of error, a fixed cause code, the correction check involved, and your macOS major version, and may include the model's version. It never includes dictated or watched text or the original error message.
+
 ## How can I check this myself?
 
 EnviousWispr is open source, so you do not have to take our word for any of this. The code that decides what leaves your Mac is public:
