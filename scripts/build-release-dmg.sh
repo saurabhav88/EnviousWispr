@@ -319,6 +319,21 @@ else
     echo "::error::Screen name model missing from app bundle: neither ScreenNameCheck.mlmodelc nor ScreenNameCheck.mlpackage in Contents/Resources (#5556)"; exit 1
 fi
 
+# #5673: the dictionary model and its two data files. A missing file is quiet (learned words are
+# then not checked), so the release checks for all three. Either model form is valid, as above.
+if [[ -d "$BUNDLE/Contents/Resources/DictionaryJudge.mlmodelc" ]]; then
+    echo "    dictionary model present in the app bundle (compiled .mlmodelc)"
+elif [[ -d "$BUNDLE/Contents/Resources/DictionaryJudge.mlpackage" ]]; then
+    echo "    WARNING: dictionary model ships as an uncompiled .mlpackage; the app will compile it on-device at first use"
+else
+    echo "::error::Dictionary model missing from app bundle: neither DictionaryJudge.mlmodelc nor DictionaryJudge.mlpackage in Contents/Resources (#5673)"; exit 1
+fi
+for DICTIONARY_FILE in pieces.unigram words.bin; do
+    test -f "$BUNDLE/Contents/Resources/DictionaryJudgeData/$DICTIONARY_FILE" || {
+        echo "::error::Dictionary model file missing from app bundle: DictionaryJudgeData/$DICTIONARY_FILE (#5673)"; exit 1
+    }
+done
+
 # #2123: the universal preview engine's two bundled resources, same gate shape
 # and same reasoning as the VAD model above. Packaged ONLY by Project.swift —
 # Package.swift ships the manifest never (the app target excludes Resources) and
@@ -737,6 +752,16 @@ if [[ ! -d "$APP_IN_DMG/Contents/Resources/ScreenNameCheck.mlmodelc" \
     echo "::error::Screen name model missing from shipped app (#5556)"; exit 1
 fi
 echo "    screen name model present in the shipped app"
+if [[ ! -d "$APP_IN_DMG/Contents/Resources/DictionaryJudge.mlmodelc" \
+    && ! -d "$APP_IN_DMG/Contents/Resources/DictionaryJudge.mlpackage" ]]; then
+    echo "::error::Dictionary model missing from shipped app (#5673)"; exit 1
+fi
+for DICTIONARY_FILE in pieces.unigram words.bin; do
+    if [[ ! -f "$APP_IN_DMG/Contents/Resources/DictionaryJudgeData/$DICTIONARY_FILE" ]]; then
+        echo "::error::Dictionary model file missing from shipped app: DictionaryJudgeData/$DICTIONARY_FILE (#5673)"; exit 1
+    fi
+done
+echo "    dictionary model present in the shipped app (model + data)"
 
 # GPLv3 §6 / MIT / BSD / Apache: assert the license material travels INSIDE the
 # signed app bundle (content checks, not just presence) — a stale/empty/wrong
