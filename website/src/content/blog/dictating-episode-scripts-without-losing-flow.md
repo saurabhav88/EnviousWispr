@@ -3,57 +3,47 @@ title: "Dictate Podcast and Video Scripts Without Losing Flow"
 description: "Speak episode intros and talking points out loud so your script sounds natural on mic, then export clean transcripts and subtitles."
 topic: writing-productivity
 pubDate: 2026-03-21
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["podcasting", "video", "dictation", "workflow", "subtitles"]
 draft: false
 author: "Saurabh Vaish"
 ---
 
-Typing a script for a podcast or YouTube video creates an awkward clash. Sentences written silently at a keyboard grow longer, stiffer, and packed with clauses that feel clumsy the moment you read them into a mic. Dictating your script out loud captures how you actually talk, so the lines sound natural when you record.
+You spend twenty minutes crafting a sharp podcast intro on the keyboard, step up to the microphone, and trip over the second sentence on take four. Sentences typed silently grow long and packed with nested clauses that fight your natural breath the moment you read them out loud.
 
-EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. It keeps speech recognition on your Mac, clears out verbal stumbles, and pairs script drafting with local file transcription and free subtitle export after recording.
+Speaking your rough script first fixes that clash before you ever hit record. With EnviousWispr, a free GPLv3 dictation app for Apple Silicon Macs on macOS 14 or later, your speech stays on your computer and clean, conversational lines drop straight into your script doc.
 
 ## Why speaking scripts beats typing them
 
-When you explain an idea out loud, your sentences stay shorter. Your transitions sound conversational, and your pacing matches your natural breath.
+When you explain an idea out loud, your sentences stay shorter and land in one breath. Typing pushes hosts toward dense, formal phrasing that sounds rehearsed on audio, while improvising from vague bullet points often wanders off track. Dictating the beats out loud gives you a real script that already matches how you talk.
 
-Typed scripts often push hosts into two traps. Either you read stiff prose on mic, or you toss the script aside and ramble off track. Speaking a rough draft first avoids both and locks in a clear arc without sounding rehearsed.
+## Talking through a cold open while pacing
 
-## How a spoken cold open sounds on the page
+Take a four-minute tech-podcast cold open about zero-downtime database migrations. Here is what a spoken rough pass looks like while pacing beside a desk:
 
-Here is a short cold open spoken while pacing beside a desk.
+> hook okay so every team thinks a schema migration is a five minute job until someone locks the users table during Tuesday traffic no wait let's sharpen that nobody plans to take down production on a Tuesday afternoon you add one innocent NOT NULL column hit deploy and suddenly every checkout request piles up behind a metadata lock point one why copy-and-swap beats in-place alters
 
-**What you say:**
-> so here is the thing about creative burnout that nobody really mentions um it rarely feels like being tired it feels like flatness you stop caring about the project you spent months planning and that is much harder to spot than exhaustion because tiredness has an obvious fix you go to sleep apathy takes a lot longer to untangle
+Cleaned up in your script doc with **AI Polish** on:
 
-**What lands in your script doc:**
-> Here is the thing about creative burnout that nobody really mentions: it rarely feels like being tired. It feels like flatness. You stop caring about the project you spent months planning, and that is much harder to spot than exhaustion. Tiredness has an obvious fix: you go to sleep. Apathy takes a lot longer to untangle.
+> Hook: Nobody plans to take down production on a Tuesday afternoon. You add one innocent NOT NULL column, hit deploy, and suddenly every checkout request piles up behind a metadata lock.
+>
+> Point one: Why copy-and-swap beats in-place alters.
 
-Read that back into a microphone and the cadence already works. The conversational hook stayed intact while the "um" and run-on phrasing disappeared.
+The mid-sentence restart disappears, the spoken beats stay intact, and the lines are already paced for a microphone.
 
-## Five habits for podcast and video scripts
+## Habits that work on mic and camera
 
-1. **Stand up while dictating.** Your breathing and energy shift when you stand. Match the posture you use on mic or camera so your lines match your delivery.
-2. **Talk to one listener.** Picture one subscriber, co-host, or friend rather than an invisible crowd. "Here is why this trips people up" sounds far better on audio than "In this episode, we will examine."
-3. **Go hands-free for whole segments.** In **Push to Talk**, double-press your keybind, or hold one modifier key and press **Space**. You can also switch to **Toggle** mode under **Keybinds**. One take can run up to an hour, so keep going if you stumble instead of fixing every line mid-thought. See [Hands-Free Mode (Long Dictation)](/help/hands-free-mode-long-dictation/).
-4. **Say section cues out loud.** Saying "section two" or "first, second, third" gives **AI Polish** clear structure cues.
-5. **Read the script aloud for breath.** Before hitting record, read the draft out loud once and shorten any line that leaves you short of air.
+1. **Pace with hands-free recording.** In **Push to Talk**, double-press your keybind within half a second, or hold a single-modifier keybind (like Right Option, with Caps Lock off and no extra modifiers) and press **Space** to lock recording on. You can also switch to **Toggle** mode under **Keybinds**. A single take runs up to an hour (with a one-minute warning), so you can step away from the keyboard and keep talking through rough takes. See [Hands-Free Mode (Long Dictation)](/help/hands-free-mode-long-dictation/).
+2. **Speak production cues inline.** Say "B-roll cue," "sponsor read," or "section two" aloud as you move between beats. If you stumble, pause half a second and restart the sentence instead of stopping the recording to backspace.
+3. **Talk to one person.** Picture a co-host or one listener asking a direct question. "Here's why that lock happens" sounds natural on tape compared to "In this segment, we'll examine."
+4. **Read the final pass for breath.** Before recording audio or video, read the edited script aloud once and trim any line where you run out of air.
 
-## Keeping pre-release ideas private
+## Keeping unreleased episodes on your Mac
 
-Audio stays on your Mac across every option. Under **AI Polish**, you decide whether cleanup text stays local or uses a cloud service:
+Your voice audio stays on your Mac across every option. Under **AI Polish**, you can keep cleanup text local too by turning **Enable AI Polish** off or choosing **EG-1**, **S1-mini**, **Apple Intelligence** (macOS 26 or later), or a downloaded **Ollama** model. Opt-in cloud polish (**OpenAI**, **Gemini**, **Claude**, or hosted **Ollama** models) sends text directly from your Mac to that provider. Read [Privacy Overview](/help/privacy-overview/) and [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) for full details.
 
-- **On your Mac for dictation:** Turn **Enable AI Polish** off, or choose EG-1, S1-mini, Apple Intelligence, or an Ollama model you downloaded to your Mac. Apple Intelligence requires macOS 26 or later with Apple Intelligence available and enabled; older macOS versions run deterministic cleanup instead. For **Transcribe a File**, choose a local option on the **Polish** step. To use your dictation choice, including **Enable AI Polish** off, click **Use dictation’s polish settings** if shown.
-- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers, need Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Any cloud option for dictation polish receives your selected text, cleanup instructions, applicable custom words, and the destination app name.
+## From final cut to transcript and captions
 
-## After recording: local transcripts and free subtitles
+Once the episode is edited, drop the finished audio or video file into **Transcribe a File** in the sidebar (or turn on **Share > Transcribe with EnviousWispr** once in Finder under **Share > Edit Extensions** to send files straight from Finder, Voice Memos, or QuickTime). Transcription and speaker turns (**Speaker 1**, **Speaker 2**, and **Both**) run locally on your Mac, and you can export timed **SRT (.srt)** or **WebVTT (.vtt)** subtitles from **Save as…** on the Done screen or via **More > Export subtitles** in **History**. See [Transcribe a File](/help/transcribe-a-file/), [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/), [Export Free SRT and WebVTT Subtitles on Mac](/blog/export-subtitles-srt-vtt-on-mac-free/), and [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
 
-Once you export your finished episode or video, EnviousWispr helps on the publishing side too. Open **Transcribe a File** in the sidebar and drop a file onto **Choose a file**. You can also right-click an `m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac` file in Finder, Voice Memos, or QuickTime and pick **Share > Transcribe with EnviousWispr**.
-
-Everything transcribes locally on your Mac using Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages). Here is what to expect on the finished transcript:
-
-- **Speaker labels:** When EnviousWispr can separate the voices and match them to usable times, it labels turns locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. Parakeet Ultra reports word timing, Whisper reports phrase timing, and Cohere Large and Cohere Small report phrase timing and, where they can, word timing. A single voice can still come back as timed paragraphs. Without usable times, the transcript comes back as plain text.
-- **Review controls:** Once cleanup runs on at least one turn, you can switch between **Cleaned**, **Marked up**, and **Original** views. When timed speaker turns are present, toggle **Times** to show start timestamps beside each turn.
-- **Free SRT and WebVTT export:** When the transcript has usable timing, export **SRT (.srt)** subtitles or **WebVTT (.vtt)** captions from the Done screen's **Save** menu, or later in **History** via **More > Export subtitles**. When multiple detected speakers exist, the save panel offers an **Include speaker names** checkbox.
-
-If you pick a cloud polisher for **Transcribe a File**, the transcript text, cleanup instructions, and applicable custom words go straight to that provider while audio stays on your Mac. To turn episode transcripts into articles, read [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/), check the [Transcribe a File guide](/help/transcribe-a-file/), or [download EnviousWispr free](/#download).
+[Download EnviousWispr free](/#download) and draft your next episode script in your own speaking voice.

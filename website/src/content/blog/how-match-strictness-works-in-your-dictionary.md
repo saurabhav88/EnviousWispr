@@ -88,7 +88,7 @@ A few things stand out from that table:
 If EnviousWispr keeps producing the same wrong spelling, the most reliable fix is to save that wrong version as a **mishearing** of your word. A mishearing doesn't depend on a closeness score. Whenever that exact spelling shows up, EnviousWispr swaps it out.
 
 1. **Check what it wrote.** Say the word like you normally do, then open **History** to see the exact spelling EnviousWispr produced.
-2. **Add it as a mishearing.** Go to **Settings** > **Dictionary** > **Your Words**, click **Edit** next to your word, type that wrong spelling into the mishearing box, click **Add**, and then click **Save**.
+2. **Add it as a mishearing.** Go to **Dictionary** > **Your Words**, click **Edit** next to your word, type that wrong spelling into the mishearing box, click **Add**, and then click **Save**.
 
 You can read more about this on the [custom word correction help page](/help/how-custom-word-correction-works/).
 
@@ -108,7 +108,7 @@ Leave everything on Default until a specific word gives you trouble.
 
 ## How to change it
 
-1. Open **Settings** > **Dictionary** > **Your Words**.
+1. Click the menu bar icon and choose **Open EnviousWispr**, then go to **Dictionary** > **Your Words**.
 2. Click **Edit** next to the word you want to adjust.
 3. Under **Recognition behavior**, choose **Loose**, **Default**, or **Strict** for **Match strictness**.
 4. Click **Save**.

@@ -3,57 +3,51 @@ title: "Turn Lecture Recordings and Recaps Into Clean Notes"
 description: "Transcribe permitted lecture recordings locally on your Mac with Transcribe a File, then dictate a three-minute recap after class."
 topic: writing-productivity
 pubDate: 2026-03-17
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["students", "lecture-notes", "transcribe-a-file", "dictation"]
 keywords: ["lecture notes mac", "transcribe lecture recording mac", "voice notes for students", "speech to text lecture", "transcribe a file mac"]
 draft: false
 author: "Saurabh Vaish"
 ---
 
-You cannot talk out loud during a live university lecture without distracting the room. Yet trying to type each word in real time splits your focus between listening and chasing slides, while scrubbing through a 50-minute video later eats an entire evening.
+You can't talk out loud during a quiet university seminar without distracting the room. Yet trying to type every word in real time splits your focus from the slides, and scrubbing through a 50-minute video that night eats an entire evening.
 
-EnviousWispr is a free, open-source dictation and file transcription app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. Pairing local transcription of permitted lecture recordings with a short spoken recap after class gives you clean study notes without disturbing the room or paying per-minute fees.
+Pairing local file transcription of permitted class recordings with a three-minute spoken recap afterward fixes both problems. EnviousWispr runs locally on Apple Silicon Macs (macOS 14 or later) as a free, GPLv3 dictation and transcription app with no account and no per-hour fees.
 
-## Step 1: Transcribe permitted lecture recordings locally
+## Turn permitted recordings into searchable transcripts
 
-Always follow your course syllabus and school rules before recording a class. When your instructor shares lecture videos, seminar audio, or permits personal study recordings, bring the file into **Transcribe a File** locally on your Mac:
+Follow your course syllabus and school rules before recording any class. When your instructor shares lecture videos, seminar audio, or allows personal study recordings, bring the file into EnviousWispr's six-step **Transcribe a File** workflow:
 
-1. **Open the file quickly.** Open **Transcribe a File** in the sidebar, then drop an audio or video file onto **Choose a file**, or click **Choose a file**. It supports M4A, MP3, WAV, AIFF, CAF, MP4, MOV, and FLAC files. You can also right-click the file in Finder, Voice Memos, or QuickTime and pick **Share > Transcribe with EnviousWispr** after enabling it once in Finder under **Share > Edit Extensions**.
-2. **Choose your speech model.** All four run locally on your Mac. Parakeet Ultra covers 25 European languages and is the quickest for supported courses. Cohere Large and Cohere Small cover 14 languages, including Japanese, Korean and Chinese. Whisper Large v3 Turbo covers 99+ languages and tougher audio. The **Review** step shows a time estimate before you start.
-3. **Review speakers, timestamps, and edits.** When EnviousWispr can separate the voices and match them to usable times (Parakeet Ultra reports word timing, Whisper reports phrase timing, and the Cohere models report phrase timing and, where they can, word timing), EnviousWispr adds speaker turns locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. A single voice can still come back as timed paragraphs. Without usable times, the transcript comes back as plain text. Click any numbered label on the Done step or in **History**, type your professor's name, and press Return to rename every turn. When timed speaker turns exist, toggle **Times** to show start timestamps, and once cleanup runs on at least one turn, switch between **Cleaned**, **Marked up**, and **Original** views.
+1. **Open the file.** Open **Transcribe a File** in the sidebar and drop an M4A, MP3, WAV, AIFF, CAF, MP4, MOV, or FLAC file onto **Choose a file**. You can also send files straight from Finder, Voice Memos, or QuickTime using **Share > Transcribe with EnviousWispr** after turning it on once under **Share > Edit Extensions**.
+2. **Pick a local speech model.** Choose **Parakeet Ultra**, **Cohere Large**, **Cohere Small**, or **Whisper**. All four run locally on your Mac, and the **Review** step shows a time estimate before you start.
+3. **Label speakers and check timestamps.** Separable voices appear as **Speaker 1**, **Speaker 2**, and **Both** for words that weren't assigned to a single speaker. Click any numbered label on the Done screen or in **History**, type your professor's name, and press Return to rename every turn. Toggle **Times** for start timestamps, and switch between **Cleaned**, **Marked up**, and **Original** views once at least one turn has been through cleanup.
 
-Read [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/) for full options.
+See [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/) for language coverage and timing details.
 
-## Step 2: Dictate a spoken summary right after class
+## Speak a three-minute recap right after class
 
-A full lecture transcript works well for search, though reading thousands of raw words rarely cements concepts in memory. The best study habit happens in the first 10 minutes after class, while walking back or sitting in a quiet study booth.
+A raw transcript helps when you search for a quote, yet reading thousands of words rarely locks ideas into memory. The best study habit happens in the library hallway during the first 10 minutes after class, before the next lecture pushes it out.
 
-Open your notes app (Obsidian, Notion, Apple Notes, or Word) and lock hands-free recording. Double-press your keybind in **Push to Talk**, or use **Toggle** under **Keybinds**. Then spend a couple of minutes explaining what the lecture meant without peeking at your slides.
+Open Obsidian, Notion, Apple Notes, or Word, lock hands-free recording (double-press your keybind within half a second in **Push to Talk**, or switch to **Toggle** under **Keybinds**), and explain what the lecture covered without peeking at your slides:
 
-**What you say after class:**
-> quick organic chemistry recap SN1 reactions happen in two steps first the leaving group departs and forms a carbocation intermediate then the nucleophile attacks um they are favored by tertiary substrates and polar protic solvents and the reaction rate depends only on substrate concentration not the nucleophile
+> organic chemistry SN1 reactions recap first the leaving group departs and forms a carbocation intermediate second the nucleophile attacks from either side um they are favored by tertiary substrates and polar protic solvents and the rate depends only on substrate concentration not the nucleophile
 
-**What lands in your study notes:**
-> **Organic Chemistry Recap: SN1 Reactions**
-> - Two-step mechanism: the leaving group departs first to form a carbocation intermediate, then the nucleophile attacks.
-> - Favored by tertiary substrates and polar protic solvents.
-> - Reaction rate depends only on substrate concentration, not the nucleophile.
+Cleaned up with **EG-1** or **S1-mini** (**Structure** set to **Lists**):
 
-Explaining a concept out loud exposes gaps right away, and gives you cleaner review notes than copying slides word for word.
+> Organic chemistry SN1 reactions recap:
+> 1. The leaving group departs and forms a carbocation intermediate.
+> 2. The nucleophile attacks from either side.
+>
+> Favored by tertiary substrates and polar protic solvents, and the rate depends only on substrate concentration, not the nucleophile.
 
-## Teach it course jargon once
+Talking through a mechanism right away exposes what you didn't really understand while your memory is still fresh.
 
-Technical lectures pack unfamiliar terms like *carbocation*, *nucleophilic*, or theorists' names. When a specialized word comes out wrong in your spoken recap, fix the spelling inside the text EnviousWispr pasted.
+## Teach it course terms once
 
-On supported fields, EnviousWispr watches edits for up to 60 seconds after automatic paste via macOS Accessibility. A local check decides whether to save the fix. When saved, a pill shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option. Another local check decides when to apply learned terms later. You can also switch on **Vocabulary Packs** (such as **Medical** or **Tech**) under **Dictionary**. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
+Lectures pack specialized terms like *carbocation*, *nucleophilic*, or theorists' names. Switch on **Medical** or **Tech** under **Dictionary > Vocabulary Packs**, and when a specialized word still comes out wrong in your recap, fix the spelling right inside the pasted text. On supported fields, EnviousWispr can learn that fix locally on your Mac, with a quick **Undo** pill if you want to skip it ([Self-Learning Dictionary](/help/self-learning-dictionary/)).
 
-## Zero subscriptions, and clear choices for privacy
+## Free for students, with clear privacy choices
 
-Student budgets are tight enough without per-hour transcription bills. EnviousWispr is free with no account, speech recognition always runs locally on your Mac, and your audio never leaves your Mac.
+Speech recognition always runs locally on your Mac, and your audio never leaves it. For live dictation, turning **Enable AI Polish** off or choosing an on-Mac model (**EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) keeps your text local too; **Transcribe a File** follows your dictation polish setting by default until you choose a separate file polisher on the **Polish** step (and **Use dictation's polish settings** returns it to following dictation), so make sure the file polisher isn't set to a separate cloud provider when you want file cleanup to stay on your Mac. If you opt into a cloud polisher (**OpenAI** via an eligible ChatGPT Plus or Pro plan or API key, **Gemini**, **Claude**, or a hosted **Ollama** model), **Transcribe a File** sends only the transcript text and cleanup instructions straight to that provider (never custom words or an app name), while live dictation polish sends dictated text, cleanup instructions, applicable custom words, and the destination app name. See [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Privacy Overview](/help/privacy-overview/).
 
-Where cleanup text goes depends on the polisher you pick:
-
-- **Keep dictation text on your Mac:** Turn **Enable AI Polish** off for deterministic cleanup only, or choose EG-1, S1-mini, or an Ollama model downloaded to your Mac. Apple Intelligence stays local too on macOS 26 or later with Apple Intelligence available and enabled; earlier macOS versions run deterministic cleanup instead. For **Transcribe a File**, choose a local option on the **Polish** step. To use your dictation choice, including **Enable AI Polish** off, click **Use dictation’s polish settings** if shown.
-- **Opt-in cloud polish:** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. For **Transcribe a File**, cloud polish sends transcript text, cleanup instructions, and applicable custom words; for dictation, it sends selected text, cleanup instructions, applicable custom words, and the destination app name. Audio stays local either way.
-
-When it is time to turn class notes into papers, pair this habit with [Build an Essay Outline by Talking It Out on Mac](/blog/essay-outline-by-talking-it-out/), or [download EnviousWispr free](/#download) before your next seminar.
+When it's time to turn class notes into a paper, read [Build an Essay Outline by Talking It Out on Mac](/blog/essay-outline-by-talking-it-out/), or [download EnviousWispr free](/#download) before your next seminar.

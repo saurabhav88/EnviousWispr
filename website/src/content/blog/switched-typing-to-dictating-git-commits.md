@@ -1,97 +1,84 @@
 ---
-title: "Dictating Git Commits on macOS: Better Messages, Less Typing"
+title: "Dictating Git Commits on Mac for Better Context and Less Typing"
 description: "Why typed commit messages collapse to one-liners, and how speaking the body captures the context your future teammates need."
 topic: writing-productivity
 pubDate: 2026-03-16
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["developer", "git", "workflow", "dictation"]
-draft: false
-author: "Saurabh Vaish"
 keywords:
   - "dictate git commit messages"
   - "voice dictation terminal mac"
   - "better git commit messages"
   - "developer dictation macos"
+draft: false
+author: "Saurabh Vaish"
 ---
 
-Open `git log` on any busy repository six months in and you know what you will find: `"fix bug"`, `"update config"`, `"cleanup"`. Those one-liners rarely mean the developer did sloppy work. They happen because shifting from debugging code to typing two explanatory paragraphs at a terminal prompt feels tedious.
+Open `git log` on any busy repository six months in and you know what you'll find: `"fix bug"`, `"wip"`, `"update config"`. Those one-liners rarely mean anyone wrote sloppy code. They happen because running `git commit -m "..."` after two hours of debugging nudges you toward the shortest string that lets you hit Return.
 
-EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). Click into your terminal or commit box, hold a keybind, explain why you made the change, and release. Speech recognition runs on your Mac, and EnviousWispr delivers the cleaned text to the field where your cursor sat when recording started.
+EnviousWispr, a free Mac dictation app (open source under GPLv3), runs speech recognition on your computer and pastes where your cursor started. Click into your commit editor or GUI commit panel, hold a keybind, and explain in ten seconds why a workaround exists while the diff is still fresh.
 
-## Why speaking captures the why better than typing
+## Why typing traps commits in one-liners
 
-Typing nudges your brain toward brevity before your fingers even start moving. A thoughtful architectural trade-off shrinks down to `"refactor auth"`.
-
-Speaking nudges you toward explanation. When a teammate asks why you changed a module, you answer naturally: what broke, why the old path failed, and why you picked the new trade-off. Dictating commit messages captures that explanation while the diff is fresh in your head.
+Typing a commit body at a terminal prompt feels like extra paperwork after you've already fixed the bug. Talking out loud flips that friction: when a teammate asks why you changed a module, you immediately say what broke, what you tried first, and why you picked the fallback. Speaking the commit body captures that reasoning in roughly the same time it takes to stare at a blank `$EDITOR` screen.
 
 ## Type the subject, dictate the body
 
-You do not need to speak conventional commit prefixes aloud. Split the commit cleanly:
+Keep typing the conventional header so prefix formatting stays exact, and speak the explanation underneath:
 
-1. **Type the header:** Type `git commit` or enter your subject line, such as `feat(auth): add rate limiting to login endpoint`. Typing the short prefix keeps formatting exact.
-2. **Dictate the body:** Press Return for a blank line, hold your EnviousWispr keybind, and explain the reason for the change out loud.
+1. **Write the subject line.** In Terminal, run `git commit` to open your `$EDITOR` (`vim`, `nano`, or `code --wait`), type your subject on line 1 (such as `fix(audio): fall back to 48 kHz when Bluetooth switches sample rate`), and press Return twice for a blank line. In GUI tools like GitHub Desktop, Tower, or your editor's source control panel, enter the subject box and click into the description field.
+2. **Dictate the body.** Hold your EnviousWispr keybind and talk through the Core Audio fallback out loud:
 
-**Spoken:**
-> "so we were getting hammered by credential stuffing bots um so I added a sliding window counter in Redis with a default of five attempts per minute per IP"
+> Core Audio was throwing a format mismatch whenever AirPods switched to hands-free profile mid-session um wait no it happened right on device connect so I added a 48 kilohertz sample rate fallback and logged the original stream rate before reopening the tap
 
-**Pasted:**
-> Credential stuffing bots were hammering the login endpoint. Added a sliding window counter in Redis with a default of five attempts per minute per IP.
+Cleaned commit body:
 
-## Before and after: terse typed commits vs spoken context
+> Core Audio was throwing a format mismatch whenever AirPods switched to hands-free profile right on device connect. Added a 48 kHz sample-rate fallback and logged the original stream rate before reopening the tap.
 
-Typing the header and speaking the body takes roughly the same time as staring at a commit prompt, while leaving real context for whoever reads the blame later:
+## Terse commit logs vs. useful context
 
-**Typed:** `fix tests`
+Typing the header and speaking the body takes almost no extra effort while saving future blame archaeology:
+
+**Typed:** `fix bug`
 **Header typed + body dictated:**
 ```
-fix(api): correct assertion in user endpoint integration tests
+fix(api): keep email_verified field in user endpoint fixture
 
-The test compared against a stale fixture that omitted the
-email_verified field added in v2.3. Updated the fixture and added an
-explicit assertion for the field.
+The integration test compared responses against a stale fixture that
+omitted email_verified from the v2.3 schema change. Updated the fixture
+and added an assertion for the field.
 ```
 
-**Typed:** `update readme`
+**Typed:** `wip`
 **Header typed + body dictated:**
 ```
-docs: rewrite local setup steps for clarity
+docs(setup): add manual install steps beside Homebrew
 
-The previous instructions assumed Homebrew and skipped manual installation.
-Documented both paths along with required environment variables.
+Running the local setup guide assumed Homebrew was already installed.
+Added direct download steps and listed the required environment variables
+so new contributors can get running without guessing.
 ```
 
-**Typed:** `refactor`
+**Typed:** `update config`
 **Header typed + body dictated:**
 ```
-refactor(db): extract connection pooling into dedicated module
+refactor(db): move pool size and idle timeout into shared module
 
-Connection pool setup was duplicated across three service files.
-Moved configuration to a shared module with explicit pool size and
-idle timeout settings. Existing tests pass with no behavior change.
+Three services were configuring connection pools separately with slightly
+different timeout defaults. Moved the setup into one shared module so
+future changes happen in one place.
 ```
 
-## Making terminal dictation accurate
+## Making terminal and IDE dictation accurate
 
-Three tools keep commit messages clean in Terminal, Ghostty, iTerm2, or editor commit panels:
+- **Dictionary and Quick Add:** Turn on the **Tech** pack under **Dictionary > Vocabulary Packs** and add repo symbols in **Dictionary > Your Words**. Highlighting a readable word and pressing **Control Shift W** opens the **Quick Add** confirmation panel.
+- **Self-Learning Dictionary:** Correcting a misheard term right inside a native commit box, Ghostty (or another terminal that shares its text rows the same way), or VS Code, Cursor, Windsurf, or Antigravity IDE (with **Screen Reader Optimized** mode on) lets the local [Self-Learning Dictionary](/help/self-learning-dictionary/) save the fix on your Mac.
+- **Built-in formatting rules:** Local formatting rules convert spoken version numbers (`version 2.5.0`), ports (`localhost:3000`), and dashed dates (`2026-09-26`) before AI polish runs. See [How to Dictate Version Numbers, Ports and Slash Commands](/blog/dictate-version-numbers-ports-slash-commands-mac/).
 
-- **Dictionary & Quick Add:** Turn on the **Tech** pack in **Dictionary** > **Vocabulary Packs** and add repo symbols in **Your Words**. Highlighting a readable word and pressing **Control Shift W** opens the **Quick Add** confirmation panel.
-- **Self-Learning Dictionary:** Fix a spelling in Ghostty, a supported terminal, or a native commit box, and the local [Self-Learning Dictionary](/help/self-learning-dictionary/) can learn both the spelling and mishearing. In VS Code, Cursor, Windsurf, or Antigravity IDE, turn on **Screen Reader Optimized** mode first. No dictated words leave your Mac for dictionary learning, and optional dictionary diagnostics under **App Settings** > **Privacy** contain no correction text.
-- **Technical formatting:** Deterministic rules format spoken version numbers (`version 2.5.0`), ports (`localhost:3000`), and dashed dates (`2026-09-26`) before AI polish runs. See [How to Dictate Version Numbers, Ports and Slash Commands](/blog/dictate-version-numbers-ports-slash-commands-mac/).
-- **Clipboard and remote sessions:** For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. EnviousWispr leaves the dictation on your Mac clipboard after pasting into a recognized remote screen. If a window refuses paste, EnviousWispr leaves your text on the clipboard and notifies you, though some apps do not verify missed pastes. For VMs or remote desktops, see [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-remote-desktops-and-virtual-machines/).
+If you commit over SSH or inside a VM, **Restore clipboard after paste** normally restores your Mac clipboard after local pastes while leaving text on your Mac clipboard for recognized remote screens; see [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-remote-desktops-and-virtual-machines/) and [Clipboard Preservation](/help/clipboard-preservation/).
 
-## Privacy for unreleased work
+## Keeping unreleased code private
 
-Commit bodies often describe internal architecture long before code ships. All four speech models (Parakeet Ultra, Cohere Large, Cohere Small and Whisper Large v3 Turbo) run on your Mac, so voice audio never leaves your machine.
+All four speech models (**Parakeet Ultra**, **Cohere Large**, **Cohere Small**, and **Whisper**) run on your Mac, so voice audio never leaves your computer, and local playback clips stay in **History** under **App Settings > Recordings** (**Save new dictation audio**; turning it off stops saving new clips while existing clips remain subject to your retention period until they expire or you delete them). Keep transcript text on your Mac too with **Enable AI Polish** off or an on-Mac model (**EG-1** in [three sizes](/blog/meet-the-new-eg-1-three-sizes/), **Apple Intelligence** on macOS 26+, **S1-mini**, or a downloaded **Ollama** model), while opt-in cloud polish (**OpenAI** via ChatGPT Plus/Pro or API key, **Gemini**, **Claude**, or hosted **Ollama**) sends text straight from your Mac to that provider. See [Privacy Overview](/help/privacy-overview/), [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/), and [Transcript History](/help/transcript-history/).
 
-During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
-
-To keep transcript text local too, turn **Enable AI Polish** off or pick an on-Mac model:
-
-- **EG-1:** Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+.
-- **Apple Intelligence:** Built-in on macOS 26+ when Apple Intelligence is turned on in System Settings; earlier macOS skips to local basic cleanup.
-- **S1-mini:** Free ~484 MB download for macOS 14+.
-- **Downloaded Ollama models:** Local models pulled directly to your Mac.
-
-Hosted Ollama models (listed separately, requiring Ollama sign-in) and opt-in OpenAI, Gemini, or Claude keys send transcript text straight from your Mac to that provider.
-
-To bring the same habit to pull requests, read [How to Dictate Code Reviews and PR Descriptions on Mac](/blog/dictation-for-developers-code-reviews/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download).
+To bring the same habit to pull requests, read [How to Dictate Code Reviews and PR Descriptions on Mac](/blog/dictation-for-developers-code-reviews/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download) (Apple Silicon, macOS 14 or later).

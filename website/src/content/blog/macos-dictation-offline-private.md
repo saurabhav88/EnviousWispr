@@ -3,7 +3,7 @@ title: "How Offline Dictation Works on Mac and What Stays On Device"
 description: "What runs offline on Mac dictation, what still needs an internet connection, and how EnviousWispr handles speech, polish, and hands-free input."
 topic: privacy-offline
 pubDate: 2026-03-11
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["privacy", "dictation", "offline", "macos", "accessibility"]
 draft: false
 author: "Saurabh Vaish"
@@ -15,83 +15,83 @@ keywords:
   - "hands free dictation mac"
 faqs:
   - question: "Does macOS have a built-in offline dictation option?"
-    answer: "Yes. Apple Dictation runs on-device on supported Apple Silicon Macs for short typing, though it lacks custom dictionaries, voice snippets, and one-hour hands-free recording. EnviousWispr always transcribes locally and can keep cleanup and AI polish on your Mac too."
+    answer: "Yes, though Apple Dictation's on-device support depends on the language you choose in Keyboard settings. It stops after roughly 30 seconds of silence and has no built-in custom dictionary or snippets. EnviousWispr always transcribes on your Mac and keeps local polish offline too."
   - question: "Can EnviousWispr really work without an internet connection?"
-    answer: "Yes, once your chosen models finish downloading. All four speech models, deterministic cleanup, EG-1, Apple Intelligence (on macOS 26+ with Apple Intelligence turned on), S1-mini, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet."
+    answer: "Yes, once your chosen models finish downloading. All four speech models, basic cleanup, EG-1, Apple Intelligence (on macOS 26+ when turned on), S1-mini, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and hosted Ollama models require internet."
   - question: "What happens if I dictate offline while a cloud polisher is selected?"
-    answer: "EnviousWispr still captures audio and transcribes locally on your Mac. When cloud polish cannot reach the provider, it falls back to the locally cleaned text from immediately before AI polish so you never lose your words."
-  - question: "Is there a free offline dictation app for Mac?"
-    answer: "Yes. EnviousWispr is free and open source under GPLv3, with no account, usage cap, or subscription. It requires an Apple Silicon Mac (M1 or later) running macOS 14 Sonoma or later. A separate free Android app is also available."
+    answer: "EnviousWispr still captures audio and transcribes locally on your Mac. When cloud polish cannot reach the provider, it drops back to the basic cleanup text from right before AI polish so you never lose your words."
+  - question: "How do I tell if my Ollama model works offline?"
+    answer: "Check which section you picked it from under AI Polish. Models you pulled to your Mac work offline with no sign-in. Models listed under Runs on Ollama's servers are hosted online, need an Ollama sign-in, and stop running without internet."
 ---
 
-When Wi-Fi drops on a flight, or when you dictate private notes in a quiet room, voice input should keep working. It should not stall or send your microphone audio off your computer.
+Hit your dictation shortcut at 35,000 feet and you find out quickly which tools actually run on your Mac and which ones stall behind a spinning indicator. A ten-second Airplane Mode test before you leave for the airport saves that surprise.
 
-EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). Because speech recognition always runs locally on your Mac, the core workflow keeps working offline once your models finish downloading.
+EnviousWispr keeps speech recognition on your Apple Silicon Mac (M1 or later, macOS 14 Sonoma or newer) and ships free under GPLv3, paired with a separate free [Android app](/android/). Because your Mac handles transcription itself, dictation keeps working in flights, train tunnels, and basement rooms once your chosen models are downloaded.
 
-## What runs offline vs what needs internet
+## What works offline vs what needs internet
 
-EnviousWispr separates speech recognition from optional AI rewriting, so each part has a clear boundary:
+The rule is straightforward: transcription, basic cleanup, and on-Mac AI polish need no internet after their one-time download. Cloud polish, hosted Ollama models, **Record and translate**, and cloud meeting summaries need a connection, and drop back to clean local text if Wi-Fi cuts out.
 
 | Feature | Works offline? | How it behaves |
 |---|---|---|
-| **Speech models (Parakeet Ultra, Cohere Large, Cohere Small, Whisper)** | Yes | Run locally on your Mac once downloaded. Voice audio never leaves your Mac. |
-| **Cleanup, Dictionary & Snippets** | Yes | Filler removal, number/date formatting, custom words, **Self-Learning Dictionary**, and **Snippets** run locally. |
-| **EG-1 & S1-mini** | Yes | Download once on macOS 14+ and polish locally on your Mac. |
-| **Apple Intelligence** | Yes | Built into macOS 26+ when Apple Intelligence is turned on in System Settings; earlier macOS skips to local basic cleanup. |
-| **Ollama (downloaded models)** | Yes | Models downloaded to your Mac run locally without internet. |
-| **Ollama (hosted models)** | No | Listed under **Runs on Ollama's servers**; sends text to Ollama and requires sign-in. |
-| **OpenAI, Gemini, Claude polish** | No | Sends transcript text directly to that provider. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
-| **Record and translate** | No | Translates into 100 languages via an eligible cloud AI Polish model; greyed out with local polish. |
-| **Transcribe a File** | Yes (local mode) | File transcription and speaker labels always run locally; local cleanup/polish work offline, while cloud file polish needs internet. |
-| **EnviousMeet (for Mac)** | Yes (local mode) | Recording, transcripts, speaker labels, and on-Mac summaries (**EG-M** with 16 GB+ memory, Apple Intelligence on macOS 26+ when turned on, or downloaded Ollama) work offline; cloud summaries need internet. |
+| **Speech models (Parakeet Ultra, Cohere Large, Cohere Small, Whisper)** | Yes | Run locally on your Mac once downloaded. Audio never leaves your Mac. |
+| **Basic cleanup, Dictionary, and Snippets** | Yes | Filler removal, number and date formatting, custom words, **Self-Learning Dictionary**, and **Snippets** run locally. |
+| **EG-1 and S1-mini** | Yes | Free local downloads on macOS 14+ that polish text on your Mac. |
+| **Apple Intelligence** | Yes | Built into supported Macs on macOS 26+ when turned on in System Settings (see **AI Polish** for macOS 27+ status). Earlier macOS skips to basic cleanup. |
+| **Ollama (downloaded models)** | Yes | Models pulled to your Mac run locally without internet. |
+| **Ollama (hosted models)** | No | Listed under **Runs on Ollama's servers**; sends text to Ollama, requires sign-in, and may need a paid plan. |
+| **OpenAI, Gemini, Claude polish** | No | Sends transcript text straight from your Mac to that provider (OpenAI via your ChatGPT Plus or Pro plan or API key; Gemini and Claude via API key). |
+| **Record and translate** | No | Translates into 100 languages via an eligible cloud AI Polish model; shows **To turn this on, choose a cloud model in AI Polish.** when off, local, or unverified. |
+| **Transcribe a File** | Yes (local mode) | File transcription and speaker labels always run locally; local cleanup and polish work offline, while cloud file polish needs internet. |
+| **EnviousMeet (Beta, for Mac)** | Yes (local mode) | Mic and macOS 14.2+ call-sound recording, local transcripts, speaker labels (with its two downloads), and on-Mac summaries (**EG-M** on 16 GB+ Macs, **Apple Intelligence**, or downloaded Ollama) work offline. |
 
-Initial model downloads and update checks still need internet. Anonymous usage and crash diagnostics contain no dictated words or audio and can be switched off under **App Settings** > **Privacy**.
+Downloading models for the first time and checking for app updates require internet. Anonymous usage and crash diagnostics carry no audio or dictated words and can be switched off under **App Settings > Privacy** (**Share usage metrics** stops right away; **Send crash reports** applies on restart). For the two narrow non-dictation text exceptions, filtered failed Settings searches and **Send Feedback** help checks, see [What Data Is Collected](/help/what-data-is-collected/) and [Privacy Overview](/help/privacy-overview/).
 
-## How offline dictation works day to day
+## What happens when you dictate with Wi-Fi off
 
-1. **Record.** Hold Right Option to speak, or double-press your keybind to lock hands-free recording for up to an hour. You can also press Space while holding a standalone modifier key. While the mic stays awake from a recent dictation, a half-second pre-roll buffer catches your opening syllable.
-2. **Audio handling.** An encrypted backup protects audio on your Mac while recording, and deletion is requested once text saves. By default, **Save dictation recordings** is also on under **App Settings** > **Recordings** so playback clips remain in local **History** until you delete them.
-3. **Transcribe.** Parakeet Ultra covers 25 European languages with sub-second transcription for short dictations. Cohere Large and Cohere Small cover 14 languages, and Whisper Large v3 Turbo runs on the GPU for 99+ languages.
-4. **Clean up and polish.** Local rules strip fillers, format dates and numbers, and apply custom words first. **EG-1** ([three sizes](/blog/meet-the-new-eg-1-three-sizes/)), **Apple Intelligence** on macOS 26+ with Apple Intelligence turned on, **S1-mini**, or a downloaded **Ollama** model polish text on your Mac. If a cloud polisher is picked while offline, EnviousWispr delivers the cleaned pre-AI text instead.
-5. **Paste.** EnviousWispr delivers text to the field where recording started. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If an app blocks paste, it leaves text on your clipboard and alerts you, though some apps do not confirm missed pastes.
+Click the menu bar icon and choose **Open EnviousWispr** if you want to check your setup before heading out, then dictate as usual:
 
-**What you say:**
-> hi dr martinez I wanted to follow up on my appointment last week um you mentioned a six week checkup and I still need the referral paperwork for the clinic can you send that through the patient portal thanks
+1. **Speaking and hands-free lock.** Hold **Right Option** (or your chosen key) in **Push to Talk**, speak, and release. To lock hands-free for up to an hour (with a 1-minute warning), double-press your keybind within half a second, or press Space while holding a standalone modifier key in **Push to Talk** with Caps Lock off and no other modifier held. While the mic stays awake from a recent take, a half-second pre-roll buffer helps reduce first-word clipping. ([Hands-Free Mode](/help/hands-free-mode-long-dictation/).)
+2. **Transcribing on your Mac.** **Parakeet Ultra** handles 25 European languages with sub-second transcription on short dictations (0.2 s after 30 s of speech on an M6 Mac mini with 16 GB). **Cohere Large** and **Cohere Small** cover 14 languages, and **Whisper** covers 99+ languages on your GPU. ([Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).)
+3. **Falling back if a cloud polisher is unreachable.** Say you forget to switch off OpenAI before boarding and dictate: "Flight landed early in Zurich, moving tomorrow's check-in to 9 a.m. with Nadia." When the network call fails, EnviousWispr doesn't stall or throw away your take. It hands back the basic cleanup version from right before AI polish: "Flight landed early in Zurich, moving tomorrow's check-in to 9 a.m. with Nadia."
 
-**What gets pasted:**
-> Hi Dr. Martinez, following up on my appointment last week. You mentioned a six-week checkup, and I still need the referral paperwork for the clinic. Can you send that through the patient portal? Thanks.
+## What stays saved on your Mac
+
+While you record, a temporary encrypted backup stays on your Mac for crash recovery and is marked for deletion once text saves. By default, **Save new dictation audio** is also on under **App Settings > Recordings** (keeping playback clips until you delete them or change your keep period or 2 GB warning action). In local apps, **Restore clipboard after paste** under **Dictation Settings > Clipboard** puts your previous clipboard back after pasting, and leaves text on your clipboard with an alert if an app blocks paste. Read [History](/help/transcript-history/) and [Clipboard Preservation](/help/clipboard-preservation/) for the full controls.
+
+If you'd like to compare local vs cloud AI polish details before choosing a provider, see [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Using Your ChatGPT Plan](/help/using-your-chatgpt-plan-for-ai-polish/).
 
 ## Comparing offline Mac options
 
-- **Built-in Apple Dictation:** Runs locally on supported Apple Silicon Macs for short typing. It stops after roughly 30 seconds of silence and lacks custom dictionaries, snippets, and one-hour hands-free mode.
-- **Cloud dictation and subscription tools:** Upload audio to remote servers, failing without Wi-Fi and tying privacy to vendor retention policies.
-- **EnviousWispr:** Always transcribes locally, offers local AI polish and one-hour hands-free recording, and ships free with no account.
+- **Built-in Apple Dictation:** On-device support depends on the language you pick in Keyboard settings, not every Mac model or language runs locally. It has no total length cap, though it stops after roughly 30 seconds of silence, and standard Dictation has no built-in custom dictionary (macOS's separate Voice Control handles up to 1,000 custom terms in supported languages), no snippets, and no one-hour hands-free mode.
+- **Cloud-only subscription tools:** Upload voice audio to remote servers, so they stop working the moment Wi-Fi drops.
+- **EnviousWispr:** Always transcribes on your Mac, adds local polish, custom words, snippets, and one-hour hands-free recording, and ships free with no account.
 
-See [EnviousWispr vs Apple Dictation](/compare/apple-dictation/) or [compare Mac dictation tools](/compare/).
+See [EnviousWispr vs Apple Dictation](/compare/apple-dictation/) or [compare dictation tools](/compare/).
 
-## Quick offline checklist
+## Pre-flight offline checklist
 
-1. Install from the [download section](/#download) or run `brew install --cask enviouswispr`.
-2. Grant **Microphone** and **Accessibility** permissions and let your chosen speech model finish downloading.
-3. Under **AI Polish**, choose **EG-1**, **Apple Intelligence** on macOS 26+ with Apple Intelligence turned on, **S1-mini**, or a downloaded **Ollama** model. Wait for any download to finish before going offline.
-4. Run one test dictation with Wi-Fi switched off.
+1. Install from the [download section](/#download) or run `brew install --cask enviouswispr`, and finish **Microphone** and **Accessibility** setup.
+2. Confirm your speech model and on-Mac AI polisher (**EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model not under **Runs on Ollama's servers**) finished downloading. See [Using Ollama for Fully Offline AI Polish](/help/using-ollama-for-fully-offline-ai-polish/).
+3. Check free disk space and pre-download **Speaker labels** (two ~199 MB downloads) if you plan to use **EnviousMeet** or **Transcribe a File** mid-flight.
+4. Flip on Airplane Mode and dictate one test sentence into Notes before you pack up.
 
-Read our [Mac setup guide](/blog/getting-started-enviouswispr-under-2-minutes/), [why audio stays local](/why-offline/), or [what happens with cloud AI polish](/blog/cloud-ai-polish-not-stored/).
+For first-time setup steps, start with our [Mac setup guide](/blog/getting-started-enviouswispr-under-2-minutes/), read [why audio stays local](/why-offline/), or inspect [what happens with cloud AI polish](/blog/cloud-ai-polish-not-stored/).
 
 ## Frequently asked questions
 
 ### Does macOS have a built-in offline dictation option?
 
-Yes. Apple Dictation runs on-device on supported Apple Silicon Macs for short typing, though it lacks custom dictionaries, voice snippets, and one-hour hands-free recording. EnviousWispr always transcribes locally and can keep cleanup and AI polish on your Mac too.
+Yes, though Apple Dictation's on-device support depends on the language you choose in Keyboard settings. It stops after roughly 30 seconds of silence and has no built-in custom dictionary or snippets. EnviousWispr always transcribes on your Mac and keeps local polish offline too.
 
 ### Can EnviousWispr really work without an internet connection?
 
-Yes, once your chosen models finish downloading. All four speech models, deterministic cleanup, **EG-1**, **Apple Intelligence** (on macOS 26+ with Apple Intelligence turned on), **S1-mini**, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet.
+Yes, once your chosen models finish downloading. All four speech models, basic cleanup, **EG-1**, **Apple Intelligence** (on macOS 26+ when turned on), **S1-mini**, and downloaded **Ollama** models all work offline. OpenAI, Gemini, Claude, and hosted Ollama models require internet.
 
 ### What happens if I dictate offline while a cloud polisher is selected?
 
-EnviousWispr still captures audio and transcribes locally on your Mac. When cloud polish cannot reach the provider, it falls back to the locally cleaned text from immediately before AI polish so you never lose your words.
+EnviousWispr still captures audio and transcribes locally on your Mac. When cloud polish cannot reach the provider, it drops back to the basic cleanup text from right before AI polish so you never lose your words.
 
-### Is there a free offline dictation app for Mac?
+### How do I tell if my Ollama model works offline?
 
-Yes. EnviousWispr is free and open source under GPLv3, with no account, usage cap, or subscription. It requires an Apple Silicon Mac (M1 or later) running macOS 14 Sonoma or later. A separate free [Android app](/android/) is also available.
+Check which section you picked it from under **AI Polish**. Models you pulled to your Mac work offline with no sign-in. Models listed under **Runs on Ollama's servers** are hosted online, need an Ollama sign-in, and stop running without internet.
