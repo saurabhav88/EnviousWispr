@@ -26,7 +26,7 @@ Under **This phone**, **2 · MODEL** lets you choose between two on-device polis
 | Model | Download and phone space | Key behavior |
 |---|---|---|
 | **S1-mini** | 484.2 MB download (installed during setup) | Faster on short dictations (0.8 to 1.2 s median in our 40-case phone test) and includes **Tone**, **Structure**, and **Context** controls. |
-| **EG-1 Micro** | 607.4 MB download, about 1.4 GB total on this phone with its working weight cache | Our own custom-trained dictation AI model (EG-1 Community Model License). Leads in our benchmark (92.4% on our 1,462-dictation Mac cleanup test; 91% English and 69% across 10 other languages vs 87% and 59% for S1-mini in our paired Android test); polishes longer dictations in parts and keeps finished parts if time runs out. See [cleanup benchmarks](/benchmarks/). |
+| **EG-1 Micro** | 607.4 MB download, about 1.4 GB total on this phone with its working weight cache | Our own custom-trained dictation AI model (EG-1 Community Model License). Leads in our benchmark (92.4% on our 1,462-dictation Mac cleanup test; 91% English and 69% across 10 other languages vs 87% and 59% for S1-mini in our paired test of the Android models); polishes longer dictations in parts and keeps finished parts if time runs out. See [cleanup benchmarks](/benchmarks/). |
 
 1. **Choose a model.** Under **2 · MODEL**, tap **S1-mini** or **EG-1 Micro**.
 2. **Download if needed.** If the selected model is not on your phone yet, tap **Download** (or **Download now on mobile data** if waiting for Wi-Fi). You can **Uninstall** an optional model from the same card to free storage.

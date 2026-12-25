@@ -12,6 +12,7 @@ import FeatureFaq from '../components/features/FeatureFaq.astro';
 import DownloadClosing from '../components/DownloadClosing.astro';
 import { downloadUrl } from '../data/site-navigation.js';
 import { ANDROID_APP } from '../data/entities.js';
+import { androidPaired } from '../data/cleanup-test.js';
 import '../styles/android.css';
 import cleanup from '../assets/android/transcription-3.png';
 import dictionary from '../assets/android/dictionary.png';
@@ -32,7 +33,7 @@ const steps = [
 // S1-mini Writing style card (PolishLadder.kt S1ControlCopy; hints verbatim, shared with the Mac).
 const polishOptions = [
   { name: 'Off', title: 'Cleanup only.', copy: 'Deterministic cleanup rules fix filler words and spacing on your phone with no AI rewrite step.' },
-  { name: 'This phone', title: 'EG-1 Micro or S1-mini, on device.', copy: 'Run our own EG-1 Micro model (92.4% on our public Mac cleanup test; 91% English and 69% across 10 other languages in our paired Android test) or S1-mini (0.8 to 1.2 s short dictations), completely offline.', featured: true },
+  { name: 'This phone', title: 'EG-1 Micro or S1-mini, on device.', copy: `Run our own EG-1 Micro model (92.4% on our public Mac cleanup test; ${androidPaired.englishPct}% English and ${androidPaired.otherLangsPct}% across ${androidPaired.otherLangsCount} other languages in our paired test of the Android models) or S1-mini (${androidPaired.s1Speed} short dictations on phones), completely offline.`, featured: true },
   { name: 'Cloud', title: 'Your own key.', copy: 'Connect OpenAI, Claude or Gemini with your own key. Selected text and your saved custom words go straight to that provider.' },
 ];
 const styleSettings = [
@@ -100,7 +101,7 @@ const androidApp = { '@context': 'https://schema.org', ...ANDROID_APP };
     <section class="section wrap">
       <div class="section-top">
         <div><span class="eyebrow">How it works</span><h2>Press, speak,<br />done.</h2></div>
-        <p>Start from the floating bubble beside your keyboard, a Samsung side-button double-press, the Quick Settings tile, or inside the app. Use your phone microphone or connected earbuds.</p>
+        <p>Start from the floating bubble beside your keyboard or a Samsung side-button double-press on a compatible phone set up to launch EnviousWispr, using your phone microphone or connected earbuds. Dictation started from Quick Settings or inside the app goes to your clipboard or History.</p>
       </div>
       <ol class="android-steps">
         {
@@ -190,7 +191,7 @@ const androidApp = { '@context': 'https://schema.org', ...ANDROID_APP };
     <div class="benefit-copy">
       <span class="eyebrow">History</span>
       <h2>Your dictations,<br />saved on your phone.</h2>
-      <p>Completed dictations are saved in History. Search what you said and copy it again any time. History stays on your phone.</p>
+      <p>Completed dictations stay on your phone. Search what you said, copy past dictations from History, or retry insertion if the original paste did not land.</p>
     </div>
     <div class="benefit-visual">
       <figure class="android-phone">

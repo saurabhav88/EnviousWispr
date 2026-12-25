@@ -1,13 +1,14 @@
 // Our side of every round on a page about Android. Same shape as ours.js, plus a `visual` for the phone
 // picture (see README.md). Facts trace to the Android help pages in src/content/help/android-*.md
 // and the Google Play listing. Change them here only.
+import { androidPaired } from '../cleanup-test.js';
 const phones = [['Android 13 or later', 'phone']];
 
 export const oursAndroid = {
   polish: {
     label: 'AI polish', ask: 'How do they clean up your words?', row: 'EG-1 Micro or S1-mini on your phone, or cloud',
     head: 'EG-1 Micro and S1-mini, on your phone',
-    text: 'Our own EG-1 Micro model (91% English and 69% across 10 other languages in our paired test) and S1-mini polish your words offline on your phone. Or connect OpenAI, Gemini or Claude with your own key.',
+    text: `Our own EG-1 Micro model (${androidPaired.englishPct}% English and ${androidPaired.otherLangsPct}% across ${androidPaired.otherLangsCount} other languages in our paired test of the Android models) and S1-mini polish your words offline on your phone. Or connect OpenAI, Gemini or Claude with your own key.`,
     visual: {
       alt: 'A spoken message is polished on the phone. Five choices sit below: EG-1 Micro or S1-mini on the phone, or OpenAI, Gemini and Claude in the cloud.',
       where: 'EG-1 Micro on your phone', did: ['um', 'capitals'], plain: true, picksTitle: 'You choose the AI', picks: ['EG-1 Micro, on the phone', 'S1-mini, on the phone', 'OpenAI', 'Gemini', 'Claude'],
@@ -43,7 +44,7 @@ export const oursAndroid = {
   rescue: {
     label: 'Finding old text', ask: 'Can you find what you said before?', row: 'History, with search',
     head: 'History keeps your words',
-    text: 'Finished dictations stay on your phone. Search them, copy or insert them again, and open any entry to see the words before polish.',
+    text: 'Finished dictations stay on your phone. Search them, copy past dictations from History, or retry insertion if the original paste did not land.',
     visual: { alt: 'A History list with three dictations.', app: 'History', items: [['Running ten minutes late, save me a seat', 'Now'], ['Shopping: oats, coffee, lemons', 'Today'], ['Thank you for the lovely dinner', 'Yesterday']], note: 'Saved on your phone.' },
   },
   setup: {
