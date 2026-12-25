@@ -31,6 +31,7 @@ const CATALOG_NOTES: Record<string, string> = {
 
 const COMPARISONS: [string, string, string][] = [
   ['best-dictation-apps-for-mac', 'Best dictation apps for Mac', 'Nine Mac dictation apps in 2026, each matched to what you need it for.'],
+  ['best-offline-voice-to-text-android', 'Best offline voice to text for Android', 'Four offline Android dictation apps compared side by side on price, privacy, AI polish, and keyboard compatibility.'],
   ['wisprflow-alternatives', 'Wispr Flow alternatives', 'Five free alternatives for Mac, matched to what you would miss, and when to stay with Wispr Flow.'],
   ['wisprflow', 'vs Wispr Flow', 'Free and on-device versus a paid cloud subscription.'],
   ['superwhisper', 'vs Superwhisper', 'Both on-device, with different defaults and model coverage.'],
@@ -45,6 +46,8 @@ const COMPARISONS: [string, string, string][] = [
   ['vox', 'vs Vox', 'Two Mac dictation apps compared.'],
   ['juno', 'vs Juno', 'Two Mac dictation apps compared.'],
   ['willow-voice', 'vs Willow Voice', 'A free on-device alternative to a cloud-first subscription.'],
+  ['openwispr', 'vs OpenWispr (Android)', 'Two free, on-device Android dictation apps compared on EG-1 Micro vs Qwen3-0.6B cleanup, Snippets, selection rewrite, and licenses.'],
+  ['futo-voice-input', 'vs FUTO Voice Input', 'Offline Android dictation with EG-1 Micro AI polish and Gboard/Samsung Keyboard compatibility versus transcription-only FUTO Voice Input.'],
   ['otter-ai', 'vs Otter.ai', 'Meetings recorded on your Mac with no bot, plus dictation, versus a cloud meeting service.'],
   ['notta', 'vs Notta', 'On-device meeting recording and dictation versus a cloud meeting platform.'],
   ['dragon', 'vs Dragon', 'A modern on-device alternative to legacy desktop dictation.'],

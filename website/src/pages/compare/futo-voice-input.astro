@@ -1,0 +1,19 @@
+---
+import VersusLayout from '../../layouts/VersusLayout.astro';
+import VersusPage from '../../components/versus/VersusPage.astro';
+import data from '../../data/versus/futo-voice-input.js';
+
+const meta = {
+  slug: 'futo-voice-input',
+  title: 'EnviousWispr vs FUTO Voice Input: Android Dictation',
+  description: 'Compare EnviousWispr and FUTO Voice Input on Android: keep Gboard or Samsung Keyboard, EG-1 Micro AI polish, price, F-Droid, and license rules.',
+  headline: 'EnviousWispr vs FUTO Voice Input: Android Dictation',
+  breadcrumb: 'EnviousWispr vs FUTO Voice Input',
+  datePublished: '2026-12-25T00:00:00Z',
+  dateModified: '2026-12-25T00:00:00Z',
+};
+---
+
+<VersusLayout meta={meta} faqs={data.faqs}>
+  <VersusPage data={data} />
+</VersusLayout>

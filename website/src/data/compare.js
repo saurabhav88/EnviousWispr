@@ -1,6 +1,6 @@
 // Dated primary-source facts for the compare hub. Sources are rendered beside
 // the table so qualifications and provenance travel with the comparison.
-export const updated = '2026-12-21';
+export const updated = '2026-12-25';
 export const checked = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(new Date(updated + 'T00:00:00Z'));
@@ -89,8 +89,8 @@ export const groups = [
 // Keep the complete directory independent from the shorter at-a-glance set.
 export const directory = [
   ['Apple Dictation', 'apple-dictation'], ['Dragon', 'dragon'], ['FluidVoice', 'fluidvoice'],
-  ['Gboard Voice Typing', 'gboard-voice-typing'], ['Google Docs Voice Typing', 'google-docs-voice-typing'], ['Handy', 'handy'], ['Hex', 'hex'], ['Juno', 'juno'],
-  ['MacWhisper', 'macwhisper'], ['Notta', 'notta'], ['OpenWhispr', 'openwhispr'], ['Otter.ai', 'otter-ai'], ['Spokenly', 'spokenly'],
+  ['FUTO Voice Input', 'futo-voice-input'], ['Gboard Voice Typing', 'gboard-voice-typing'], ['Google Docs Voice Typing', 'google-docs-voice-typing'], ['Handy', 'handy'], ['Hex', 'hex'], ['Juno', 'juno'],
+  ['MacWhisper', 'macwhisper'], ['Notta', 'notta'], ['OpenWhispr', 'openwhispr'], ['OpenWispr', 'openwispr'], ['Otter.ai', 'otter-ai'], ['Spokenly', 'spokenly'],
   ['Superwhisper', 'superwhisper'], ['TypeWhisper', 'typewhisper'], ['VoiceInk', 'voiceink'],
   ['Vox', 'vox'], ['whisper.cpp', 'whisper-cpp'], ['Willow Voice', 'willow-voice'], ['Wispr Flow', 'wisprflow'],
 ];

@@ -94,7 +94,7 @@
 .compare-directory-links>a>span:last-child { color:var(--accent); }
 .compare-directory-links>a:hover strong { color:var(--accent); }
 .compare-directory-links>a[hidden],.compare-search[hidden],.compare-search-status[hidden] { display:none; }
-.compare-guides { margin-top:36px; display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+.compare-guides { margin-top:36px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px; }
 .compare-guides a { display:flex; justify-content:space-between; align-items:center; gap:16px; border-radius:16px; background:var(--surface); border:1px solid var(--line); padding:24px; font-size:12px; color:var(--body); }
 .compare-guides strong { display:block; color:var(--ink); font-size:16px; font-weight:500; margin-top:6px; }
 .compare-guides a>span:last-child { color:var(--accent); font-size:20px; }
