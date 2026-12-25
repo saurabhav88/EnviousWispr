@@ -3,6 +3,7 @@ title: "How to Dictate Version Numbers, Ports and Slash Commands"
 description: "Say localhost colon three thousand and get localhost:3000. What to say for versions, IPs, ports, dashed dates and slash commands."
 topic: writing-productivity
 pubDate: 2026-09-28
+updatedDate: 2026-12-25
 tags: ["dictation", "developers", "macos", "productivity"]
 draft: false
 author: "Saurabh Vaish"
@@ -14,18 +15,18 @@ keywords:
   - "speech to text technical terms"
 faqs:
   - question: "How do I dictate a version number like 2.5.0?"
-    answer: "In EnviousWispr, a free dictation app for Mac, say \"version two point five point zero\" and it writes version 2.5.0. The spoken dots between digits are joined into one version number rather than written as a decimal and loose words."
+    answer: "In EnviousWispr, a free dictation app for Mac, say \"version two point five point zero\" (or use \"dot\" instead of \"point\") and it writes version 2.5.0. The spoken dots between digits join into one version string."
   - question: "Can I dictate localhost and a port number?"
     answer: "Yes. Say \"localhost colon three thousand\" and EnviousWispr writes localhost:3000. IP addresses work the same way: \"one nine two dot one six eight dot one dot one\" becomes 192.168.1.1."
   - question: "How do I dictate a slash command such as /clear?"
     answer: "Say \"slash clear\" and you get /clear, even with Spoken punctuation switched off. \"command is slash wfp\" gives command is /wfp, with the space kept. Ordinary phrases like \"slash the budget\" stay as words, though some verb uses such as \"slash prices\" can still become a symbol."
   - question: "Is this formatting done in the cloud?"
-    answer: "No. The formatting runs on your Mac before any AI polish, automatically. Transcription and local polish models (including Ollama models downloaded to your Mac) run on your Mac too. Your dictation text goes to a remote server for polish if you choose OpenAI, Gemini, or Claude with your own API key, or a hosted Ollama model with your Ollama sign-in, and then it goes directly to that provider."
+    answer: "No. Number, port, URL, and slash formatting runs automatically on your Mac before AI polish. Transcription and local polish models (Apple Intelligence on macOS 26+, EG-1, S1-mini, and downloaded Ollama) stay on your Mac too. Remote polish sends text directly to OpenAI (ChatGPT Plus/Pro plan or API key), Gemini, Claude, or hosted Ollama."
 ---
 
-Dictating prose is easy now. Dictating the things developers actually type between sentences is harder: a version number, a local server address, a slash command for a chat tool, a date in the format your logs use. Say "version two point five point zero" and dictation often hands the words back, spelled out, for you to fix by hand.
+You're logging a bug report or changelog note and dictate `v2.6.4`, `localhost:3000`, `192.168.1.10`, and `/commit` between sentences, only to watch speech recognition spell out "two point six point four" and force your hands back onto the keyboard.
 
-This post lists exactly what to say for each of those, and what you get back. It uses EnviousWispr's free Mac app (EnviousWispr also offers a separate free Android app), whose formatting step handles these patterns on your Mac before any AI polish runs.
+EnviousWispr, a free Mac dictation app, formats technical tokens right on your Mac before any AI polish runs, so versions, ports, IPs, URLs, and slash commands land ready to paste.
 
 ## The quick reference
 
@@ -42,41 +43,32 @@ This post lists exactly what to say for each of those, and what you get back. It
 | "john dot smith at gmail dot com" | john.smith@gmail.com |
 | "docs dot example dot com" | docs.example.com |
 
-Every row comes from the help article [Numbers, Dates and Times](/help/numbers-dates-and-times/) or [Spoken Punctuation and Emoji](/help/spoken-punctuation-and-emoji/), which list the full rules.
+See [Numbers, Dates and Times](/help/numbers-dates-and-times/) and [Spoken Punctuation, Emoji and Start Words](/help/spoken-punctuation-and-emoji/) for the complete rule list.
 
-## Version numbers come out whole
+## Versions, dashed codes, and dates
 
-Say the digits with "point" between them and EnviousWispr joins them into one version: "version two point five point zero" becomes version 2.5.0. That matters because version strings follow a strict pattern (the [Semantic Versioning](https://semver.org/) convention is the common one), and a stray space in "2.5. 0" breaks a search or a changelog.
+You can use either `"point"` or `"dot"` between digits for version strings (`version 2.5.0`), and major/minor pairs like `"Python three point twelve"` format cleanly as `Python 3.12` (so you don't end up hunting down a stray space like `"2.5. 0"` in a [Semantic Versioning](https://semver.org/) tag). Spoken hyphens join letter-digit identifiers too, turning `"S dash one"` into `S-1` or `"E G dash one"` into `EG-1`.
 
-## Hosts, ports and IP addresses
+Dates follow how you phrase them: `"twenty twenty six dash nine dash twenty six"` writes `2026-09-26`, while `"july eleventh twenty twenty six"` writes `July 11, 2026`.
 
-A host with a spoken colon and a port number becomes one address: "localhost colon three thousand" gives localhost:3000. An IP address said with "dot" between the numbers is written as one: "one nine two dot one six eight dot one dot one" gives 192.168.1.1. Web addresses ending in common endings like .com, .org, .net or .io also come out ready to paste, including ones with several dots.
+## Ports, IPs, links, and emails
 
-## Dates in the format your tools use
+Saying `"localhost colon three thousand"` joins the host and port into `localhost:3000`, and spoken dots join octets into `192.168.1.1`. Multi-dot hosts and standard domains (`.com`, `.org`, `.net`, `.io`, as well as country-code domains like `google.co.uk`) come out without spaces, and spoken emails like `"john dot smith at gmail dot com"` format into `john.smith@gmail.com`.
 
-Say a date with "dash" between its parts and it is written as a dashed date: "twenty twenty six dash nine dash twenty six" becomes 2026-09-26. Said normally, "july eleventh twenty twenty six" becomes July 11, 2026 instead. You choose the format by how you say it.
+## Slash commands and what it won't guess
 
-## Slash commands, without turning on punctuation
+EnviousWispr formats slash commands even when **Spoken punctuation** is off (its default under **Dictation Settings** > **Engine**). `"slash clear"` writes `/clear`, `"command is slash wfp"` keeps the space before `/wfp`, and `"pros slash cons"` writes `pros/cons`, while ordinary phrases like `"slash the budget"` stay words. Verb phrases like `"slash prices"` can still turn into `/prices` because the app can't always tell a verb from a command name. A backslash (`\`) is separate: it needs **Spoken punctuation** turned on, and English has no start word.
 
-Many chat tools, editors and terminal assistants take commands that start with a slash. EnviousWispr writes those even with **Spoken punctuation** switched off, which is its default:
+When a spoken number is genuinely ambiguous, EnviousWispr leaves it in words for you or AI polish to settle. `"Meet at one twenty"` could be a time and `"paid one twenty"` is money, so leaving `"one twenty"` alone avoids silently writing the wrong value into a config file.
 
-- "slash clear" becomes /clear.
-- "command is slash wfp" becomes command is /wfp, with the space kept before the command.
-- "pros slash cons" becomes pros/cons.
-- "slash the budget" stays as words, because it is a normal phrase.
+## Team tools and library names
 
-The honest limit: some verb uses, like "slash prices", can still become a symbol, because the app cannot always tell the verb from a command name. A backslash is different; it needs Spoken punctuation turned on.
+For internal tool names, package spellings, or coworkers' names, add them under **Dictionary** > **Your Words** (with **Enable Dictionary** on). If you fix a misheard word right in the pasted text, the [Self-Learning Dictionary](/help/self-learning-dictionary/) can save that spelling locally in supported apps when Accessibility permission is granted.
 
-## What it will not guess
+## Where formatting and AI polish run
 
-When a phrase could mean two things, EnviousWispr leaves it as you said it. "Meet at one twenty" is a time and "paid one twenty" is money, so an ambiguous "one twenty" stays in words for you, or the polish step, to settle. This is deliberate: a wrong number in a config value is worse than a word you fix yourself.
+All of this formatting happens on your Mac automatically before AI polish runs. If AI polish is off or skipped, the formatted text pastes as is; if AI polish runs successfully, the model may still reword numbers or symbols. Outside English, links, emails, and specific local-word patterns also work in French, Spanish, Polish, Dutch, German, Russian, Portuguese, and Italian (see [Numbers, Dates and Times](/help/numbers-dates-and-times/) for exact language coverage).
 
-## Tool names and project words
+Your voice audio always stays on your Mac. Local polish options (**Apple Intelligence** on macOS 26+ when turned on, **EG-1**, **S1-mini**, and Ollama models downloaded to your Mac) stay on your device too. Remote polish sends only text directly from your Mac to OpenAI (via your [ChatGPT Plus or Pro plan](/help/using-your-chatgpt-plan-for-ai-polish/) or API key), Gemini, Claude, or a hosted Ollama model; read [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) for details.
 
-Formatting covers the shape of technical text. The names in it, like the build tool your team uses or a library with an odd spelling, are a job for your dictionary. Add a word once and EnviousWispr uses your spelling when it hears it. If you fix a misheard word in text it has pasted, the [Self-Learning Dictionary](/features/self-learning-dictionary/) can save that spelling for you.
-
-## Where it runs
-
-All of this formatting happens on your Mac, before any AI polish, automatically. The spoken-number examples here are for English dictation; addresses, links and codes said with local words also work in French, Spanish, Polish, Dutch, German, Russian, Portuguese and Italian. If polish is off or fails, the formatted text is what gets pasted. Transcription runs on your Mac too, so your voice stays there. Local polish options (including Ollama models downloaded to your Mac) also stay on your Mac; dictation text goes to a remote server for polish if you pick OpenAI, Gemini, or Claude under your own API key, or a hosted Ollama model under your Ollama sign-in, and then it goes directly to that provider.
-
-For the feature at a glance, see the [Smart Formatting page](/features/smart-formatting/). If you dictate pull request descriptions and review comments, [Dictation for Developers](/blog/dictation-for-developers-code-reviews/) covers that workflow.
+For the full overview, check [Smart Formatting](/features/smart-formatting/), or see [How to Dictate Code Reviews and PR Descriptions on Mac](/blog/dictation-for-developers-code-reviews/) for pull request workflows.
