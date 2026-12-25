@@ -271,6 +271,9 @@ struct ScreenReaderTests {
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(reader.fileNames == nil && reader.codeNames == nil && reader.spelling == nil)
     #expect(!reader.isBox(Screen.box))
+    // macOS 14 has no check for code names, so it reads none.
+    await reader.begin(Self.target(app), enabled: true, skippedApps: [])?.value
+    #expect(reader.fileNames != nil && reader.codeNames == nil)
   }
 
   @Test("A slow window gives the names near the text box before it is read to the end")

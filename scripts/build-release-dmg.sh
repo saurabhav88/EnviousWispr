@@ -319,17 +319,21 @@ else
     echo "::error::Screen name model missing from app bundle: neither ScreenNameCheck.mlmodelc nor ScreenNameCheck.mlpackage in Contents/Resources (#5556)"; exit 1
 fi
 
-# #5556: the small model for code names from the screen, with its own word pieces. The same check.
-if [[ -d "$BUNDLE/Contents/Resources/CodeNameCheck.mlmodelc" ]]; then
-    echo "    code name model present in the app bundle (compiled .mlmodelc)"
-elif [[ -d "$BUNDLE/Contents/Resources/CodeNameCheck.mlpackage" ]]; then
-    echo "    WARNING: code name model ships as an uncompiled .mlpackage; the app will compile it on-device at first use"
-else
-    echo "::error::Code name model missing from app bundle: neither CodeNameCheck.mlmodelc nor CodeNameCheck.mlpackage in Contents/Resources (#5556)"; exit 1
-fi
-if [[ ! -f "$BUNDLE/Contents/Resources/CodeNameCheckWords/tokenizer.json" ]]; then
-    echo "::error::Code name word pieces missing from app bundle: CodeNameCheckWords/tokenizer.json (#5556)"; exit 1
-fi
+# #5556: the small model for code names from the screen, with its own word pieces. The same check, here
+# and in the shipped app.
+require_code_name_check() {
+    local resources="$1" file
+    if [[ ! -d "$resources/CodeNameCheck.mlmodelc" && ! -d "$resources/CodeNameCheck.mlpackage" ]]; then
+        echo "::error::Code name model missing: neither CodeNameCheck.mlmodelc nor CodeNameCheck.mlpackage in $resources (#5556)"; exit 1
+    fi
+    for file in tokenizer.json tokenizer_config.json config.json; do
+        if [[ ! -f "$resources/CodeNameCheckWords/$file" ]]; then
+            echo "::error::Code name word pieces missing: CodeNameCheckWords/$file in $resources (#5556)"; exit 1
+        fi
+    done
+    echo "    code name model present in $resources"
+}
+require_code_name_check "$BUNDLE/Contents/Resources"
 
 # #2123: the universal preview engine's two bundled resources, same gate shape
 # and same reasoning as the VAD model above. Packaged ONLY by Project.swift —
@@ -749,12 +753,7 @@ if [[ ! -d "$APP_IN_DMG/Contents/Resources/ScreenNameCheck.mlmodelc" \
     echo "::error::Screen name model missing from shipped app (#5556)"; exit 1
 fi
 echo "    screen name model present in the shipped app"
-if [[ ! -d "$APP_IN_DMG/Contents/Resources/CodeNameCheck.mlmodelc" \
-    && ! -d "$APP_IN_DMG/Contents/Resources/CodeNameCheck.mlpackage" ]] \
-    || [[ ! -f "$APP_IN_DMG/Contents/Resources/CodeNameCheckWords/tokenizer.json" ]]; then
-    echo "::error::Code name model or its word pieces missing from shipped app (#5556)"; exit 1
-fi
-echo "    code name model present in the shipped app"
+require_code_name_check "$APP_IN_DMG/Contents/Resources"
 
 # GPLv3 §6 / MIT / BSD / Apache: assert the license material travels INSIDE the
 # signed app bundle (content checks, not just presence) — a stale/empty/wrong

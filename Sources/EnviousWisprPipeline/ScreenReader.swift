@@ -111,7 +111,7 @@ package final class ScreenReader {
     /// Comes after the rest of the answer, and again with more names while the window is still being read.
     /// Nil until then, and when the window has none.
     var fileNames: ScreenFileNames?
-    /// The same for names in code. Only read in a `CodeNameApp`.
+    /// The same for names in code. Only read in a `CodeNameApp`, and when their check is there.
     var codeNames: ScreenCodeNames?
     /// The other names, from the same looks at the window. A little later: each word asks the dictionary.
     var spelling: ScreenSpelling?
@@ -163,7 +163,8 @@ package final class ScreenReader {
   ///   - namesWanted: false when this take can use no name. Then only the text box is looked at.
   ///   - willReadNames: called once when the app is about to look at the window, so never for a target or
   ///     a text box that is off limits.
-  ///   - didSeeCodeNames: called at each look that shows a code name.
+  ///   - didSeeCodeNames: called at each look that shows a code name. Nil: this take writes no code name,
+  ///     so none is read.
   @discardableResult
   package func begin(
     _ target: Target?, enabled: Bool, skippedApps: [String], namesWanted: Bool = true,
@@ -182,7 +183,9 @@ package final class ScreenReader {
     let clock = ContinuousClock()
     let start = clock.now
     let read = Read(
-      pid: target.pid, bundleID: bundleID, system: system, pace: pace,
+      pid: target.pid, bundleID: bundleID,
+      hasCodeNames: didSeeCodeNames != nil && CodeNameApp.contains(bundleID), system: system,
+      pace: pace,
       isCurrent: { [generation] in generation.withLock { $0 } == take },
       secondsUsed: { (clock.now - start) / .seconds(1) })
     return Task { [weak self, lane, wordLane] in
@@ -341,6 +344,7 @@ package final class ScreenReader {
 
     let pid: pid_t
     let bundleID: String
+    let hasCodeNames: Bool
     let system: System
     let pace: Pace
     /// False when the take is over or another one began.
@@ -414,7 +418,7 @@ package final class ScreenReader {
         let names = ScreenFileNames(texts: items.map(\.text))
         var reading = first
         reading.fileNames = names.isEmpty ? nil : names
-        if CodeNameApp.contains(bundleID) {
+        if hasCodeNames {
           let codeNames = ScreenCodeNames(items: items)
           reading.codeNames = codeNames.isEmpty ? nil : codeNames
         }

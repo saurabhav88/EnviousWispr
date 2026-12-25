@@ -1011,7 +1011,7 @@ import Testing
       classification: .unrelatedDomain),
     CallSite(
       file: "Sources/EnviousWisprPipeline/KernelDictationDriverFactory.swift", matcher: "prepare",
-      text: "context.prepareCodeNameCheck = { screenChecks.codeNames?.prepare() }",
+      text: "context.prepareCodeNameCheck = { check.prepare() }",
       classification: .unrelatedDomain),
 
     // MARK: LivePreviewCoordinator (#1988) — Apple's `SpeechAnalyzer`, used for

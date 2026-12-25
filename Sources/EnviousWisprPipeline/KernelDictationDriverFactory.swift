@@ -882,7 +882,9 @@ public enum KernelDictationDriverFactory {
     context.screenNameCheck = screenChecks.names
     context.prepareScreenNameCheck = { screenChecks.names?.prepare() }
     context.codeNameCheck = screenChecks.codeNames
-    context.prepareCodeNameCheck = { screenChecks.codeNames?.prepare() }
+    if let check = screenChecks.codeNames {
+      context.prepareCodeNameCheck = { check.prepare() }
+    }
     context.chordModifierClear = chordModifierClear
     let telemetryState = KernelTelemetryState()
 

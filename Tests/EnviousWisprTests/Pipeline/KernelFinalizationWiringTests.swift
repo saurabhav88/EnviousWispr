@@ -1993,7 +1993,7 @@ import os
     let reader = ScreenReader(system: system)
     await reader.begin(
       ScreenReader.Target(pid: 1, bundleID: "com.microsoft.VSCode", isRemoteDesktop: false), enabled: true,
-      skippedApps: [])?.value
+      skippedApps: [], didSeeCodeNames: {})?.value
     return reader
   }
 
