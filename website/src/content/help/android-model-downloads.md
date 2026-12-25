@@ -9,7 +9,7 @@ related: ["android-setup", "android-phone-requirements", "android-ai-polish"]
 updated: 2026-12-25
 deflection: "never_intervene"
 ---
-EnviousWispr downloads its default speech and AI polish models during setup so dictation runs offline. You can also download optional speech, polish, and dictionary-learning models from Settings, or manage downloads under **Storage**.
+EnviousWispr downloads its default speech and AI polish models during setup so dictation runs offline. You can also download additional speech, AI polish, and dictionary-learning models from Settings, or manage downloads under **Storage**. See [Privacy on Android](/help/android-privacy/) for how on-device models and downloads handle your data.
 
 ### Available on-device models
 
@@ -18,7 +18,7 @@ EnviousWispr downloads its default speech and AI polish models during setup so d
 | **Parakeet Ultra** | Speech recognition (25 European languages) | 667.8 MB | Installed during setup; managed on **Transcription** |
 | **Cohere Small** | Speech recognition (14 languages) | 488.5 MB | **Transcription** tab (**Get & use**) |
 | **S1-mini** | On-phone AI polish with **Tone**, **Structure**, and **Context** | 484.2 MB | Installed during setup; managed on **AI Polish** |
-| **EG-1 Micro** | On-phone AI polish (higher benchmark accuracy) | 607.4 MB download + ~840.5 MB weight cache (~1.4 GB total) | **AI Polish** tab under **This phone** > **2 · MODEL** |
+| **EG-1 Micro** | Envious Labs on-device AI polish model (EG-1 Community Model License; see [cleanup benchmarks](/benchmarks/)) | 607.4 MB download + ~840.5 MB weight cache (~1.4 GB total) | **AI Polish** tab under **This phone** > **2 · MODEL** |
 | **Learn from my edits** | **Self-Learning Dictionary** edit detector and checker | ~315.9 MB base + ~88.9 MB (**S1-mini**) or ~45.6 MB + ~700.0 MB cache (**EG-1 Micro**) | **Dictionary** tab gear icon (**Dictionary settings**) |
 
 When you tap **Get & use** beside **Cohere Small** on **Transcription**, your current speech engine keeps dictating until **Cohere Small** finishes downloading and switches in automatically.
@@ -33,7 +33,7 @@ Model downloads wait for Wi-Fi by default so large files do not use your mobile 
 
 While a speech model downloads, a notification shows **Downloading** with **Pause** and **Cancel**, and its card on **Transcription** offers **Pause**, **Resume**, **Retry**, or **Download now on mobile data**. While a polish model downloads, the notification shows **Cancel**, and its card under **AI Polish** offers **Cancel download**, **Resume**, **Retry download**, or **Download now on mobile data**. Paused download notifications show **Resume** and **Cancel**. A model shows **Ready** once its files are downloaded and verified.
 
-To inspect how much space each model and its working cache use, open the navigation drawer and tap **Storage**. You can remove an optional speech model on **Transcription**, tap **Uninstall** for an optional polish model on **AI Polish**, or turn off **Self-Learning Dictionary** and tap **Remove files** under **Dictionary settings**.
+To inspect how much space each model and its working cache use, open the navigation drawer and tap **Storage**. You can remove an additional speech model on **Transcription**, tap **Uninstall** for a downloaded polish model on **AI Polish**, or turn off **Self-Learning Dictionary** and tap **Remove files** under **Dictionary settings**.
 
 ### When a model update arrives
 

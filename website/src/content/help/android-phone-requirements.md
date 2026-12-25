@@ -23,14 +23,14 @@ If EnviousWispr is installed on an unsupported device, it displays **This phone 
 
 ### Storage requirements
 
-Initial setup downloads two models totaling about 1.2 GB. Optional models you can add later in Settings require additional space:
+Initial setup downloads two models totaling about 1.2 GB. Additional models you can download in Settings require extra space:
 
 | Model or feature | Storage used on phone | When downloaded |
 |---|---|---|
 | **Parakeet Ultra** (default speech) | 667.8 MB | Setup |
 | **S1-mini** (default on-phone polish) | 484.2 MB | Setup |
-| **Cohere Small** (optional speech) | 488.5 MB | **Transcription** tab |
-| **EG-1 Micro** (optional on-phone polish) | 607.4 MB download plus ~840.5 MB working cache (~1.4 GB total) | **AI Polish** tab |
-| **Self-Learning Dictionary** (optional) | ~315.9 MB base plus ~88.9 MB for **S1-mini** (~404.8 MB total), or ~45.6 MB plus ~700.0 MB working cache (~1.1 GB total) for **EG-1 Micro** | **Dictionary** settings |
+| **Cohere Small** (additional speech) | 488.5 MB | **Transcription** tab |
+| **EG-1 Micro** (Envious Labs on-phone polish) | 607.4 MB download plus ~840.5 MB working cache (~1.4 GB total) | **AI Polish** tab |
+| **Self-Learning Dictionary** (when enabled) | ~315.9 MB base plus ~88.9 MB for **S1-mini** (~404.8 MB total), or ~45.6 MB plus ~700.0 MB working cache (~1.1 GB total) for **EG-1 Micro** | **Dictionary** settings |
 
-Wi-Fi is recommended for setup and optional model downloads. Open **Storage** from the navigation drawer to see the exact space used on your phone. See [Model Downloads and Updates on Android](/help/android-model-downloads/).
+Wi-Fi is recommended for setup and additional model downloads. Open **Storage** from the navigation drawer to see the exact space used on your phone. See [Model Downloads and Updates on Android](/help/android-model-downloads/), [AI Polish on Android](/help/android-ai-polish/), [cleanup benchmarks](/benchmarks/), and [Privacy on Android](/help/android-privacy/).
