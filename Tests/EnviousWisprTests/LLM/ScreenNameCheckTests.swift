@@ -1,4 +1,3 @@
-import CoreML
 import EnviousWisprCore
 import Foundation
 import Testing
@@ -72,16 +71,16 @@ struct ScreenNameCheckTests {
         for await _ in gate {}
         throw OutputClassifierError.disabled(.modelLoadFailed)
       }, sound: Self.silent)
-    await #expect(throws: ScreenNameCheck.Failure.notReady) { try await check.decide([]) }
+    await #expect(throws: SmallModelFailure.notReady) { try await check.decide([]) }
     check.prepare()
     let loading = try #require(check.loading)
-    await #expect(throws: ScreenNameCheck.Failure.notReady) { try await check.decide([]) }
+    await #expect(throws: SmallModelFailure.notReady) { try await check.decide([]) }
 
     open.finish()
     await loading.value
     check.prepare()
     #expect(check.loading == nil)
-    await #expect(throws: ScreenNameCheck.Failure.unavailable(.modelLoadFailed)) {
+    await #expect(throws: SmallModelFailure.unavailable(.modelLoadFailed)) {
       try await check.decide([])
     }
   }
@@ -92,20 +91,9 @@ struct ScreenNameCheckTests {
     let check = ScreenNameCheck(resourceURL: resources, sound: Self.silent)
     check.prepare()
     await check.loading?.value
-    await #expect(throws: ScreenNameCheck.Failure.unavailable(.missingFile)) {
+    await #expect(throws: SmallModelFailure.unavailable(.missingFile)) {
       try await check.decide([])
     }
-  }
-
-  @Test("macOS 14 does not run the model on the processor alone (#4376)")
-  func computeUnits() {
-    func units(_ major: Int) -> MLComputeUnits {
-      ScreenNameCheck.computeUnits(
-        OperatingSystemVersion(majorVersion: major, minorVersion: 0, patchVersion: 0))
-    }
-    #expect(units(14) == .cpuAndGPU)
-    #expect(units(15) == .cpuOnly)
-    #expect(units(26) == .cpuOnly)
   }
 
   /// Pieces are the numbers in the text here, so the cut is easy to see. No trial question was
@@ -141,7 +129,7 @@ struct ScreenNameCheckTests {
   private static func input(before: [Int], after: [Int], word: String) throws
     -> ScreenNameCheckInput?
   {
-    let pieces = try ScreenNamePieces(
+    let pieces = try SmallModelPieces(
       contract: TokenizerContract.load(from: OutputClassifierTestPaths.contract)
     ) { text in text.split(separator: " ").map { Int($0) ?? 9 } }
     let left = before.map(String.init).joined(separator: " ") + " "

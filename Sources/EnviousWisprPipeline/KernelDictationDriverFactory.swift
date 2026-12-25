@@ -202,8 +202,8 @@ public enum KernelDictationDriverFactory {
     package let snippetStartup: SnippetStartupGate
     /// #5331: the app's record-chord release gate, set once the hotkey owner exists.
     package let chordModifierClear: ChordModifierClearRelay?
-    /// #5556: the app's one check of names on screen. Nil (tests): only sure names change.
-    package let screenNameCheck: ScreenNameCheck?
+    /// #5556: the app's checks of names on screen. Empty in tests: only sure names change.
+    package let screenChecks: ScreenChecks
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
     /// composition root, shared with the other engine and Escape Recovery Undo.
@@ -257,10 +257,10 @@ public enum KernelDictationDriverFactory {
       currentTime: @escaping @MainActor () -> TimeInterval =
         KernelFinalizationWiring.InsertionSeams.live.currentTime,
       chordModifierClear: ChordModifierClearRelay? = nil,
-      screenNameCheck: ScreenNameCheck? = nil
+      screenChecks: ScreenChecks = ScreenChecks()
     ) {
       self.chordModifierClear = chordModifierClear
-      self.screenNameCheck = screenNameCheck
+      self.screenChecks = screenChecks
       self.isSharedEngineHeldByOtherWorkload = isSharedEngineHeldByOtherWorkload
       self.currentTime = currentTime
       self.audioCapture = audioCapture
@@ -370,8 +370,8 @@ public enum KernelDictationDriverFactory {
     package let snippetStartup: SnippetStartupGate
     /// #5331: the app's record-chord release gate, set once the hotkey owner exists.
     package let chordModifierClear: ChordModifierClearRelay?
-    /// #5556: the app's one check of names on screen. Nil (tests): only sure names change.
-    package let screenNameCheck: ScreenNameCheck?
+    /// #5556: the app's checks of names on screen. Empty in tests: only sure names change.
+    package let screenChecks: ScreenChecks
 
     /// #4426: the shared per-app paste patience. Required, no default: one instance from the
     /// composition root, shared with the other engine and Escape Recovery Undo.
@@ -418,10 +418,10 @@ public enum KernelDictationDriverFactory {
       onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
       snippetStartup: SnippetStartupGate,
       chordModifierClear: ChordModifierClearRelay? = nil,
-      screenNameCheck: ScreenNameCheck? = nil
+      screenChecks: ScreenChecks = ScreenChecks()
     ) {
       self.chordModifierClear = chordModifierClear
-      self.screenNameCheck = screenNameCheck
+      self.screenChecks = screenChecks
       self.whisperModelIdentity = whisperModelIdentity
       self.audioCapture = audioCapture
       self.whisperBackend = whisperBackend
@@ -489,8 +489,8 @@ public enum KernelDictationDriverFactory {
     package let onRetained: RetainedCallback
     package let snippetStartup: SnippetStartupGate
     package let chordModifierClear: ChordModifierClearRelay?
-    /// #5556: the app's one check of names on screen. Nil (tests): only sure names change.
-    package let screenNameCheck: ScreenNameCheck?
+    /// #5556: the app's checks of names on screen. Empty in tests: only sure names change.
+    package let screenChecks: ScreenChecks
     package let revealPatience: PasteRevealPatience
 
     /// Explicit package init with `WhisperInputs.init`'s defaults.
@@ -527,7 +527,7 @@ public enum KernelDictationDriverFactory {
       onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
       snippetStartup: SnippetStartupGate,
       chordModifierClear: ChordModifierClearRelay? = nil,
-      screenNameCheck: ScreenNameCheck? = nil
+      screenChecks: ScreenChecks = ScreenChecks()
     ) {
       self.audioCapture = audioCapture
       self.cohereBackend = cohereBackend
@@ -555,7 +555,7 @@ public enum KernelDictationDriverFactory {
       self.onRetained = onRetained
       self.snippetStartup = snippetStartup
       self.chordModifierClear = chordModifierClear
-      self.screenNameCheck = screenNameCheck
+      self.screenChecks = screenChecks
       self.revealPatience = revealPatience
     }
   }
@@ -623,11 +623,30 @@ public enum KernelDictationDriverFactory {
     return vad
   }
 
-  /// #5556: the app's one check of names on screen, for all three engines, so its model is in memory
-  /// once. Made here because the app shell does not import PostProcessing, which knows how names sound.
-  /// Nothing loads until a dictation looks at a window.
-  package static func makeScreenNameCheck() -> ScreenNameCheck {
-    ScreenNameCheck(resourceURL: Bundle.main.resourceURL, sound: ScreenNameSound.compare)
+  /// #5556: the small models that answer questions about names on screen. Nil: no question is answered, so
+  /// only sure names change and no code name is written.
+  package struct ScreenChecks: Sendable {
+    package var names: ScreenNameCheck?
+    package var codeNames: CodeNameCheck?
+
+    package init() {}
+  }
+
+  /// #5556: one pair for all three engines, so each model is in memory once. Made here because the app shell
+  /// does not import PostProcessing, which knows how names sound. Nothing loads until a dictation looks at a
+  /// window.
+  ///
+  /// None on macOS 14: a small Core ML model can break memory there on the processor (#4376), and on the
+  /// graphics chip it can stop the whole app.
+  package static func makeScreenChecks(
+    macOS: Int = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+  ) -> ScreenChecks {
+    var checks = ScreenChecks()
+    guard macOS > 14 else { return checks }
+    let resources = Bundle.main.resourceURL
+    checks.names = ScreenNameCheck(resourceURL: resources, sound: ScreenNameSound.compare)
+    checks.codeNames = CodeNameCheck(resourceURL: resources)
+    return checks
   }
 
   /// Build the driver stack for the Parakeet engine and arm both observation
@@ -677,7 +696,7 @@ public enum KernelDictationDriverFactory {
       onTakeAccepted: inputs.onTakeAccepted,
       revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
       snippetStartup: inputs.snippetStartup, chordModifierClear: inputs.chordModifierClear,
-      screenNameCheck: inputs.screenNameCheck)
+      screenChecks: inputs.screenChecks)
   }
 
   /// Build the driver stack for the Whisper engine. PR-5 Rung 5 flips the
@@ -735,7 +754,7 @@ public enum KernelDictationDriverFactory {
       onTakeAccepted: inputs.onTakeAccepted,
       revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
       snippetStartup: inputs.snippetStartup, chordModifierClear: inputs.chordModifierClear,
-      screenNameCheck: inputs.screenNameCheck)
+      screenChecks: inputs.screenChecks)
   }
 
   /// #5414: build the driver stack for the Cohere engine (both sizes, one driver).
@@ -772,7 +791,7 @@ public enum KernelDictationDriverFactory {
       onTakeAccepted: inputs.onTakeAccepted,
       revealPatience: inputs.revealPatience, onRetained: inputs.onRetained,
       snippetStartup: inputs.snippetStartup, chordModifierClear: inputs.chordModifierClear,
-      screenNameCheck: inputs.screenNameCheck)
+      screenChecks: inputs.screenChecks)
   }
 
   /// Engine-agnostic assembler. The two package entry points construct their
@@ -811,7 +830,7 @@ public enum KernelDictationDriverFactory {
     onRetained: @escaping RetainedCallback = { _, _, report in report(false) },
     snippetStartup: SnippetStartupGate,
     chordModifierClear: ChordModifierClearRelay?,
-    screenNameCheck: ScreenNameCheck?
+    screenChecks: ScreenChecks
   ) -> KernelDictationDriver {
     // #1803: prepare the English word oracle off the heart path. Its one-time
     // setup measures 105.6 ms cold — language resolution plus a tag-scheme
@@ -860,8 +879,12 @@ public enum KernelDictationDriverFactory {
     let outcome = KernelFinalizationOutcome()
     let context = KernelSessionContext()
     context.screenReader = ScreenReader()
-    context.screenNameCheck = screenNameCheck
-    context.prepareScreenNameCheck = { screenNameCheck?.prepare() }
+    context.screenNameCheck = screenChecks.names
+    context.prepareScreenNameCheck = { screenChecks.names?.prepare() }
+    context.codeNameCheck = screenChecks.codeNames
+    if let check = screenChecks.codeNames {
+      context.prepareCodeNameCheck = { check.prepare() }
+    }
     context.chordModifierClear = chordModifierClear
     let telemetryState = KernelTelemetryState()
 

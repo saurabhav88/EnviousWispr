@@ -5093,6 +5093,24 @@ converted it to Core ML. Licensed under the Apache License, Version 2.0,
 reproduced in full in the Gemma tokenizer section above.
 
 --------------------------------------------------------------------------------
+deberta-v3-xsmall by Microsoft Corporation (base of the model that checks code names on screen and its word pieces, bundled in this disk image)
+  License: MIT
+  Source:  https://huggingface.co/microsoft/deberta-v3-xsmall
+--------------------------------------------------------------------------------
+
+EnviousWispr bundles a small on-device model that checks whether a code name
+on your screen is the name you said. Envious Labs fine-tuned it from
+deberta-v3-xsmall, added its own final layers, kept 32,000 of its word
+pieces, stored its weights in 8 bits and converted it to Core ML.
+
+The MIT License (MIT)
+
+Copyright (c) Microsoft Corporation
+
+The permission notice is the one printed in full in the multilingual-e5-small
+section above.
+
+--------------------------------------------------------------------------------
 Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models and learned-word adapters, downloaded at runtime from Envious Labs)
   License: Apache-2.0
   Source:  https://huggingface.co/Qwen/Qwen3.5-4B (revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)

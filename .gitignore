@@ -132,6 +132,9 @@ EnviousWispr.app/
 # #5556: the small model for the names on screen is COMMITTED too, for the same reason. 14 MB.
 !Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/
 !Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/**
+# #5556: the same for the model for code names on screen. 37 MB.
+!Sources/EnviousWisprLLM/Resources/CodeNameCheck.mlpackage/
+!Sources/EnviousWisprLLM/Resources/CodeNameCheck.mlpackage/**
 
 # #1224 (#1543: relocated to the app target when audio capture came in-process):
 # the bundled Silero VAD model is COMMITTED (embed, never download — same

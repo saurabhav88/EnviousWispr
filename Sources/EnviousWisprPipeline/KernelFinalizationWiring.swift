@@ -204,6 +204,9 @@ final class KernelFinalizationOutcome {
   /// #5556: how many file names were delivered as the window spells them. Nil when the delivery had
   /// none to look at.
   var screenFileNames: Int?
+  /// The same for the code names, and what became of the questions about them.
+  var screenCodeNames: Int?
+  var screenCodeNameCheck: String?
   /// The same for the other names, and what became of the questions about them
   /// (`ScreenNameEdits.Check`).
   var screenNames: Int?
@@ -291,6 +294,10 @@ final class KernelSessionContext {
   var prepareScreenNameCheck: (@MainActor () -> Void)?
   /// This take's `screenNameCheck`, with what it already answered during the polish. Nil: it was not asked.
   var rememberedNameCheck: RememberedNameCheck? { didSet { oldValue?.stopAskingAhead() } }
+  /// The same for code names. Its model loads when a window shows the first one. Nil: none is written.
+  var codeNameCheck: (any LearnedWordChecking)?
+  var prepareCodeNameCheck: (@MainActor () -> Void)?
+  var rememberedCodeNameCheck: RememberedNameCheck? { didSet { oldValue?.stopAskingAhead() } }
   /// The user cancelled this take with Escape Recovery on: its text is held and not pasted. Set when the
   /// text steps start.
   var holdsText = false
@@ -687,6 +694,7 @@ struct KernelFinalizationWiring {
       context.casualRemovedMark = nil
       steps.llmPolish.onWillProcess = { onPolishStarted() }
       context.rememberedNameCheck = nil
+      context.rememberedCodeNameCheck = nil
       steps.llmPolish.onRequest = { Self.askAboutNames(in: $0, context: context) }
       // PR-5 Rung 5 (#827): wire engine LID -> polish for engines that detect.
       // Parakeet (no LID) returns nil through the cast; polish-step stays nil
@@ -1272,6 +1280,8 @@ struct KernelFinalizationWiring {
         outcome.emailLayoutApplied = result.submittedScreenVersion?.hasLayout == true
         if let nameEdits {
           outcome.screenFileNames = nameEdits.count.map { submittedNames ? $0 : 0 }
+          outcome.screenCodeNames = nameEdits.codeCount.map { submittedNames ? $0 : 0 }
+          outcome.screenCodeNameCheck = nameEdits.codeCount.map { _ in nameEdits.codeCheck.rawValue }
           outcome.screenNames = nameEdits.nameCount.map { submittedNames ? $0 : 0 }
           outcome.screenNameCheck = nameEdits.nameCount.map { _ in nameEdits.check.rawValue }
         }
@@ -1684,7 +1694,7 @@ struct KernelFinalizationWiring {
   ) -> ScreenReader? {
     guard !isHeld, !hasSnippet, let config = context.config, config.autoPasteToActiveApp,
       !config.copyOnlyByPreference, let reader = context.screenReader,
-      reader.fileNames != nil || reader.spelling != nil,
+      reader.fileNames != nil || reader.codeNames != nil || reader.spelling != nil,
       let language = translation?.rawValue ?? config.lockedLanguageCode ?? learnLanguage
         ?? DictationLanguageResolver.identify(text)?.language,
       LanguageNormalizer.baseCode(language) == "en"
@@ -1692,20 +1702,31 @@ struct KernelFinalizationWiring {
     return reader
   }
 
-  /// Asks the word check about the text that goes to the AI polish. Most questions about the final text are
+  /// Asks the word checks about the text that goes to the AI polish. Most questions about the final text are
   /// the same ones, so the paste finds their answers. The text itself does not change here.
   private static func askAboutNames(in request: TextProcessingContext, context: KernelSessionContext) {
-    guard let check = context.screenNameCheck,
-      let spelling = screenWithNames(
+    guard
+      let reader = screenWithNames(
         for: request.text, isHeld: context.holdsText,
         hasSnippet: !request.protectedExpansions.isEmpty, context: context,
-        translation: context.config?.translationTarget, learnLanguage: request.learnLanguage
-      )?.spelling
+        translation: context.config?.translationTarget, learnLanguage: request.learnLanguage)
     else { return }
     let (text, saved) = (request.text, context.savedWords)
-    let remembered = RememberedNameCheck(check)
-    context.rememberedNameCheck = remembered
-    remembered.askAhead { spelling.draft(text, saved: saved).questions }
+    if let codeNames = reader.codeNames, let check = context.codeNameCheck {
+      let remembered = RememberedNameCheck(check)
+      context.rememberedCodeNameCheck = remembered
+      remembered.askAhead { codeNames.draft(text, saved: saved).questions }
+    }
+    if let spelling = reader.spelling, let check = context.screenNameCheck {
+      let remembered = RememberedNameCheck(check)
+      let codeNames = context.rememberedCodeNameCheck?.early
+      context.rememberedNameCheck = remembered
+      // One after the other, because the polish may need the processor too.
+      remembered.askAhead {
+        await codeNames?.value
+        return spelling.draft(text, saved: saved).questions
+      }
+    }
   }
 
   /// What the window changes in this dictation, or nil when it is not asked.
@@ -1714,11 +1735,14 @@ struct KernelFinalizationWiring {
     outcome: KernelFinalizationOutcome
   ) async -> ScreenNameEdits? {
     outcome.screenFileNames = nil
+    outcome.screenCodeNames = nil
+    outcome.screenCodeNameCheck = nil
     outcome.screenNames = nil
     outcome.screenNameCheck = nil
     // The paste asks what is not answered yet.
-    let remembered = context.rememberedNameCheck
+    let (remembered, rememberedCode) = (context.rememberedNameCheck, context.rememberedCodeNameCheck)
     remembered?.stopAskingAhead()
+    rememberedCode?.stopAskingAhead()
     guard
       let reader = screenWithNames(
         for: text, isHeld: disposition.isEscapeRecovery, hasSnippet: context.snippetExpansionFired,
@@ -1731,17 +1755,21 @@ struct KernelFinalizationWiring {
       fileNames?.edits(in: text, before: before, saved: saved) ?? []
     }
     let edits = await ScreenNameEdits.make(
-      for: text, within: context.screenNameDeadline, spelling: reader.spelling, saved: saved,
+      for: text, before: before, within: context.screenNameDeadline, codeNames: reader.codeNames,
+      codeChecker: rememberedCode ?? context.codeNameCheck, spelling: reader.spelling, saved: saved,
       checker: remembered ?? context.screenNameCheck, fileRules: fileNames == nil ? nil : fileRules)
     let ms = Int((ContinuousClock.now - started) / .milliseconds(1))
     let files = edits.map { String($0.count ?? 0) } ?? "late"
     let (names, questions) = (edits?.nameCount ?? 0, edits?.questionCount ?? 0)
-    let (check, reused) = (edits?.check ?? .late, remembered?.reused ?? 0)
+    let (code, codeQuestions) = (edits?.codeCount ?? 0, edits?.codeQuestionCount ?? 0)
+    let (check, codeCheck) = (edits?.check ?? .late, edits?.codeCheck ?? .late)
+    let reused = (remembered?.reused ?? 0) + (rememberedCode?.reused ?? 0)
     Task {
       // Counts and closed values only: a name never reaches the log.
       await AppLogger.shared.log(
-        "SCREEN_NAMES files=\(files) names=\(names) questions=\(questions) "
-          + "reused=\(reused) check=\(check.rawValue) ms=\(ms)",
+        "SCREEN_NAMES files=\(files) code=\(code) code_questions=\(codeQuestions) "
+          + "code_check=\(codeCheck.rawValue) names=\(names) questions=\(questions) "
+          + "check=\(check.rawValue) reused=\(reused) ms=\(ms)",
         level: .info, category: "KernelFinalizationWiring")
     }
     return edits
@@ -2249,6 +2277,8 @@ struct KernelFinalizationWiring {
       screenRead: outcome.screenRead,
       emailLayoutApplied: outcome.emailLayoutApplied,
       screenFileNames: outcome.screenFileNames,
+      screenCodeNames: outcome.screenCodeNames,
+      screenCodeNameCheck: outcome.screenCodeNameCheck,
       screenNames: outcome.screenNames,
       screenNameCheck: outcome.screenNameCheck,
       pastePayloadKind: outcome.pasteResult?.submittedPayload?.rawValue,

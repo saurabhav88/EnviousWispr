@@ -1497,6 +1497,8 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         outcome.screenRead = nil
         outcome.emailLayoutApplied = nil
         outcome.screenFileNames = nil
+        outcome.screenCodeNames = nil
+        outcome.screenCodeNameCheck = nil
         outcome.screenNames = nil
         outcome.screenNameCheck = nil
         outcome.caretCaptureRetried = nil
@@ -2081,13 +2083,15 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       enabled: config.screenAwareness && config.llmProvider != .none,
       skippedApps: config.screenAwarenessSkippedApps,
       namesWanted: ScreenReader.canUseNames(config),
-      willReadNames: context.prepareScreenNameCheck)
+      willReadNames: context.prepareScreenNameCheck,
+      didSeeCodeNames: context.prepareCodeNameCheck)
   }
 
   /// #5556: the setting went off or an app was skipped; a take in progress stops using the screen.
   public func screenAwarenessChanged(enabled: Bool, skippedApps: [String]) {
     context.screenReader?.settingsChanged(enabled: enabled, skippedApps: skippedApps)
     if context.screenReader?.spelling == nil { context.rememberedNameCheck = nil }
+    if context.screenReader?.codeNames == nil { context.rememberedCodeNameCheck = nil }
   }
 
   private func clearContextConfigIfTerminalOrIdle() {
@@ -2113,6 +2117,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       context.targetFieldWindow = nil  // #3961: so does the field's recorded window
       context.screenReader?.end()
       context.rememberedNameCheck = nil
+      context.rememberedCodeNameCheck = nil
     case .arming, .live, .stopping, .delivering:
       break
     }

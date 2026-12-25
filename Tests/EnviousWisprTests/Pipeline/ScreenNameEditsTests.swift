@@ -138,7 +138,44 @@ struct ScreenNameEditsTests {
     #expect(edits.count == nil && edits.nameCount == 3)
   }
 
-  enum StuckStep: CaseIterable { case check, dictionary }
+  @Test("File names come first, then code names, then the other names, and each works without the others")
+  func codeNames() async throws {
+    // "Bryan notes" is in the file name, in a code name and holds a person's name.
+    let window = ["BryanNotes.swift", "let bryanNotes = load()", "Bryan Keller", "Joaquin Reyes"]
+      .map { ScreenItem(.text, $0) }
+    let said = "Ask Joakim to open Bryan notes dot swift and rename Bryan notes."
+    let files = ScreenFileNames(texts: ["BryanNotes.swift"])
+    for (name, code, names, check, shown) in [
+      (
+        "both", .says(0.99), .says(0.99), .answered,
+        "Ask Joaquin to open BryanNotes.swift and rename bryanNotes."
+      ),
+      (
+        "no code name", .says(0.1), .says(0.99), .answered,
+        "Ask Joaquin to open BryanNotes.swift and rename Bryan notes."
+      ),
+      (
+        "only code", .says(0.99), nil, .answered,
+        "Ask Joakim to open BryanNotes.swift and rename bryanNotes."
+      ),
+      (
+        "no code check", nil, .says(0.99), .unavailable,
+        "Ask Joaquin to open BryanNotes.swift and rename Bryan notes."
+      ),
+    ] as [(String, Checker?, Checker?, ScreenNameEdits.Check, String)] {
+      let edits = try #require(
+        await ScreenNameEdits.make(
+          for: said, within: .seconds(60), codeNames: ScreenCodeNames(items: [window[1]]),
+          codeChecker: code,
+          spelling: ScreenSpelling(items: window, codingApp: true, words: .sample), checker: names
+        ) { files.edits(in: said) }, "\(name)")
+      #expect(edits.text(in: said) == shown, "\(name)")
+      #expect(edits.codeCheck == check, "\(name)")
+      #expect(edits.codeCount == (shown.contains("bryanNotes") ? 1 : 0), "\(name)")
+    }
+  }
+
+  enum StuckStep: CaseIterable { case check, codeCheck, dictionary }
 
   @Test("A check or a dictionary that hangs never holds the paste", arguments: StuckStep.allCases)
   func neverWaitsForNames(_ stuck: StuckStep) async {
@@ -155,14 +192,20 @@ struct ScreenNameEditsTests {
         return known.nameWords(text)
       }, isFamous: known.isFamous,
       isOrdinaryPhrase: known.isOrdinaryPhrase)
-    let edits = await Self.make(
-      Checker { _ in
-        // deadline-fallback: only when the paste waits for it
-        try await BoundedWait.until(check, deadline: .seconds(5))
-        return []
-      }, within: .milliseconds(50), words: words, file: nil)
+    let hangs = Checker { _ in
+      // deadline-fallback: only when the paste waits for it
+      try await BoundedWait.until(check, deadline: .seconds(5))
+      return []
+    }
+    let edits =
+      stuck == .codeCheck
+      ? await ScreenNameEdits.make(
+        for: "Set the retry count.", within: .milliseconds(50),
+        codeNames: ScreenCodeNames(items: [ScreenItem(.text, "let retryCount = 3")]),
+        codeChecker: hangs, fileRules: nil)
+      : await Self.make(hangs, within: .milliseconds(50), words: words, file: nil)
     check.fire()
     dictionary.signal()
-    #expect(edits?.check == .late)
+    #expect((stuck == .codeCheck ? edits?.codeCheck : edits?.check) == .late)
   }
 }

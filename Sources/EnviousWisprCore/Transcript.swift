@@ -56,6 +56,10 @@ public struct ExecutionMetrics: Codable, Sendable {
   /// #5556: how many file names were delivered as the window spells them. Nil when the window gave
   /// none. Never the names.
   public var screenFileNames: Int?
+  /// #5556: the same for the code names, and what became of the questions about them. Nil also when the app
+  /// is not one for code.
+  public var screenCodeNames: Int?
+  public var screenCodeNameCheck: String?
   /// #5556: the same for the other names of the window, and what became of the questions about them
   /// (a closed set of names). Nil when the window gave none. Never the names.
   public var screenNames: Int?
@@ -270,6 +274,8 @@ public struct ExecutionMetrics: Codable, Sendable {
     screenRead: String? = nil,
     emailLayoutApplied: Bool? = nil,
     screenFileNames: Int? = nil,
+    screenCodeNames: Int? = nil,
+    screenCodeNameCheck: String? = nil,
     screenNames: Int? = nil,
     screenNameCheck: String? = nil,
     pastePayloadKind: String? = nil,
@@ -353,6 +359,8 @@ public struct ExecutionMetrics: Codable, Sendable {
     self.screenRead = screenRead
     self.emailLayoutApplied = emailLayoutApplied
     self.screenFileNames = screenFileNames
+    self.screenCodeNames = screenCodeNames
+    self.screenCodeNameCheck = screenCodeNameCheck
     self.screenNames = screenNames
     self.screenNameCheck = screenNameCheck
     self.pastePayloadKind = pastePayloadKind
