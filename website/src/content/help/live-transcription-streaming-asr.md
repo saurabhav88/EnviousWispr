@@ -6,7 +6,7 @@ section: "Transcription"
 order: 4
 keywords: ["live transcription", "live", "live text", "real time", "realtime", "streaming", "as you talk", "write while i talk", "text appears while speaking", "faster transcription", "last words missing", "words repeated", "ending cut off"]
 seeAlso: "live-transcription-that-keeps-up-with-you"
-updated: 2026-12-20
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 Faster Transcription makes EnviousWispr turn your speech into text while you are still speaking, instead of all at once when you stop. The finished text is still pasted after you stop. It is off unless you turn it on. It was called Live transcription until recently.
@@ -25,7 +25,7 @@ Nothing looks different in your document while you record. Only the timing of th
 
 On Parakeet Ultra, it saves no time you would notice on a dictation under a minute. It only pulls ahead at around five minutes or longer.
 
-On Whisper, it does nothing while **Spoken language** is on **Automatic**. Set your language on the **Spoken language** row in **Dictation Settings** > **Engine** first.
+On Whisper, selecting **Automatic** turns **Faster Transcription** off. Select a **Spoken language** in **Dictation Settings** > **Engine**, then turn **Faster Transcription** back on. Switching speech models does not turn it back on.
 
 With Cohere Large or Cohere Small, the row says it is not available. Cohere models transcribe after you stop recording. To transcribe while you speak, use Parakeet Ultra, or Whisper with a language selected.
 
@@ -35,10 +35,17 @@ If you want to see words on screen while you speak, that is a different setting:
 
 Parakeet Ultra transcribes overlapping pieces of your speech and joins them together. The joins are where mistakes appear, and the longer you talk, the more joins there are.
 
-In our tests, the same audio came out with about twice as many wrong words when Faster Transcription was on: word errors went from 2.0% to 3.7%. Repeated or invented words went from 17 to 51. About 1 dictation in 24 lost its final words. The tests used 28 recordings and a replay of 500 real dictations.
+In our tests on the same audio (28 test recordings and a replay of 500 real dictations), word errors roughly doubled when Faster Transcription was on:
+
+| Measure | Off | On |
+| :--- | :--- | :--- |
+| Word errors | 2.0% | 3.7% |
+| Repeated or invented words | 17 | 51 |
+
+About 1 dictation in 24 lost its final words when Faster Transcription was on, compared with the same recording transcribed after stopping.
 
 ### Why it works better on Whisper
 
 Whisper keeps one continuous transcript instead of joining pieces together, so accuracy holds up better. It can still drop a final word now and then.
 
-It has to know your language before it can start. If **Spoken language** is on **Automatic**, EnviousWispr ignores Faster Transcription and works the normal way, because guessing the language from the first moment of audio gets it wrong too often.
+It has to know your language before it can start, because guessing the language from the first moment of audio gets it wrong too often. On Whisper, selecting **Automatic** turns **Faster Transcription** off. Select a **Spoken language**, then turn **Faster Transcription** back on. Switching speech models does not turn it back on.

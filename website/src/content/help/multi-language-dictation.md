@@ -6,7 +6,7 @@ section: "Transcription"
 order: 2
 keywords: ["language", "languages", "spanish", "french", "german", "hindi", "not english", "foreign language", "bilingual", "multilingual", "change language", "accent", "british english", "british spelling", "uk english", "english uk", "colour", "organise", "american spelling", "wrong language", "greek letters", "cyrillic", "lock language", "greek", "final sigma", "translate", "translation", "record and translate", "translate into", "dictate in one language", "japanese", "chinese", "korean", "arabic", "vietnamese", "cohere", "needs another model", "spoken language", "automatic"]
 related: ["choosing-a-speech-engine-parakeet-vs-whisperkit", "filler-word-removal", "live-preview-words-on-screen"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 Which languages you can dictate in depends on your speech model. **Parakeet Ultra** knows 25 European languages. **Cohere Large** and **Cohere Small** know 14: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. **Whisper** knows 99+. [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) compares them.
@@ -59,10 +59,10 @@ What to expect:
 
 **Record and translate** is an optional keybind that translates one dictation into the language you choose, from 100 languages. Only this key translates. Your normal record key never does.
 
-- **Choose a cloud model.** In **AI Polish**, select a Claude, OpenAI or Gemini model, or a supported Ollama cloud model. Until the selected model can translate, the **Record and translate** row shows only a note that links to **AI Polish**, and the key does nothing.
-- **Set the key.** In **Keybinds** > **Recording**, set the keys you want in the **Record and translate** field. It has no key until you set one.
-- **Pick the language.** Next to **Translate into**, click **Change** and pick a language from the searchable list. It starts on English, or on the language you picked for translation in an earlier version.
-- **Dictate.** The key starts and stops recording the same way as your **Recording mode**. The translation follows your usual paste and clipboard settings.
+1. **Choose a cloud model.** In **AI Polish**, select a Claude, OpenAI or Gemini model, or a supported Ollama cloud model. Until the selected model can translate, the **Record and translate** row shows only a note that links to **AI Polish**, and the key does nothing.
+2. **Set the key.** In **Keybinds** > **Recording**, set the keys you want in the **Record and translate** field. It has no key until you set one.
+3. **Pick the language.** Next to **Translate into**, click **Change** and pick a language from the searchable list. It starts on English, or on the language you picked for translation in an earlier version.
+4. **Dictate.** The key starts and stops recording the same way as your **Recording mode**. The translation follows your usual paste and clipboard settings and lands in the target language.
 
 What to expect:
 

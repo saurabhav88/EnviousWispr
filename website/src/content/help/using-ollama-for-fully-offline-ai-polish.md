@@ -6,7 +6,7 @@ section: "Polish"
 order: 6
 keywords: ["ollama", "offline ai", "local ai", "local model", "llama", "run ai locally", "no internet ai", "free local", "set up ollama", "which ollama model", "ollama hosted models", "polish without internet"]
 related: ["ollama-polish-not-working"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 Ollama is a separate free app that runs AI models on your Mac. EnviousWispr can hand your dictation to one of those models to tidy it up. With a model you downloaded, you need no API key and no account after setup, and your text stays on your Mac.
@@ -21,9 +21,9 @@ No local model handled languages other than English well in our tests. If you di
 
 1. **Install Ollama.** Download the app from [ollama.com](https://ollama.com) and install it.
 2. **Open Ollama.** Launch the app so it runs in the background.
-3. **Choose Ollama in EnviousWispr.** Open **AI Polish** and choose **Ollama** as your provider.
-4. **Download a model.** In the model list, click **Download** next to a model. If you prefer Terminal, run `ollama pull qwen2.5:3b` instead.
-5. **Select your model.** Pick your downloaded model from the list.
+3. **Choose Ollama in EnviousWispr.** Open **AI Polish**, turn on **Enable AI Polish** if it is off, click **Change**, and choose **Ollama** under **Your own setup**.
+4. **Download a model.** Open **Download more models**, then click **Download** next to a model. If you prefer Terminal, run `ollama pull qwen2.5:3b` instead.
+5. **Select your model.** Close the model list and pick your downloaded model from the **Model** menu. After you select it, the **AI Polish** card shows your model as active and your next dictation uses it.
 
 EnviousWispr finds your installed models on its own, so they appear in the list without any configuration. You can download and remove local models from the same settings page.
 
@@ -31,12 +31,13 @@ EnviousWispr finds your installed models on its own, so they appear in the list 
 
 Start with `qwen2.5:3b`, the model EnviousWispr suggests. It scored best of the local models we offer when we tested how well each one cleans up dictation.
 
-Two others carry the **Recommended** label:
+| Model | Role | Notes |
+| --- | --- | --- |
+| `qwen2.5:3b` | Suggested (**Recommended**) | Best cleanup score in our local-model tests |
+| `qwen3:0.6b` | Smallest **Recommended** | About a quarter the download size of `qwen2.5:3b` |
+| `qwen2.5:7b` | Largest **Recommended** | Most careful of the three, slowest and largest |
 
-- `qwen3:0.6b` earned the label from a download about a quarter the size of the suggested model.
-- `qwen2.5:7b` is the most careful of the three, but also the slowest and largest.
-
-The label beside each model comes from those tests, not from the model's size. Several of the smallest models produced no acceptable result at all in our tests, so download size does not tell you quality. If polish feels slow, pick a **Recommended** model rather than the smallest one you can find.
+The **Recommended** label beside each model comes from those tests, not from the model's size. Several of the smallest models produced no acceptable result at all in our tests, so download size does not tell you quality. If polish feels slow, pick a **Recommended** model rather than the smallest one you can find.
 
 ### Do Ollama's hosted models keep my text on my Mac?
 

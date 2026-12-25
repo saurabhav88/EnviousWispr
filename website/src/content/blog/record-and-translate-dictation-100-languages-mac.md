@@ -1,9 +1,9 @@
 ---
 title: "Speak in One Language, Paste in Any of 100 on Mac"
-description: "EnviousWispr 2.6.3 adds a Record and translate keybind. Your voice transcribes locally on your Mac, and an eligible cloud AI Polish model delivers text in 100 languages without changing your main key."
+description: "Use EnviousWispr's Record and translate keybind on Mac to transcribe locally and translate into 100 languages through a cloud AI Polish model without changing your main key."
 topic: writing-productivity
 pubDate: 2026-12-19
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["translation", "multilingual", "keybinds", "dictation", "macos"]
 draft: false
 author: "Saurabh Vaish"
@@ -14,72 +14,53 @@ keywords:
   - "enviouswispr translation"
   - "voice translation mac"
 faqs:
-  - question: "Why is the Record and translate row greyed out in Keybinds?"
-    answer: "In v2.6.3, the row stays greyed out and does nothing when AI Polish is off, set to a local model like EG-1, S1-mini, Apple Intelligence, or a downloaded Ollama model, or set to an Ollama model not recognized as eligible. Choosing Claude, OpenAI, or Gemini makes the row active, though completing a translation still requires a saved API key. From v2.6.4, OpenAI can also translate with an eligible ChatGPT Plus or Pro plan."
+  - question: "Why isn't the Record and translate key field shown in Keybinds?"
+    answer: "When AI Polish is off, set to a local model (EG-1, S1-mini, Apple Intelligence, or downloaded Ollama), or set to an unconfirmed Ollama model, Keybinds shows a link note to AI Polish instead of the key field. Pick a cloud model in Claude, OpenAI (API key or ChatGPT Plus/Pro plan), Gemini, or confirmed hosted Ollama to enable it."
   - question: "Does Record and translate work completely offline with EG-1 or Apple Intelligence?"
-    answer: "No. Speech recognition runs locally on your Mac, while translation in v2.6.3 requires an eligible cloud model in AI Polish: Claude, OpenAI, Gemini, or an eligible Ollama hosted model. Local models like EG-1, S1-mini, Apple Intelligence, and downloaded Ollama models do not translate."
+    answer: "No. Speech recognition runs locally on your Mac, while translation requires a cloud model in AI Polish: OpenAI, Claude, Gemini, or a confirmed Ollama hosted model. Local models like EG-1, S1-mini, Apple Intelligence, and downloaded Ollama models don't translate."
   - question: "Does my voice audio leave my Mac when translating?"
-    answer: "No. Audio never leaves your Mac. EnviousWispr transcribes your voice on Apple Silicon first, then sends only the transcript, cleanup and translation instructions, applicable custom words, and the name of the app you are dictating into, when available, straight from your Mac to your chosen cloud provider."
+    answer: "No. Audio never leaves your Mac. EnviousWispr transcribes on Apple Silicon first, then sends only text, translation instructions, custom words, and usually the active app name straight from your Mac to your chosen provider."
   - question: "What happens if translation fails or my dictation is very short?"
-    answer: "Very short takes stay untranslated in the language you spoke: 3 words or fewer for word-counted languages, or fewer than 10 non-whitespace characters for scripts without spaces. If translation fails or times out, EnviousWispr keeps your original spoken-language text, shows a notice, and delivers it using your normal paste and clipboard settings."
+    answer: "Very short takes stay untranslated in the language you spoke: 3 words or fewer for space-separated languages, or fewer than 10 non-whitespace characters for scripts without spaces. If translation fails or times out, EnviousWispr keeps and delivers your original spoken-language text."
 ---
 
-Switching dictation language settings back and forth every time you write to an international teammate slows you down.
+Suppose you message Mateo in Spanish about a delivery window, then immediately need to drop an English update into your US team's channel. Switching language settings back and forth twice every hour gets old fast.
 
-EnviousWispr is a free, open-source dictation app for Apple Silicon Macs on macOS 14 Sonoma or later, licensed under GPLv3. There is also a separate free Android app. In version 2.6.3, the Mac app adds a dedicated **Record and translate** keybind.
-
-Hold your normal record key to dictate locally in the language you spoke. Use **Record and translate** when you want EnviousWispr to transcribe your speech on your Mac and send that transcript straight to an eligible cloud AI Polish model (Claude, OpenAI, Gemini, or an eligible hosted Ollama model) to deliver a translation in any of 100 target languages under your normal paste and clipboard settings.
+In EnviousWispr (a free Mac dictation app for Apple Silicon, macOS 14 or newer, GPLv3), a dedicated **Record and translate** keybind (added in version 2.6.3) lets you leave your main dictation key untouched. Hold your normal key to dictate in the language you spoke, and hold **Record and translate** whenever you want speech transcribed on your Mac and translated into any of 100 target languages using your chosen cloud AI Polish model.
 
 ## Keep your normal record key untouched
 
-Earlier versions tucked translation inside **AI Polish** as an output-language menu. That meant remembering to switch it off before dictating in your primary language again. In v2.6.3, that menu is gone and replaced by a separate shortcut under **Keybinds** > **Recording**.
+Earlier builds tucked translation inside **AI Polish** as an output-language menu, which meant remembering to turn it off before your next same-language note. That menu is gone now, replaced by a separate shortcut under **Keybinds** > **Recording**.
 
-- **Your normal record key never translates.** Speak Spanish, German, Hindi, or English with your main key and you get text in that same language.
-- **Dedicated shortcut and language picker.** **Record and translate** starts unset until you assign keys. Beside it, **Translate into** opens a searchable list of 100 languages. It defaults to English or carries over the translation language you picked in an earlier build.
-- **Same recording and delivery rules.** Pressing it follows your existing **Recording mode** and delivers text using your usual paste and clipboard settings.
+- **Your main record key stays in the spoken language.** Speak Spanish, German, Hindi, or English with your regular key and you get text in that language.
+- **Dedicated shortcut and language picker.** **Record and translate** starts unset until you pick keys. Beside it, **Translate into** opens a searchable list of 100 languages (defaulting to English, or keeping the language from an earlier build).
+- **Same recording flow.** **Record and translate** follows your existing **Recording mode** and paste/clipboard settings without opening the app window.
 
-Say **Translate into** is set to English and you hold **Record and translate** while speaking Spanish.
+Say **Translate into** is set to English and you hold **Record and translate** to reply to Mateo: *"Hola equipo, movemos la demo al jueves porque faltan las pruebas de integración."* EnviousWispr pastes *"Hi team, we're moving the demo to Thursday because the integration tests are still missing."* Hold your normal key for the next Spanish note to Mateo right after, and Spanish lands cleanly where your cursor sits.
 
-> **What you say:** "Hola equipo, movemos la demo al jueves porque faltan las pruebas de integración."
->
-> **Delivered text:** "Hi team, we're moving the demo to Thursday because the integration tests are still missing."
+On the speech side, **Parakeet Ultra** hears 25 European languages, **Cohere Large** and **Cohere Small** hear 14, and **Whisper** (Whisper Large v3 Turbo) covers 99+ languages, all on your Mac. Make sure your chosen speech model supports the language you're speaking under **Dictation Settings** > **Engine**.
 
-Hold your normal record key for the next message in Spanish, and Spanish text goes through your normal paste and clipboard settings without opening Settings.
+## What enables Record and translate
 
-On the input side, Parakeet Ultra hears 25 European languages, Cohere Large and Cohere Small hear 14, and Whisper Large v3 Turbo covers 99+ languages, all locally. If your speech model does not know your language, switch to one that does under **Dictation Settings** > **Engine** so your speech transcribes accurately before translation runs.
+If you haven't picked a cloud model yet, the key field and **Translate into** line stay hidden under **Keybinds** > **Recording**, and the row displays `"To turn this on, choose a cloud model in AI Polish."` (with **AI Polish** linking straight to that page).
 
-## What enables Record and translate in v2.6.3
-
-Here is what **Record and translate** needs before you assign a shortcut:
-
-| AI Polish choice | Keybind row state | What happens when you press it |
+| AI Polish choice | Keybinds row | What happens when you press it |
 | --- | --- | --- |
-| EG-1, S1-mini, Apple Intelligence, downloaded Ollama model, or Off | Greyed out | The key does nothing. Local polish models stay offline for same-language cleanup. |
-| Claude, OpenAI, or Gemini without a saved API key | Active | The row unlocks once a cloud model is picked, though requests still need a saved API key to translate. |
-| Claude, OpenAI, or Gemini with a saved API key | Ready | Translates directly using your own saved API key. |
-| Eligible Ollama hosted model | Ready | Translates on Ollama's servers using your Ollama sign-in. May require a paid Ollama plan. |
+| **EG-1**, **S1-mini**, **Apple Intelligence**, downloaded Ollama, or **Off** | Shows the **AI Polish** link note | Key field stays hidden; local models stay offline for same-language cleanup. |
+| **Claude**, **OpenAI**, or **Gemini** (cloud model chosen, no key or sign-in yet) | Key field active | You can set a shortcut once a cloud model is picked, though translating needs a saved API key (or ChatGPT Plus/Pro sign-in for OpenAI). |
+| **Claude**, **OpenAI**, or **Gemini** (cloud model chosen + valid auth) | Ready | Translates directly using your API key, or your OpenAI ChatGPT Plus or Pro plan sign-in. |
+| Confirmed **Ollama** hosted model | Ready | Translates on Ollama's servers using your Ollama sign-in (may need a paid Ollama plan). |
 
-If EnviousWispr cannot confirm an Ollama model is an eligible hosted model, the row stays greyed out.
+Two small traps to watch for: Claude, OpenAI, and Gemini all require picking a specific cloud model in **AI Polish** (none is preselected), and Ollama appears on both sides (a downloaded Ollama model runs locally and won't translate, while an unconfirmed Ollama model also keeps the row inactive). If you use OpenAI without an API key, see [Using Your ChatGPT Plan for AI Polish](/help/using-your-chatgpt-plan-for-ai-polish/).
 
-## Audio stays on your Mac; text goes to your provider
+## What stays on your Mac and what leaves it
 
-Speech recognition runs locally on Apple Silicon first, so your voice audio never leaves your Mac.
-
-When translating, EnviousWispr sends four items straight from your Mac to OpenAI, Anthropic, Google, or Ollama's servers under your own account:
-
-- The transcript text.
-- Cleanup and translation instructions.
-- Any applicable custom words from **Your Words**.
-- The name of the app you are dictating into, when available.
-
-Envious Labs never sits in the middle and never sees your text. Read full details on provider requests in [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/).
+Voice audio never leaves your Mac. EnviousWispr transcribes your speech on Apple Silicon first, then sends your transcript, cleanup and translation instructions, applicable custom words from **Your Words**, and usually the active app name straight from your Mac to OpenAI, Anthropic, Google, or Ollama under your own account, with no Envious Labs server in between. Read the full request breakdown in [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/).
 
 ## Short takes, failures, and keeping names intact
 
-Three rules keep translation predictable during everyday work:
+- **Very short takes stay in the spoken language.** Takes of 3 words or fewer (or fewer than 10 non-whitespace characters in scripts without spaces like Chinese, Japanese, or Thai) skip translation rather than guessing from too little context. Same-language takes also skip translation.
+- **Failed translations keep your words.** If a request times out, fails, or lacks valid sign-in or an API key, EnviousWispr keeps and delivers your original spoken-language text and shows `"Couldn’t translate. Your original-language text was kept."`
+- **Protect names across alphabets.** Add teammates, clients, and product names under **Dictionary** > **Your Words** so translation keeps your exact spelling instead of transliterating them.
 
-1. **Very short takes stay untranslated.** Tiny takes stay in the language you spoke rather than forcing a bad guess. That threshold is 3 words or fewer for space-separated languages, or fewer than 10 non-whitespace characters for scripts without spaces like Chinese, Japanese, or Thai.
-2. **Failed translations keep your words.** If a request times out, fails, or lacks a valid API key, EnviousWispr keeps your spoken-language transcript. It delivers that original text under your normal paste and clipboard settings and displays `"Couldn't translate. Your original-language text was kept."`
-3. **Protect names across scripts.** Unfamiliar names can get transliterated across writing systems. Add teammates, products, and client names under **Dictionary** > **Your Words** so the translation prompt keeps your preferred spelling.
-
-Read full setup steps in [Multi-Language Dictation](/help/multi-language-dictation/), or compare the four speech models in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
+Read the full walkthrough in [Multi-Language Dictation](/help/multi-language-dictation/), or compare the four local speech models in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).

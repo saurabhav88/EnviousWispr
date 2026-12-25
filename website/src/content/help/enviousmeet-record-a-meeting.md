@@ -6,7 +6,7 @@ section: "EnviousMeet"
 order: 10
 keywords: ["enviousmeet", "record a meeting", "meeting recorder", "record a call", "zoom transcript", "Zoom webinar", "town hall", "google meet transcript", "teams transcript", "meeting notes", "who said what", "speaker labels", "speaker names", "meeting summary", "summary engine", "call sound", "system audio", "record without a bot", "consent", "calendar meeting names", "invited people", "meeting audio", "probable echo", "echo", "mute", "leave my voice out when muted", "turn off dictation during meetings", "live preview", "live words", "transcript engine", "transcription model", "cohere", "speech model", "transcription tab", "transcript language", "long meeting summary", "meeting audio retention"]
 related: ["enviousmeet-when-a-call-starts", "transcript-history", "transcribe-a-file-speaker-labels", "ai-polish-and-cloud-data", "privacy-overview"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
 EnviousMeet records a call or a meeting on your Mac and writes a transcript that shows who said what. No bot joins your call. The audio stays on your Mac, and the transcript is written on your Mac.
@@ -19,8 +19,8 @@ Open EnviousWispr and click **EnviousMeet** in the sidebar. The first time, the 
 
 1. **Get Started.** The first screen says what EnviousMeet does. Click **Get Started**.
 2. **Good meetings start with a heads-up.** Read the consent text, tick **Got it. I'll get consent where the law needs it.**, and click **Let's go**. The button stays off until the box is ticked.
-3. **Permissions.** Allow **Microphone** and, on macOS 14.2 or later, **Call sound** to continue. macOS may ask about call sound during your first recording. **Calendar** is optional and has **Not now**. Below macOS 14.2, call sound is not available, and only your microphone is recorded.
-4. **You're all set!** Click **Open EnviousMeet**. If something is still off, the screen lists it under "Not allowed yet".
+3. **Permissions.** Allow **Microphone** and, on macOS 14.2 or later, **Call sound** to continue. macOS may ask about call sound during your first recording. **Calendar** is optional and has **Not now**. Below macOS 14.2, call sound is not available, and only your microphone is recorded. Click **Continue**.
+4. **You're all set.** Click **Open EnviousMeet**. If something is still off, the screen lists it under "Not allowed yet".
 
 Finishing setup also starts the **Speaker labels** download, which live speaker labels use (see below). It has two parts of about 199 MB each: one for live labels and one for finished calls. If you have the live part and the finished-calls part is missing after an update, EnviousWispr can download it by itself when EnviousMeet is idle, and never starts it while a meeting is being recorded or transcribed. **Cancel** or **Remove** on the **Transcription** tab stops that until you press **Download** again.
 
@@ -50,7 +50,7 @@ To record only your microphone, turn on **Record only my voice** on the **Genera
 
 ### Record a meeting
 
-**Start.** Click the EnviousWispr icon in your menu bar and choose **Start Meeting Recording**. You can also open **History**, choose **M** for Meetings, and click **Record a meeting**. While a meeting records, a rainbow wave moves across the lips in the menu bar. With Reduce Motion on, the lips show the colours without moving.
+**Start.** Click the EnviousWispr icon in your menu bar and choose **Start Meeting Recording**. You can also open **History**, choose **Meetings**, and click **Record a meeting**. While a meeting records, a rainbow wave moves across the lips in the menu bar. With Reduce Motion on, the lips show the colours without moving.
 
 **While it records.** The menu shows what is being recorded: **Recording the call sound**, **Recording your microphone only**, or **Call sound not recorded**. In History, the recording meeting shows its live words and a **Stop Recording** button.
 
@@ -95,7 +95,9 @@ On the **Transcription** tab of the EnviousMeet page, **During the call** has tw
 
 ### Choose the transcription model and language
 
-On the **Transcription** tab, **After the call** has two rows. **Transcription model** is the speech model that writes the full transcript after a meeting: Parakeet Ultra, Cohere Large, Cohere Small or Whisper. It is separate from the model you dictate with. To choose one, click **Change** on that row (or **Choose** if it says **No model in use**), then click **Use** beside a model on your Mac, or **Download & use** beside one that is not. Download setup and **Remove** are available after an active meeting finishes. The models are shared with dictation, and dictation goes first. If you dictate during a meeting while dictation and EnviousMeet use different models, both models load and your Mac can slow down.
+On the **Transcription** tab, **After the call** has two rows. **Transcription model** is the speech model that writes the full transcript after a meeting: Parakeet Ultra, Cohere Large, Cohere Small or Whisper. It is separate from the model you dictate with.
+
+To choose a transcription model, click **Change** on that row (or **Choose** if it says **No model in use**), then click **Use** beside a model on your Mac, or **Download & use** beside one that is not. Download setup and **Remove** are available after an active meeting finishes. The models are shared with dictation, and dictation goes first. If you dictate during a meeting while dictation and EnviousMeet use different models, both models load and your Mac can slow down.
 
 If the chosen model is not on your Mac, the meeting is transcribed with another model that is, and the meeting in History says which model it used and why. EnviousMeet needs a speech model on your Mac to start a recording. For a recording that already exists, if no model on your Mac can run, the audio is kept without a transcript. [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) compares the four.
 
@@ -133,7 +135,9 @@ The calendar is only read, never changed. EnviousMeet reads the matching calenda
 
 ### Get a meeting summary, and where the text goes
 
-Choose the engine under **Summary engine** on the **Summaries** tab of the EnviousMeet page. It is separate from dictation's AI Polish. With **Write a summary when a meeting ends** on, that engine writes a summary from the transcript and your notes. In History, for a meeting with transcript text and no summary yet, click **Write summary with** and your model on the **AI summary** tab; that first summary is saved straight away. To write a new version, click **···**, choose **Write summary again with** and pick a model. A **Compare summaries** window shows the current and the new summary side by side: click **Keep new** or **Keep current**. Without a summary engine, no summary is written.
+Choose the engine under **Summary engine** on the **Summaries** tab of the EnviousMeet page. It is separate from dictation's AI Polish. With **Write a summary when a meeting ends** on, that engine writes a summary from the transcript and your notes.
+
+In History, for a meeting with transcript text and no summary yet, click **Write summary with** and your model on the **AI summary** tab; that first summary is saved straight away. To write a new version, click **···**, choose **Write summary again with** and pick a model. A **Compare summaries** window shows the current and the new summary side by side: click **Keep new** or **Keep current**. Without a summary engine, no summary is written.
 
 | Summary engine | Where the transcript, notes and meeting details go |
 | --- | --- |
@@ -144,7 +148,9 @@ Choose the engine under **Summary engine** on the **Summaries** tab of the Envio
 | OpenAI | Sent to OpenAI under your own account. Needs a [ChatGPT plan sign-in](/help/using-your-chatgpt-plan-for-ai-polish/) or a saved key, and a chosen model. |
 | Gemini or Claude | Sent to that provider under your own key. Needs a saved key and a chosen model. |
 
-A summary can use the meeting's start time, recorded length, call app and any optional **About you** details you add in **EnviousMeet > Summaries**. If there is a matching calendar invite, it can also use the event title, scheduled length, your email domain, whether you organized it, and details about invited people: names (or an email address when a name is missing), email domains, and who organized or declined. For a large invite, the summary may get a count of the remaining invited people. If you leave **Your name** blank, a cloud summary can still include your name from the matched calendar invite or, if that gives none, from your macOS account.
+A summary can use the meeting's start time, recorded length, call app and any optional **About you** details you add in **EnviousMeet > Summaries**.
+
+If there is a matching calendar invite, it can also use the event title, scheduled length, your email domain, whether you organized it, and details about invited people: names (or an email address when a name is missing), email domains, and who organized or declined. For a large invite, the summary may get a count of the remaining invited people. If you leave **Your name** blank, a cloud summary can still include your name from the matched calendar invite or, if that gives none, from your macOS account.
 
 **Long meetings with Apple Intelligence.** Apple Intelligence can read only part of a long meeting at once, so it writes the summary in parts. When that happens, and while Apple Intelligence is still your summary engine, the **AI summary** tab says **Long meeting: this summary was written in parts.** and adds that some cloud models can fit longer meetings in one piece. Click **Open Summaries settings** to choose another summary engine. This does not change dictation's AI Polish.
 

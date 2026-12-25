@@ -9,7 +9,8 @@ import Testing
 /// #3147 PR4A: when these fail, the meeting dock grows past the 88 pt the transcript area is
 /// laid out against (the transcript is pushed off screen), the transcript does not redraw when
 /// View source or playback moves the highlight (the user loses where they are), or a summary
-/// item offers View source the validator never accepted.
+/// item offers View source the validator never accepted, or the left pane covers the page margin
+/// and the transcript pane.
 @MainActor
 @Suite("Meeting after view parts", .tags(.productOutcome))
 struct HistoryMeetingAfterViewTests {
@@ -136,5 +137,25 @@ struct HistoryMeetingAfterViewTests {
     #expect(text.runs.allSatisfy { $0.link == nil })
     #expect(String(text.characters) == "Ship it. View source and bold\nNext line")
     #expect(text.runs.allSatisfy { $0.font == nil })
+  }
+
+  /// #4506: Edit and Copy pushed the left pane over its margin and onto the transcript pane.
+  @Test("the left pane's header shortens its buttons, then stacks them, and never gets wider")
+  func leftHeaderStaysInsideItsPane() {
+    // The short form is the taller one here, so the height tells which form was drawn.
+    func header(offered: CGFloat, tabs: CGFloat, words: CGFloat, short: CGFloat) -> CGSize {
+      let row = MeetingPaneHeaderLayout(spacing: 8, lineSpacing: 6) {
+        Color.clear.frame(width: tabs, height: 37)
+        ViewThatFits(in: .horizontal) {
+          Color.clear.frame(width: words, height: 33)
+          Color.clear.frame(width: short, height: 50)
+        }
+      }
+      return NSHostingController(rootView: row).sizeThatFits(in: CGSize(width: offered, height: 500))
+    }
+    // English in a wide window, English at the default window, German at the default window.
+    #expect(header(offered: 500, tabs: 208, words: 169, short: 120) == CGSize(width: 500, height: 37))
+    #expect(header(offered: 379, tabs: 208, words: 169, short: 120) == CGSize(width: 379, height: 50))
+    #expect(header(offered: 379, tabs: 298, words: 228, short: 167) == CGSize(width: 379, height: 76))
   }
 }

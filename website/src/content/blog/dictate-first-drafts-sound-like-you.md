@@ -3,74 +3,48 @@ title: "Dictate First Drafts That Sound Like You"
 description: "Keep your own phrasing and rhythm by picking the right cleanup level in EnviousWispr on Mac."
 topic: writing-productivity
 pubDate: 2026-03-14
-updatedDate: 2026-12-20
+updatedDate: 2026-12-25
 tags: ["writing", "dictation", "workflow", "writing-style"]
 draft: false
 author: "Saurabh Vaish"
 ---
 
-Dictation loses its appeal fast when the words on screen read like a stiff memo instead of something you wrote. The culprit is rarely speech recognition accuracy. More often, an eager rewrite step sands down your rhythm, swaps casual phrasing for formal filler, and turns short punchy lines into polite fluff.
+Dictation loses its appeal fast when the words on screen read like a stiff corporate memo instead of something you'd actually say. Usually the speech recognition got the words right, and an overly eager rewrite step smoothed out your contractions, swapped casual phrasing for formal filler, and flattened your shorter sentences.
 
-EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. It keeps speech recognition on your Mac and lets you pick how lightly or thoroughly your text is cleaned up afterward.
+EnviousWispr is an Apple Silicon Mac dictation app, free and open source for macOS 14 or later, that keeps speech recognition on your computer and lets you choose how lightly or thoroughly your draft gets cleaned up afterward.
 
-## Why dictated drafts sometimes sound generic
+## Why keeping your cadence matters
 
-Speech models write down what you literally said, complete with false starts, "um" and "like," and conversational pacing. Most writers want those verbal stumbles cleared out without losing contractions, sharp turns of phrase, or short sentences used for emphasis.
+When you talk out loud, your sentences naturally vary in length. You use contractions, short punchy lines for emphasis, and conversational phrasing that feels direct to read. Most writers want the "um" and false starts cleared away while keeping those habits intact.
 
-When an AI step tries to smooth everything into corporate prose, those personal habits disappear. The fix is picking the right level under **AI Polish**, then doing a quick read-through yourself before publishing.
+Look at the difference on the same spoken column lead from Marcus Weber:
 
-## How the cleanup choices compare
+**What Marcus says aloud:**
+> okay so I want to open this column by talking about why open offices never really died um people blame the floor plan but the real problem is nobody wants to be the person who looks unreachable on a Tuesday afternoon
 
-All four speech models run locally on your Mac: Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages) and Whisper Large v3 Turbo (99+ languages). Under **AI Polish**, you can keep text on your Mac or send it to a cloud provider:
+**Over-smoothed rewrite (what you don't want):**
+> In this column, I would like to examine why open-plan offices have persisted. While individuals frequently attribute this to architectural layout, the underlying challenge stems from workplace norms regarding availability.
 
-| Option | Where text goes | Best for |
-|---|---|---|
-| **Enable AI Polish** off | Stays on your Mac | Skipping AI rewrites while deterministic cleanup still runs. |
-| **EG-1** (three sizes) | Stays on your Mac | Balanced cleanup, punctuation, and mid-sentence self-corrections. |
-| **S1-mini** (484 MB) | Stays on your Mac | Writers who want **Tone**, **Structure**, and **Context** controls. |
-| **Apple Intelligence** | Stays on your Mac | Built-in cleanup, paragraphs, and counted lists on macOS 26+. |
-| **Ollama (downloaded)** | Stays on your Mac | Free local models you download into Ollama. |
-| **Ollama (hosted)** | Ollama's servers | Hosted models on Ollama's servers (needs sign-in; may need paid plan). |
-| **OpenAI, Gemini, or Claude** | That provider | Cloud polish, straight from your Mac. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
+**With Enable AI Polish off or light EG-1 cleanup:**
+> I want to open this column by talking about why open offices never really died. People blame the floor plan, but the real problem is nobody wants to be the person who looks unreachable on a Tuesday afternoon.
 
-### Deterministic cleanup only
+The spoken version keeps the contractions, the conversational rhythm, and the bite at the end.
 
-Turn **Enable AI Polish** off to skip AI rewriting. EnviousWispr still runs enabled deterministic steps: custom spellings, **Snippets**, number and date formatting, spoken emoji, and filler removal under **Dictation Settings > Engine**. No AI rewords your sentences, though recognition and those enabled steps still shape the text.
+## Picking the cleanup level that fits your voice
 
-### EG-1 and S1-mini (on-Mac, free)
+Transcription and rewriting are two separate steps in EnviousWispr. All four speech models (**Parakeet Ultra**, **Cohere Large**, **Cohere Small**, and **Whisper**) transcribe your audio locally on your Mac ([Choosing a Speech Engine](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/)). Afterward, you decide how **AI Polish** handles the text:
 
-EG-1 is our own free, on-device model built for macOS 14 or later. It clears lingering fillers, fixes punctuation, and cleans up mid-sentence self-corrections while aiming to keep your tone. **AI Polish** marks one card **Best for this Mac**:
+- **Zero AI rewriting:** Switch **Enable AI Polish** off at the top of **AI Polish**. EnviousWispr still applies your custom spellings (**Dictionary > Your Words**), **Snippets**, number and date formatting, and optional **Remove filler words** or **Spoken emoji** (both under **Dictation Settings > Engine**) without touching your sentence structure.
+- **Light, voice-friendly polish on your Mac:** **EG-1** is our own free on-device model (not open source) built for macOS 14 or later; **AI Polish** highlights one of its three sizes as **Best for this Mac**, making it reliable for long drafts and punctuation without rewriting your tone. **S1-mini** (484 MB, macOS 14 or later) adds **Tone** (**Casual** or **Semi-casual** work well for essays), **Structure**, and **Context** controls. Watch out for two quirks in **S1-mini**: **Structure** defaults to **Lists**, so switch it to **Prose** unless you want bullet points, and it skips polish on dictations longer than its card limit, falling back to basic cleanup.
+- **Built-in Mac option:** **Apple Intelligence** runs locally on supported Macs on macOS 26 or later when turned on (**System Settings > Apple Intelligence & Siri** on macOS 26, or check status on the **AI Polish** page on macOS 27+). Earlier macOS versions skip it silently and return pre-AI cleaned text.
+- **Your own model or cloud provider:** **Ollama** splits downloaded models (free, text stays on your Mac) from hosted models (**Runs on Ollama's servers**, needs Ollama sign-in and may need a paid plan). Cloud choices (**OpenAI** with an eligible ChatGPT Plus or Pro plan or API key, **Gemini** with an API key, and **Claude** with an API key) send your dictated text and cleanup context straight from your Mac to that provider.
 
-- **EG-1 (4.7 GB, 5.5 GB peak memory):** 97% English and 86% International in our tests, for long drafts and non-English writing.
-- **EG-1 Mini (2.1 GB, 2.9 GB peak memory):** 96% English and 82% International using roughly half the memory.
-- **EG-1 Micro (805 MB, 1.6 GB peak memory):** 92% English and 71% International for short English takes on smaller Macs.
+See [Choosing an AI Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/), [What Is AI Polish?](/help/what-is-ai-polish/), [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/), and [Privacy Overview](/help/privacy-overview/) to compare options in detail.
 
-S1-mini (484 MB, macOS 14 or later) adds a **Writing style** card for **Tone** (Casual, Semi-casual, Semi-formal, Formal), **Structure** (Lists or Prose), and **Context** (General or Email). Writers who want relaxed prose often pick **Casual** or **Semi-casual** with **Prose**.
+## Three quick habits that protect your voice
 
-### Apple Intelligence (macOS 26 or later)
+1. **Test one paragraph back-to-back.** Dictate the same four sentences with **Enable AI Polish** off, then with **EG-1**, and then with **S1-mini** set to **Casual** and **Prose**. Hearing the difference takes two minutes and saves you from rewriting a whole chapter later.
+2. **Teach it your recurring terms once.** If a proper noun or signature phrase comes out wrong, fix it directly inside the pasted text. On supported fields, EnviousWispr can learn that spelling on your Mac for next time, with a quick **Undo** pill if you want to skip it. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
+3. **Skim for flattened contractions before publishing.** Give important drafts a human read, paying attention to spots where an AI pass may have turned "won't" into "will not" or smoothed out a sharp transition. See [Hallucination Protection](/help/hallucination-protection/) for how built-in checks catch obvious errors.
 
-Apple's model runs locally on supported Macs on macOS 26 or later when Apple Intelligence is available and enabled. On macOS 26, switch it on in **System Settings > Apple Intelligence & Siri**. On macOS 27 or later, check its status on EnviousWispr's **AI Polish** page. Older macOS versions skip it silently and return deterministic cleanup instead, so pick EG-1 or S1-mini on macOS 14 or 15.
-
-### Ollama and API-key cloud providers
-
-Under **Your own setup**, **Ollama** separates downloaded models (free, on your Mac) from hosted models (Ollama's servers, needs Ollama sign-in, may need a paid plan). Under **Cloud**, add your own API key for OpenAI, Gemini, or Claude. Any cloud option sends selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider. For OpenAI and Gemini, EnviousWispr asks the provider not to retain the request, though provider policy governs retention; EnviousWispr does not send that flag to Claude. Audio stays on your Mac on every option. See [Choosing an AI Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/) and [What Is AI Polish?](/help/what-is-ai-polish/).
-
-## What keeping your voice looks like
-
-Here is an example of how a spoken blog opening can clean up while keeping its bite.
-
-**What you say:**
-> okay so I want to start this piece by talking about how most productivity advice is written by people who have never had a real creative block they say write every day and do morning pages but that misses the point when the problem is not discipline it is being scared of writing something bad
-
-**What you want on the page:**
-> Most productivity advice is written by people who have never had a real creative block. "Write every day" and "do morning pages" sound reasonable, yet they miss the point when the problem is not discipline. It is being scared of writing something bad.
-
-The fillers vanish, the punctuation lands cleanly, and the short last sentence keeps its punch.
-
-## Three habits before you edit
-
-1. **Test two options on one paragraph.** Dictate the same lines with **Enable AI Polish** off, then try EG-1 or S1-mini to see which sounds closest to you.
-2. **Teach it your recurring terms.** Fix a misheard name inside the text EnviousWispr pasted. On supported fields with Accessibility permission granted, EnviousWispr watches edits for up to 60 seconds after automatic paste. When **Learn new words** is ready, a local check decides whether to save it, showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved, and another local check applies learned fixes when **Enable Dictionary** and **Fix words it learned** are on. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
-3. **Give every draft a human read.** AI Polish is built to respect your meaning and checks for obvious mistakes, yet AI can still get things wrong. Read anything important before you publish.
-
-Ready to pair voice with a fuller writing routine? Read [Dictation for Writers: Skip the Blank Page on Mac](/blog/dictation-for-writers-skip-blank-page/) or [download EnviousWispr free](/#download).
+Ready to pair voice-first drafting with a full blank-page routine? Read [Dictation for Writers: Skip the Blank Page on Mac](/blog/dictation-for-writers-skip-blank-page/) or [download EnviousWispr free](/#download).
