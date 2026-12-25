@@ -1,5 +1,25 @@
 import Foundation
 
+/// What the check of code names reads besides the sentence (#5556). The texts are ready to read, because its
+/// model learned on questions written exactly this way.
+public struct CodeNameFacts: Sendable, Hashable {
+  /// The name as words in small letters: "retry count".
+  public let words: String
+  /// The part of the window line around the name.
+  public let line: String
+  /// How the name is written ("camel"). When it only sounds like the heard words, both sounds follow.
+  public let note: String
+  /// How alike the two are, and where the words stand.
+  public let numbers: [Double]
+
+  public init(words: String, line: String, note: String, numbers: [Double]) {
+    self.words = words
+    self.line = line
+    self.note = note
+    self.numbers = numbers
+  }
+}
+
 /// One possible learned-word replacement in the full post-correction text.
 public struct LearnedWordCheckQuestion: Sendable, Equatable {
   public let id: Int
@@ -7,10 +27,12 @@ public struct LearnedWordCheckQuestion: Sendable, Equatable {
   public let range: Range<String.Index>
   public let contextRange: Range<String.Index>
   public let word: String
+  /// Only for a code name on screen.
+  public let code: CodeNameFacts?
 
   public init(
     id: Int, sentence: String, range: Range<String.Index>, contextRange: Range<String.Index>,
-    word: String
+    word: String, code: CodeNameFacts? = nil
   ) {
     precondition(sentence.startIndex <= contextRange.lowerBound
       && contextRange.lowerBound <= range.lowerBound
@@ -21,6 +43,7 @@ public struct LearnedWordCheckQuestion: Sendable, Equatable {
     self.range = range
     self.contextRange = contextRange
     self.word = word
+    self.code = code
   }
 
   public var contextText: String { String(sentence[contextRange]) }

@@ -58,6 +58,7 @@ struct ScreenReaderTests {
     }
 
     @MainActor func load() { requests.withLock { $0.append("load") } }
+    @MainActor func loadCode() { requests.withLock { $0.append("load code") } }
   }
 
   private static func target(_ bundleID: String?, remote: Bool = false) -> ScreenReader.Target {
@@ -234,12 +235,19 @@ struct ScreenReaderTests {
 
   @Test(
     "All names come from one look at what the window shows, and a password in it is never asked for",
-    arguments: ["com.microsoft.VSCode", "com.microsoft.Outlook", "com.google.Chrome"])
+    arguments: [
+      "com.microsoft.VSCode", "com.jetbrains.goland", "com.apple.Terminal", "com.googlecode.iterm2",
+      "com.mitchellh.ghostty", "com.openai.codex", "com.anthropic.claudefordesktop",
+      "com.google.antigravity", "com.microsoft.Outlook", "com.google.Chrome",
+    ])
   func readsTheNamesInTheWindow(app: String) async throws {
+    let isEditor = ["com.microsoft.VSCode", "com.jetbrains.goland"].contains(app)
+    let showsCode = !["com.microsoft.Outlook", "com.google.Chrome"].contains(app)
     let screen = Screen()
     let reader = ScreenReader(system: Self.withWindow(screen))
     await reader.begin(
-      Self.target(app), enabled: true, skippedApps: [], willReadNames: screen.load)?.value
+      Self.target(app), enabled: true, skippedApps: [], willReadNames: screen.load,
+      didSeeCodeNames: screen.loadCode)?.value
 
     let names = try #require(reader.fileNames)
     let requests = screen.requests.withLock { $0 }
@@ -255,9 +263,17 @@ struct ScreenReaderTests {
     #expect(draft?.text == "Ask Bryan about lunch.")
     // In a code editor such a word is code.
     let tool = reader.spelling?.draft("Open n eight n today.", saved: [])
-    #expect((tool?.text == "Open n8n today.") == (app != "com.microsoft.VSCode"))
+    #expect((tool?.text == "Open n8n today.") == !isEditor)
+    // Only where the window shows code, spoken words can be a name from it.
+    let code = reader.codeNames?.draft("Raise the token budget.", saved: [])
+    #expect(code?.questions.map(\.word) == (showsCode ? ["token_budget"] : nil))
+    #expect(requests.contains("load code") == showsCode)
     reader.settingsChanged(enabled: false, skippedApps: [])
-    #expect(reader.fileNames == nil && reader.spelling == nil && !reader.isBox(Screen.box))
+    #expect(reader.fileNames == nil && reader.codeNames == nil && reader.spelling == nil)
+    #expect(!reader.isBox(Screen.box))
+    // macOS 14 has no check for code names, so it reads none.
+    await reader.begin(Self.target(app), enabled: true, skippedApps: [])?.value
+    #expect(reader.fileNames != nil && reader.codeNames == nil)
   }
 
   @Test("A slow window gives the names near the text box before it is read to the end")
@@ -364,11 +380,14 @@ struct ScreenReaderTests {
       arguments: [(LanguageMode.auto, true), (.locked("de"), false)])
     func dictationReadsTheNames(language: LanguageMode, reads: Bool) async {
       let loads = OSAllocatedUnfairLock(initialState: 0)
+      var checks = KernelDictationDriverFactory.ScreenChecks()
       let check = ScreenNameCheck(
         load: {
           loads.withLock { $0 += 1 }
           throw OutputClassifierError.disabled(.missingFile)
         }, sound: { _, _ in (0, "", "", false) })
+      let codeCheck = CodeNameCheck(resourceURL: nil)
+      (checks.names, checks.codeNames) = (check, codeCheck)
       let audio = FakeAudioCapture()
       let driver = KernelDictationDriverFactory.makeForParakeet(
         inputs: .init(
@@ -382,7 +401,7 @@ struct ScreenReaderTests {
           pasteCompletionRegistry: PasteCompletionRegistry(),
           engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(),
           snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false },
-          screenNameCheck: check))
+          screenChecks: checks))
       let context = driver.contextForTesting
       #expect(context.screenNameCheck as? ScreenNameCheck === check, "delivery asks the same one")
       let reader = ScreenReader(system: Self.withWindow(Screen()))
@@ -395,9 +414,23 @@ struct ScreenReaderTests {
       #expect(reader.isBox(Screen.box))
       #expect((reader.fileNames != nil) == reads && (reader.spelling != nil) == reads)
       #expect(loads.withLock { $0 } == (reads ? 1 : 0))
+      // Its load fails at once here, and a load that never began says so.
+      await codeCheck.loading?.value
+      await #expect(throws: reads ? SmallModelFailure.unavailable(.missingFile) : .notReady) {
+        try await context.codeNameCheck?.decide([])
+      }
       context.rememberedNameCheck = RememberedNameCheck(check)
+      context.rememberedCodeNameCheck = RememberedNameCheck(codeCheck)
       driver.screenAwarenessChanged(enabled: false, skippedApps: [])
       #expect(context.rememberedNameCheck == nil, "the switch drops the answers with the names")
+      #expect(context.rememberedCodeNameCheck == nil)
+    }
+
+    /// When this fails, a dictation on macOS 14 can stop the app.
+    @Test("macOS 14 gets no small model, and later versions get both", arguments: [14, 15, 27])
+    func smallModels(macOS: Int) {
+      let checks = KernelDictationDriverFactory.makeScreenChecks(macOS: macOS)
+      #expect((checks.names != nil) == (macOS > 14) && (checks.codeNames != nil) == (macOS > 14))
     }
   #endif
 

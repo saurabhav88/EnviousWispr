@@ -2,14 +2,16 @@ import EnviousWisprCore
 import EnviousWisprPostProcessing
 import Foundation
 
-/// The file names and the other names of one dictation, as the window writes them (#5556 part 3).
+/// The file names, the code names and the other names of one dictation, as the window writes them
+/// (#5556 part 3).
 ///
 /// Made once, from the finished text and before the seam rules, and then written into each payload
 /// those rules produce. So the rules run once and decide the same with or without it.
 struct ScreenNameEdits: Sendable {
   typealias Edit = (range: Range<String.Index>, shown: String)
 
-  /// What became of the questions. The raw value is the `screen_name_check` telemetry value.
+  /// What became of the questions. The raw value is the `screen_name_check` and
+  /// `screen_code_name_check` telemetry value.
   enum Check: String {
     /// There was no question.
     case none
@@ -26,9 +28,12 @@ struct ScreenNameEdits: Sendable {
   /// The next dictation must not take the last word from the text box into its own text.
   let changesLastWord: Bool
 
-  /// How many places take a file name, and how many another name. Nil when the window showed none of
+  /// How many places take a file name, a code name and another name. Nil when the window showed none of
   /// that kind.
   private(set) var count: Int?
+  private(set) var codeCount: Int?
+  private(set) var codeQuestionCount = 0
+  private(set) var codeCheck = Check.none
   private(set) var nameCount: Int?
   private(set) var questionCount = 0
   private(set) var check = Check.none
@@ -66,49 +71,82 @@ struct ScreenNameEdits: Sendable {
   /// without the names the file names, without the answers the sure names. Nil when the file rules
   /// themselves are not done.
   ///
+  /// File names first, then code names, then the other names: a place that is taken stays taken.
+  ///
   /// - Parameters:
-  ///   - spelling: the names in the window, or nil when it showed none.
+  ///   - before: the same words before the AI polish.
+  ///   - codeNames: the code names in the window, or nil when it showed none.
+  ///   - codeChecker: answers the questions about them. Without its answers only a name that the AI
+  ///     polish wrote in its own way changes.
+  ///   - spelling: the other names in the window, or nil when it showed none.
   ///   - saved: the words the user added. A name on screen never replaces one.
   ///   - checker: answers the questions about names that only sound alike. Nil: no such name changes.
   ///   - fileRules: finds the file names, or nil when the window showed none.
   static func make(
-    for text: String, within limit: Duration, spelling: ScreenSpelling? = nil,
-    saved: [String] = [], checker: (any LearnedWordChecking)? = nil,
-    fileRules: (@Sendable () -> [Edit])?
+    for text: String, before: String? = nil, within limit: Duration,
+    codeNames: ScreenCodeNames? = nil, codeChecker: (any LearnedWordChecking)? = nil,
+    spelling: ScreenSpelling? = nil, saved: [String] = [],
+    checker: (any LearnedWordChecking)? = nil, fileRules: (@Sendable () -> [Edit])?
   ) async -> ScreenNameEdits? {
-    let clock = ContinuousClock()
-    let deadline = clock.now + limit
+    let deadline = ContinuousClock.now + limit
     var files: [Edit] = []
     if let fileRules {
       guard let found = await BoundedWordCheck.first(within: limit, orLate: nil, { fileRules() })
       else { return nil }
       files = found
     }
-    var names: [Edit] = []
-    var questionCount = 0
-    var check = Check.none
+    var code: Step?
+    if let codeNames {
+      let taken = files.map(\.range)
+      code = await step(
+        until: deadline, checker: codeChecker,
+        draft: { codeNames.draft(text, before: before, saved: saved, protected: taken) },
+        questions: { $0.questions }, finish: codeNames.finish)
+    }
+    var names: Step?
     if let spelling {
-      let places = files.map(\.range)
-      let draft = await BoundedWordCheck.first(within: deadline - clock.now, orLate: nil) {
-        spelling.draft(text, saved: saved, protected: places)
-      }
-      if let draft {
-        let answers = await Self.answers(
-          to: draft.questions, from: checker, within: deadline - clock.now)
-        names = spelling.finish(draft, answers.decisions).map { ($0.range, $0.shown) }
-        questionCount = draft.questions.count
-        check = answers.check
-      } else {
-        check = .late
-      }
+      let taken = (files + (code?.edits ?? [])).map(\.range)
+      names = await step(
+        until: deadline, checker: checker,
+        draft: { spelling.draft(text, saved: saved, protected: taken) },
+        questions: { $0.questions }, finish: spelling.finish)
     }
     var edits = ScreenNameEdits(
-      said: text, edits: (files + names).sorted { $0.range.lowerBound < $1.range.lowerBound })
+      said: text,
+      edits: (files + (code?.edits ?? []) + (names?.edits ?? []))
+        .sorted { $0.range.lowerBound < $1.range.lowerBound })
     edits.count = fileRules.map { _ in files.count }
-    edits.nameCount = spelling.map { _ in names.count }
-    edits.questionCount = questionCount
-    edits.check = check
+    edits.codeCount = code?.edits.count
+    edits.codeQuestionCount = code?.questionCount ?? 0
+    edits.codeCheck = code?.check ?? .none
+    edits.nameCount = names?.edits.count
+    edits.questionCount = names?.questionCount ?? 0
+    edits.check = names?.check ?? .none
     return edits
+  }
+
+  /// What one kind of names came to.
+  private struct Step {
+    var edits: [Edit] = []
+    var questionCount = 0
+    var check = Check.late
+  }
+
+  /// Finds the places, asks about them and keeps what is sure.
+  private static func step<Draft: Sendable>(
+    until deadline: ContinuousClock.Instant, checker: (any LearnedWordChecking)?,
+    draft: @escaping @Sendable () -> Draft, questions: (Draft) -> [LearnedWordCheckQuestion],
+    finish: (Draft, [LearnedWordCheckDecision]) -> [ScreenSpelling.Edit]
+  ) async -> Step {
+    guard
+      let draft = await BoundedWordCheck.first(
+        within: deadline - .now, orLate: nil, { draft() })
+    else { return Step() }
+    let questions = questions(draft)
+    let answers = await Self.answers(to: questions, from: checker, within: deadline - .now)
+    return Step(
+      edits: finish(draft, answers.decisions).map { ($0.range, $0.shown) },
+      questionCount: questions.count, check: answers.check)
   }
 
   /// No decision counts unless every question has exactly one: a checker that mixes up its answers

@@ -822,6 +822,9 @@ let project = Project(
         // #5556: the small model that checks a name from the screen (`ScreenNameCheck`), on the
         // same route as the classifier. It reads with the classifier's tokenizer above.
         .folderReference(path: "Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage"),
+        // #5556: the same for code names (`CodeNameCheck`). It reads with its own word pieces.
+        .folderReference(path: "Sources/EnviousWisprLLM/Resources/CodeNameCheck.mlpackage"),
+        .folderReference(path: "Sources/EnviousWisprLLM/Resources/CodeNameCheckWords"),
         // #5673: the dictionary model (`DictionaryJudge`), on the same route, with its word
         // pieces and its word table in their own folder.
         .folderReference(path: "Sources/EnviousWisprLLM/Resources/DictionaryJudge.mlpackage"),

@@ -132,6 +132,9 @@ EnviousWispr.app/
 # #5556: the small model for the names on screen is COMMITTED too, for the same reason. 14 MB.
 !Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/
 !Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/**
+# #5556: the same for the model for code names on screen. 37 MB.
+!Sources/EnviousWisprLLM/Resources/CodeNameCheck.mlpackage/
+!Sources/EnviousWisprLLM/Resources/CodeNameCheck.mlpackage/**
 
 # #5673: the dictionary model and its word list are COMMITTED too, for the same reason. 42 MB + 7 MB.
 !Sources/EnviousWisprLLM/Resources/DictionaryJudge.mlpackage/
