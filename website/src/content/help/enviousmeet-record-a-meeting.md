@@ -158,4 +158,4 @@ Summaries with Ollama need Ollama 0.12.6 or later. Turning summaries off does no
 
 ### What stays on your Mac
 
-Meeting audio, transcripts, notes and calendar details are stored on your Mac. Only a cloud summary engine you chose receives the transcript, notes and meeting details, as the summary table shows. Anonymous usage data, which you can turn off in **App Settings** > **Privacy**, tells Envious Labs things like how long a meeting was, how many speakers it had, which call app a call offer was about and how you answered. It never includes audio, words, people's names or calendar events. See [What Data Is Collected](/help/what-data-is-collected/).
+Meeting audio, transcripts, notes, and calendar details are stored on your Mac. Only a cloud summary engine you chose receives the transcript, notes, and meeting details, as the summary table shows. Envious Labs never receives your audio, words, people's names, or calendar events. For details on usage metrics and how to turn them off, see [What Data Is Collected](/help/what-data-is-collected/#enviousmeet) and [Privacy Overview](/help/privacy-overview/).

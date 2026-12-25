@@ -63,7 +63,7 @@ For 10 seconds after your Mac wakes from sleep, EnviousMeet does not start or en
 
 ### What EnviousMeet looks at
 
-To tell a call from other microphone use, EnviousMeet checks which app holds the microphone, the title of its window, and, in a browser, the address of the tab you are on. Window titles and page addresses are checked on your Mac and never stored or sent. EnviousMeet keeps which app a call was in, to name the meeting, and its anonymous usage data includes that app's name and your answer. Your calendar is never used to notice calls; it is only used to name meetings.
+To tell a call from other microphone use, EnviousMeet checks which app holds the microphone, the title of its window, and, in a browser, the address of the tab you are on. Window titles and page addresses are checked on your Mac and never stored or sent. EnviousMeet keeps only the call app's name on your Mac to name the meeting, and your calendar is never used to notice calls. For details on usage metrics and how to turn them off, see [What Data Is Collected](/help/what-data-is-collected/#enviousmeet).
 
 ### It did not offer to record
 

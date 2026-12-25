@@ -9,7 +9,7 @@ related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"
 updated: 2026-12-25
 deflection: "can_resolve"
 ---
-AI Polish is the optional step EnviousWispr runs after transcribing your speech. It fixes grammar and punctuation, cuts filler words, and is told to keep your meaning and your language.
+AI Polish is the cleanup step EnviousWispr runs after transcribing your speech. It fixes grammar and punctuation, cuts filler words, shapes paragraphs and lists, and is told to keep your meaning and your language. On a new install, Setup recommends **EG-1**, Envious Labs' own family of free on-device cleanup models (**EG-1**, **EG-1 Mini**, and **EG-1 Micro**, offered under the EG-1 Community Model License).
 
 ### How do I change or turn off AI Polish?
 
@@ -41,7 +41,7 @@ If polish is unavailable, runs too slowly, or returns something unusable, Enviou
 
 Every option is listed under **AI Polish**, in three groups.
 
-- **On this Mac.** EG-1, our own model tuned for dictation, which is marked **Recommended** and comes in three sizes, one marked **Best for this Mac**. Apple Intelligence, built into macOS 26. S1-mini by Superwhisper, a small model that is a 484 MB download. These options polish your dictation text on your Mac.
+- **On this Mac.** **EG-1**, Envious Labs' own cleanup model family tuned for dictation (**EG-1**, **EG-1 Mini**, and **EG-1 Micro**, marked **Recommended** with one size marked **Best for this Mac**). In our December 2026 public test across 1,462 English dictations, EG-1 scored 96.8%, EG-1 Mini 95.6%, and EG-1 Micro 92.4% ([cleanup benchmarks](/benchmarks/)). Apple Intelligence, built into macOS 26. S1-mini by Superwhisper, a small model that is a 484 MB download. These options polish your dictation text on your Mac.
 - **Your own setup.** Ollama, a free app that runs AI models you choose, on your Mac or hosted on Ollama's servers.
 - **Cloud.** OpenAI, with your [ChatGPT plan](/help/using-your-chatgpt-plan-for-ai-polish/) or your own API key, and Google Gemini or Claude, with your own API key. These receive your transcribed text, never your audio.
 
