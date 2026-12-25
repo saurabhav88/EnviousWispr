@@ -14,13 +14,14 @@ import Foundation
 /// Pipeline (all of it fixed by `scripts/settings-map/meaning-assets.py`, which refuses any other
 /// tokenizer.json): literal special tokens are split off; the rest is normalized with the model's
 /// precompiled SentencePiece table (per grapheme cluster, as the Hugging Face tokenizer does);
-/// split on Unicode white space; every word gets a leading "▁"; each word is segmented by the
-/// best-scoring Unigram path (ties go to the earlier-found path; characters no piece covers become
-/// one unknown token, and consecutive unknown tokens are fused); `<s>` and `</s>` surround the ids.
+/// split on Unicode white space (for the dictionary model only at spaces); every word gets a
+/// leading "▁"; each word is segmented by the best-scoring Unigram path (ties go to the
+/// earlier-found path; characters no piece covers become one unknown token, and consecutive
+/// unknown tokens are fused); `<s>` and `</s>` surround the ids.
 ///
 /// The file layout is in `build_unigram`. Settings search's `tokenizer.unigram` is about 6.8 MB
-/// against 17 MB for the original tokenizer.json. Pieces are sorted by their UTF-8 bytes and found by binary search, so
-/// loading is a copy of five arrays and nothing is built.
+/// against 17 MB for the original tokenizer.json. Pieces are sorted by their UTF-8 bytes and found
+/// by binary search, so loading is a copy of five arrays and nothing is built.
 package struct UnigramTokenizer: Sendable {
   package enum LoadError: Error, Equatable, CustomStringConvertible {
     case malformed(String)
@@ -119,17 +120,17 @@ package struct UnigramTokenizer: Sendable {
     [beginID] + encodePieces(text) + [endID]
   }
 
-  /// The ids for `text` without `<s>` and `</s>`. `keepsEndSpace` is for a tokenizer file whose
-  /// pipeline squeezes spaces and does not split on white space first (the dictionary model): there
-  /// a text that ends in white space has one more piece, the lone "▁".
-  package func encodePieces(_ text: String, keepsEndSpace: Bool = false) -> [Int] {
+  /// The ids for `text` without `<s>` and `</s>`. `splitsOnlyAtSpaces` is for a tokenizer file
+  /// whose pipeline squeezes spaces and does not split on all white space first (the dictionary
+  /// model): there a text that ends in a space has one more piece, the lone "▁".
+  package func encodePieces(_ text: String, splitsOnlyAtSpaces: Bool = false) -> [Int] {
     var ids: [Int] = []
     let bytes = Array(text.utf8)
     var segmentStart = 0
     var index = 0
     while index < bytes.count {
       if bytes[index] == UInt8(ascii: "<"), let token = literal(at: index, in: bytes) {
-        appendSegment(bytes[segmentStart..<index], keepsEndSpace: keepsEndSpace, to: &ids)
+        appendSegment(bytes[segmentStart..<index], splitsOnlyAtSpaces: splitsOnlyAtSpaces, to: &ids)
         ids.append(token.id)
         index += token.bytes.count
         segmentStart = index
@@ -137,7 +138,7 @@ package struct UnigramTokenizer: Sendable {
         index += 1
       }
     }
-    appendSegment(bytes[segmentStart...], keepsEndSpace: keepsEndSpace, to: &ids)
+    appendSegment(bytes[segmentStart...], splitsOnlyAtSpaces: splitsOnlyAtSpaces, to: &ids)
     return ids
   }
 
@@ -152,21 +153,21 @@ package struct UnigramTokenizer: Sendable {
   }
 
   private func appendSegment(
-    _ bytes: ArraySlice<UInt8>, keepsEndSpace: Bool, to ids: inout [Int]
+    _ bytes: ArraySlice<UInt8>, splitsOnlyAtSpaces: Bool, to ids: inout [Int]
   ) {
     guard bytes.isEmpty == false else { return }
     let text = String(decoding: bytes, as: UTF8.self)
     let normalized = normalize(text)
     var word = String.UnicodeScalarView()
     for scalar in normalized.unicodeScalars {
-      if scalar.properties.isWhitespace {
+      if splitsOnlyAtSpaces ? scalar == " " : scalar.properties.isWhitespace {
         flush(&word, into: &ids)
       } else {
         word.append(scalar)
       }
     }
     flush(&word, into: &ids)
-    if keepsEndSpace, normalized.unicodeScalars.last == " " { ids += segment("\u{2581}") }
+    if splitsOnlyAtSpaces, normalized.unicodeScalars.last == " " { ids += segment("\u{2581}") }
   }
 
   private func flush(_ word: inout String.UnicodeScalarView, into ids: inout [Int]) {

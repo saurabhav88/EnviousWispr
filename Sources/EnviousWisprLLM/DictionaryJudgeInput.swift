@@ -15,7 +15,6 @@ struct DictionaryJudgeInput: Equatable, Sendable {
   static let padding = 1
   static let end = 2
   /// The marks around the heard words, ` <<` and `>> `, as the reference tokenizer gives them.
-  /// Constants, because `UnigramTokenizer` gives no piece for the space at the end.
   static let opening = [4194, 13081]
   static let closing = [969, 2656, 6]
   /// Scalars of context that are read on each side, and pieces kept of each of the two words.
@@ -42,7 +41,7 @@ struct DictionaryJudgeInput: Equatable, Sendable {
     func pieces(_ scalars: some Sequence<Unicode.Scalar>) -> [Int] {
       var view = String.UnicodeScalarView()
       view.append(contentsOf: scalars)
-      return tokenizer.encodePieces(String(view), keepsEndSpace: true)
+      return tokenizer.encodePieces(String(view), splitsOnlyAtSpaces: true)
     }
     /// `h e a r d`, with `_` for a space.
     func spelled(_ scalars: [Unicode.Scalar]) -> [Int] {
