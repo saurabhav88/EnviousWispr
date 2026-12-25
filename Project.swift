@@ -934,6 +934,19 @@ let project = Project(
           files: [.buildProduct(name: "EnviousDecodeHelper", codeSignOnCopy: true)]),
       ],
       entitlements: .file(path: "Sources/EnviousWispr/Resources/EnviousWispr.entitlements"),
+      // #5673: the Metal library that the envious-decode helper reads from this app's
+      // Contents/Resources. Xcode copies a package's resource bundle only into an app that links
+      // the package, and no app code uses MLX, so the app copies the built bundle itself.
+      // `build-release-dmg.sh` refuses a release without it.
+      scripts: [
+        .post(
+          script: #"ditto "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0""#,
+          name: "Copy the MLX Metal library",
+          inputPaths: ["$(BUILT_PRODUCTS_DIR)/mlx-swift_Cmlx.bundle"],
+          outputPaths: [
+            "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/mlx-swift_Cmlx.bundle"
+          ])
+      ],
       // #919: the thin shell links ONLY the kit (the kit static-links the
       // engine modules + FluidAudio). Sparkle stays a direct app
       // dep so Tuist embeds Sparkle.framework into the .app. #1908: no XPC
@@ -952,12 +965,6 @@ let project = Project(
         // CTranscribe.framework into the .app (same reason as Sparkle).
         .package(product: "CTranscribe"),
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner; Xcode does not propagate it transitively
-        // #5673: for its resource bundle only. No app code uses MLX, but the envious-decode helper
-        // reads mlx-swift_Cmlx.bundle (the Metal library) from this app's Contents/Resources, and
-        // Xcode copies a package's bundle only into an app that links one of its products. Without
-        // this line the bundle is missing and EG-1 cannot start. The price: MLX's code is linked
-        // into the app's binary too.
-        .package(product: "MLX"),
       ],
       settings: appSettings
     ),

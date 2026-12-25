@@ -401,7 +401,7 @@ jobs:
             exit 1
           fi
 
-      # #3242: MLX (the word check) compiles Metal shaders; hosted images do not always carry the
+      # #4473: MLX (the EG-1 helper) compiles Metal shaders; hosted images do not always carry the
       # Metal toolchain component. Same owner as .github/actions/xcode-ci-setup.
       - name: Ensure Metal toolchain
         run: scripts/ci/ensure-metal-toolchain.sh

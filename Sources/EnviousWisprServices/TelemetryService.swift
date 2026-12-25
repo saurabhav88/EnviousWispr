@@ -6024,7 +6024,6 @@ public final class TelemetryService {
     package enum JudgeOutcome: String, Sendable, CaseIterable {
       case verdict
       case unavailable
-      case notGranted = "not_granted"
       case deadline
       case cancelled
       case malformed
@@ -6035,7 +6034,6 @@ public final class TelemetryService {
         case .bypass(let kind):
           switch kind {
           case .unavailable: self = .unavailable
-          case .notGranted: self = .notGranted
           case .deadline: self = .deadline
           case .cancelled: self = .cancelled
           case .malformed: self = .malformed

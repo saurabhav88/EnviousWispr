@@ -109,11 +109,11 @@ struct CorrectionJudgingContractTests {
         == .bypass(.malformed))
   }
 
-  @Test("the bypass set is the five typed reasons and nothing else")
+  @Test("the bypass set is the four typed reasons and nothing else")
   func bypassSet() {
     #expect(
       CorrectionJudgeBypass.allCases.map(\.rawValue) == [
-        "unavailable", "notGranted", "deadline", "cancelled", "malformed",
+        "unavailable", "deadline", "cancelled", "malformed",
       ])
   }
 

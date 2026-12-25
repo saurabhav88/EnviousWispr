@@ -255,7 +255,7 @@ struct LearnFromEditsTelemetryVocabularyTests {
     #expect(T.Arm.allCases.map(\.rawValue) == ["classifier"])
     #expect(
       T.JudgeOutcome.allCases.map(\.rawValue) == [
-        "verdict", "unavailable", "not_granted", "deadline", "cancelled", "malformed",
+        "verdict", "unavailable", "deadline", "cancelled", "malformed",
       ])
     #expect(
       T.SaveFailure.allCases.map(\.rawValue) == [
@@ -272,10 +272,7 @@ struct LearnFromEditsTelemetryVocabularyTests {
     for bypass in CorrectionJudgeBypass.allCases {
       let mapped = T.JudgeOutcome(.bypass(bypass))
       #expect(mapped != .verdict, "\(bypass)")
-      #expect(
-        mapped.rawValue
-          == bypass.rawValue.replacingOccurrences(of: "notGranted", with: "not_granted"),
-        "\(bypass)")
+      #expect(mapped.rawValue == bypass.rawValue, "\(bypass)")
     }
     #expect(T.JudgeOutcome(.verdict([])) == .verdict)
   }

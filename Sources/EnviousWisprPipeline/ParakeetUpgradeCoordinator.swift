@@ -182,7 +182,7 @@ package final class ParakeetUpgradeCoordinator {
   private var physicalLoadStart: (generation: UInt64, at: ContinuousClock.Instant)?
   /// Observed transitions.
   package var onOutcome: (@MainActor (Outcome) -> Void)?
-  /// Invites companion policies to re-read `isParakeetUsable()`; it never
+  /// Tells companion policies that Parakeet's usability may have changed; it never
   /// grants usability itself.
   package var onUsabilityMayHaveChanged: (@MainActor () -> Void)?
   /// Whether the manager has a Parakeet model loaded right now. Set by the
@@ -289,9 +289,6 @@ package final class ParakeetUpgradeCoordinator {
   /// Told when a queued cleanup task ends, whether it deleted, refused or was
   /// cancelled, so tests can wait for it without timing guesses.
   var onCleanupEndedForTesting: (@MainActor (ParakeetModel) -> Void)?
-  /// Awaited after each admission read in `isParakeetUsable()`, so a test can change the facts
-  /// inside that await.
-  var usabilityReadGateForTesting: (@MainActor () async -> Void)?
   /// Told when Resume starts waiting for a Cancel's drain.
   var onResumeWaitingForTesting: (@MainActor () -> Void)?
 
@@ -1170,8 +1167,8 @@ extension ParakeetUpgradeCoordinator {
     cleanupTasks.removeAll()
   }
 
-  /// Every outcome is reported here, and each may change what
-  /// `isParakeetUsable()` answers, so companions are invited to re-read.
+  /// Every outcome is reported here, and each may change whether Parakeet is
+  /// usable, so companions are told.
   func emit(_ outcome: Outcome) {
     onOutcome?(outcome)
     onPresentationChanged?()
@@ -1366,29 +1363,6 @@ extension ParakeetUpgradeCoordinator {
     retryReason = nil
     markSelectionPoint()
     return await resumeDownloadInForeground()
-  }
-
-  ///
-  /// Every fact is re-read AFTER the admission awaits, so a rejection,
-  /// exhaustion or spent budget that lands during them is honoured.
-  package func isParakeetUsable() async -> Bool {
-    guard let target else { return false }
-    if hasReadyServingRequest() { return true }
-    if let delivery, delivery.locationIsUsable, !v3RejectedThisLaunch {
-      let admitted = await delivery.isAdmitted()
-      if let usabilityReadGateForTesting { await usabilityReadGateForTesting() }
-      if hasReadyServingRequest() { return true }
-      if admitted, !v3RejectedThisLaunch, delivery.locationIsUsable { return true }
-    }
-    guard target.delivery.locationIsUsable else { return false }
-    let admitted = await target.delivery.isAdmitted()
-    if let usabilityReadGateForTesting { await usabilityReadGateForTesting() }
-    if hasReadyServingRequest() { return true }
-    guard admitted, target.delivery.locationIsUsable,
-      case .state(let state) = target.store.read(),
-      !state.exhausted, state.attempts < Self.attemptBudget
-    else { return false }
-    return true
   }
 
   /// #3546 §3.7 T1: the identity the frozen request names, or `nil` while a

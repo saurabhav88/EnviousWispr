@@ -887,7 +887,7 @@ def case_existing_word(path):
     the pill says updated), Undo is not pressed, and the sound-alike is marked
     learned. Then the NEXT dictation of the same sentence, when it carries that
     learned alias again: the learned alias alone must not insert the canonical
-    target (#3105: with no word check installed, a learned alias is inert)."""
+    target (#3105): the target may appear only when the word check approved it."""
     pair = PAIRS["existing-word"]
     mark, _, heard = dictate(path, "existing-word", pair)
     apply_fix(path, "existing-word", heard, pair.correct)
@@ -936,8 +936,10 @@ def case_existing_word(path):
         record("learned-alias-not-swapped", "INSTRUMENT",
                f"the recogniser never delivered the learned alias {heard!r} again (raw heard={raw_heard!r} delivered={text2!r})")
         return ok
-    check("learned-alias-not-swapped", pair.correct.lower() not in text2.lower(),
-          f"heard={heard_again!r} delivered_has_target={pair.correct.lower() in text2.lower()} delivered={text2!r}")
+    line = wait_for("the LearnedWordCheck line", lambda: CHECK_LINE.search(log_since(mark2)), deadline=15.0)
+    applied = int(line.group(3)) if line else 0
+    check("learned-alias-not-swapped", bool(line) and (pair.correct.lower() in text2.lower()) == (applied > 0),
+          f"heard={heard_again!r} delivered_has_target={pair.correct.lower() in text2.lower()} line={line.group(0) if line else None} delivered={text2!r}")
     return ok
 
 
@@ -1374,23 +1376,26 @@ def case_learned_check(path):
     return check("learned-check", ok, f"line={line.group(0)} delivered={text!r}")
 
 
-# #3105 PR 2: the checker arm each local engine's DELIVERED checker runs as. The
+# #3105 PR 2: the checker arm each local engine's DELIVERED checker runs as; every
+# other polish choice asks the dictionary model inside the app (#5673). The
 # harness never predicts whether one is admitted (re-implementing the app's
 # admission check disagreed with it three review rounds running); it reads the
 # arm the app itself logs and checks that outcome for consistency.
 DELIVERED_CHECKER_ARM = {"egOne": "eg1_lora", "s1Mini": "s1_lora"}
+BUNDLED_CHECKER_ARM = "dictionary_judge"
 
 
 def case_learned_check_door_off(path):
     """Every engine's adapter door cleared. The app then either runs the selected
     engine's DELIVERED checker (#3105 PR 2), which must have been asked and must
-    have answered, or runs none (`arm=none reason=no_checker`), when the learned
+    have answered, or, only for EG-1 and S1-mini, runs none (`arm=none
+    reason=no_checker`), when the learned
     word never swaps by itself. Which one is the app's own answer, read from its
     log; any other arm fails."""
     pair = PAIRS["learned-check"]
     provider = subprocess.run(["defaults", "read", "com.enviouswispr.app", "llmProvider"],
                               capture_output=True, text=True).stdout.strip()
-    delivered_arm = DELIVERED_CHECKER_ARM.get(provider)
+    delivered_arm = DELIVERED_CHECKER_ARM.get(provider, BUNDLED_CHECKER_ARM)
     mark, text, _ = dictate(path, "learned-check-off", pair, need_heard=False)
     reached = wait_for("the take's terminal", lambda: has(mark, "Pipeline timing TOTAL"), deadline=20.0)
     if not reached:
@@ -1405,13 +1410,14 @@ def case_learned_check_door_off(path):
     if not line:
         return check("learned-check-door-off", False, f"no LearnedWordCheck line delivered={text!r}")
     flagged, applied, arm, reason = int(line.group(1)), int(line.group(3)), line.group(6), line.group(7)
-    if delivered_arm is not None and arm == delivered_arm:
-        # The delivered checker ran: it must have been ASKED (a flagged candidate)
+    if arm == delivered_arm:
+        # The checker ran: it must have been ASKED (a flagged candidate)
         # and have answered; whether it approved the word is the model's answer.
         ok = reason == "none" and flagged >= 1
         return check("learned-check-door-off", ok,
                      f"delivered checker arm={arm} heard={heard!r} line={line.group(0)} delivered={text!r}")
-    ok = arm == "none" and reason == "no_checker" and applied == 0 and pair.correct.lower() not in text.lower()
+    ok = (delivered_arm != BUNDLED_CHECKER_ARM and arm == "none" and reason == "no_checker" and applied == 0
+          and pair.correct.lower() not in text.lower())
     return check("learned-check-door-off", ok, f"heard={heard!r} line={line.group(0)} delivered={text!r}")
 
 
