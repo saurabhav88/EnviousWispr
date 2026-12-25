@@ -37,8 +37,10 @@ struct LocalPolishP1CharacterizationTests {
   @Test("the complete launch flags of S1-mini on llama-server")
   func completeLaunchArguments() {
     let footprint = ["-fa", "on", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
+    // #5673: `--cache-ram 0` keeps idle slots' prompts out of the server's memory.
     let s1Mini =
       footprint + ["--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#]
+      + ["--cache-ram", "0"]
 
     #expect(LlamaServerLaunchBuilder.engineArguments(for: .s1Mini) == s1Mini)
   }

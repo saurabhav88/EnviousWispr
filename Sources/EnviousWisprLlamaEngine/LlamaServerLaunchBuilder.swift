@@ -35,6 +35,12 @@ package struct LlamaServerLaunchBuilder: Sendable {
   /// block a different way and the publisher documents that it degrades the
   /// output.
   ///
+  /// `--cache-ram 0` turns off the server's memory of old prompts, which may
+  /// otherwise grow to 8 GB (the server's default). A dictation never reuses an
+  /// old prompt. Measured 2026-12-25 (M5 Max, 50 dictations, the same text in
+  /// every variant, the same speed): the server grew from 0.6 to 1.1 GB without
+  /// the flag and stayed at 0.67 GB with it.
+  ///
   /// Exhaustive rather than defaulted: a third bundled engine must state its
   /// own flags, because inheriting another model's template handling is
   /// exactly the failure above.
@@ -50,7 +56,9 @@ package struct LlamaServerLaunchBuilder: Sendable {
     let footprint = ["-fa", "on", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
     switch provider {
     case .s1Mini:
-      return footprint + ["--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#]
+      return footprint + [
+        "--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#, "--cache-ram", "0",
+      ]
     case .egOne, .egM, .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none:
       preconditionFailure(
         "LlamaServerLaunchBuilder builds flags for a model on llama-server; \(provider) is not one")

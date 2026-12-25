@@ -109,14 +109,15 @@ struct EngineLaunchArgumentTests {
   }
 
   /// #4473: the configuration the composition root's factory builds for S1-mini, against values
-  /// written out here. When this is wrong the model starts with another model's flags or a wrong
-  /// context size, and polish silently degrades or returns nothing.
+  /// written out here. When this is wrong the model starts with another model's flags, a wrong
+  /// context size or an old-prompt memory that grows (`--cache-ram`, #5673), and polish
+  /// silently degrades, returns nothing or takes memory the user did not give it.
   @Test("S1-mini's complete launch, word for word", arguments: [nil, 300] as [Int?])
   func s1MiniCompleteLaunch(sleepIdleSeconds: Int?) {
     let flags =
       [
         "-fa", "on", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0",
-        "--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#,
+        "--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#, "--cache-ram", "0",
       ] + (sleepIdleSeconds == nil ? [] : ["--sleep-idle-seconds", "300"])
     let identity = ModelIdentity(
       family: .s1Mini, name: "fixture", revision: "fixture-a", variant: "fixture",
