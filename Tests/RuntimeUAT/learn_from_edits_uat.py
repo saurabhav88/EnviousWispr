@@ -42,11 +42,7 @@ with the shipped app (code-uat.md RULE: uat-writes-reach-the-founders-REAL-data)
 It is snapshotted byte for byte before the first case and restored, with the
 app down, in `finally`; the restore is verified by bytes AND by parsed per-key
 equality. The `learnFromEdits` default in `com.enviouswispr.app` is
-snapshotted and restored the same way, as are the learned-word check doors
-(launchd values): `EW_LEARNED_CHECK_UAT_APPROVE`
-and both engines' adapter doors (`EW_LEARNED_CHECK_EG1_ADAPTER`,
-`EW_LEARNED_CHECK_EG1_THRESHOLD`, `EW_LEARNED_CHECK_S1_ADAPTER`,
-`EW_LEARNED_CHECK_S1_THRESHOLD`). The retired ask-first ledger (`correction-proposals.json`) is
+snapshotted and restored the same way. The retired ask-first ledger (`correction-proposals.json`) is
 NEVER written or restored by this script: the app deletes it once at launch,
 and the run records only whether it was present before and after. A failed
 restore exits 3 and overrides every pass.
@@ -255,7 +251,7 @@ def app_pid():
     return None
 
 
-# --- defaults / launchctl --------------------------------------------------
+# --- defaults --------------------------------------------------------------
 
 def defaults_snapshot():
     r = subprocess.run(["defaults", "read-type", DOMAIN, "learnFromEdits"], capture_output=True, text=True)
@@ -279,41 +275,6 @@ def defaults_restore(snap):
         subprocess.run(["defaults", "write", DOMAIN, "learnFromEdits", "-int", snap["value"]], check=True)
     else:
         subprocess.run(["defaults", "write", DOMAIN, "learnFromEdits", snap["value"]], check=True)
-
-
-CHECK_ENV_KEY = "EW_LEARNED_CHECK_UAT_APPROVE"
-# Every engine's real checker Debug doors (#3105: EG-1 and S1-mini). This run clears
-# them so its no-checker cases see no checker, whichever engine is selected and
-# whatever the founder's dev build is testing, and restores them.
-CHECKER_DOOR_KEYS = (
-    "EW_LEARNED_CHECK_EG1_ADAPTER", "EW_LEARNED_CHECK_EG1_THRESHOLD",
-    "EW_LEARNED_CHECK_S1_ADAPTER", "EW_LEARNED_CHECK_S1_THRESHOLD",
-)
-
-
-def env_get(key):
-    # A failed read raises: it must never look like an unset door. An unset key
-    # exits 0 with empty output (measured 2026-09-26).
-    v = subprocess.run(["launchctl", "getenv", key], capture_output=True, text=True, check=True).stdout.strip()
-    return v or None
-
-
-def env_set(key, value):
-    if value is None:
-        subprocess.run(["launchctl", "unsetenv", key], check=True)
-    else:
-        subprocess.run(["launchctl", "setenv", key, value], check=True)
-
-
-def check_door_get():
-    return env_get(CHECK_ENV_KEY)
-
-
-def check_door_set(value):
-    if value is None:
-        subprocess.run(["launchctl", "unsetenv", CHECK_ENV_KEY], check=True)
-    else:
-        subprocess.run(["launchctl", "setenv", CHECK_ENV_KEY, value], check=True)
 
 
 # --- files -----------------------------------------------------------------
@@ -1353,70 +1314,32 @@ CHECK_LINE = re.compile(
     r"LearnedWordCheck: flagged=(\d+) approved=(\d+) applied=(\d+) contested=(\d+) latency_ms=(\d+) arm=(\S+) reason=(\S+)")
 
 
+# Every polish choice asks the dictionary model inside the app (#5673).
+CHECKER_ARM = "dictionary_judge"
+
+
 def case_learned_check(path):
-    """#3105 wiring, end to end in the real app with the Debug door's scripted
-    checker (approves every question whose listed word is Tuist): the step runs
-    after Word Correction, asks where a seeded misspelling reappears, writes
-    Tuist at the approved spots, and logs its counts. Proves the chain, not
-    model quality."""
+    """#3105 wiring, end to end in the real app: the step runs after Word Correction, asks the
+    dictionary model where a seeded misspelling reappears, and logs its counts. Whether the model
+    approves the word is its own answer; the text must follow that answer."""
     pair = PAIRS["learned-check"]
     mark, text, _ = dictate(path, "learned-check", pair, need_heard=False)
-    line = wait_for("the LearnedWordCheck line", lambda: CHECK_LINE.search(log_since(mark)), deadline=15.0)
-    if not line:
-        return check("learned-check", False, "no LearnedWordCheck line (the step did not run)")
-    flagged, applied, arm = int(line.group(1)), int(line.group(3)), line.group(6)
-    if flagged == 0:
-        # The recogniser wrote none of the seeded misspellings (or wrote Tuist
-        # itself): nothing to ask, so the take proves nothing about the step.
-        raise Aborted(f"learned-check: no seeded misspelling to flag (line={line.group(0)} delivered={text!r})")
-    ok = arm == "uat_scripted" and applied >= 1 and "tuist" in (text or "").lower()
-    return check("learned-check", ok, f"line={line.group(0)} delivered={text!r}")
-
-
-# #3105 PR 2: the checker arm each local engine's DELIVERED checker runs as; every
-# other polish choice asks the dictionary model inside the app (#5673). The
-# harness never predicts whether one is admitted (re-implementing the app's
-# admission check disagreed with it three review rounds running); it reads the
-# arm the app itself logs and checks that outcome for consistency.
-DELIVERED_CHECKER_ARM = {"egOne": "eg1_lora", "s1Mini": "s1_lora"}
-BUNDLED_CHECKER_ARM = "dictionary_judge"
-
-
-def case_learned_check_door_off(path):
-    """Every engine's adapter door cleared. The app then either runs the selected
-    engine's DELIVERED checker (#3105 PR 2), which must have been asked and must
-    have answered, or, only for EG-1 and S1-mini, runs none (`arm=none
-    reason=no_checker`), when the learned
-    word never swaps by itself. Which one is the app's own answer, read from its
-    log; any other arm fails."""
-    pair = PAIRS["learned-check"]
-    provider = subprocess.run(["defaults", "read", "com.enviouswispr.app", "llmProvider"],
-                              capture_output=True, text=True).stdout.strip()
-    delivered_arm = DELIVERED_CHECKER_ARM.get(provider, BUNDLED_CHECKER_ARM)
-    mark, text, _ = dictate(path, "learned-check-off", pair, need_heard=False)
     reached = wait_for("the take's terminal", lambda: has(mark, "Pipeline timing TOTAL"), deadline=20.0)
     if not reached:
-        raise Aborted("learned-check-off: the take never completed")
+        raise Aborted("learned-check: the take never completed")
     # Positive input first (code-uat.md FACT: a-negative-UAT-result-must-be-attributed):
     # the outcome says something only when the recogniser wrote a seeded misspelling.
     heard = heard_raw(mark, pair)
     if heard is None or heard.lower() not in {a.lower() for a in LEARNED_ALIASES}:
-        raise Aborted(f"learned-check-off: no seeded misspelling was heard (heard={heard!r} delivered={text!r})")
+        raise Aborted(f"learned-check: no seeded misspelling was heard (heard={heard!r} delivered={text!r})")
     # The step logs from its own task, which can land after the terminal line.
     line = wait_for("the LearnedWordCheck line", lambda: CHECK_LINE.search(log_since(mark)), deadline=15.0)
     if not line:
-        return check("learned-check-door-off", False, f"no LearnedWordCheck line delivered={text!r}")
+        return check("learned-check", False, f"no LearnedWordCheck line (the step did not run) delivered={text!r}")
     flagged, applied, arm, reason = int(line.group(1)), int(line.group(3)), line.group(6), line.group(7)
-    if arm == delivered_arm:
-        # The checker ran: it must have been ASKED (a flagged candidate)
-        # and have answered; whether it approved the word is the model's answer,
-        # and the text must follow that answer.
-        ok = reason == "none" and flagged >= 1 and (pair.correct.lower() in text.lower()) == (applied > 0)
-        return check("learned-check-door-off", ok,
-                     f"delivered checker arm={arm} heard={heard!r} line={line.group(0)} delivered={text!r}")
-    ok = (delivered_arm != BUNDLED_CHECKER_ARM and arm == "none" and reason == "no_checker" and applied == 0
-          and pair.correct.lower() not in text.lower())
-    return check("learned-check-door-off", ok, f"heard={heard!r} line={line.group(0)} delivered={text!r}")
+    ok = (arm == CHECKER_ARM and reason == "none" and flagged >= 1
+          and (pair.correct.lower() in text.lower()) == (applied > 0))
+    return check("learned-check", ok, f"heard={heard!r} line={line.group(0)} delivered={text!r}")
 
 
 # --- audio ------------------------------------------------------------------
@@ -1518,13 +1441,15 @@ class LeasedRoute:
 ARM_NAMES = [
     "new-word-undo", "existing-word", "expiry-unhovered", "persists-in-your-words",
     "admission-refused", "negative", "toggle-off", "next-dictation", "deletion-only",
-    "punctuated-join", "learned-check", "learned-check-door-off",
+    "punctuated-join", "learned-check",
 ]
 RETIRED_ARMS = {
     "expiry-under-hover": "it was replaced by `expiry-unhovered`; hover pause is checked by hand "
                           "with a real mouse (founder 2026-11-18, #4675)",
     "hover-guided": "the hover arm was removed; hover pause is checked by hand with a real mouse "
                     "(founder 2026-11-18, #4675)",
+    "learned-check-door-off": "the word check has no Debug door any more; `learned-check` asks the "
+                              "model inside the app (#5673)",
 }
 
 
@@ -1576,12 +1501,10 @@ def _main():
     initially_running = app_pid() is not None
 
     head = subprocess.run(["git", "-C", WORKTREE, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    snaps = {"words": file_snapshot(WORDS), "defaults": defaults_snapshot(),
-             "checkdoor": check_door_get(), "checker_doors": {key: env_get(key) for key in CHECKER_DOOR_KEYS}}
+    snaps = {"words": file_snapshot(WORDS), "defaults": defaults_snapshot()}
     save("before-custom-words.json", {k: v for k, v in snaps["words"].items() if k != "bytes"})
     save("before-legacy-ledger.json", {"present": legacy_ledger_present(), "path": LEGACY_LEDGER, "note": "read only; the app deletes it at launch; this script never writes it"})
-    save("before-defaults-and-launchctl.json", {"defaults": snaps["defaults"],
-                                                "checker_doors": snaps["checker_doors"]})
+    save("before-defaults.json", {"defaults": snaps["defaults"]})
     with open(APP_BIN, "rb") as fh:
         bin_sha = hashlib.sha256(fh.read()).hexdigest()
     save("subject.json", {"head": head, "app": APP_BIN, "bin_sha256": bin_sha,
@@ -1592,8 +1515,6 @@ def _main():
     doc = None
     route = None
     try:
-        for key in CHECKER_DOOR_KEYS:
-            env_set(key, None)
         # Inaudible: BlackHole for BOTH system output and input, and the app's
         # own mic picker set through the UI (uat-testing.md RULE:
         # silent-uat-via-blackhole-and-select-the-mic-in-the-UI). The proven
@@ -1620,7 +1541,6 @@ def _main():
             ("deletion-only", True, None, True, case_deletion_only),
             ("punctuated-join", True, None, True, case_punctuated_join),
             ("learned-check", True, "learned", True, case_learned_check),
-            ("learned-check-door-off", True, "learned", True, case_learned_check_door_off),
         ]
         if [case[0] for case in cases] != ARM_NAMES:
             raise Aborted("ARM_NAMES and the case list differ; fix the script")
@@ -1637,9 +1557,7 @@ def _main():
                 elif seed == "manual":
                     words = seeded_words_like(snaps["words"], MANUAL_WORD)
                 elif seed == "learned":
-                    words = learned_word_seed(snaps["words"], PAIRS[name.replace("-door-off", "")].correct)
-                # The learned-check door is ON only for its own case (#3105).
-                check_door_set("Tuist" if name == "learned-check" else None)
+                    words = learned_word_seed(snaps["words"], PAIRS[name].correct)
                 relaunch_for_case(snaps, toggle_on, words=words)
                 clear_field(doc)
             try:
@@ -1666,7 +1584,7 @@ def _main():
         # the file restore.
         # Every part of the restore counts toward `restored` (exit 3 overrides
         # everything): the sound devices, the app being down before shared files
-        # are touched, and the files/defaults/launchctl themselves. Shared data is
+        # are touched, and the files/defaults themselves. Shared data is
         # NOT rewritten under a running app: a stop failure leaves it as the
         # cases left it and says so, rather than racing the app's own writes.
         audio_restored = route is None
@@ -1685,17 +1603,6 @@ def _main():
             app_stopped = True
         except Exception as error:
             record("app-stop", "FAIL", str(error))
-        # The launch environment is safe to restore whether or not the app is
-        # down (launchd state, not the app's files); the rest waits for a stop.
-        # Each step runs whatever an earlier one raised; the verification below
-        # decides the verdict.
-        env_restored = True
-        for key, value in [(CHECK_ENV_KEY, snaps["checkdoor"])] + list(snaps["checker_doors"].items()):
-            try:
-                env_set(key, value)
-            except Exception as error:
-                env_restored = False
-                record("env-restore", "FAIL", f"{key}: {error}")
         if app_stopped:
             try:
                 file_restore(WORDS, snaps["words"])
@@ -1707,19 +1614,13 @@ def _main():
             ok_w, why_w = False, "not restored: the app did not stop"
         after_defaults = defaults_snapshot()
         ok_d = after_defaults == snaps["defaults"]
-        try:
-            ok_e = env_restored and check_door_get() == snaps["checkdoor"] \
-                and all(env_get(key) == value for key, value in snaps["checker_doors"].items())
-        except Exception as error:
-            ok_e = False
-            record("env-readback", "FAIL", str(error))
         save("restore-verification.json", {"audio": audio_restored, "app_stopped": app_stopped,
                                            "words": [ok_w, why_w],
                                            "legacy_ledger_present_after": legacy_ledger_present(),
-                                           "defaults": [ok_d, after_defaults], "launchctl": [ok_e]})
-        restored = audio_restored and app_stopped and ok_w and ok_d and ok_e
+                                           "defaults": [ok_d, after_defaults]})
+        restored = audio_restored and app_stopped and ok_w and ok_d
         record("restore", "PASS" if restored else "FAIL",
-               f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; legacy_ledger_present={legacy_ledger_present()}; defaults={ok_d}; launchctl={ok_e}")
+               f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; legacy_ledger_present={legacy_ledger_present()}; defaults={ok_d}")
         save("app-log.txt", log_since(log_start))
         statuses = [r["status"] for r in results]
         if not restored:
@@ -1733,7 +1634,7 @@ def _main():
         save("summary.json", {"exit_code": exit_code, "results": results, "judge_revisions": revisions,
                               "finished": now_iso()})
         # Leave the Mac as found: the app comes back only if it was running when
-        # the drill began, under the restored launch environment.
+        # the drill began.
         if initially_running and app_stopped:
             try:
                 subprocess.run(["open", "-n", APP], check=False)
