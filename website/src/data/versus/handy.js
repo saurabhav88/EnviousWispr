@@ -21,7 +21,7 @@
 // - No account, local transcription, cloud text goes to the chosen provider: handy.computer/privacy.
 export default {
   rival: { name: 'Handy', mark: '/home/marks/handy.png' },
-  lead: 'Handy and EnviousWispr are both free apps that turn speech into text on your own computer. We make EnviousWispr, so we also show you where Handy wins.',
+  lead: 'Handy and EnviousWispr are both free, open-source apps that turn speech into text on your own computer. Compare them across AI polish, languages, platforms, and everyday dictation.',
   answer:
     'Choose EnviousWispr if you want AI polish on your normal key, Undo after a cancel, subtitle files and meeting notes on your Mac. Choose Handy if you want a much longer list of speech models, or you use Windows, Linux or an Intel Mac.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

@@ -8,9 +8,9 @@ const eg1 = benchmark.rows.find((r) => r.category === 'Overall').values[benchmar
 
 export const ours = {
   polish: {
-    label: 'AI polish', ask: 'How do they clean up your words?', row: 'You choose the model, on your Mac or in the cloud',
-    head: 'Two layers, and you pick the AI',
-    text: `Rules on your Mac fix numbers, dates and known names first. Then AI polishes the rest. Use EG-1, Apple Intelligence, S1-mini or Ollama, or connect ChatGPT, Claude or Gemini. In [our own test](/features/dictation/), EG-1 cleaned up ${eg1}% of 1,462 short English texts correctly.`,
+    label: 'AI polish', ask: 'How do they clean up your words?', row: 'EG-1 on your Mac, or your choice of model',
+    head: 'Rules first, then EG-1 or your chosen AI',
+    text: `Rules on your Mac fix numbers, dates and known names first. Then EG-1, our own on-device dictation model, polishes the rest, scoring ${eg1}% on [our public 1,462-dictation English benchmark](/benchmarks/). You can also use Apple Intelligence, S1-mini, Ollama, or your own OpenAI, Claude or Gemini key.`,
   },
   files: {
     label: 'Audio and video files', ask: 'Can it transcribe a recording?', row: 'Yes, with SRT subtitles',

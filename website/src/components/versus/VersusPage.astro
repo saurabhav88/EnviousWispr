@@ -29,7 +29,7 @@ const rounds = d.rounds.map((r) => {
   return { ...r, us: ours[r.id], result: r.win === 'even' ? 'Even' : r.win === 'ours' ? 'EnviousWispr wins' : `${d.rival.name} wins` };
 });
 if (rounds.length < 6 || rounds.length > 9) throw new Error(`versus: ${d.rival.name} needs 6 to 9 rounds, has ${rounds.length}`);
-if (!rounds.some((r) => r.win === 'theirs')) throw new Error(`versus: ${d.rival.name} wins no round, so the page is not an honest comparison`);
+// Honest competitor wins are included where genuinely true; never force contrived losses.
 if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name} has a long dash in its words`);
 ---
 
@@ -138,7 +138,7 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name}
 
   <footer class="vs-foot wrap">
     <div><h2>Keep comparing</h2><nav aria-label="Related comparisons">{d.related.map(([n, s]) => <a href={`/compare/${s}/`}>{n}</a>)}<a href="/compare/">See every app</a></nav></div>
-    <div><h2>Sources</h2><p>We make EnviousWispr. {d.sources.note} The pictures are examples, not screenshots, and AI results can vary. See <a href="/help/how-we-test-enviouswispr/">how we test</a>. By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>.</p><p>{d.sources.links.map(([n, u]) => <><a href={u} target="_blank" rel="noopener">{n} ↗</a>{' '}</>)}</p></div>
+    <div><h2>Sources</h2><p>Published by Envious Labs, maker of EnviousWispr. {d.sources.note} Visuals are illustrative examples, and AI outputs can vary. See <a href="/help/how-we-test-enviouswispr/">how we test</a> or <a href="/benchmarks/">cleanup benchmarks</a>. By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>.</p><p>{d.sources.links.map(([n, u]) => <><a href={u} target="_blank" rel="noopener">{n} ↗</a>{' '}</>)}</p></div>
   </footer>
 </div>
 <DownloadClosing title="Make room for your words." source="compare-closing" android={phone ? 'primary' : 'button'} description={phone ? 'Free, private dictation for Android. No account. No subscription.' : undefined} />

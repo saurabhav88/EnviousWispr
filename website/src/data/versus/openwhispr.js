@@ -18,7 +18,7 @@ const lists = model('eg1').by_type.spoken_list.cases;
 
 export default {
   rival: { name: 'OpenWhispr', mark: '/home/marks/openwhispr.png' },
-  lead: 'Both apps are open source and turn your voice into text. Here they are side by side, in eight rounds. We make EnviousWispr, so we also show you where OpenWhispr wins.',
+  lead: 'Both apps are open source and turn your voice into text. Compare them across eight rounds on AI polish, privacy, platforms, and public cleanup benchmarks.',
   answer:
     'Choose EnviousWispr if you want free Mac dictation with cleanup rules that work without AI, and no account or paid plans. Choose OpenWhispr if you want many more models, batch and link imports, a voice assistant, or Windows, Linux and iPhone.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

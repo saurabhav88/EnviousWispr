@@ -31,8 +31,7 @@ const ld = [
     <header>
       <p class="eyebrow">Cleanup test results</p>
       <h1>How well do dictation apps clean up your words?</h1>
-      <p class="lead">We gave the same {cleanupTest.cases.toLocaleString('en-US')} short English dictations to our own cleanup models and to the local cleanup models that {apps.size} other apps made. A second test has {languageTest.cases.toLocaleString('en-US')} dictations in {languageTest.languages.length} other languages. Some models ran in all ten, some in a few and some in none. Here is every score.</p>
-      <p class="disclosure"><strong>This is our own test.</strong> We make EG-1, we wrote the test, and we used its scores when we chose which EG-1 models to ship. Please read the results with that in mind.</p>
+      <p class="lead">We gave the same {cleanupTest.cases.toLocaleString('en-US')} short English dictations to our own EG-1 cleanup models and to the local cleanup models that {apps.size} other apps made, plus {languageTest.cases.toLocaleString('en-US')} dictations in {languageTest.languages.length} other languages. On Android, our paired test also compares EG-1 Micro against S1-mini across English and 10 other languages.</p>
     </header>
 
     <section aria-labelledby="overall">
@@ -86,7 +85,7 @@ const ld = [
             {languageTest.languages.map((l) => (
               <tr>
                 <th scope="row">{l.name}<small>{l.cases} dictations</small></th>
-                {languageModels.map((m) => { const r = m.languages[l.code]; return <td class:list={{ ours: m.ours }}>{r ? <>{pct(r.good_pct)}<span class="serious">{r.serious_mistakes} serious</span></> : <span aria-label="Not run">–</span>}</td>; })}
+                {languageModels.map((m) => { const r = m.languages[l.code]; return <td class:list={{ ours: m.ours }}>{r ? <>{pct(r.good_pct)}<span class="serious">{r.serious_mistakes} serious</span></> : <span aria-label="Not run">-</span>}</td>; })}
                 <td>{pct(l.no_cleanup_good_pct)}</td>
               </tr>
             ))}
@@ -97,12 +96,29 @@ const ld = [
       <p>EG-1 was told the language of each dictation, as it is in our app. The other models were not told. OpenWhispr’s published instructions have an optional language line, which we left out, so its scores with that line could differ. These tests are small, so a gap of a few points in one language does not mean much. OpenWhispr’s maker describes Text Edit as mainly an English model. FluidVoice lists other languages for Splash but none for Ripple, so Ripple ran in English only.</p>
     </section>
 
+    <section aria-labelledby="android-paired">
+      <h2 id="android-paired">EG-1 Micro on Android (paired phone comparison)</h2>
+      <p>In a separate paired benchmark on Android comparing our EG-1 Micro model against S1-mini (the two on-device models in <a href="/android/">EnviousWispr for Android</a>), EG-1 Micro scored higher in both English and the 10 other languages, while S1-mini ran faster on short dictations.</p>
+      <div class="table-region" tabindex="0" role="region" aria-labelledby="android-paired">
+        <table>
+          <thead><tr><th scope="col">Android benchmark scope</th><th scope="col">EG-1 Micro (ours)</th><th scope="col">S1-mini</th></tr></thead>
+          <tbody>
+            <tr class="ours"><th scope="row">English quality (1,462 dictations)</th><td><strong>91%</strong> (91.4%, 60 serious mistakes)</td><td>87% (86.8%, 116 serious mistakes)</td></tr>
+            <tr class="ours"><th scope="row">10 other languages (2,890 dictations)</th><td><strong>69%</strong> (68.6%, 231 serious mistakes)</td><td>59% (58.6%, 302 serious mistakes)</td></tr>
+            <tr><th scope="row">Short dictation p50 speed (40-case phone test)</th><td>1.3 to 2.2 s</td><td><strong>0.8 to 1.2 s</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="small">Quality scores come from Mac-generated answers evaluated under the same blind rubric; phone speed was measured on Galaxy S24, Galaxy A26 5G, and Pixel 8.</p>
+    </section>
+
     <section aria-labelledby="method">
       <h2 id="method">How we tested</h2>
+      <p class="disclosure"><strong>This is our own test.</strong> We make EG-1 and EG-1 Micro, we wrote the benchmark, and we used its scores when choosing which models to ship. Please read the results with that context in mind.</p>
       <ul>
         <li><strong>The texts.</strong> AI wrote the dictations, a computer voice read them aloud, and a real speech recognizer turned them into text. They are not recordings of real users.</li>
         <li><strong>The grading.</strong> An AI grader scored every answer by the same rules, without seeing which model wrote it. Some answers got a second check.</li>
-        <li><strong>A head start for EG-1.</strong> EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. Every other model received the speech recognizer’s text.</li>
+        <li><strong>App pipeline step.</strong> EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. Every other model received the speech recognizer’s text.</li>
         <li><strong>Other languages.</strong> We made and graded those dictations the same way. Hindi and Chinese used Whisper for speech recognition. The other languages, and English, used Parakeet Ultra.</li>
         <li><strong>Training overlap.</strong> In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two do share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.</li>
       </ul>

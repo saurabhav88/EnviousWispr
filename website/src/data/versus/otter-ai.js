@@ -13,7 +13,7 @@
 // Not used: the pricing page's limited-time sale and country offers.
 export default {
   rival: { name: 'Otter', mark: '/home/marks/otter-ai.png' },
-  lead: 'Both apps record meetings and write down what was said. We make EnviousWispr, so we also show you where Otter wins. Meetings come first.',
+  lead: 'Compare EnviousWispr’s bot-free, on-device meeting notes and dictation on Mac with Otter.ai’s cloud meeting platform.',
   answer:
     'Choose EnviousWispr if you want free dictation on your Mac, plus meeting audio that stays there. Choose Otter if your team shares meeting notes, or you want one account on the web, your computer and your phone.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

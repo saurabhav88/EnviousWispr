@@ -16,7 +16,7 @@ export default {
   rival: { name: 'Google Docs', mark: '/home/marks/google-docs.png' },
   // The privacy film is about Chrome only, so its labels name the browser.
   filmRival: 'Google Docs in Chrome',
-  lead: 'Google Docs voice typing writes in your document while you talk. EnviousWispr is a free app that types into your other apps too. We make EnviousWispr, so we also show you where Google Docs wins.',
+  lead: 'Google Docs voice typing works inside Google Docs in your browser. EnviousWispr is a free app that dictates with AI polish into any app on your Mac or Android phone.',
   answer:
     'Choose EnviousWispr if you want to dictate into many apps, get AI cleanup and keep your audio on your own device. Choose Google Docs voice typing if you write in Docs, want nothing to install and like to format by voice in English.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

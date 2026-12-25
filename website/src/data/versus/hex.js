@@ -23,7 +23,7 @@ const cases = cleanupTest.cases.toLocaleString('en-US');
 
 export default {
   rival: { name: 'Hex', mark: '/home/marks/hex.svg' },
-  lead: 'Both apps are free, open source and turn your voice into text on your own device. Here they are side by side, in eight rounds. We make EnviousWispr, so we also show you where Hex wins.',
+  lead: 'Both apps are free, open source, and run transcription on your Mac. Compare them across eight rounds, including public EG-1 cleanup benchmark scores, platforms, and workflows.',
   answer:
     'Choose EnviousWispr if you want AI polish on your Mac that can repair grammar and lay out lists, Undo for a cancelled dictation, or support for macOS 14. Choose Hex if you use Windows, Linux or an iPhone, want many more speech models, or want to script your dictation.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.

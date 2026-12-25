@@ -10,7 +10,7 @@
 // apps.apple.com/us/app/whisper-transcription/id1668083311 (iPhone, iPad, Mac).
 export default {
   rival: { name: 'MacWhisper', mark: '/home/marks/macwhisper.png' },
-  lead: 'Both apps turn speech and recordings into text. Here they are side by side, in eight rounds. We make EnviousWispr, so we also show you where MacWhisper wins.',
+  lead: 'Both apps turn speech and recordings into text on a Mac. Compare live dictation, AI polish, file transcription, and pricing across eight rounds.',
   answer:
     'Choose EnviousWispr if you want dictation, AI cleanup, file transcripts and meeting notes in one free Mac app. Choose MacWhisper if you handle piles of recordings and want batches, watch folders and more export formats, or you want it on iPhone and iPad.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
