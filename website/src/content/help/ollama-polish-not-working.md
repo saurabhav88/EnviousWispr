@@ -15,7 +15,7 @@ First check that Ollama is running. Work through the steps below for your model 
 
 1. **Install Ollama.** EnviousWispr cannot send any text to Ollama until the app is installed. Download it from [ollama.com](https://ollama.com) if you have not installed it yet.
 2. **Start Ollama before you record.** Open your Applications folder and launch the Ollama app. Or open Terminal, the app where you type commands, and run `ollama serve`.
-3. **Check that you have a model.** In Terminal, run `ollama list`. It shows the local models on your Mac. If the list is empty, run `ollama pull qwen2.5:3b` to download a working one.
+3. **Check that you have a model.** In Terminal, run `ollama list`. It shows the local models on your Mac. If you don't see a downloaded local model, run `ollama pull qwen2.5:3b` to download a working one.
 4. **Match the model in EnviousWispr.** Open **AI Polish** and check the model list. For a local model, select one that is installed on your Mac.
 
 ### Fix hosted Ollama models
