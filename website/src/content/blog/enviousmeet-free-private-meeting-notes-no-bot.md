@@ -28,14 +28,14 @@ faqs:
 
 Waiting for a recording bot to sit in the meeting lobby gets old fast, and paying monthly per-seat fees to keep notes from your own calls is worse.
 
-That's why **EnviousMeet** (tagged **Beta** in the sidebar) lives right inside EnviousWispr for Mac: free, open-source (GPLv3) meeting notes built into the dictation app you already use, with no bot joining your call, audio kept on your Mac, and transcripts written locally. Summaries stay on your Mac too unless you pick a cloud summary engine. (There's a separate free [Android dictation app](/android/), while EnviousMeet runs on Mac only.)
+That's why **EnviousMeet** (tagged **Beta** in the sidebar) lives right inside EnviousWispr for Mac: free, open-source (GPLv3) meeting notes built into the dictation app you already use, with no bot joining your call, audio kept on your Mac, and transcripts written locally. Summaries stay on your Mac too unless you pick a cloud summary engine. (For phone dictation, there's a separate free [Android app](/android/) with **EG-1 Micro**, **Cohere Small**, **Self-Learning Dictionary**, and **Snippets** right beside your existing keyboard, while EnviousMeet runs on Mac only.)
 
 | At a glance | Details |
 |---|---|
 | License | Free and open source under GPLv3 |
 | Mac support | Apple Silicon M1 or later on macOS 14 Sonoma or later |
 | Call sound and prompts | Requires macOS 14.2 or later (below 14.2, mic only) |
-| Phone companion | Separate free Android dictation app; EnviousMeet runs on Mac only |
+| Phone companion | Separate free [Android dictation app](/android/) (**EG-1 Micro**, **Cohere Small**, **Self-Learning Dictionary**, **Snippets**, keep your own keyboard; [Android comparison](/compare/best-offline-voice-to-text-android/)); EnviousMeet runs on Mac only |
 
 ## Recording calls without a bot in the room
 
