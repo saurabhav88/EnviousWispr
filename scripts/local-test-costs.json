@@ -85,7 +85,7 @@
     "EnviousWisprTests/DevControlSettingsTests": 2.827438,
     "EnviousWisprTests/EngineSwitchOwnershipFreezeTests": 2.544548,
     "EnviousWisprTests/RecordingChimeLayoutTests": 2.423082,
-    "EnviousWisprTests/CheckerSelectionPathTests": 2.107551,
+    "EnviousWisprTests/TakeModelLoadTests": 0.036,
     "EnviousWisprTests/VADMonitorLoopTests": 2.017133,
     "EnviousWisprTests/PipelineSettingsSyncOllamaEvictionTests": 1.530391,
     "EnviousWisprTests/RecordingFinalizerCancelPathTests": 1.359668,
@@ -642,12 +642,12 @@
       ]
     },
     {
-      "name": "pipeline/CheckerSelectionPathTests",
-      "reason": "#4089 2026-11-04 transitive resource review: no shared defaults, Keychain, fixed path, pasteboard, device/model or real deadline found (verdicts in the #4089 run folder).",
+      "name": "pipeline/TakeModelLoadTests",
+      "reason": "#5673 2026-12-25: the model-load tests of the reviewed CheckerSelectionPathTests (#4089), moved; injected load and timeout executors, no shared defaults, Keychain, fixed path, pasteboard, device/model or real deadline. Cost: those tests' sum in one full local run.",
       "suites": [
         {
-          "suite": "EnviousWisprTests/CheckerSelectionPathTests",
-          "file": "Tests/EnviousWisprTests/Pipeline/CheckerSelectionPathTests.swift"
+          "suite": "EnviousWisprTests/TakeModelLoadTests",
+          "file": "Tests/EnviousWisprTests/Pipeline/TakeModelLoadTests.swift"
         }
       ]
     },

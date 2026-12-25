@@ -1,10 +1,6 @@
 import AppKit
 import EnviousWisprContacts
 import EnviousWisprCore
-import EnviousWisprLLM
-import EnviousWisprLlamaEngine
-import EnviousWisprLocalPolish
-import EnviousWisprModelDelivery
 @testable import EnviousWisprPostProcessing
 import Foundation
 import SwiftUI
@@ -108,6 +104,20 @@ struct LearnFromEditsRowTests {
     #expect(!availability.isAvailable)
   }
 
+  @Test("Fix words it learned: Off, then Paused, then whether the model loaded (#5673)")
+  func fixingStatusWord() {
+    func word(_ isAvailable: Bool, isOn: Bool = true, isDictionaryOn: Bool = true) -> String {
+      LearnFromEditsSettingsPresentation.fixingStatus(
+        isAvailable: isAvailable, isOn: isOn, isDictionaryOn: isDictionaryOn
+      ).text
+    }
+    #expect(word(true) == "Ready" && word(false) == "Not available")
+    for isAvailable in [true, false] {
+      #expect(word(isAvailable, isOn: false, isDictionaryOn: false) == "Off")
+      #expect(word(isAvailable, isDictionaryOn: false) == "Paused")
+    }
+  }
+
   @Test("the row is the founder's 2026-09-21 copy, word for word, with the help article behind Learn more")
   func rowCopy() {
     #expect(LearnFromEditsSettingsPresentation.rowTitle == "Learn new words")
@@ -148,35 +158,14 @@ struct LearnFromEditsRowTests {
       customWords: words,
       stateStore: ImportedContactsStateStore(
         fileURL: dir.appendingPathComponent("imported-contacts-state.json")))
-    // #3105: the row also reads the learned-word check's eligibility.
-    let resources = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Sources/EnviousWispr/Resources")
-    let checker = LearnedWordCheckerEligibility(
-      delivery: ModelDeliveryHome(
-        engineMutationScope: .live(
-          tryBegin: { true }, end: { true }, wake: {}, onRefused: { _ in }),
-        manifestBundle: try #require(Bundle(url: resources)),
-        appSupportOverride: dir.appendingPathComponent("delivery", isDirectory: true)),
-      dictionaryJudge: DictionaryJudge(resourceURL: nil),
-      availability: LearnFromEditsAvailability(),
-      engines: [
-        .egOne(.full): .init(
-          base: nil, promptTemplateID: nil,
-          runtime: LocalPolishRuntime(
-            manifest: nil, serverBinaryURL: nil, delivery: nil,
-            engine: TestLocalPolishEngine()),
-          debugThreshold: nil)
-      ])
     let enabled = host(
-      SelfLearningSection().environment(settings).environment(contacts).environment(checker)
+      SelfLearningSection().environment(settings).environment(contacts)
         .environment(words)
         .environment(LearnFromEditsAvailability()))
     let failedLoad = LearnFromEditsAvailability()
     failedLoad.judgeBecameUnavailable()
     let disabled = host(
-      SelfLearningSection().environment(settings).environment(contacts).environment(checker)
+      SelfLearningSection().environment(settings).environment(contacts)
         .environment(words)
         .environment(failedLoad))
     #expect(enabled.fittingSize.height > 0)
@@ -195,7 +184,7 @@ struct LearnFromEditsRowTests {
     await words.learnMemory.recordUndo(key)
     #expect(words.learnMemoryStored && words.learnMemoryBlockedCount == 1)
     let withMemory = host(
-      SelfLearningSection().environment(settings).environment(contacts).environment(checker)
+      SelfLearningSection().environment(settings).environment(contacts)
         .environment(words)
         .environment(LearnFromEditsAvailability()))
     #expect(withMemory.fittingSize.height > heightWithoutMemory, "the memory row adds a line")

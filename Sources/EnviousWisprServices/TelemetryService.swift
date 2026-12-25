@@ -2200,7 +2200,7 @@ public final class TelemetryService {
         "input_device_kind", "effective_transport", "selected_transport", "input_selection_mode",
         "delivery_disposition", "vad_conditioning_reason", "learned_check_arm",
         "learned_check_fallback_reason", "learned_check_checker_identity",
-        "learned_check_checker_status", "learned_check_absence_reason",
+        "learned_check_checker_status",
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",

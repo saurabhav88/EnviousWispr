@@ -904,7 +904,7 @@ struct FileImportCoordinatorSpeakerTests {
         return FileImportCoordinator.RunConfiguration(
           polishIsCloud: true, localPolishModel: nil, polishProvider: .openAI,
           ollamaModel: nil, polishModel: settings.llmModel, backendType: .parakeet)
-      }, onEngineReleased: { processor.releaseCheckerSelections(); finished.fire() })
+      }, onEngineReleased: { finished.fire() })
     observed = coordinator
     capture.onRequest = {
       guard let id = observed?.historyID else { Issue.record("missing durable History identity before cleanup"); return }

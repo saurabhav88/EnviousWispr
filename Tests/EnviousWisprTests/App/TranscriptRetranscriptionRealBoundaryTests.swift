@@ -153,7 +153,7 @@ struct TranscriptRetranscriptionRealBoundaryTests {
         processParts: { parts, language, onOutcome in
           try await runner.process(parts: parts, engineLanguage: language, onOutcome: onOutcome)
         },
-        release: { runner.releaseCheckerSelections() }))
+        release: {}))
     let owner = TranscriptRetranscription(
       history: history, sources: sources, transcriber: transcriber, models: { [] })
     let outcome = await owner.startConfirmed(rowID: row.id, selection: selection)

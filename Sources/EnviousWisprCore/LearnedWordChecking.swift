@@ -77,6 +77,12 @@ public struct LearnedWordCheckDecision: Sendable, Equatable {
 
 public protocol LearnedWordChecking: Sendable {
   var armName: String { get }
+  /// Which revision of the checker answers, for the take's terminal row.
+  var identity: String { get }
   var scoresAreComparable: Bool { get }
   func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision]
+}
+
+extension LearnedWordChecking {
+  public var identity: String { armName }
 }

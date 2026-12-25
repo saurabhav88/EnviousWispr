@@ -715,29 +715,11 @@ struct SettingsMapRenderingTests {
     let contacts = ContactsImportCoordinator(
       customWords: words,
       stateStore: ImportedContactsStateStore(fileURL: dir.appending(path: "contacts-state.json")))
-    let resources = RepoRoot.sourceURL("Sources/EnviousWispr/Resources")
-    let availability = LearnFromEditsAvailability()
-    let checker = LearnedWordCheckerEligibility(
-      delivery: ModelDeliveryHome(
-        engineMutationScope: .live(
-          tryBegin: {
-            Issue.record("render tried a model change")
-            return false
-          }, end: { true },
-          wake: {}, onRefused: { _ in }),
-        manifestBundle: try #require(Bundle(url: resources)),
-        appSupportOverride: dir.appending(path: "delivery", directoryHint: .isDirectory)),
-      dictionaryJudge: DictionaryJudge(resourceURL: nil), availability: availability,
-      engines: [
-        .egOne(.full): .init(
-          base: nil, promptTemplateID: nil,
-          runtime: home.egOne, debugThreshold: nil)
-      ])
     return AnyView(
       view
         .environment(home.settings).environment(words).environment(packs)
-        .environment(contacts).environment(checker)
-        .environment(availability))
+        .environment(contacts)
+        .environment(LearnFromEditsAvailability()))
   }
 
   // MARK: - Snippets, Keybinds, App Settings, Transcribe a File

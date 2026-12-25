@@ -1,70 +1,7 @@
 import AppKit
 import EnviousWisprCore
-import EnviousWisprPipeline
 import EnviousWisprServices
 import SwiftUI
-
-/// Settings copy is a projection of the same frozen-choice owner used by takes.
-/// It has no delivery or provider selection rule of its own.
-struct LearnedCheckerSettingsStatus: Equatable {
-  let line: String
-  let canRetry: Bool
-  /// The status word for Fix words it learned (#5006), decided with the state.
-  let readiness: LearnFromEditsSettingsPresentation.StatusWord
-  static let retryTitle = LocalizedStringResource(
-    "Try again",
-    comment: "Your Words, Learn from: the self-learning dictionary row: retry the word check download.")
-
-  /// The status the row may show. With Enable Dictionary off no learned word is checked or
-  /// applied and nothing downloads, so every line here ("Checked by...", "downloading...")
-  /// would be untrue; the row shows none (#3255).
-  static func shown(
-    _ status: LearnedCheckerSettingsStatus?, dictionaryEnabled: Bool
-  ) -> LearnedCheckerSettingsStatus? {
-    dictionaryEnabled ? status : nil
-  }
-
-  init(selection: LearnedWordCheckerSelection) {
-    // The judge's owner names it; the copy has no engine of its own, so a new
-    // judge needs no edit here. Every dictation language is checked (#3105).
-    let judge = selection.judge?.displayName
-      ?? String(localized: "The polish engine", comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-    if selection.checker != nil {
-      line = String(
-        localized: "Available with \(judge)",
-        comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-      canRetry = false
-      readiness = .ready
-      return
-    }
-    canRetry = selection.retryAvailable
-    readiness = selection.absence == .engineHasNoChecker ? .notAvailable : .notReady
-    switch selection.absence {
-    case .adapterDownloading:
-      line = String(
-        localized: "\(judge)'s word check is downloading",
-        comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-    case .adapterDeliveryFailed, .deliveryDisabled:
-      line = selection.retryAvailable
-        ? String(
-          localized:
-            "\(judge)'s word check couldn't download",
-          comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-        : String(
-          localized:
-            "\(judge)'s word check isn't available yet",
-          comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-    case .engineHasNoChecker:
-      line = String(
-        localized: "This polish choice can't check learned words.", comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-    case .baseNotAdmitted, .baseMismatch, .serverWithoutAdapter, .serverUnavailable,
-      .selectionTimedOut, .none:
-      line = String(
-        localized: "\(judge)'s word check isn't ready",
-        comment: "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.")
-    }
-  }
-}
 
 /// Self-Learning tab of the Dictionary page (#5007; the learning half of the
 /// former Learn from... tab): learn from the user's own edits (#996), fix the
@@ -79,28 +16,11 @@ struct LearnedCheckerSettingsStatus: Equatable {
 /// (`.learn-row`); #5007 gives each its own tab.
 struct SelfLearningSection: View {
   @Environment(SettingsManager.self) private var settings
-  /// #996 §3.9: whether Learn new words can work comes from `LearnFromEditsAvailability`,
-  /// the value the watcher reads too; this view never asks the model itself.
+  /// #996 §3.9: whether either switch can work comes from `LearnFromEditsAvailability`, the
+  /// value the watcher and the word check read too; this view never asks the model itself.
   @Environment(LearnFromEditsAvailability.self) private var availability
-  @Environment(LearnedWordCheckerEligibility.self) private var checkerEligibility
   /// #3975: owns the learning memory the Forget row reads and clears.
   @Environment(CustomWordsCoordinator.self) private var customWords
-  private struct CheckerStatusKey: Equatable {
-    let dictation: LocalPolishModelID
-    let file: LocalPolishModelID
-    let revision: Int
-    /// A load of the dictionary model can fail while this page is open.
-    let isJudgeAvailable: Bool
-    let enabled: Bool
-  }
-
-  private struct CheckerStatuses {
-    let key: CheckerStatusKey
-    let dictation: LearnedCheckerSettingsStatus
-    let file: LearnedCheckerSettingsStatus
-  }
-
-  @State private var checkerStatuses: CheckerStatuses?
   /// One value per open request, so the Blocked words window is presented by
   /// item (#5007 §3.3) rather than by a Boolean.
   private struct BlockedWordsRequest: Identifiable {
@@ -108,15 +28,6 @@ struct SelfLearningSection: View {
   }
 
   @State private var blockedWordsRequest: BlockedWordsRequest?
-
-  private var checkerStatusKey: CheckerStatusKey {
-    CheckerStatusKey(
-      dictation: settings.polishModelID(for: settings.llmProvider),
-      file: settings.polishModelID(for: settings.effectiveFileImportLLMProvider),
-      revision: checkerEligibility.statusRevision,
-      isJudgeAvailable: availability.isAvailable,
-      enabled: settings.wordCorrectionEnabled && settings.fixLearnedWords)
-  }
 
   var body: some View {
     @Bindable var settings = settings
@@ -152,15 +63,6 @@ struct SelfLearningSection: View {
     // The page itself follows activation too, not only the Blocked words window.
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
       _ in customWords.requestLearnMemoryRefresh()
-    }
-    .task(id: checkerStatusKey) {
-      let key = checkerStatusKey
-      guard key.enabled else { return }
-      let dictation = await checkerEligibility.settingsStatus(model: key.dictation)
-      let file = key.file == key.dictation
-        ? dictation : await checkerEligibility.settingsStatus(model: key.file)
-      guard !Task.isCancelled, key == checkerStatusKey else { return }
-      checkerStatuses = CheckerStatuses(key: key, dictation: dictation, file: file)
     }
   }
 
@@ -204,88 +106,29 @@ struct SelfLearningSection: View {
     .padding(.vertical, DesignSpacing.lg)
   }
 
-  /// Fix words it learned: one line with its status word (#5006). Off is the person's own
-  /// choice and wins; otherwise Enable Dictionary off shows Paused (switch disabled, no
-  /// button; the tab's paused notice says why, #5007). The word follows the dictation status;
-  /// a different file-transcription model adds its sentence to the "?" and its
-  /// own retry line when it can retry.
+  /// Fix words it learned: one line with its status word (#5006), the same for every polish
+  /// choice (#5673). Off is the person's own choice and wins; otherwise Enable Dictionary off
+  /// shows Paused (switch disabled, no button; the tab's paused notice says why, #5007).
   private func fixesLine(settings: Bindable<SettingsManager>) -> some View {
-    let key = checkerStatusKey
     let dictionaryOn = settings.wrappedValue.wordCorrectionEnabled
-    let fixOn = settings.wrappedValue.fixLearnedWords
-    let statuses = checkerStatuses.flatMap { $0.key == key ? $0 : nil }
-    let showsStatus = dictionaryOn && fixOn
-    // A different file model always gets its sentence in the "?"; its own Try again
-    // only when its status differs too, so one shared word-check failure offers one
-    // Try again, not two (as before #5006).
-    let fileModelDiffers = key.file != key.dictation
-    let fileRetrySeparate = fileModelDiffers && statuses.map { $0.file != $0.dictation } == true
-    let word: LearnFromEditsSettingsPresentation.StatusWord? =
-      !fixOn ? .off : !dictionaryOn ? .paused : statuses?.dictation.readiness
-    return VStack(alignment: .leading, spacing: DesignSpacing.md) {
-      LearnLine(title: String(localized: LearnFromEditsSettingsPresentation.fixesTitle), status: word?.text) {
-        SettingsInfoButton(rowTitle: String(localized: LearnFromEditsSettingsPresentation.fixesTitle), tooltip: nil) {
-          VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-            SettingsHelpText(text: String(localized: LearnFromEditsSettingsPresentation.fixesHelp))
-            if showsStatus, let statuses {
-              SettingsHelpText(text: statuses.dictation.line)
-              if fileModelDiffers {
-                SettingsHelpText(text: Self.fileLine(statuses.file))
-              }
-            }
-          }
-        }
-      } trailing: {
-        Toggle("", isOn: settings.fixLearnedWords)
-          .toggleStyle(BrandedToggleStyle())
-          .labelsHidden()
-          .fixedSize()
-          .disabled(!dictionaryOn)
-          .accessibilityLabel(String(localized: LearnFromEditsSettingsPresentation.fixesTitle))
+    let word = LearnFromEditsSettingsPresentation.fixingStatus(
+      isAvailable: availability.isAvailable, isOn: settings.wrappedValue.fixLearnedWords,
+      isDictionaryOn: dictionaryOn)
+    let title = String(localized: LearnFromEditsSettingsPresentation.fixesTitle)
+    return LearnLine(title: title, status: word.text) {
+      SettingsInfoButton(rowTitle: title, tooltip: nil) {
+        SettingsHelpText(text: String(localized: LearnFromEditsSettingsPresentation.fixesHelp))
       }
-      .settingsMapRegistration(.fixLearnedWords)
-
-      // Enable Dictionary off: the switch is disabled and says Paused; the tab's
-      // own paused notice explains it (#5007 replaced this row's line).
-      if showsStatus, let statuses {
-        if statuses.dictation.canRetry {
-          checkerStatusLine(statuses.dictation.line, status: statuses.dictation, model: key.dictation, key: key)
-        }
-        if fileRetrySeparate, statuses.file.canRetry {
-          checkerStatusLine(Self.fileLine(statuses.file), status: statuses.file, model: key.file, key: key)
-        }
-      }
+    } trailing: {
+      Toggle("", isOn: settings.fixLearnedWords)
+        .toggleStyle(BrandedToggleStyle())
+        .labelsHidden()
+        .fixedSize()
+        .disabled(!dictionaryOn)
+        .accessibilityLabel(title)
     }
+    .settingsMapRegistration(.fixLearnedWords)
     .padding(.vertical, DesignSpacing.lg)
-  }
-
-  private static func fileLine(_ status: LearnedCheckerSettingsStatus) -> String {
-    String(
-      localized: "Transcribe a File: \(status.line)",
-      comment: "Dictionary: word checker status for file transcription.")
-  }
-
-  private func checkerStatusLine(
-    _ line: String, status: LearnedCheckerSettingsStatus, model: LocalPolishModelID,
-    key: CheckerStatusKey
-  ) -> some View {
-    HStack(spacing: DesignSpacing.md) {
-      Text(line).font(.stHelper).foregroundStyle(.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-      if status.canRetry {
-        Spacer(minLength: DesignSpacing.md)
-        Button {
-          Task {
-            guard key == checkerStatusKey, key.enabled else { return }
-            await checkerEligibility.retryDownload(for: model)
-          }
-        } label: {
-          EnviousButtonLabel(LearnedCheckerSettingsStatus.retryTitle)
-        }
-        .settingsButton(isEnabled: true)
-        .settingsArrivalWithoutInheritedPlace()
-      }
-    }
   }
 
   /// #3975 §3.4, #5006: what the app remembers about the user's fixes, outside

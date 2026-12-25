@@ -176,7 +176,7 @@ public struct FastBluetoothTerminalFacts: Equatable, Sendable {
 /// `dictation.terminal` row: counts, a latency, the checker arm and a closed
 /// fallback reason. Never a word, a spelling, a sentence or a model answer.
 /// Present for takes with a learned word and Dictionary enabled, including
-/// when no checker was eligible.
+/// when the dictionary model failed to load.
 public struct LearnedCheckTerminalFacts: Equatable, Sendable {
   public var flagged: Int
   public var approved: Int
@@ -187,16 +187,15 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
   /// `no_checker`, `no_candidates`, `checker_error`, `malformed_answer` or `deadline`; nil when the step
   /// reached a decision.
   public var fallbackReason: String?
-  /// Signed checker revision or the Debug scripted door; nil when absent.
+  /// Revision of the model that was asked (`dj-1`); nil when there was none.
   public var checkerIdentity: String?
   /// `ran` or `no_checker`.
   public var checkerStatus: String
-  public var absenceReason: String?
 
   public init(
     flagged: Int, approved: Int, applied: Int, contested: Int, latencyMs: Int, arm: String,
     fallbackReason: String?, checkerIdentity: String? = nil,
-    checkerStatus: String = "ran", absenceReason: String? = nil
+    checkerStatus: String = "ran"
   ) {
     self.flagged = flagged
     self.approved = approved
@@ -207,7 +206,6 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
     self.fallbackReason = fallbackReason
     self.checkerIdentity = checkerIdentity
     self.checkerStatus = checkerStatus
-    self.absenceReason = absenceReason
   }
 
   var terminalProperties: [String: Any] {
@@ -219,7 +217,6 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
     if let fallbackReason { out["learned_check_fallback_reason"] = fallbackReason }
     if let checkerIdentity { out["learned_check_checker_identity"] = checkerIdentity }
     out["learned_check_checker_status"] = checkerStatus
-    if let absenceReason { out["learned_check_absence_reason"] = absenceReason }
     return out
   }
 }

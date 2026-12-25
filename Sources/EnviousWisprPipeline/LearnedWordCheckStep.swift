@@ -3,91 +3,18 @@ import EnviousWisprPostProcessing
 import EnviousWisprServices
 import Foundation
 
-public enum LearnedWordCheckerAbsence: Sendable, Equatable {
-  case engineHasNoChecker, baseNotAdmitted, adapterDownloading, adapterDeliveryFailed,
-    deliveryDisabled
-  case baseMismatch(String)
-  case serverWithoutAdapter(String)
-  case serverUnavailable
-  /// Selection itself did not answer inside `LearnedWordCheckStep.selectionDeadline`.
-  case selectionTimedOut
-
-  public var code: String {
-    switch self {
-    case .engineHasNoChecker: "engine_has_no_checker"
-    case .baseNotAdmitted: "base_not_admitted"
-    case .adapterDownloading: "adapter_downloading"
-    case .adapterDeliveryFailed: "adapter_delivery_failed"
-    case .deliveryDisabled: "delivery_disabled"
-    case .baseMismatch(let reason): "base_mismatch_\(reason)"
-    case .serverWithoutAdapter(let reason): "server_without_adapter_\(reason)"
-    case .serverUnavailable: "server_unavailable"
-    case .selectionTimedOut: "selection_timed_out"
-    }
-  }
-}
-
-/// The judge that owns the selected polish engine's learned-word check, named
-/// for the Dictionary status line. Each judge's owner fills it, so a new judge
-/// needs no edit to the copy. Every dictation language is checked (founder
-/// 2026-09-26, #3105), so a judge names no language list.
-public struct LearnedWordJudge: Sendable, Equatable {
-  public let displayName: String
-
-  public init(displayName: String) {
-    self.displayName = displayName
-  }
-}
-
-public struct LearnedWordCheckerSelection: Sendable {
-  public let checker: (any LearnedWordChecking)?
-  public let identity: String?
-  public let absence: LearnedWordCheckerAbsence?
-  /// Only a failed or cancelled fetch on a configured source offers a retry.
-  public let retryAvailable: Bool
-  /// Nil when the selected engine has no judge (`engineHasNoChecker`) or in tests.
-  public let judge: LearnedWordJudge?
-
-  public init(checker: any LearnedWordChecking, identity: String, judge: LearnedWordJudge? = nil) {
-    self.checker = checker
-    self.identity = identity
-    absence = nil
-    retryAvailable = false
-    self.judge = judge
-  }
-
-  public init(
-    absence: LearnedWordCheckerAbsence, retryAvailable: Bool = false, judge: LearnedWordJudge? = nil
-  ) {
-    checker = nil
-    identity = nil
-    self.absence = absence
-    self.retryAvailable = retryAvailable
-    self.judge = judge
-  }
-
-  public func naming(_ judge: LearnedWordJudge) -> LearnedWordCheckerSelection {
-    if let checker, let identity {
-      return .init(checker: checker, identity: identity, judge: judge)
-    }
-    return .init(
-      absence: absence ?? .serverUnavailable, retryAvailable: retryAvailable, judge: judge)
-  }
-}
-
 /// #3105: the ONLY place an automatically learned word may change dictated text.
 ///
 /// Runs right after `WordCorrectionStep`, which no longer swaps learned claims
 /// (`WordCorrector.TriggerOwner.checkerOnly`). Candidates are exact occurrences
 /// of a checker word's known misspellings (`LearnedWordCandidates`; no
-/// sound-alike search since 2026-09-25); each becomes one A/B question for
-/// the installed checker, and only approved spots change
-/// (`LearnedWordSpanApplier`).
+/// sound-alike search since 2026-09-25); each becomes one question for the
+/// dictionary model inside the app, whichever polish the user picked (#5673),
+/// and only approved spots change (`LearnedWordSpanApplier`).
 ///
-/// A limb, never the heart path: with no qualified checker the step is off;
-/// a checker that throws, answers late (the runner's `maxDuration`) or
-/// returns malformed decisions leaves the text exactly as it arrived, with a
-/// closed `fallbackReason`. Plan:
+/// A limb, never the heart path: a model that did not load, throws, answers
+/// late (`answerDeadline`) or returns malformed decisions leaves the text
+/// exactly as it arrived, with a closed `fallbackReason`. Plan:
 /// docs/feature-requests/issue-3105-2026-09-23-auto-dictionary.md §3.1-3.3.
 @MainActor
 public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabularyConsumer {
@@ -98,12 +25,9 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
   /// Word Correction (plan §3.1 step 1).
   public var correctorVocabulary: CorrectorVocabulary = .empty
 
-  /// The qualified checker for direct callers, or nil. Nil leaves text alone
-  /// and records no_checker when the vocabulary contains learned words.
-  public var checker: (any LearnedWordChecking)?
-  /// Called once by the runner after language resolution.
-  public var selectionProvider:
-    (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)?
+  /// The dictionary model, read once at the start of `process`. Nil when it failed to load
+  /// in this run of the app: the text stays as it is and the row records `no_checker`.
+  public var checker: @MainActor () -> (any LearnedWordChecking)? = { nil }
 
   /// The user's "Enable Dictionary" switch, the same value `WordCorrectionStep`
   /// follows on every path (live settings sync, recovery snapshot, file-import
@@ -153,9 +77,7 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
 
   /// Also on for a take whose text holds a shipped check-only misspelling (the
   /// built-in Claude's "clod"/"clawed", #3339). Without that spot the step stays
-  /// off, so a user with no learned words pays no checker selection and records
-  /// no check row on an ordinary take. The runner asks before the loop (raw text)
-  /// and again at the step (current text).
+  /// off, so a user with no learned words records no check row on an ordinary take.
   func isEnabled(for context: TextProcessingContext) -> Bool {
     guard wordCorrectionEnabled, context.fixLearnedWords else { return false }
     let terms = (context.frozenCorrectorVocabulary ?? correctorVocabulary).terms
@@ -166,12 +88,6 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
       for: context.text, learned: LearnedWordCandidates.learnedWords(from: shipped),
       knownSpellings: terms.filter { $0.source != .pack }.map(\.canonical)
     ).isEmpty
-  }
-
-  /// True when this take's text has a spot the checker would be asked about. The chain loads a
-  /// sleeping checker model before the check only then (#5537).
-  func hasQuestions(_ context: TextProcessingContext) -> Bool {
-    !candidates(for: context).questions.isEmpty
   }
 
   private func candidates(for context: TextProcessingContext) -> LearnedWordCandidates.Search {
@@ -197,30 +113,9 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
   /// never awaiting the late checker.
   var answerDeadline: Duration = .milliseconds(1200)
 
-  /// Selection reads the delivery and local-server actors, before the runner's
-  /// timed loop starts, so it gets a clock of its own (Codex branch review r2).
-  /// The same allowance as the checker's answer: selection is actor hops and
-  /// normally returns in milliseconds; past this the take goes on unchanged.
-  var selectionDeadline: Duration = .milliseconds(1200)
-
-  /// The selection for this take, or `.selectionTimedOut` once
-  /// `selectionDeadline` passes. The late selection is cancelled and never
-  /// awaited, as in `BoundedWordCheck`.
-  func boundedSelection(for model: LocalPolishModelID, language: String?) async
-    -> LearnedWordCheckerSelection?
-  {
-    guard let selectionProvider else { return nil }
-    return await BoundedWordCheck.first(
-      within: selectionDeadline, orLate: .init(absence: .selectionTimedOut)
-    ) {
-      await selectionProvider(model, language)
-    }
-  }
-
   public func process(_ context: TextProcessingContext) async throws -> TextProcessingContext {
     guard context.fixLearnedWords else { return context }
-    let selection = context.frozenLearnedWordChecker
-    let checker = selection?.checker ?? (selection == nil ? self.checker : nil)
+    let checker = self.checker()
     defer {
       if let outcome = lastOutcome {
         // #3105: only live dictation has a take id and a terminal row.
@@ -231,11 +126,8 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
               flagged: outcome.flagged, approved: outcome.approved, applied: outcome.applied,
               contested: outcome.contested, latencyMs: outcome.latencyMs, arm: outcome.arm,
               fallbackReason: outcome.fallbackReason?.rawValue,
-              checkerIdentity: selection?.identity ?? checker?.armName,
-              checkerStatus: checker == nil ? "no_checker" : "ran",
-              absenceReason: checker == nil
-                ? (selection?.absence?.code ?? LearnedWordCheckerAbsence.serverUnavailable.code)
-                : nil))
+              checkerIdentity: checker?.identity,
+              checkerStatus: checker == nil ? "no_checker" : "ran"))
         }
         Task {
           await AppLogger.shared.log(

@@ -21,8 +21,7 @@ import EnviousWisprPipeline
 struct PipelineSettingsSyncLocalEngineSwitchTests {
 
   private func makeSync(
-    selection: (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)? =
-      nil,
+    learnedWordChecker: @escaping @MainActor () -> (any LearnedWordChecking)? = { nil },
     importPin: @escaping @MainActor () -> LocalPolishModelID? = { nil },
     summaryPin: @escaping @MainActor () -> LocalPolishModelID? = { nil }
   ) -> (PipelineSettingsSync, SettingsManager, LocalPolishServerCoordinator,
@@ -55,7 +54,7 @@ struct PipelineSettingsSyncLocalEngineSwitchTests {
       hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()), cloudModelList: { nil },
       egOneRuntime: egOne,
       s1MiniRuntime: s1Mini,
-      checkerSelectionProvider: selection,
+      learnedWordChecker: learnedWordChecker,
       ollamaRemotenessLookup: { _ in nil },
       importPinnedLocalModel: importPin,
       summaryPinnedLocalModel: summaryPin
@@ -213,27 +212,19 @@ struct PipelineSettingsSyncLocalEngineSwitchTests {
     #expect(stamps == 2)
   }
 
-  /// #3105: selecting an engine no longer fetches its word check (the installed
-  /// base's launch and admission do, in `WisprBootstrapper`); settings only hands
-  /// both drivers the one selection owner, on launch and on every switch.
-  @Test("launch and every engine switch hand both drivers the checker selection")
-  func checkerSelectionReachesBothDrivers() async {
-    let (sync, settings, _, parakeet, whisperDriver) = makeSync(
-      selection: { _, _ in .init(absence: .adapterDownloading) })
+  /// #5673: every polish choice asks the one dictionary model, so launch hands it to both
+  /// drivers and no switch changes it.
+  @Test("launch hands both drivers the dictionary model, and an engine switch keeps it")
+  func dictionaryModelReachesBothDrivers() {
+    let judge = DictionaryJudge(resourceURL: nil)
+    let (sync, settings, _, parakeet, whisperDriver) = makeSync(learnedWordChecker: { judge })
     settings.llmProvider = .egOne
     sync.applyInitialSettings(settings)
-    let first = await parakeet.learnedWordCheck.selectionProvider?(.egOne, "en")
-    let second = await whisperDriver.learnedWordCheck.selectionProvider?(.egOne, "en")
-    #expect(first?.absence == .adapterDownloading)
-    #expect(second?.absence == .adapterDownloading)
-    for provider in [
-      LLMProvider.s1Mini, .appleIntelligence, .openAI, .gemini, .claude, .ollama, .none,
-    ] {
+    for provider in [LLMProvider.egOne, .s1Mini, .none] {
       settings.llmProvider = provider
       sync.handleSettingChanged(.llmProvider, settings: settings)
-      let selection = await parakeet.learnedWordCheck.selectionProvider?(
-        .singleModel(for: provider), "de")
-      #expect(selection?.absence == .adapterDownloading)
+      #expect(parakeet.learnedWordCheck.checker()?.identity == "dj-1")
+      #expect(whisperDriver.learnedWordCheck.checker()?.identity == "dj-1")
     }
   }
 }

@@ -117,9 +117,7 @@ final class PipelineSettingsSync {
     egOneRuntime: LocalPolishRuntime? = nil,
     additionalRuntimes: [LocalPolishRuntime] = [],
     s1MiniRuntime: LocalPolishRuntime? = nil,
-    checkerSelectionProvider: (
-      @MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection
-    )? = nil,
+    learnedWordChecker: @escaping @MainActor () -> (any LearnedWordChecking)? = { nil },
     ollamaRemotenessLookup: @escaping (String) -> Bool?,
     /// #2648 — the bundled local polisher a RUNNING file import has frozen, or
     /// nil.
@@ -179,7 +177,7 @@ final class PipelineSettingsSync {
     self.egOneRuntime = egOneRuntime
     self.additionalRuntimes = additionalRuntimes
     self.s1MiniRuntime = s1MiniRuntime
-    self.checkerSelectionProvider = checkerSelectionProvider
+    self.learnedWordChecker = learnedWordChecker
     self.ollamaRemotenessLookup = ollamaRemotenessLookup
     // #1271 matrix gap 3, #2649, #4473: Remove Model defers while an in-flight piece of work
     // froze THIS model, and a direct activation (refresh button, completed download) must not
@@ -211,14 +209,9 @@ final class PipelineSettingsSync {
   private var localRuntimes: [LocalPolishRuntime] {
     [egOneRuntime, s1MiniRuntime].compactMap { $0 } + additionalRuntimes
   }
-  private let checkerSelectionProvider:
-    (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)?
-
-  private func syncEGOneLearnedWordChecker() {
-    for driver in drivers.all {
-      driver.learnedWordCheck.selectionProvider = checkerSelectionProvider
-    }
-  }
+  /// #5673: the app's dictionary model, or nil when it failed to load. The same for every
+  /// polish choice.
+  private let learnedWordChecker: @MainActor () -> (any LearnedWordChecking)?
 
   /// Seed live-mutable subsystems. Per-recording values are captured fresh
   /// at each `startRecording` and are not seeded here.
@@ -227,8 +220,8 @@ final class PipelineSettingsSync {
   /// in the former root state init) owns that fanout. See Phase D (#496).
   func applyInitialSettings(_ settings: SettingsManager) {
     syncPolishDiagnosticSelection(settings)
-    syncEGOneLearnedWordChecker()
     for driver in drivers.all {
+      driver.learnedWordCheck.checker = learnedWordChecker
       driver.wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
       driver.learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
       driver.fillerRemoval.fillerRemovalEnabled = settings.fillerRemovalEnabled
@@ -299,7 +292,6 @@ final class PipelineSettingsSync {
     case .recordingMode:
       hotkeyService.recordingMode = settings.recordingMode
     case .llmProvider:
-      syncEGOneLearnedWordChecker()
       // Eviction fires for RAM management (#295). Pipeline polish uses the
       // frozen value from `DictationSessionConfig`; live steps are seeded per
       // recording, so nothing to mirror here since #1106 removed re-polish.

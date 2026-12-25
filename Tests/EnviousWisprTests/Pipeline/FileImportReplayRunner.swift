@@ -123,7 +123,6 @@ struct FileImportReplayRunner {
             "route_lines": route.lines,
             "route_observed": route.markerFound,
             "polish_skip_lines": route.skips,
-            "checker_selection": result.checker,
             "frozen_settings": result.snapshotJSON,
             "engine_language": engineLanguage ?? NSNull(), "backend": backend.rawValue,
           ])
@@ -336,8 +335,7 @@ struct ReplayPolisherCall: Sendable {
 }
 
 actor ReplayCallLog {
-  /// The case in flight, stamped on checker records so a selection that returns after its case
-  /// ended is visible as late instead of being read as the next case's.
+  /// The case in flight: the canned arm answers it by this id.
   private(set) var currentCase = ""
   func begin(_ caseID: String) { currentCase = caseID }
   private(set) var calls: [ReplayPolisherCall] = []
@@ -468,26 +466,22 @@ final class ReplayRig {
   private let corrector: CorrectorVocabulary
   private let log = ReplayCallLog()
   private let runner: FileImportRunner
-  private let checkerEligibility: LearnedWordCheckerEligibility
   private let localPolish: LocalPolishRuntimeSet
   private let classifierHolder: OutputClassifierHolder
   private let appResources: URL
-  private var lastChecker: [String: String] = [:]
   private var settingsBox: ReplaySettingsBox?
 
   struct CaseResult {
     let outcome: FileImportRunner.PartOutcome
     let calls: [ReplayPolisherCall]
     let plans: [[String: String]]
-    let checker: [String: String]
     let snapshotJSON: Any
   }
 
   private init(
     arm: FileImportReplayRunner.Arm, identity: [String: Any], root: URL, settingsSuiteName: String,
     settingsPlist: [String: Any]?, corrector: CorrectorVocabulary, runner: FileImportRunner,
-    checkerEligibility: LearnedWordCheckerEligibility, localPolish: LocalPolishRuntimeSet,
-    classifierHolder: OutputClassifierHolder, appResources: URL
+    localPolish: LocalPolishRuntimeSet, classifierHolder: OutputClassifierHolder, appResources: URL
   ) {
     self.arm = arm
     self.identity = identity
@@ -496,7 +490,6 @@ final class ReplayRig {
     self.settingsPlist = settingsPlist
     self.corrector = corrector
     self.runner = runner
-    self.checkerEligibility = checkerEligibility
     self.localPolish = localPolish
     self.classifierHolder = classifierHolder
     self.appResources = appResources
@@ -564,29 +557,20 @@ final class ReplayRig {
     // (`Models/eg-1` under the temporary Application Support).
     let egOneRegistration = try EGOneArtifactCatalog.modelRegistration(
       .full, manifest: egOneDelivery, appSupport: appSupport)
-    for name in ["eg-1", "eg-1-checker"] {
-      try linkTree(
-        from: modelsDir.appendingPathComponent(name, isDirectory: true),
-        to: dataDir.appendingPathComponent("Models/\(name)", isDirectory: true))
-    }
+    try linkTree(
+      from: modelsDir.appendingPathComponent("eg-1", isDirectory: true),
+      to: dataDir.appendingPathComponent("Models/eg-1", isDirectory: true))
     let egOneAdapter = EGOneDeliveryAdapter(
       controller: home.controller, registration: egOneRegistration,
       version: egOneManifest.resolvedDisplayVersion)
     let egOneAdmitted = await egOneAdapter.adoptIfPresent()
-    let checkerRegistration = try #require(home.checkerRegistrations[.egOne(.full)])
-    let checkerAdmitted = await home.controller.admitIfComplete(checkerRegistration)
 
     let promptTemplateID = egOneManifest.promptTemplateID
     let egOneRuntime = LocalPolishRuntime(
       manifest: egOneManifest.runtimeFacts(expectedModelName: LLMProvider.egOneModelName),
       serverBinaryURL: helperBinary, delivery: egOneAdapter,
       engine: EGOneArtifactCatalog.engine(for: egOneRegistration),
-      launchLocation: { EGOneArtifactCatalog.launchFolders(for: egOneRegistration)?.model },
-      learnedWordAdapterProvider: {
-        return await home.admittedCompatibleCheckerURL(
-          engine: .egOne(.full), baseRegistration: egOneRegistration,
-          promptTemplateID: promptTemplateID)
-      })
+      launchLocation: { EGOneArtifactCatalog.launchFolders(for: egOneRegistration)?.model })
     egOneRuntime.isActiveProvider = { settingsBox.settings.effectiveFileImportLLMProvider == .egOne }
     let s1MiniRuntime = LocalPolishRuntime(
       manifest: nil, serverBinaryURL: serverBinary, delivery: nil,
@@ -594,14 +578,7 @@ final class ReplayRig {
       coordinator: egOneRuntime.serverCoordinator, modelID: .s1Mini)
     let localPolish = LocalPolishRuntimeSet(egOne: egOneRuntime, s1Mini: s1MiniRuntime)
     // The dictionary model the built app carries; the first question loads it.
-    let checkerEligibility = LearnedWordCheckerEligibility(
-      delivery: home, dictionaryJudge: DictionaryJudge(resourceURL: resources),
-      availability: LearnFromEditsAvailability(),
-      engines: [
-        .egOne(.full): .init(
-          base: egOneRegistration, promptTemplateID: promptTemplateID, runtime: egOneRuntime,
-          debugThreshold: nil)
-      ])
+    let dictionaryJudge = DictionaryJudge(resourceURL: resources)
     let classifierHolder = OutputClassifierHolder()
 
     // The polisher factories are the step's own defaults, wrapped. Read off a throwaway step so
@@ -655,17 +632,7 @@ final class ReplayRig {
       outputClassifierHolder: classifierHolder,
       languageIdentifier: DictationLanguageResolver.identify,
       promptPlanner: RecordingPlanner(inner: productionPlanner, log: rigLog),
-      checkerSelectionProvider: { [checkerEligibility] provider, language in
-        let caseID = await rigLog.currentCase
-        let selection = await checkerEligibility.selection(model: provider, language: language)
-        await rigLog.appendPlan([
-          "checker_case": caseID,
-          "checker_provider": provider.provider.rawValue, "checker_language": language ?? "",
-          "checker_identity": selection.identity ?? "",
-          "checker_absence": selection.absence.map { String(describing: $0) } ?? "",
-        ])
-        return selection
-      },
+      learnedWordChecker: { dictionaryJudge },
       makePolisher: { provider, keychain, classifier, list in
         productionFactory(provider, keychain, classifier, list).map {
           CapturingPolisher(inner: $0, provider: provider.rawValue, log: rigLog)
@@ -676,10 +643,7 @@ final class ReplayRig {
     // The server and classifier come from the built app; the manifests from the committed
     // resources. Refuse a build whose bundled manifests differ from the committed ones.
     var manifestIdentity: [String: String] = [:]
-    for name in [
-      "eg1-manifest.json", "eg1-mlx-delivery-manifest.json",
-      "eg1-mlx-checker-delivery-manifest.json",
-    ] {
+    for name in ["eg1-manifest.json", "eg1-mlx-delivery-manifest.json"] {
       let committed = try Data(contentsOf: manifestBundle.bundleURL.appendingPathComponent(name))
       let bundled = try Data(contentsOf: resources.appendingPathComponent(name))
       try #require(committed == bundled, "\(name): app bundle differs from the committed resource")
@@ -709,8 +673,7 @@ final class ReplayRig {
       "eg1_manifest_prompt_template": promptTemplateID,
       "eg1_prompt_family": egOneFamily.rawValue,
       "eg1_model_revision": egOneDelivery.identity.revision,
-      "eg1_admitted": egOneAdmitted, "eg1_checker_admitted": checkerAdmitted,
-      "eg1_checker_revision": checkerRegistration.manifest.identity.revision,
+      "eg1_admitted": egOneAdmitted, "dictionary_model_revision": dictionaryJudge.identity,
       "settings_source": settingsPlist ?? "fresh-install",
       "words_source": wordsFile ?? "fresh-install",
       "vocabulary_terms": words.count,
@@ -729,15 +692,13 @@ final class ReplayRig {
       // #4450: the same EG-1 slot also serves EG-1 1.3 (Qwen3.5-4B); the driver names the model.
       identity["mini_label"] =
         ProcessInfo.processInfo.environment["EW_REPLAY_MINI_LABEL"]
-        ?? ("Mini polishing in the EG-1 slot (production preparation, EG-1 prompt and request); the "
-          + "word check is served by EG-1's runtime and checker adapter, which a shipped Mini "
-          + "would replace with its own: an evaluation configuration, not a complete Mini stack")
+        ?? ("Mini polishing in the EG-1 slot (production preparation, EG-1 prompt and request): "
+          + "an evaluation configuration, not a complete Mini stack")
     }
     let rig = ReplayRig(
       arm: arm, identity: identity, root: root, settingsSuiteName: suiteName,
       settingsPlist: plist, corrector: corrector, runner: runner,
-      checkerEligibility: checkerEligibility, localPolish: localPolish,
-      classifierHolder: classifierHolder, appResources: resources)
+      localPolish: localPolish, classifierHolder: classifierHolder, appResources: resources)
     rig.logStore = rigLog
     rig.settingsBox = settingsBox
     return rig
@@ -781,14 +742,10 @@ final class ReplayRig {
     if let model = configuration.localPolishModel {
       try await prepareLocalPolish(model)
     }
-    defer {
-      localPolish.releaseImportHold()
-      runner.releaseCheckerSelections()
-    }
+    defer { localPolish.releaseImportHold() }
     let outcome = try await runner.process(part: text, engineLanguage: engineLanguage)
     let (calls, plans) = await (logStore ?? log).drain()
-    return CaseResult(
-      outcome: outcome, calls: calls, plans: plans, checker: lastChecker, snapshotJSON: snapshotJSON)
+    return CaseResult(outcome: outcome, calls: calls, plans: plans, snapshotJSON: snapshotJSON)
   }
 
   /// `prepareLocalPolish` from `WisprBootstrapper`: activation awaited, the endpoint checked,
@@ -800,10 +757,6 @@ final class ReplayRig {
     let endpoint = await runtime.activeEndpoint()
     try #require(endpoint != nil, "\(provider) endpoint unavailable after activation")
     try #require(await localPolish.holdForImport(model), "\(provider) import hold refused")
-    lastChecker = [
-      "provider": provider.rawValue,
-      "server_has_learned_word_adapter": String(endpoint?.hasLearnedWordAdapter ?? false),
-    ]
   }
 
   /// The prewarm `reconcileOutputClassifierDemand` runs for an Apple Intelligence consumer.

@@ -5,10 +5,9 @@ import SwiftUI
 /// The status words and the copy of the Learn from card, one owner for its views and tests.
 enum LearnFromEditsSettingsPresentation {
   /// The short status word after a Learn from switch's "?" (#5006). One owner
-  /// for both switches: `learningStatus` and `LearnedCheckerSettingsStatus`
-  /// each decide one from their own state.
+  /// for both switches: `learningStatus` and `fixingStatus` decide it.
   enum StatusWord: Equatable, Sendable {
-    case ready, off, paused, notReady, notAvailable
+    case ready, off, paused, notAvailable
 
     var text: String {
       switch self {
@@ -20,14 +19,10 @@ enum LearnFromEditsSettingsPresentation {
         String(
           localized: "Paused",
           comment: "Dictionary, Learn from: status word after Fix words it learned: Enable Dictionary is off.")
-      case .notReady:
-        String(
-          localized: "Not ready",
-          comment: "Dictionary, Learn from: status word after a switch: it is downloading, loading or needs a retry.")
       case .notAvailable:
         String(
           localized: "Not available",
-          comment: "Dictionary, Learn from: status word after a switch: this Mac or this polish choice cannot do it.")
+          comment: "Dictionary, Learn from: status word after a switch: it cannot work now.")
       }
     }
   }
@@ -135,11 +130,17 @@ enum LearnFromEditsSettingsPresentation {
   static func learningStatus(isAvailable: Bool, isOn: Bool) -> StatusWord {
     !isAvailable ? .notAvailable : isOn ? .ready : .off
   }
+
+  /// Fix words it learned (#5673): the same for every polish choice. Off is the person's own
+  /// choice and wins; then Enable Dictionary off; then a model that failed to load.
+  static func fixingStatus(isAvailable: Bool, isOn: Bool, isDictionaryOn: Bool) -> StatusWord {
+    !isOn ? .off : !isDictionaryOn ? .paused : isAvailable ? .ready : .notAvailable
+  }
 }
 
-/// Whether the dictionary model can answer learning questions in this run of the app (#5673).
-/// The one value that the watcher's `selectJudge` and the Settings row both read, so Settings
-/// never promises a feature that the pipeline refuses. Only a failed load changes it.
+/// Whether the dictionary model can answer in this run of the app (#5673). The one value that the
+/// watcher's `selectJudge`, the word check and both Settings rows read, so Settings never promises
+/// a feature that the pipeline refuses. Only a failed load changes it.
 @Observable @MainActor
 final class LearnFromEditsAvailability {
   private(set) var isAvailable = true

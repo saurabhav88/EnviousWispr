@@ -76,8 +76,7 @@ public final class FileImportRunner {
   private let additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding]
   private let s1MiniRuntime: (any EGOneEndpointProviding)?
   private let outputClassifierHolder: OutputClassifierHolder?
-  private let checkerSelectionProvider:
-    (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)?
+  private let learnedWordChecker: @MainActor () -> (any LearnedWordChecking)?
 
   /// Test seams (#3111), production defaults unchanged: the language recogniser the
   /// runner resolves with, the EG-1 polisher factory, and the prompt planner, so a test
@@ -107,19 +106,11 @@ public final class FileImportRunner {
 
   /// The custom-words vocabulary, frozen with the settings for the same reason.
   private var frozenVocabulary: CorrectorVocabulary?
-  /// An import is one invocation even when it has many parts, so the endpoint
-  /// is chosen once per language. The choice is keyed by each part's resolved
-  /// language because S1-mini's check prompt names that language (#3105): a
-  /// later Spanish part must not reuse a checker built for an English one.
-  /// Key "" is an unresolved language.
-  private var frozenCheckerSelections: [String: LearnedWordCheckerSelection] = [:]
-  /// Bumped by every freeze and every release (#3289). A selection that returns after either
-  /// belongs to a run that no longer owns the cache, so it must not write into it: a stale checker
-  /// parked there would keep the word check's model in memory after the job ended.
-  private var checkerSelectionGeneration: UInt64 = 0
+  /// Bumped by every freeze: a streaming run stops when a newer run takes this runner.
+  private var runGeneration: UInt64 = 0
 
-  /// The polish engine this import was frozen with, for the word check's residency (#3289): a held
-  /// run keeps needing the check its frozen engine selects, whatever the settings say now.
+  /// The polish engine this import was frozen with: a held run keeps needing what that engine
+  /// uses (the output classifier), whatever the settings say now.
   public var frozenLLMProvider: LLMProvider? {
     frozenSettings.map { LLMProvider(rawValue: $0.llmProvider) ?? .none }
   }
@@ -131,7 +122,7 @@ public final class FileImportRunner {
     additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
     s1MiniRuntime: (any EGOneEndpointProviding)? = nil,
     outputClassifierHolder: OutputClassifierHolder? = nil,
-    checkerSelectionProvider: (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)? = nil
+    learnedWordChecker: @escaping @MainActor () -> (any LearnedWordChecking)? = { nil }
   ) {
     self.init(
       keychainManager: keychainManager, localPolishers: localPolishers,
@@ -139,7 +130,7 @@ public final class FileImportRunner {
       s1MiniRuntime: s1MiniRuntime,
       outputClassifierHolder: outputClassifierHolder,
       languageIdentifier: DictationLanguageResolver.identify,
-      promptPlanner: nil, checkerSelectionProvider: checkerSelectionProvider)
+      promptPlanner: nil, learnedWordChecker: learnedWordChecker)
   }
 
   init(
@@ -151,7 +142,7 @@ public final class FileImportRunner {
     outputClassifierHolder: OutputClassifierHolder?,
     languageIdentifier: @escaping (String) -> (language: String, confidence: Double)?,
     promptPlanner: (any PromptPlanning)?,
-    checkerSelectionProvider: (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)? = nil,
+    learnedWordChecker: @escaping @MainActor () -> (any LearnedWordChecking)? = { nil },
     makePolisher: LLMPolishStep.PolisherFactory? = nil
   ) {
     self.keychainManager = keychainManager
@@ -163,7 +154,7 @@ public final class FileImportRunner {
     self.languageIdentifier = languageIdentifier
     self.promptPlanner = promptPlanner
     self.makePolisher = makePolisher
-    self.checkerSelectionProvider = checkerSelectionProvider
+    self.learnedWordChecker = learnedWordChecker
   }
 
   /// Freezes the configuration this import runs under. Called once, before the
@@ -176,17 +167,7 @@ public final class FileImportRunner {
     frozenVocabulary = vocabulary
     frozenCloudModelList = cloudModelList
     frozenOpenAIAuth = openAIAuth
-    frozenCheckerSelections = [:]
-    checkerSelectionGeneration &+= 1
-  }
-
-  /// The job's engine hold ended (#3289): drop the cached checker selections, so the word check's
-  /// model is no longer held by an import that has finished. Called after the physical work exits;
-  /// a late checker answer still holds its own reference until it returns. A later Clean it again
-  /// freezes again and asks the selection provider afresh.
-  public func releaseCheckerSelections() {
-    frozenCheckerSelections = [:]
-    checkerSelectionGeneration &+= 1
+    runGeneration &+= 1
   }
 
   /// Runs one part through the shipped chain.
@@ -282,7 +263,7 @@ public final class FileImportRunner {
   ) async throws {
     guard let settings = frozenSettings else { throw FileImportRunnerError.notConfigured }
     let vocabulary = frozenVocabulary
-    let generation = checkerSelectionGeneration
+    let generation = runGeneration
     let provider = LLMProvider(rawValue: settings.llmProvider) ?? .none
     let runner = TextProcessingRunner(telemetry: .silent, languageIdentifier: languageIdentifier)
     var pending: [PreparedPart] = []
@@ -290,7 +271,7 @@ public final class FileImportRunner {
 
     func checkCurrent() throws {
       try Task.checkCancellation()
-      guard checkerSelectionGeneration == generation else { throw CancellationError() }
+      guard runGeneration == generation else { throw CancellationError() }
     }
     func emit(_ index: Int, _ outcome: PartOutcome) throws {
       try checkCurrent()
@@ -363,8 +344,8 @@ public final class FileImportRunner {
         }
         continue
       }
-      // Preparation retains the full chain's frozen language/checker/spelling state once.
-      let steps = makeSteps(settings: settings, vocabulary: vocabulary, generation: generation)
+      // Preparation retains the full chain's frozen language/spelling state once.
+      let steps = makeSteps(settings: settings, vocabulary: vocabulary)
       let stages = steps.fileImportStages
       var lock: String?
       if case .locked(let code) = settings.languageMode { lock = code }
@@ -391,7 +372,7 @@ public final class FileImportRunner {
           try checkCurrent()
         }
         if pending.isEmpty {
-          groupStep = makeSteps(settings: settings, vocabulary: vocabulary, generation: generation).llmPolish
+          groupStep = makeSteps(settings: settings, vocabulary: vocabulary).llmPolish
         }
         pending.append(part)
       } else {
@@ -463,11 +444,11 @@ public final class FileImportRunner {
   /// Builds this part's own step instances and applies the frozen settings.
   /// Internal, not private, so a test can see which settings reached the steps it builds (#2450).
   func makeSteps(settings: RecordingSettingsSnapshot) -> LimbSteps {
-    makeSteps(settings: settings, vocabulary: frozenVocabulary, generation: checkerSelectionGeneration)
+    makeSteps(settings: settings, vocabulary: frozenVocabulary)
   }
 
   private func makeSteps(
-    settings: RecordingSettingsSnapshot, vocabulary: CorrectorVocabulary?, generation: UInt64
+    settings: RecordingSettingsSnapshot, vocabulary: CorrectorVocabulary?
   ) -> LimbSteps {
     let llmPolish = LLMPolishStep(
       keychainManager: keychainManager, localPolishers: localPolishers, telemetry: .silent())
@@ -500,20 +481,7 @@ public final class FileImportRunner {
     wordCorrection.wordCorrectionEnabled = settings.wordCorrectionEnabled
     if let vocabulary { wordCorrection.correctorVocabulary = vocabulary }
     let learnedWordCheck = LearnedWordCheckStep()
-    learnedWordCheck.selectionProvider = { [weak self] provider, language in
-      guard let self, self.checkerSelectionGeneration == generation
-      else { return .init(absence: .serverUnavailable) }
-      let key = language ?? ""
-      if let frozen = self.frozenCheckerSelections[key] { return frozen }
-      let selection = await self.checkerSelectionProvider?(provider, language)
-        ?? .init(absence: .serverUnavailable)
-      // A release or a newer freeze happened while this selection was out: it answers this part
-      // only, and never refills a cache that belongs to nobody or to a newer run.
-      if self.checkerSelectionGeneration == generation {
-        self.frozenCheckerSelections[key] = selection
-      }
-      return selection
-    }
+    learnedWordCheck.checker = learnedWordChecker
     learnedWordCheck.wordCorrectionEnabled = settings.wordCorrectionEnabled
     if let vocabulary { learnedWordCheck.correctorVocabulary = vocabulary }
 

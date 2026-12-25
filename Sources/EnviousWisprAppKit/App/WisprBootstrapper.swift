@@ -168,8 +168,6 @@ package final class WisprBootstrapper {
   /// registration + telemetry bridge + observable UI mirror). The +1 stored
   /// property is the plan's named cost.
   let modelDelivery: ModelDeliveryHome
-  /// The take selector also answers the Dictionary status line.
-  let checkerEligibility: LearnedWordCheckerEligibility
 
   /// #1386 PR-2; #3735: the Whisper model migration. Stored because nothing else owns it: it
   /// is reached only through closures (`SetupCoordinator` calls one once) that capture it
@@ -702,29 +700,14 @@ package final class WisprBootstrapper {
     // ONE coordinator for every local polish model: one-model-at-a-time is a property of the
     // set, and two coordinators would each own a process (#2649).
     let localPolishCoordinator = LocalPolishServerCoordinator()
-    #if DEBUG
-      let debugScriptedChecker = LearnedWordCheckUATDoor.configuration()
-      // #4473: EG-1's GGUF adapter door is retired; asking it logs the refusal when its keys
-      // are set. S1-mini's door is unchanged.
-      if debugScriptedChecker == nil {
-        _ = LearnedWordCheckAdapterDoor.configuration(.egOne(.full))
-      }
-      let debugS1LearnedWordAdapter =
-        debugScriptedChecker == nil
-        ? LearnedWordCheckAdapterDoor.configuration(.s1Mini) : nil
-    #else
-      let debugScriptedChecker: (any LearnedWordChecking)? = nil
-      let debugS1LearnedWordAdapter: (url: URL, threshold: Double)? = nil
-    #endif
-
     // #3853: the bundled polish helpers' idle time. One value both engines read at each launch;
     // the settings-change route (`PipelineSettingsSync`) keeps it in step with the setting.
     let localPolishSleepIdle = LocalPolishSleepIdleSetting(
       seconds: LocalPolishSleepIdle.seconds(for: settings.localPolishUnloadPolicy))
 
     // #4473: one EG-1 size on the EnviousDecode engine. Each size is its own model: its own
-    // runtime facts, delivery registration (model folder plus draft model), engine, checker
-    // adapter and persisted keys. Only the server coordinator is shared.
+    // runtime facts, delivery registration (model folder plus draft model), engine and
+    // persisted keys. Only the server coordinator is shared.
     struct EGOneSizeWiring {
       let facts: EGOneManifest?
       let registration: DeliveryRegistration?
@@ -748,7 +731,6 @@ package final class WisprBootstrapper {
       }
       // The engine is handed FOLDERS, decided by the catalog from the admitted registration.
       let folders = registration.flatMap { EGOneArtifactCatalog.launchFolders(for: $0) }
-      let checker = LearnedWordCheckerEngine.egOne(size)
       let runtime = LocalPolishRuntime(
         manifest: facts?.runtimeFacts(
           expectedModelName: LLMProvider.localModel(for: .egOne, ollamaModel: "") ?? ""),
@@ -759,21 +741,13 @@ package final class WisprBootstrapper {
           ?? EGOneArtifactCatalog.unregisteredEngine(
             size, appSupport: egOneAppSupport, sleepIdleSeconds: localPolishSleepIdle.reader),
         coordinator: localPolishCoordinator, modelID: .egOne(size),
-        launchLocation: { folders?.model },
-        learnedWordAdapterProvider: {
-          guard let registration, let promptTemplateID = facts?.promptTemplateID else {
-            return nil
-          }
-          return await modelDelivery.admittedCompatibleCheckerURL(
-            engine: checker, baseRegistration: registration, promptTemplateID: promptTemplateID)
-        })
+        launchLocation: { folders?.model })
       // Active means: this exact size is what new dictation freezes.
       runtime.isActiveProvider = { [weak settings] in
         guard let settings else { return false }
         return settings.polishModelID(for: settings.llmProvider) == .egOne(size)
       }
       runtime.onEvent = EGOneTelemetryBridge.handler(engine: .egOne, size: size)
-      runtime.removeLearnedWordAdapter = { await modelDelivery.removeCheckerAdapter(checker) }
       return EGOneSizeWiring(
         facts: facts, registration: registration, adapter: adapter, runtime: runtime)
     }
@@ -816,25 +790,13 @@ package final class WisprBootstrapper {
         await delivery.recordFirstRunBaseline(for: egOneUpgrade.registration)
         await egOneUpgrade.coordinator.runLaunch()
         egOneRuntime.activateAfterAutomaticReplacementIfNeeded()
-        // #3105: the word check follows the installed base, selected or not.
-        if let prompt = egOneFull.facts?.promptTemplateID {
-          _ = await delivery.ensureCheckerAdapter(
-            engine: .egOne(.full), baseRegistration: egOneUpgrade.registration,
-            promptTemplateID: prompt)
-        }
       }
     }
-    for (size, wiring) in egOneOtherSizes {
-      guard let registration = wiring.registration else { continue }
+    for registration in egOneOtherSizes.compactMap(\.wiring.registration) {
       let delivery = modelDelivery
-      let prompt = wiring.facts?.promptTemplateID
       Task {
         await delivery.controller.sweepSupersededStaging(registration)
         await delivery.recordFirstRunBaseline(for: registration)
-        if let prompt {
-          _ = await delivery.ensureCheckerAdapter(
-            engine: .egOne(size), baseRegistration: registration, promptTemplateID: prompt)
-        }
       }
     }
     // #2649: S1-mini's install path, built beside EG-1's and sharing its
@@ -849,8 +811,6 @@ package final class WisprBootstrapper {
     // No upgrade coordinator: that machinery exists to retire the one shipped
     // EG-1 monolith, and S1-mini has no predecessor to retire.
     let s1Manifest = try? EGOneManifest.loadBundled(resourceName: "s1-manifest")
-    // #3105: hoisted, because S1-mini's word check pins this registration's
-    // admitted base exactly as EG-1's pins its own registration.
     let s1BaseRegistration = (try? DeliveryManifest.loadBundled(resource: "s1-delivery-manifest"))
       .map { s1DeliveryManifest in
         DeliveryRegistration(
@@ -865,23 +825,12 @@ package final class WisprBootstrapper {
         controller: modelDelivery.controller, registration: $0,
         version: s1Manifest?.resolvedDisplayVersion)
     }
-    // #3105: S1-mini's word check (D5): the Debug door first, then the delivered adapter
-    // pinned to the admitted S1-mini base.
-    let s1LearnedWordAdapterProvider: @MainActor () async -> URL? = {
-      if let debugS1LearnedWordAdapter { return debugS1LearnedWordAdapter.url }
-      guard let base = s1BaseRegistration, let promptTemplateID = s1Manifest?.promptTemplateID
-      else { return nil }
-      return await modelDelivery.admittedCompatibleCheckerURL(
-        engine: .s1Mini, baseRegistration: base, promptTemplateID: promptTemplateID)
-    }
     let s1MiniRuntime = LocalPolishRuntime(
       manifest: s1Manifest?.runtimeFacts(
         expectedModelName: LLMProvider.localModel(for: .s1Mini, ollamaModel: "") ?? ""),
       serverBinaryURL: llamaServerBinaryURL, delivery: s1Adapter,
       engine: LlamaServerEngine(sleepIdleSeconds: localPolishSleepIdle.reader),
-      coordinator: localPolishCoordinator, modelID: .singleModel(for: .s1Mini),
-      learnedWordAdapterProvider: s1LearnedWordAdapterProvider)
-    s1MiniRuntime.removeLearnedWordAdapter = { await modelDelivery.removeCheckerAdapter(.s1Mini) }
+      coordinator: localPolishCoordinator, modelID: .singleModel(for: .s1Mini))
     s1MiniRuntime.isActiveProvider = { [weak settings] in settings?.llmProvider == .s1Mini }
     // #2649 (cloud review): the second engine reports through the same bridge,
     // keyed by engine. Found on the "composition-root wiring" axis the class
@@ -1236,92 +1185,16 @@ package final class WisprBootstrapper {
     // Start. Two of those are promises to the user about where their words went,
     // so they must not be able to disagree with the third.
     let ollamaRemoteness = PipelineSettingsSync.liveOllamaRemotenessLookup(setup.ollamaSetup)
-    // #5673: the app's one dictionary model, for learning and for the word check of polish engines
-    // without a checker of their own. It loads when a recording or a question needs it, never at
-    // launch.
+    // #5673: the app's one dictionary model, for learning and for the word check of every polish
+    // choice. It loads when a recording or a question needs it, never at launch.
     let learnAvailability = LearnFromEditsAvailability()
     let dictionaryJudge = DictionaryJudge(
       resourceURL: Bundle.main.resourceURL,
       onUnavailable: LearnFromEditsWiring.judgeUnavailableHandler(availability: learnAvailability))
-    // #3105: one eligibility owner, one engine table. Each engine brings its
-    // admitted base, the prompt its adapter was trained with and its runtime.
-    let checkerEligibility = LearnedWordCheckerEligibility(
-      delivery: modelDelivery, dictionaryJudge: dictionaryJudge, availability: learnAvailability,
-      engines: [
-        // #4473: one row per PUBLISHED EG-1 size, each with its own base and runtime.
-        .egOne(.full): .init(
-          base: egOneFull.registration, promptTemplateID: egOneFull.facts?.promptTemplateID,
-          runtime: egOneFull.runtime, debugThreshold: nil),
-        .egOne(.mini): .init(
-          base: egOneMini.registration, promptTemplateID: egOneMini.facts?.promptTemplateID,
-          runtime: egOneMini.runtime, debugThreshold: nil),
-        .egOne(.micro): .init(
-          base: egOneMicro.registration, promptTemplateID: egOneMicro.facts?.promptTemplateID,
-          runtime: egOneMicro.runtime, debugThreshold: nil),
-        .s1Mini: .init(
-          base: s1BaseRegistration, promptTemplateID: s1Manifest?.promptTemplateID,
-          runtime: s1MiniRuntime, debugThreshold: debugS1LearnedWordAdapter?.threshold),
-      ],
-      debugScriptedChecker: debugScriptedChecker)
-    for runtime in [egOneFull.runtime] + egOneOtherSizes.map(\.wiring.runtime) {
-      let report = EGOneTelemetryBridge.handler(engine: .egOne, size: runtime.modelID.size)
-      runtime.onEvent = { event in
-        report(event)
-        Task { @MainActor in checkerEligibility.statusDidChange() }
-      }
-    }
-    s1MiniRuntime.onEvent = { event in
-      EGOneTelemetryBridge.handler(engine: .s1Mini)(event)
-      Task { @MainActor in checkerEligibility.statusDidChange() }
-    }
-    // Founder 2026-09-26 (#3105): every INSTALLED engine gets its word check,
-    // selected or not. Two triggers per engine: launch (EG-1's runs after its
-    // upgrade pass above; S1-mini has none, so here) and the base's own
-    // admission, which is what a first-time download of either engine reaches.
-    // Selection and import activation never fetch.
-    Task { await checkerEligibility.requestAdapterDownload(for: .s1Mini) }
-    let runtimes: [LearnedWordCheckerEngine: LocalPolishRuntime] = [
-      .egOne(.full): egOneFull.runtime, .egOne(.mini): egOneMini.runtime,
-      .egOne(.micro): egOneMicro.runtime, .s1Mini: s1MiniRuntime,
-    ]
-    for engine in LearnedWordCheckerEngine.published {
-      guard let checkerIdentity = modelDelivery.checkerRegistrations[engine]?.manifest.identity,
-        let runtime = runtimes[engine]
-      else { continue }
-      // #4473: each checker follows ITS OWN model's admission. One identity for every EG-1
-      // size would leave Mini and Micro without their word check after a first download.
-      let baseIdentity = engine.baseIdentity(
-        egOne: { size in
-          switch size {
-          case .full: egOneFull.registration?.manifest.identity
-          case .mini: egOneMini.registration?.manifest.identity
-          case .micro: egOneMicro.registration?.manifest.identity
-          }
-        },
-        s1Mini: s1BaseRegistration?.manifest.identity)
-      // Act on admission EDGES only. A runtime refresh can re-adopt the base,
-      // which republishes `.admitted`; acting on every event would request the
-      // checker again and refresh the runtime again (confirming review of #3227).
-      let edges = AdmissionEdges()
-      Task {
-        await modelDelivery.controller.addStateObserver { identity, state in
-          let admitted: Bool
-          if case .admitted = state { admitted = true } else { admitted = false }
-          if identity == baseIdentity {
-            guard edges.changed(identity, admitted: admitted), admitted else { return }
-            Task { @MainActor in await checkerEligibility.requestAdapterDownload(for: engine) }
-            return
-          }
-          guard identity == checkerIdentity else { return }
-          let admissionChanged = edges.changed(identity, admitted: admitted)
-          Task { @MainActor in
-            // The Dictionary row follows every step of the download; the
-            // server restarts only when admission itself turns on or off.
-            checkerEligibility.statusDidChange()
-            if admissionChanged { runtime.adapterAvailabilityDidChange() }
-          }
-        }
-      }
+    // The one model that checks learned words, for dictation, recovery and imports alike. Nil
+    // once a load of it failed in this run of the app: the words then stay as they are.
+    let learnedWordChecker: @MainActor () -> (any LearnedWordChecking)? = {
+      learnAvailability.isAvailable ? dictionaryJudge : nil
     }
     let settingsSync = PipelineSettingsSync(
       drivers: drivers,
@@ -1332,9 +1205,7 @@ package final class WisprBootstrapper {
       egOneRuntime: egOneRuntime,
       additionalRuntimes: egOneOtherSizes.map(\.wiring.runtime),
       s1MiniRuntime: s1MiniRuntime,
-      checkerSelectionProvider: { [checkerEligibility] model, language in
-        await checkerEligibility.selection(model: model, language: language)
-      },
+      learnedWordChecker: learnedWordChecker,
       ollamaRemotenessLookup: ollamaRemoteness,
       importPinnedLocalModel: {
         fileImportCoordinatorForGates?.pinnedLocalPolishModel
@@ -1965,9 +1836,7 @@ package final class WisprBootstrapper {
       egOneRuntime: egOneRuntime,
       additionalLocalRuntimes: additionalLocalRuntimes,
       s1MiniRuntime: s1MiniRuntime,
-      checkerSelectionProvider: { [checkerEligibility] model, language in
-        await checkerEligibility.selection(model: model, language: language)
-      },
+      learnedWordChecker: learnedWordChecker,
       // #3853: the output classifier counts the replay as a consumer, by the recording's frozen
       // polish provider.
       onReplayWillTranscribe: { [weak settingsSync, settings] provider in
@@ -2726,7 +2595,6 @@ package final class WisprBootstrapper {
         // (#3339), and it alone must not load the model on every recording. The rare take that
         // says one of those loads the model at its question.
         guard config.fixLearnedWords, settings.wordCorrectionEnabled,
-          !LearnedWordCheckerEngine.hasOwnChecker(config.llmProvider),
           customWordsCoordinator.customWords.contains(where: \.isAutoLearned)
         else { return }
         dictionaryJudge.prepare()
@@ -2780,9 +2648,7 @@ package final class WisprBootstrapper {
       // Intelligence silently loses the classifier-aware output filter, even
       // when the classifier prewarmed successfully.
       outputClassifierHolder: outputClassifierHolder,
-      checkerSelectionProvider: { [checkerEligibility] model, language in
-        await checkerEligibility.selection(model: model, language: language)
-      })
+      learnedWordChecker: learnedWordChecker)
     fileImportRunnerForGates = fileImportRunner
     // #2648: the health probe asks the lease, not the settings sync, because
     // the question is "is the ONE inference slot occupied" and every workload
@@ -3074,8 +2940,6 @@ package final class WisprBootstrapper {
         // import's hold can never be the one released, and the forced reconcile
         // waits for the release rather than being deferred behind it.
         let releaseHold = localPolishRuntimes.releaseImportHold()
-        // #3289: the job is over, so its cached checker selections go.
-        fileImportRunner.releaseCheckerSelections()
         engineCoordinator?.poke(.driverStateChanged)
         settingsSync.retryDeferredOllamaEviction(settings: settings)
         settingsSync.retryDeferredOutputClassifierRelease(settings: settings)
@@ -3791,13 +3655,9 @@ package final class WisprBootstrapper {
           parts: parts, engineLanguage: language, onOutcome: onOutcome)
       },
       release: {
-        [
-          weak engineCoordinator, weak settingsSync, settings, localPolishRuntimes,
-          fileImportRunner
-        ] in
+        [weak engineCoordinator, weak settingsSync, settings, localPolishRuntimes] in
         // The wizard's `onEngineReleased` retries, for the same deferred work.
         let releaseHold = localPolishRuntimes.releaseImportHold()
-        fileImportRunner.releaseCheckerSelections()
         engineCoordinator?.poke(.driverStateChanged)
         settingsSync?.retryDeferredOllamaEviction(settings: settings)
         settingsSync?.retryDeferredOutputClassifierRelease(settings: settings)
@@ -4242,7 +4102,6 @@ package final class WisprBootstrapper {
     self.whisperMigration = whisperMigration
     self.localPolishRuntimes = localPolishRuntimes
     self.modelDelivery = modelDelivery
-    self.checkerEligibility = checkerEligibility
     self.audioDeviceList = audioDeviceList
     self.pillAppearance = pillAppearance
     self.inputDevicePreferenceReconciler = inputDevicePreferenceReconciler
@@ -5174,7 +5033,6 @@ private struct AppHomesEnvironment: ViewModifier {
       .environment(b.modelDelivery)
       // #4578: the speech-model owner the Settings engine rows read and command.
       .environment(b.speechModels)
-      .environment(b.checkerEligibility)
       .environment(b.dictationRuntime)
       .environment(b.appWindowCoordinator)
       .environment(b.previousApplicationTracker)
