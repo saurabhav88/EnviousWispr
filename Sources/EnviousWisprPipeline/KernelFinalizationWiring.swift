@@ -167,9 +167,10 @@ final class KernelFinalizationOutcome {
   var acceptedTranslationTarget: DictationTranslationTarget?
   var cleanupLanguageSource: String?
   var cleanupLanguageBucket: String?
-  /// #996: the resolver-owned language for the learn-from-edits gate
+  /// #996: the resolver's permissive language answer
   /// (`TextProcessingContext.learnLanguage`). Separate from `cleanupLanguage`,
-  /// which stays confidence-gated because it rewrites text.
+  /// which stays confidence-gated because it rewrites text. Learning asks for every
+  /// language and no longer reads it (#5673); `screenWithNames` does.
   var learnLanguage: String?
   /// #761: deterministic emoji-restore facts, threaded onto `dictation.completed`.
   /// Counts only (`telemetry-privacy-boundary`). Populated on a RESTORING run — AFM, plus
@@ -1358,10 +1359,6 @@ struct KernelFinalizationWiring {
             PasteCompletionEvent(
               pastedText: deliveredText,
               destinationBundleID: context.targetApp?.bundleIdentifier,
-              // #996: THIS take's learn language (the resolver's permissive
-              // answer, not the confidence-gated cleanup one), cleared at
-              // `processText` entry so it can never be the previous take's.
-              language: outcome.learnLanguage,
               // #3106 PR A: the one post-write reader for THIS paste; #996 asks it after its
               // gates instead of capturing on its own.
               editCapture: result.arrivalCapture,

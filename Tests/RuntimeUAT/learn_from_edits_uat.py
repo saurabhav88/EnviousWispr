@@ -2,7 +2,10 @@
 """Live UAT for the Self-Learning Dictionary (#996, auto-learn with Undo), the
 founder's pre-PR gate, end to end.
 
-    python3 Tests/RuntimeUAT/learn_from_edits_uat.py --run-dir <dir> --export <fp32 dir>
+    python3 Tests/RuntimeUAT/learn_from_edits_uat.py --run-dir <dir>
+
+The app learns with the dictionary model it carries inside it, `dj-1`; the run
+records the `judge_revision` the app logs on `learn_judged` in `summary.json`.
 
 Run with the screen UNLOCKED and hands off the Mac. It dictates a sentence
 through the speaker into a real TextEdit document, makes a scripted fix through
@@ -38,9 +41,9 @@ The dev app shares `~/Library/Application Support/EnviousWispr/custom-words.json
 with the shipped app (code-uat.md RULE: uat-writes-reach-the-founders-REAL-data).
 It is snapshotted byte for byte before the first case and restored, with the
 app down, in `finally`; the restore is verified by bytes AND by parsed per-key
-equality. The `learnFromEdits` default in `com.enviouswispr.app` and the
-launchd `EW_LEARN_FROM_EDITS_JUDGE_EXPORT` value are snapshotted and restored
-the same way, as are the learned-word check doors: `EW_LEARNED_CHECK_UAT_APPROVE`
+equality. The `learnFromEdits` default in `com.enviouswispr.app` is
+snapshotted and restored the same way, as are the learned-word check doors
+(launchd values): `EW_LEARNED_CHECK_UAT_APPROVE`
 and both engines' adapter doors (`EW_LEARNED_CHECK_EG1_ADAPTER`,
 `EW_LEARNED_CHECK_EG1_THRESHOLD`, `EW_LEARNED_CHECK_S1_ADAPTER`,
 `EW_LEARNED_CHECK_S1_THRESHOLD`). The retired ask-first ledger (`correction-proposals.json`) is
@@ -53,8 +56,8 @@ PRECONDITIONS, CHECKED, LOUD
 1. Screen unlocked (a locked screen has no text field; the paste reports
    `tier=clipboard_only` and the run LOOKS real).
 2. Exactly one dev instance, and it is THIS worktree's build, or none.
-3. The door is ACTIVE for this launch: the app's own
-   `learn-from-edits UAT door ACTIVE` line after every relaunch.
+3. The app is ready after every relaunch: its startup scan finished and the
+   menu bar's "Start Recording" item exists.
 4. TextEdit's text area can be written and read back through accessibility
    (proved before any verdict depends on it).
 
@@ -91,16 +94,14 @@ WORDS = os.path.join(SUPPORT, "custom-words.json")
 # The retired ask-first ledger. Read for the receipt only; never written.
 LEGACY_LEDGER = os.path.join(SUPPORT, "correction-proposals.json")
 DOMAIN = "com.enviouswispr.app"
-ENV_KEY = "EW_LEARN_FROM_EDITS_JUDGE_EXPORT"
-DOOR_ACTIVE = "learn-from-edits UAT door ACTIVE"
 
 # The pairs: the founder's own custom words (2026-09-20: "try EnviousWispr and
 # other custom words that I have set up historically"), spoken through the
 # local voice as their known MISHEARING so the recogniser delivers that form
-# with the word list cleared. Judge v9 scores every one as a correction
-# (p1 >= 0.9998, scored through the Python path before this run). The negative
-# control is a rewrite v9 refuses (p1 = 0.0). `heard` is a case-insensitive
-# regex for the delivered form; the exact target already present is INSTRUMENT.
+# with the word list cleared. The app's dictionary model `dj-1` is expected to
+# accept each fix as a correction and to refuse the negative control, which is
+# a rewrite. `heard` is a case-insensitive regex for the delivered form; the
+# exact target already present is INSTRUMENT.
 class Pair:
     """A sentence with ONE word the recogniser is expected to mishear, framed by
     two anchor words. The heard form is read from the delivered text between the
@@ -230,37 +231,10 @@ def stop_app():
         raise Aborted("the dev app did not exit within 20s; refusing to touch settings under it")
 
 
-def expected_door_threshold():
-    """The detection threshold of the export the launch environment names."""
-    export = launchctl_get()
-    if not export:
-        raise Aborted(f"{ENV_KEY} is unset; the door cannot be checked")
-    with open(os.path.join(export, "training-manifest-shaped.json")) as fh:
-        return float(json.load(fh)["decision_config"]["detection_threshold"])
-
-
-def start_app(shipped_judge=False):
-    """`shipped_judge`: the app runs the judge it ships (no DEBUG export door, #3948), so there is
-    no door banner to wait for; readiness is the startup scan and the menu item, as below."""
+def start_app():
+    """Opens this worktree's app and waits until it is ready: the startup scan and the menu item."""
     mark = log_mark()
     subprocess.run(["open", "-n", APP], check=True)
-    if shipped_judge:
-        return _wait_ready(mark)
-    if not wait_for("the app's door banner", lambda: has(mark, DOOR_ACTIVE), deadline=90.0):
-        raise Aborted("the relaunched app never logged the UAT door as ACTIVE")
-    banner = [l for l in w.log_entries_since(mark) if DOOR_ACTIVE in l][-1]
-    # The banner must name the export this run installed and ITS threshold (the
-    # export's own decision config), never a remembered revision's: the judge
-    # under test changes between rounds (v9 in 2026-09-20, v31 from 2026-09-25).
-    expected = expected_door_threshold()
-    got = re.search(r"threshold=([0-9.eE-]+)", banner)
-    if "arm=classifier" not in banner or got is None or abs(float(got.group(1)) - expected) > 1e-9:
-        raise Aborted(f"door banner does not name the installed export's threshold {expected}: {banner}")
-    _wait_ready(mark)
-    return banner
-
-
-def _wait_ready(mark):
     if not wait_for("startup scan", lambda: has(mark, "scan finished"), deadline=60.0):
         raise Aborted("the app did not reach a ready state")
     # The menu-driven take taps the status item's "Start Recording". Right after
@@ -272,7 +246,6 @@ def _wait_ready(mark):
                     lambda: w._find_match(w._app, "Start Recording", None, exact=True), deadline=30.0):
         raise Aborted("the relaunched app never exposed its Start Recording menu item")
     time.sleep(1.0)  # settle: the overlay host and paste registry finish their first render; no ack
-    return None
 
 
 def app_pid():
@@ -341,17 +314,6 @@ def check_door_set(value):
         subprocess.run(["launchctl", "unsetenv", CHECK_ENV_KEY], check=True)
     else:
         subprocess.run(["launchctl", "setenv", CHECK_ENV_KEY, value], check=True)
-
-
-def launchctl_get():
-    return env_get(ENV_KEY)
-
-
-def launchctl_set(value):
-    if value is None:
-        subprocess.run(["launchctl", "unsetenv", ENV_KEY], check=True)
-    else:
-        subprocess.run(["launchctl", "setenv", ENV_KEY, value], check=True)
 
 
 # --- files -----------------------------------------------------------------
@@ -654,16 +616,10 @@ def parse_judged(line):
 
 
 def finish_restore(snaps, initially_running, app_stopped, audio_restored, *, words_restored=None):
-    """The one restore receipt both drills print: files, defaults, launchctl,
+    """The one restore receipt both drills print: files, defaults,
     audio route, and the app's initial running state (relaunched AND seen
     running, never an unchecked `open`). Returns (restored, receipt)."""
     # Each step runs whatever an earlier one raised; the readbacks decide.
-    env_restored = True
-    try:
-        launchctl_set(snaps["launchctl"])
-    except Exception as error:
-        env_restored = False
-        print(f"LAUNCHCTL RESTORE FAILED: {error}")
     ok_w, why_w = False, "not restored: the app did not stop"
     if app_stopped:
         if "words" not in snaps:
@@ -682,19 +638,14 @@ def finish_restore(snaps, initially_running, app_stopped, audio_restored, *, wor
         except Exception as error:
             print(f"DEFAULTS RESTORE FAILED: {error}")
     ok_d = defaults_snapshot() == snaps["defaults"]
-    try:
-        ok_e = env_restored and launchctl_get() == snaps["launchctl"]
-    except Exception as error:
-        ok_e = False
-        print(f"LAUNCHCTL READBACK FAILED: {error}")
     running_restored = not initially_running
     if initially_running and app_stopped and ok_w:
         launched = subprocess.run(["open", "-n", APP], capture_output=True, text=True).returncode == 0
         running_restored = launched and bool(wait_for("the initially running app to return", lambda: app_pid() is not None, deadline=20.0))
-    restored = audio_restored and app_stopped and ok_w and ok_d and ok_e and running_restored
+    restored = audio_restored and app_stopped and ok_w and ok_d and running_restored
     receipt = (f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; "
                f"legacy_ledger_present={legacy_ledger_present()} (never written by this script); "
-               f"defaults={ok_d}; launchctl={ok_e}; running_state={running_restored}")
+               f"defaults={ok_d}; running_state={running_restored}")
     return restored, receipt
 
 
@@ -877,7 +828,7 @@ def empty_words_like(snapshot):
     return {"exists": True, "bytes": raw, "mode": 0o600, "sha256": hashlib.sha256(raw).hexdigest(), "parsed": base}
 
 
-def relaunch_for_case(snaps, toggle_on, export, words=None):
+def relaunch_for_case(snaps, toggle_on, words=None):
     """Each case starts from an EMPTY word list (founder 2026-09-20: clear my
     custom words, saved to the side, for the run), or the one seeded word a
     case asks for, so the founder's historical words are learned fresh; the
@@ -885,8 +836,7 @@ def relaunch_for_case(snaps, toggle_on, export, words=None):
     stop_app()
     file_restore(WORDS, words or empty_words_like(snaps["words"]))
     defaults_write_bool(toggle_on)
-    launchctl_set(export)
-    return start_app()
+    start_app()
 
 
 def alias_landed(pair, heard_text):
@@ -1029,7 +979,7 @@ def case_punctuated_join(path):
     if not wait_for("observation end", lambda: has(mark, "learn_observation_ended"), deadline=15.0):
         raise Aborted("punctuated-join: the observation never ended")
     lines = "\n".join(learn_lines(mark))
-    ok = "learn_judged" not in lines and "judged \"" not in lines and "learn_added" not in lines
+    ok = "learn_judged" not in lines and "] judged \"" not in lines and "learn_added" not in lines
     return check("punctuated-join", ok, f"judged={'learn_judged' in lines} added={'learn_added' in lines}")
 
 
@@ -1605,7 +1555,6 @@ def _main():
     global run_dir
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-dir", required=True)
-    parser.add_argument("--export", required=True, help="the locked candidate's fp32 export directory")
     parser.add_argument("--only", default="", help="comma-separated arms to run (default all): "
                         + ", ".join(ARM_NAMES))
     args = parser.parse_args()
@@ -1623,16 +1572,16 @@ def _main():
     initially_running = app_pid() is not None
 
     head = subprocess.run(["git", "-C", WORKTREE, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    snaps = {"words": file_snapshot(WORDS), "defaults": defaults_snapshot(), "launchctl": launchctl_get(),
+    snaps = {"words": file_snapshot(WORDS), "defaults": defaults_snapshot(),
              "checkdoor": check_door_get(), "checker_doors": {key: env_get(key) for key in CHECKER_DOOR_KEYS}}
     save("before-custom-words.json", {k: v for k, v in snaps["words"].items() if k != "bytes"})
     save("before-legacy-ledger.json", {"present": legacy_ledger_present(), "path": LEGACY_LEDGER, "note": "read only; the app deletes it at launch; this script never writes it"})
-    save("before-defaults-and-launchctl.json", {"defaults": snaps["defaults"], "launchctl": snaps["launchctl"],
+    save("before-defaults-and-launchctl.json", {"defaults": snaps["defaults"],
                                                 "checker_doors": snaps["checker_doors"]})
     with open(APP_BIN, "rb") as fh:
         bin_sha = hashlib.sha256(fh.read()).hexdigest()
     save("subject.json", {"head": head, "app": APP_BIN, "bin_sha256": bin_sha,
-                          "bin_mtime": os.path.getmtime(APP_BIN), "export": args.export, "pairs": {k: [v.sentence, v.before, v.after, v.correct] for k, v in PAIRS.items()},
+                          "bin_mtime": os.path.getmtime(APP_BIN), "pairs": {k: [v.sentence, v.before, v.after, v.correct] for k, v in PAIRS.items()},
                           "voice": "say (local)", "started": now_iso()})
     log_start = log_mark()
     exit_code = 0
@@ -1648,7 +1597,6 @@ def _main():
         if app_pid() is None:
             # the mic picker is set through the app's own Settings, so the
             # subject must be up before the route is applied
-            launchctl_set(args.export)
             start_app()
         route = audio_route()
         route.apply()
@@ -1688,7 +1636,7 @@ def _main():
                     words = learned_word_seed(snaps["words"], PAIRS[name.replace("-door-off", "")].correct)
                 # The learned-check door is ON only for its own case (#3105).
                 check_door_set("Tuist" if name == "learned-check" else None)
-                relaunch_for_case(snaps, toggle_on, args.export, words=words)
+                relaunch_for_case(snaps, toggle_on, words=words)
                 clear_field(doc)
             try:
                 fn(doc)
@@ -1738,7 +1686,7 @@ def _main():
         # Each step runs whatever an earlier one raised; the verification below
         # decides the verdict.
         env_restored = True
-        for key, value in [(ENV_KEY, snaps["launchctl"]), (CHECK_ENV_KEY, snaps["checkdoor"])] + list(snaps["checker_doors"].items()):
+        for key, value in [(CHECK_ENV_KEY, snaps["checkdoor"])] + list(snaps["checker_doors"].items()):
             try:
                 env_set(key, value)
             except Exception as error:
@@ -1755,10 +1703,8 @@ def _main():
             ok_w, why_w = False, "not restored: the app did not stop"
         after_defaults = defaults_snapshot()
         ok_d = after_defaults == snaps["defaults"]
-        after_launchctl = None
         try:
-            after_launchctl = launchctl_get()
-            ok_e = env_restored and after_launchctl == snaps["launchctl"] and check_door_get() == snaps["checkdoor"] \
+            ok_e = env_restored and check_door_get() == snaps["checkdoor"] \
                 and all(env_get(key) == value for key, value in snaps["checker_doors"].items())
         except Exception as error:
             ok_e = False
@@ -1766,7 +1712,7 @@ def _main():
         save("restore-verification.json", {"audio": audio_restored, "app_stopped": app_stopped,
                                            "words": [ok_w, why_w],
                                            "legacy_ledger_present_after": legacy_ledger_present(),
-                                           "defaults": [ok_d, after_defaults], "launchctl": [ok_e, after_launchctl]})
+                                           "defaults": [ok_d, after_defaults], "launchctl": [ok_e]})
         restored = audio_restored and app_stopped and ok_w and ok_d and ok_e
         record("restore", "PASS" if restored else "FAIL",
                f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; legacy_ledger_present={legacy_ledger_present()}; defaults={ok_d}; launchctl={ok_e}")
@@ -1778,10 +1724,12 @@ def _main():
             exit_code = 1
         elif "INSTRUMENT" in statuses:
             exit_code = 2
-        save("summary.json", {"exit_code": exit_code, "results": results, "finished": now_iso()})
-        # Leave the Mac as found: the launch environment is the RESTORED value
-        # (never re-set to --export here), and the app comes back only if it was
-        # running when the drill began.
+        # The dictionary model revisions this run's `learn_judged` lines named (empty: none named one).
+        revisions = sorted(set(re.findall(r"learn_judged [^\n]*?judge_revision=(\S+)", log_since(log_start))))
+        save("summary.json", {"exit_code": exit_code, "results": results, "judge_revisions": revisions,
+                              "finished": now_iso()})
+        # Leave the Mac as found: the app comes back only if it was running when
+        # the drill began, under the restored launch environment.
         if initially_running and app_stopped:
             try:
                 subprocess.run(["open", "-n", APP], check=False)

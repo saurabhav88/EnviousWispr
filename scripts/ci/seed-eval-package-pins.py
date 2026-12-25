@@ -4,11 +4,11 @@
 scripts/ci/compile-eval-packages.sh runs this once per eval package before
 `swift build --only-use-versions-from-resolved-file`. The root Package.resolved
 is the one source of pin truth for every dependency the app shares with a
-runner. A runner may also depend on packages the app does not (#996 chunk
-2b-ii: alias_runner pins huggingface/swift-transformers, runner only); those
-pins cannot come from the root file, so they live in the package's TRACKED
-`Package.runner-only-pins.json`, a SwiftPM v3 `{"pins": [...]}` document
-holding exactly the identities absent from the root graph.
+runner. A runner may also depend on packages the app does not (none does
+today, so the list is empty); those pins cannot come from the root file, so
+they live in the package's TRACKED `Package.runner-only-pins.json`, a SwiftPM
+v3 `{"pins": [...]}` document holding exactly the identities absent from the
+root graph.
 
 Merge rule, fail closed:
   * every root pin is copied as is;

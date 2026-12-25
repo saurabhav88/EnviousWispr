@@ -237,9 +237,10 @@ package final class WisprBootstrapper {
 
   /// #996: Self-Learning Dictionary as ONE app-lifetime slot (the Quick Add
   /// shape). The learned correction coordinator, the Undo-pill presenter, the
-  /// paste observer, the watcher and the arm selection live inside it; the
-  /// coordinator and the paste registry hold their collaborators weakly, so
-  /// this property is what keeps the feature alive for the app's lifetime.
+  /// paste observer, the watcher and the dictionary model (`DictionaryJudge`,
+  /// #5673) live inside it; the coordinator and the paste registry hold their
+  /// collaborators weakly, so this property is what keeps the feature alive for
+  /// the app's lifetime.
   let learnFromEdits: LearnFromEditsWiring
   /// #4843: the delivered-dictation broadcast, also read by Settings search (`AppHomesEnvironment`).
   let pasteCompletionRegistry: PasteCompletionRegistry
@@ -1540,17 +1541,21 @@ package final class WisprBootstrapper {
 
     // #996 chunk 5h: composed here because every collaborator it needs already
     // exists (settings, the word list, the packs, the overlay director, the
-    // paste registry, the delivery home) and `settings.onChange` below needs
-    // it. Phase D: the delivered judge's fetch, load and selection live inside.
+    // paste registry) and `settings.onChange` below needs it.
+    // #5673: the app's one dictionary model. It loads at the first question, never at launch.
+    let learnAvailability = LearnFromEditsAvailability()
+    let dictionaryJudge = DictionaryJudge(
+      resourceURL: Bundle.main.resourceURL,
+      onUnavailable: LearnFromEditsWiring.judgeUnavailableHandler(availability: learnAvailability))
     let learnFromEdits = LearnFromEditsWiring(
       settings: settings,
       customWords: customWordsCoordinator,
       packs: vocabularyPackManager,
       overlay: recordingOverlay,
       pasteCompletionRegistry: pasteCompletionRegistry,
-      telemetry: WisprBootstrapper.learnFromEditsTelemetrySink(),
-      deliveryHome: modelDelivery,
-      isOnboardingComplete: { [weak settings] in settings?.onboardingState == .completed })
+      judge: dictionaryJudge,
+      availability: learnAvailability,
+      telemetry: WisprBootstrapper.learnFromEditsTelemetrySink())
     self.learnFromEdits = learnFromEdits
 
     // #2376 C7: the Appearance page's window onto the pill. Built HERE because
@@ -1760,7 +1765,8 @@ package final class WisprBootstrapper {
       // throws/awaits into the setter path).
       settingsChangeTelemetry?.handle(key)
       // #996: the learn-from-edits toggle reaches the watcher (cancels a live
-      // watch on off; re-read at every boundary otherwise).
+      // watch on off; re-read at every boundary otherwise). #5673: off also lets the
+      // dictionary model go.
       learnFromEdits?.settingChanged(key, settings: settings)
       // #2480: the Dock switch takes effect now, not at the next window close.
       if key == .showInDock {
@@ -1809,8 +1815,6 @@ package final class WisprBootstrapper {
           guard await egOneCoordinator?.onboardingDidComplete() == true else { return }
           egOneRuntime.activateAfterAutomaticReplacementIfNeeded()
         }
-        // #996 phase D: the judge downloads after first-run setup, never during it.
-        learnFromEdits?.onboardingDidComplete()
         // #3546 E22: a held background Parakeet upgrade starts now.
         parakeetUpgrade.onboardingDidComplete()
         // #4845 LIFE-5: a download-complete pill held back during Setup can show now.
@@ -4798,6 +4802,9 @@ package final class WisprBootstrapper {
     // the whole reason this call exists instead of the demand-driven path's
     // existing `DispatchQueue.main.async` default.
     recordingOverlay.prewarmFirstRender()
+    // #5673: the files of a retired dictionary model. Only here: the defaults point at the real
+    // user data, and no test runs this method.
+    Task { await RetiredModelCleanup().runAtLaunch() }
     #if DEBUG
       // #2885: after launch, like `quickAdd.install()` above, and after the coordinator
       // exists, which the initializer guarantees.

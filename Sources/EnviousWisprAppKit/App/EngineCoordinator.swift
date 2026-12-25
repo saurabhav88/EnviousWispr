@@ -415,8 +415,8 @@ final class EngineCoordinator {
   @ObservationIgnored var onMintingEnded: (@MainActor () -> Void)?
 
   /// #5414 §3.10: an installation fact of any model changed. The library's own callback does not
-  /// cover a Whisper download, which only this observation sees; the Word Check and
-  /// Learn-from-edits downloads wait for it.
+  /// cover a Whisper download, which only this observation sees; the Word Check
+  /// download waits for it.
   @ObservationIgnored var onInstalledFactsChanged: (@MainActor () -> Void)?
 
   /// The outcome of a record-start readiness drive, so the caller shows the

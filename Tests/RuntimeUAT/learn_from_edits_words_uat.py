@@ -2,8 +2,10 @@
 """Learn-from-edits replay over a REAL word list (#996): would the feature have
 learned each of these words from one fix?
 
-    python3 Tests/RuntimeUAT/learn_from_edits_words_uat.py --run-dir <dir> --export <fp32 dir> \\
+    python3 Tests/RuntimeUAT/learn_from_edits_words_uat.py --run-dir <dir> \\
         --words <custom-words.json snapshot> [--only Saurabh,pixii] [--limit N]
+
+The app learns with the dictionary model it carries inside it, `dj-1`.
 
 For every word in the snapshot: speak a carrier sentence that contains the
 word's first recorded mishearing (its first alias, spelled the way the
@@ -150,7 +152,6 @@ def main():
 def _main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run-dir", required=True)
-    parser.add_argument("--export", required=True)
     parser.add_argument("--words", required=True, help="a custom-words.json snapshot to replay (private; read only)")
     parser.add_argument("--only", default="")
     parser.add_argument("--limit", type=int, default=0)
@@ -171,7 +172,7 @@ def _main():
     if others:
         raise d.Aborted(f"another EnviousWispr instance is running: {others}; refusing to choose")
     initially_running = d.app_pid() is not None
-    snaps = {"words": d.file_snapshot(d.WORDS), "defaults": d.defaults_snapshot(), "launchctl": d.launchctl_get()}
+    snaps = {"words": d.file_snapshot(d.WORDS), "defaults": d.defaults_snapshot()}
     rows = []
     exit_code = 0
     route = None
@@ -180,7 +181,6 @@ def _main():
     audio_restored = True
     try:
         if d.app_pid() is None:
-            d.launchctl_set(args.export)
             d.start_app()
         route = d.audio_route()
         route.apply()
@@ -188,7 +188,6 @@ def _main():
         d.stop_app()
         d.file_restore(d.WORDS, d.empty_words_like(snaps["words"]))
         d.defaults_write_bool(True)
-        d.launchctl_set(args.export)
         d.start_app()
         doc = d.new_doc("words")
         d.prove_oracle(doc)

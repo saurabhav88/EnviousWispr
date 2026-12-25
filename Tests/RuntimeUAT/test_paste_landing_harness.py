@@ -307,6 +307,8 @@ class LauncherHarness(unittest.TestCase):
                   "evidence=strong take=AAAA-1")
         self.assertEqual(h.LEARN_JUDGED.findall(judged),
                          [("classifier", "accepted", "1", "1", "AAAA-1")])
+        self.assertEqual(h.LEARN_JUDGED.findall(judged + " judge_revision=dj-1"),
+                         [("classifier", "accepted", "1", "1", "AAAA-1")])
         self.assertEqual(h.LEARN_ADDED.findall("learn_added state=new_word"), ["new_word"])
 
     def test_learned_entry_reads_the_parsed_word_not_text(self):

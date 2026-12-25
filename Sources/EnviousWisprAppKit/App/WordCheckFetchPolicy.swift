@@ -11,8 +11,7 @@ import Foundation
 // 1. The Dictionary switch is on ("Enable Dictionary", `wordCorrectionEnabled`).
 // 2. Some chosen polish engine has no checker of its own: dictation's, or Transcribe a File's.
 //    S1-mini and EG-1 users never pay for a model they would not use.
-// 3. Onboarding is complete and Parakeet is admitted: the heart's model lands first, as for the
-//    edit judge.
+// 3. Onboarding is complete and Parakeet is admitted: the heart's model lands first.
 // 4. The `word_check` family kill switch is on.
 //
 // And the model is not already admitted or in flight, and a user's own cancel is respected until

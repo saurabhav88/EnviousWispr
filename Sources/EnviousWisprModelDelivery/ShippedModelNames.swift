@@ -29,7 +29,6 @@ enum ShippedModelNames {
   /// for a validation-only manifest, in `retired`.
   static let current: [ModelFamily: Set<String>] = [
     .cohere: ["cohere-large-gguf", "cohere-small-gguf"],
-    .editJudge: ["xenc-mmbert-small"],
     .egM: ["eg-m"],
     .egOne: ["eg-1"],
     .egOneChecker: ["eg1c"],
@@ -46,10 +45,11 @@ enum ShippedModelNames {
   ]
 
   /// Historical models no longer offered for delivery. Their validation-only
-  /// manifests may remain bundled for migration and acceptance. #3735: the retired
-  /// `whisper_kit` family is absent with its `ModelFamily` case; no registration or
-  /// per-family sweep can exist for it, and `WhisperModelMigration` recognizes its
-  /// leftovers by literal name.
+  /// manifests may remain bundled for migration and acceptance. A family retired whole
+  /// is absent with its `ModelFamily` case (`whisper_kit` in #3735, the first learning
+  /// model in #5673): no registration or per-family sweep can exist for it, and
+  /// `WhisperModelMigration` or `RetiredModelCleanup` recognizes its leftovers by
+  /// literal name.
   static let retired: [ModelFamily: Set<String>] = [
     .parakeet: ["parakeet-tdt-0.6b-v3-coreml"]
   ]
@@ -79,7 +79,6 @@ enum ShippedModelNames {
   static let variants: [String: Set<String>] = [
     "cohere|cohere-large-gguf": ["q4_k_m"],
     "cohere|cohere-small-gguf": ["q5_k_m"],
-    "edit_judge|xenc-mmbert-small": ["fp16"],
     "eg_m|eg-m": ["iq4xs"],
     "eg_one|eg-1": ["mlx-q6", "q5km"],
     "eg_one_checker|eg1c": ["f16", "mlx-f32"],

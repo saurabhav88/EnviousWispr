@@ -825,6 +825,10 @@ let project = Project(
         // #5556: the same for code names (`CodeNameCheck`). It reads with its own word pieces.
         .folderReference(path: "Sources/EnviousWisprLLM/Resources/CodeNameCheck.mlpackage"),
         .folderReference(path: "Sources/EnviousWisprLLM/Resources/CodeNameCheckWords"),
+        // #5673: the dictionary model (`DictionaryJudge`), on the same route, with its word
+        // pieces and its word table in their own folder.
+        .folderReference(path: "Sources/EnviousWisprLLM/Resources/DictionaryJudge.mlpackage"),
+        .folderReference(path: "Sources/EnviousWisprLLM/Resources/DictionaryJudgeData"),
         // #1271: EG-1 native polish — the model manifest and the bundled
         // llama-server inference binary ride the APP target (Bundle.main,
         // Contents/Resources), same route as the classifier above. The
@@ -871,11 +875,6 @@ let project = Project(
         // name wherever it appears, and a link is not a copy.
         "Sources/EnviousWispr/Resources/s1-manifest.json",
         "Sources/EnviousWispr/Resources/s1-delivery-manifest.json",
-        // #996 phase D: the correction judge's DELIVERY root (bytes, hashes,
-        // our mirror). The RUNTIME root travels inside the delivered folder
-        // (`training-manifest-shaped.json`, bound to the package by digest),
-        // so there is no second bundled file. Same Bundle.main route.
-        "Sources/EnviousWispr/Resources/edit-judge-delivery-manifest.json",
         // #3242: Kev learned-word check (MLX) for polish engines without their own checker.
         "Sources/EnviousWispr/Resources/word-check-delivery-manifest.json",
         // #4355 PR C: the live meeting speaker model (Nemotron3 diarizer, preset low).

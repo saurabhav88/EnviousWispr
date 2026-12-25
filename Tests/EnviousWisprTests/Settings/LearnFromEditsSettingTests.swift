@@ -95,70 +95,17 @@ struct LearnFromEditsSettingTests {
 @Suite("Self-Learning Dictionary row (#996 §3.9)", .tags(.productOutcome))
 struct LearnFromEditsRowTests {
 
-  @Test("an arm enables the row with no reason line; each unavailable reason disables it with its own line")
-  func mappings() {
-    let rules = LearnFromEditsSettingsPresentation(selection: .arm(.rules))
-    #expect(rules.isEnabled && rules.secondaryLine == nil)
-    let afm = LearnFromEditsSettingsPresentation(selection: .arm(.afm))
-    #expect(afm.isEnabled && afm.secondaryLine == nil)
-    let none = LearnFromEditsSettingsPresentation(selection: .unavailable(.noQualifiedArm))
-    #expect(!none.isEnabled && none.secondaryLine == "Not available on this version of macOS yet")
-    let off = LearnFromEditsSettingsPresentation(selection: .unavailable(.afmUnavailableNoRulesFallback))
-    #expect(
-      off.isEnabled == false
-        && off.secondaryLine == "Apple Intelligence isn't available for suggestions on this Mac")
-    #expect(LearnFromEditsSettingsPresentation.unwired == none, "before wiring the row is disabled")
-    let classifier = LearnFromEditsSettingsPresentation(selection: .arm(.classifier), judge: .ready)
-    #expect(classifier.isEnabled && classifier.secondaryLine == nil && classifier.action == nil)
-    // #5006: the status word is decided with the state.
-    #expect([rules, afm, classifier].allSatisfy { $0.readiness == .ready })
-    #expect(none.readiness == .notAvailable && off.readiness == .notAvailable)
-    #expect(LearnFromEditsSettingsPresentation(selection: .unavailable(.noQualifiedArm), judge: .downloadedNotLoaded).readiness == .ready)
-  }
-
-  @Test("#996 phase D: every delivered-judge phase disables the row with its own line and its one action, and a ready judge on an unqualified macOS still says so")
-  @MainActor func deliveryPhases() {
-    typealias P = LearnFromEditsSettingsPresentation
-    let none: CorrectionJudgeArmSelection = .unavailable(.noQualifiedArm)
-    let table: [(P.JudgePhase, String, P.Action?)] = [
-      (.notInstalled, "The correction model is not downloaded yet", .download),
-      (.downloading(fractionCompleted: 0.5, bytesWritten: 161_405_824, totalBytes: 322_811_647),
-       "Downloading the correction model (154 of 308 MB)", .cancel),
-      (.verifying, "Checking the correction model", nil),
-      (.loading, "Loading the correction model", nil),
-      (.cancelled, "The download was cancelled", .download),
-      (.deliveryFailed, "The correction model could not be downloaded", .download),
-      (.loadFailed, "The correction model could not be loaded", .retryLoad),
-      (.identityMismatch, "The downloaded correction model is not the one this version was tested with", .removeAndDownload),
-      (.pausedByKillSwitch, "Model downloads are paused by Envious Labs", nil),
-      (.waitingForOnboarding, "The correction model downloads after setup finishes", nil),
-      (.waitingForSpeechModel, "The correction model downloads after the speech model", nil),
-      (.debugLoading, "Loading the test judge from the UAT door", nil),
-      (.debugFailed, "The test judge from the UAT door failed to load", nil),
-      (.removalFailed, "The correction model could not be fully removed", .removeAndDownload),
-      (.ready, "Not available on this version of macOS yet", nil),
-      (.none, "Not available on this version of macOS yet", nil),
-    ]
-    for (phase, line, action) in table {
-      let p = P(selection: none, judge: phase)
-      #expect(!p.isEnabled, "\(phase)")
-      #expect(p.secondaryLine == line, "\(phase)")
-      #expect(p.action == action, "\(phase)")
-      #expect(p.readiness == ([.ready, .none].contains(phase) ? .notAvailable : .notReady), "\(phase)")
+  @Test("the status word: Not available wins over the switch, and only a failed load gives it (#5673)")
+  @MainActor func statusWord() {
+    func word(_ isAvailable: Bool, _ isOn: Bool) -> String {
+      LearnFromEditsSettingsPresentation.learningStatus(isAvailable: isAvailable, isOn: isOn).text
     }
-    // A total of zero bytes (size unknown yet) drops the count.
-    #expect(P.downloadingLine(written: 0, total: 0) == "Downloading the correction model")
-    // The availability object routes each action to its bound closure.
-    let availability = LearnFromEditsAvailability(presentation: P(selection: none, judge: .notInstalled))
-    var fired: [String] = []
-    availability.download = { fired.append("download") }
-    availability.cancel = { fired.append("cancel") }
-    availability.retryLoad = { fired.append("retry") }
-    availability.removeAndDownload = { fired.append("remove") }
-    for action in [P.Action.download, .cancel, .retryLoad, .removeAndDownload] { availability.perform(action) }
-    #expect(fired == ["download", "cancel", "retry", "remove"])
-    availability.publish(P(selection: .arm(.classifier), judge: .ready))
-    #expect(availability.presentation.isEnabled)
+    #expect(word(true, true) == "Ready" && word(true, false) == "Off")
+    #expect(word(false, true) == "Not available" && word(false, false) == "Not available")
+    let availability = LearnFromEditsAvailability()
+    #expect(availability.isAvailable, "a model that no question asked for yet is not a problem")
+    availability.judgeBecameUnavailable()
+    #expect(!availability.isAvailable)
   }
 
   @Test("the row is the founder's 2026-09-21 copy, word for word, with the help article behind Learn more")
@@ -224,13 +171,15 @@ struct LearnFromEditsRowTests {
     let enabled = host(
       SelfLearningSection().environment(settings).environment(contacts).environment(checker)
         .environment(words)
-        .environment(LearnFromEditsAvailability(presentation: LearnFromEditsSettingsPresentation(selection: .arm(.rules)))))
+        .environment(LearnFromEditsAvailability()))
+    let failedLoad = LearnFromEditsAvailability()
+    failedLoad.judgeBecameUnavailable()
     let disabled = host(
       SelfLearningSection().environment(settings).environment(contacts).environment(checker)
         .environment(words)
-        .environment(LearnFromEditsAvailability(presentation: .unwired)))
+        .environment(failedLoad))
     #expect(enabled.fittingSize.height > 0)
-    #expect(disabled.fittingSize.height >= enabled.fittingSize.height, "the reason line replaces the available status")
+    #expect(disabled.fittingSize.height == enabled.fittingSize.height, "only the status word differs")
 
     // #3975 §3.4: the learning memory row appears only while the memory holds
     // something, and Forget clears it from the same place. The mutations go
@@ -247,7 +196,7 @@ struct LearnFromEditsRowTests {
     let withMemory = host(
       SelfLearningSection().environment(settings).environment(contacts).environment(checker)
         .environment(words)
-        .environment(LearnFromEditsAvailability(presentation: LearnFromEditsSettingsPresentation(selection: .arm(.rules)))))
+        .environment(LearnFromEditsAvailability()))
     #expect(withMemory.fittingSize.height > heightWithoutMemory, "the memory row adds a line")
     await words.forgetLearnMemory().result()
     #expect(!words.learnMemoryStored && words.learnMemoryBlockedCount == 0)

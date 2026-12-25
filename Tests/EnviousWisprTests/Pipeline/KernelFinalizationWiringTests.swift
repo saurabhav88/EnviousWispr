@@ -4700,15 +4700,15 @@ extension KernelFinalizationWiringTests {
   }
 }
 
-// MARK: - #996 the paste-completion event carries THIS take's language
+// MARK: - #996 the outcome holds THIS take's language
 
 @MainActor
 extension KernelFinalizationWiringTests {
 
   @Test(
-    "#996 a delivered paste carries the take's resolved language; a clipboard-only take emits nothing"
+    "#996 a delivered paste emits one event, and the outcome holds the take's resolved language"
   )
-  func completionEventCarriesLanguage() async throws {
+  func deliveredTakeHoldsItsLanguage() async throws {
     let registry = PasteCompletionRegistry()
     let observer = CapturingObserver()
     registry.subscribe(observer)
@@ -4724,14 +4724,10 @@ extension KernelFinalizationWiringTests {
 
     #expect(outcome.cleanupLanguage == "de")
     #expect(observer.events.count == 1)
-    #expect(observer.events.first?.language == "de")
+    #expect(outcome.learnLanguage == "de")
     // The delivered payload carries the paste-time trailing space, as
     // `completionEventOnDelivered` already pins.
     #expect(observer.events.first?.pastedText == text + " ")
-
-    // Default `language` stays nil for callers that never learned the field.
-    let legacy = PasteCompletionEvent(pastedText: "x", destinationBundleID: nil)
-    #expect(legacy.language == nil)
   }
 
   @Test("#996 the previous take's language is cleared at processText entry, before any limb runs")

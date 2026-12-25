@@ -497,18 +497,6 @@ struct SettingsArrivalFocusTests {
     }
   }
 
-  /// The Learn new words row offers an action button only while its model is missing, a state the
-  /// default `.unwired` picture never shows. That button opts out of the place it sits in; if it did
-  /// not, it would publish as a second control and a search result would land on the button.
-  @Test("the Self-Learning tab publishes no extra control while its row offers an action button")
-  func selfLearningActionButtonClaimsNoPlace() async throws {
-    let page = try await Self.render("dictionary.selfLearning.download")
-    let controls: Set<SettingsMapID> = [.selfLearningDictionary, .fixLearnedWords]
-    let published = Set(page.kinds.filter { $0.value == .control }.keys)
-    let extra = published.subtracting(controls).filter { !Self.otherRealControls.contains($0.rawValue) }
-    #expect(extra.isEmpty, "unexpected controls \(extra.map(\.rawValue).sorted())")
-  }
-
   // MARK: - No new tab stops
 
   /// AppKit views that can become key views on each page, counted by the same counter on commit

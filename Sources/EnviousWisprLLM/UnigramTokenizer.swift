@@ -1,7 +1,8 @@
 import Foundation
 
-/// The tokenizer of the Settings search meaning model: multilingual-e5's SentencePiece Unigram
-/// (XLM-R vocabulary of 250,002 pieces), in Swift, with no dependency (#3482 plan §3.7a).
+/// multilingual-e5's SentencePiece Unigram tokenizer in Swift, with no dependency (#3482 plan
+/// §3.7a). Two models use it: the Settings search meaning model (XLM-R vocabulary of 250,002
+/// pieces) and the dictionary model (#5673, a smaller vocabulary in `pieces.unigram`).
 ///
 /// Why not a library: the tokenizer the app already links (ArgmaxOSS) segments this vocabulary
 /// differently from the Hugging Face tokenizer the model and the Phase 0 bench used ("query:"
@@ -13,17 +14,18 @@ import Foundation
 /// Pipeline (all of it fixed by `scripts/settings-map/meaning-assets.py`, which refuses any other
 /// tokenizer.json): literal special tokens are split off; the rest is normalized with the model's
 /// precompiled SentencePiece table (per grapheme cluster, as the Hugging Face tokenizer does);
-/// split on Unicode white space; every word gets a leading "▁"; each word is segmented by the
-/// best-scoring Unigram path (ties go to the earlier-found path; characters no piece covers become
-/// one unknown token, and consecutive unknown tokens are fused); `<s>` and `</s>` surround the ids.
+/// split on Unicode white space (for the dictionary model only at spaces); every word gets a
+/// leading "▁"; each word is segmented by the best-scoring Unigram path (ties go to the
+/// earlier-found path; characters no piece covers become one unknown token, and consecutive
+/// unknown tokens are fused); `<s>` and `</s>` surround the ids.
 ///
-/// The file is `tokenizer.unigram` (layout in `build_unigram`), about 6.8 MB against 17 MB for the
-/// original tokenizer.json. Pieces are sorted by their UTF-8 bytes and found by binary search, so
-/// loading is a copy of five arrays and nothing is built.
-struct SettingsSearchUnigramTokenizer: Sendable {
-  enum LoadError: Error, Equatable, CustomStringConvertible {
+/// The file layout is in `build_unigram`. Settings search's `tokenizer.unigram` is about 6.8 MB
+/// against 17 MB for the original tokenizer.json. Pieces are sorted by their UTF-8 bytes and found
+/// by binary search, so loading is a copy of five arrays and nothing is built.
+package struct UnigramTokenizer: Sendable {
+  package enum LoadError: Error, Equatable, CustomStringConvertible {
     case malformed(String)
-    var description: String {
+    package var description: String {
       switch self {
       case .malformed(let reason): "tokenizer.unigram is malformed: \(reason)"
       }
@@ -52,7 +54,7 @@ struct SettingsSearchUnigramTokenizer: Sendable {
   private let unknownScore: Double
   private let added: [AddedToken]
 
-  init(data: Data) throws {
+  package init(data: Data) throws {
     var reader = Reader(data: data)
     guard reader.bytes(8) == Self.magic else {
       throw LoadError.malformed("not a tokenizer.unigram")
@@ -114,14 +116,21 @@ struct SettingsSearchUnigramTokenizer: Sendable {
 
   /// The ids for `text`, with `<s>` first and `</s>` last, as the Hugging Face tokenizer returns
   /// them for `encode(text)` with special tokens on.
-  func encode(_ text: String) -> [Int] {
-    var ids = [beginID]
+  package func encode(_ text: String) -> [Int] {
+    [beginID] + encodePieces(text) + [endID]
+  }
+
+  /// The ids for `text` without `<s>` and `</s>`. `splitsOnlyAtSpaces` is for a tokenizer file
+  /// whose pipeline squeezes spaces and does not split on all white space first (the dictionary
+  /// model): there a text that ends in a space has one more piece, the lone "▁".
+  package func encodePieces(_ text: String, splitsOnlyAtSpaces: Bool = false) -> [Int] {
+    var ids: [Int] = []
     let bytes = Array(text.utf8)
     var segmentStart = 0
     var index = 0
     while index < bytes.count {
       if bytes[index] == UInt8(ascii: "<"), let token = literal(at: index, in: bytes) {
-        appendSegment(bytes[segmentStart..<index], to: &ids)
+        appendSegment(bytes[segmentStart..<index], splitsOnlyAtSpaces: splitsOnlyAtSpaces, to: &ids)
         ids.append(token.id)
         index += token.bytes.count
         segmentStart = index
@@ -129,10 +138,12 @@ struct SettingsSearchUnigramTokenizer: Sendable {
         index += 1
       }
     }
-    appendSegment(bytes[segmentStart...], to: &ids)
-    ids.append(endID)
+    appendSegment(bytes[segmentStart...], splitsOnlyAtSpaces: splitsOnlyAtSpaces, to: &ids)
     return ids
   }
+
+  /// The model's score (a log probability) of one piece id.
+  package func score(of id: Int) -> Double { scores[id] }
 
   private func literal(at index: Int, in bytes: [UInt8]) -> AddedToken? {
     added.first { token in
@@ -141,19 +152,22 @@ struct SettingsSearchUnigramTokenizer: Sendable {
     }
   }
 
-  private func appendSegment(_ bytes: ArraySlice<UInt8>, to ids: inout [Int]) {
+  private func appendSegment(
+    _ bytes: ArraySlice<UInt8>, splitsOnlyAtSpaces: Bool, to ids: inout [Int]
+  ) {
     guard bytes.isEmpty == false else { return }
     let text = String(decoding: bytes, as: UTF8.self)
     let normalized = normalize(text)
     var word = String.UnicodeScalarView()
     for scalar in normalized.unicodeScalars {
-      if scalar.properties.isWhitespace {
+      if splitsOnlyAtSpaces ? scalar == " " : scalar.properties.isWhitespace {
         flush(&word, into: &ids)
       } else {
         word.append(scalar)
       }
     }
     flush(&word, into: &ids)
+    if splitsOnlyAtSpaces, normalized.unicodeScalars.last == " " { ids += segment("\u{2581}") }
   }
 
   private func flush(_ word: inout String.UnicodeScalarView, into ids: inout [Int]) {

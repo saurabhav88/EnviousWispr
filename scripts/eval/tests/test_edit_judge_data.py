@@ -279,24 +279,6 @@ def test_shipped_frozen_manifest_matches_the_shipped_files():
     assert len(data.frozen_hashes(manifest)) == 209
 
 
-def test_stage_one_shape_drop_matches_the_swift_fixtures():
-    # The same pairs `EditRunShapeTests` pins on the Swift side.
-    dropped = [("monday", "Monday"), ("figma", "Figma"), ("json", "JSON"), ("Github", "GitHub"), ("its", "it's"), ("hello", "hello!"),
-               ("however", "however,"), ("the ceo", "the CEO"), ("Hello", "hello"), ("amanhã", "Amanhã"), ("sign up", "Sign Up"), ("e-mail", "E-Mail"),
-               ("e mail", "e-mail"), ("well-known", "well known"), ("Miami Illinois", "Miami-Illinois"), ("node js", "node.js"), ("a b testing", "A/B testing"), ("U S", "U.S."), ("hello !", "hello!"), ("US", "U. S."),
-               ("Karl Heinz", "Karl-Heinz"), ("Санкт Петербург", "Санкт-Петербург"), ("aujourd hui", "aujourd'hui"),
-               ("नई दिल्ली", "नई-दिल्ली"), ("« bonjour »", "bonjour"), ("„Hallo“ Welt", "Hallo Welt")]
-    kept = [("post hog", "PostHog"), ("tail scale", "Tailscale"), ("e mail", "email"), ("git lab", "GitLab"), ("bird", "birds"), ("C plus plus", "C++"), ("A T and T", "AT&T"), ("Satz, Bau", "Satzbau"), ("tail scale", "Tailscale,"), ("hi, tail scale", "Hi, Tailscale"), ("東京 タワー", "東京タワー"), ("sao paulo", "São Paulo"), ("Hans Peter", "Hanspeter"),
-            ("Sarah", "Saira"), ("Mueller", "Müller"), ("pree yanka", "Priyanka"), ("tu", "tú"), ("same", "same"), ("", "x"), ("a b", "a b c")]
-    # Combining marks (Devanagari matras) are letters to Swift's Character
-    # and must stay in the comparison here too: an added matra is a real edit.
-    kept += [("अमित", "अमिता"), ("प्रियांका", "प्रियंका")]
-    for o, r in dropped:
-        assert data.stage_one_shape_drop(o, r), (o, r)
-    for o, r in kept:
-        assert not data.stage_one_shape_drop(o, r), (o, r)
-
-
 def test_training_manifest_accepts_the_optional_cross_dev_partition_and_nothing_else_unknown(tmp_path):
     import json as _json
     base = {"judge": "x", "kind": "trained", "checkpoint": "c", "tokenizer": "t", "thresholds": {}, "provenance": "p", "hash_version": data.HASH_VERSION,

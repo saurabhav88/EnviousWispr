@@ -1,4 +1,5 @@
 import CoreML
+import CryptoKit
 import Foundation
 
 /// One owner for "compile an `.mlpackage` on device, once, and keep it".
@@ -29,7 +30,7 @@ enum CompiledModelCache {
         fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
       let name = package.deletingPathExtension().lastPathComponent
       return try await model(
-        package: package, key: try CoreMLCorrectionJudge.treeDigest(of: package),
+        package: package, key: try treeDigest(of: package),
         cacheDirectory: caches.appendingPathComponent("EnviousWispr/\(name)", isDirectory: true),
         configuration: configuration)
     } catch let error as OutputClassifierError {
@@ -39,6 +40,36 @@ enum CompiledModelCache {
     } catch {
       throw OutputClassifierError.disabled(.modelLoadFailed)
     }
+  }
+
+  /// The content key of a package: every regular file under the folder in a fixed order,
+  /// hashing the relative path bytes then the file bytes.
+  static func treeDigest(of directory: URL) throws -> String {
+    let fm = FileManager.default
+    guard
+      let enumerator = fm.enumerator(
+        at: directory, includingPropertiesForKeys: [.isRegularFileKey])
+    else { throw OutputClassifierError.disabled(.missingFile) }
+    var files: [(components: [[UInt8]], relative: String, url: URL)] = []
+    let base = directory.standardizedFileURL.path
+    for case let url as URL in enumerator {
+      guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+        continue
+      }
+      let full = url.standardizedFileURL.path
+      guard full.hasPrefix(base + "/") else { continue }
+      let relative = String(full.dropFirst(base.count + 1))
+      files.append((relative.split(separator: "/").map { Array($0.utf8) }, relative, url))
+    }
+    files.sort { a, b in
+      a.components.lexicographicallyPrecedes(b.components) { $0.lexicographicallyPrecedes($1) }
+    }
+    var hasher = SHA256()
+    for file in files {
+      hasher.update(data: Data(file.relative.utf8))
+      hasher.update(data: try Data(contentsOf: file.url))
+    }
+    return hasher.finalize().map { String(format: "%02x", $0) }.joined()
   }
 
   /// Load the compiled model from the cache, or compile the package into the

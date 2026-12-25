@@ -6008,10 +6008,10 @@ public final class TelemetryService {
       case other
     }
 
-    /// The runtime arm that answered (`CorrectionJudgeArmSelection`, chunk 5e).
+    /// The runtime arm that answered. One value since #5673: every row is the bundled
+    /// `DictionaryJudge`'s, and `judge_revision` says which one. Rows of older app versions
+    /// also say `rules` or `afm`.
     package enum Arm: String, Sendable, CaseIterable {
-      case rules
-      case afm
       case classifier
     }
 
@@ -6155,20 +6155,19 @@ public final class TelemetryService {
 
   /// One judge call. `candidates` were sent, `accepted` passed both gates (a
   /// "correction" verdict and, on weak evidence, the higher score, #3101); on a
-  /// bypass `accepted` is 0 and `outcome` names the bypass. `queueWaitMs` is
-  /// the arm's permit wait when the arm measures it; nil means "not measured"
-  /// and the key is OMITTED, never written as zero. `evidence` is `strong` or
-  /// `weak`, how the watch knew the edit was finished; no text, no score.
+  /// bypass `accepted` is 0 and `outcome` names the bypass. `evidence` is
+  /// `strong` or `weak`, how the watch knew the edit was finished; no text, no score.
+  /// `judgeRevision` is the model that was asked (#5673).
   package func learnJudged(
     arm: LearnFromEditsTelemetry.Arm, outcome: LearnFromEditsTelemetry.JudgeOutcome,
-    candidates: Int, accepted: Int, latencyMs: Int, queueWaitMs: Int?, takeID: String? = nil,
-    evidence: SettleEvidence
+    candidates: Int, accepted: Int, latencyMs: Int, takeID: String? = nil,
+    evidence: SettleEvidence, judgeRevision: String
   ) {
     var props: [String: Any] = [
       "arm": arm.rawValue, "outcome": outcome.rawValue, "candidates": candidates,
       "accepted": accepted, "latency_ms": latencyMs, "evidence": evidence.rawValue,
+      "judge_revision": judgeRevision,
     ]
-    if let queueWaitMs { props["queue_wait_ms"] = queueWaitMs }
     if let takeID { props["take_id"] = takeID }
     emitLearnEvent("custom_words.learn_judged", props)
   }

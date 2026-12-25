@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Edit-judge gate — issue #996 (learn custom words from the user's own edits).
 
-Scores ONE correction-judge candidate over a labelled edit corpus that
-`scripts/eval/alias_runner` `judge` emits, and says PASS or FAIL against the
-plan's §3a thresholds. It owns edit-specific scoring only; runner invocation,
-build and corpus discovery follow `alias_suggestion_gate.py`'s conventions
-(`alias-eval.md` RULE: use-canonical-alias-harness).
+Scores ONE correction-judge candidate's results file (one JSON record per
+corpus row) over a labelled edit corpus, and says PASS or FAIL against the
+plan's §3a thresholds. It owns edit-specific scoring only; it runs no model.
 
 Two partitions, and the gate never confuses them:
 
@@ -23,7 +21,7 @@ Two partitions, and the gate never confuses them:
                   Scored with the same arithmetic, printed with
                   `acceptance_evidence: false`, never a §3a verdict. A dev
                   file that overlaps the frozen rows by content hash or alias
-                  family is REFUSED before any inference or scoring: a
+                  family is REFUSED before scoring: a
                   "not evidence" label does not stop anyone tuning on it.
 
 Every metric is reported with numerator and denominator, and a bypass (the
@@ -35,7 +33,6 @@ Modes:
   validate-corpus   structure, strata, labels, disjointness, frozen manifest
   freeze            write the frozen manifest (refuses to overwrite)
   score             score a results JSONL against the corpus it was run on
-  run               invoke the runner for a named judge, then score
   selftest          synthetic passing and failing scorecards prove the gate
 
 Exit codes: 0 pass, 1 fail (a real verdict), 2 infra/usage.
@@ -47,7 +44,6 @@ from collections import Counter
 import hashlib
 import json
 import math
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -81,10 +77,6 @@ EXAMS = {
 # kind is frozen with its shortage recorded and its wider interval shown.
 MIN_ROWS_PER_KIND = 20
 TARGET_ROWS_PER_KIND = 100
-RUNS_DIR = ROOT / "benchmark-results/eval/edit-judge/runs"
-# The runner is a product of the scripts/eval package; eval_bin.py owns where
-# its binary lives (#4293).
-import eval_bin  # noqa: E402
 
 # --- Contract (plan §3a, locked 2026-09-18; frozen partitions added the same day) ---
 
@@ -367,12 +359,6 @@ def load_frozen(manifest_path: Path = FROZEN_MANIFEST, partitions: dict[str, Pat
     return manifest, loaded, problems
 
 
-def exam_identity(exam: str) -> dict:
-    """Immutable identity of a frozen exam: its id and manifest digest."""
-    path = EXAMS[exam]["manifest"]
-    return {"exam": exam, "manifest_sha256": sha256_file(path) if path.exists() else None}
-
-
 def load_exam(exam: str) -> tuple[dict, dict[str, list[dict]], list[str]]:
     """`load_frozen` for a named exam version."""
     if exam not in EXAMS:
@@ -400,116 +386,6 @@ def frozen_manifests_present() -> list[dict]:
 
 def _same_exam(a: dict, b: dict) -> bool:
     return a.get("_manifest_sha256") is not None and a.get("_manifest_sha256") == b.get("_manifest_sha256")
-
-
-def new_run_dir(stamp: str, judge: str, partition: str, runs_dir: Path = RUNS_DIR) -> Path:
-    """A receipt directory that did not exist before this call. Two runs in
-    the same second must not share (and silently overwrite) one receipt, so
-    the name takes a suffix until `mkdir` succeeds exclusively."""
-    base = f"{stamp}-{judge}-{partition}"
-    for n in range(1000):
-        candidate = runs_dir / (base if n == 0 else f"{base}-{n}")
-        try:
-            candidate.mkdir(parents=True, exist_ok=False)
-            return candidate
-        except FileExistsError:
-            continue
-    infra_error(f"could not allocate a receipt directory under {runs_dir}")
-
-
-ATTEMPTS_LOG = RUNS_DIR / "attempts.jsonl"
-
-
-# The Mac an exam ran on is part of the result, not a footnote: Core ML
-# compiles the same package differently on each macOS major and on each
-# compute device, so a PASS on one is evidence for that major only
-# (`CorrectionJudgeArmSelection.qualified` lists majors per receipt). The
-# receipt records it and the attempt ledger keys on it: one attempt per
-# locked candidate per exam version PER macOS MAJOR. Ledger rows written
-# before this field existed all ran on the founder's Mac on macOS 27, the
-# only machine any exam had run on (2026-09-21), so a row without the field
-# counts as that major.
-LEGACY_LEDGER_OS_MAJOR = 27
-
-
-def host_identity() -> dict:
-    """The macOS version and chip of THIS machine, read from the OS, never
-    guessed. A hosted CI runner reports its chip as `Apple M1 (Virtual)`
-    and exposes no Neural Engine, which `virtual` makes visible in the
-    receipt. Missing `sw_vers` is an infra error: a receipt without a host
-    is not a receipt."""
-    try:
-        version = subprocess.run(["sw_vers", "-productVersion"], capture_output=True, text=True, check=True).stdout.strip()
-        chip = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as exc:
-        infra_error(f"cannot read the host identity (sw_vers / sysctl): {exc}")
-    major = version.split(".")[0]
-    if not major.isdigit() or not chip:
-        infra_error(f"unparseable host identity: version {version!r}, chip {chip!r}")
-    return {"os_version": version, "os_major": int(major), "chip": chip, "virtual": "(Virtual)" in chip}
-
-
-def reserve_attempt(exam: str, exam_sha: Optional[str], judge: str, identity: dict, command: list[str], attempts_log: Path = ATTEMPTS_LOG, os_major: Optional[int] = None, host: Optional[dict] = None) -> dict:
-    """Append-only attempt ledger keyed by exam identity plus complete
-    candidate identity plus the macOS major, written BEFORE the runner
-    launches. A second inference attempt for the same key is refused: one
-    run per locked candidate per exam version per macOS major is enforced
-    here, not by counting scorecards. The full `host` (from
-    `host_identity()`) rides on the row for the reader; only its major is
-    part of the key. Both default to this machine's.
-    Returns the reservation record (status `started`)."""
-    if host is None and os_major is None:
-        host = host_identity()
-    if os_major is None:
-        os_major = host["os_major"]
-    if host is not None and host.get("os_major") != os_major:
-        infra_error(f"host identity (macOS {host.get('os_major')}) and attempt macOS major ({os_major}) disagree")
-    key = {"exam": exam, "exam_manifest_sha256": exam_sha, "judge": judge, "execution_identity": identity, "os_major": os_major}
-    key_digest = hashlib.sha256(json.dumps(key, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
-    prior = []
-    if attempts_log.exists():
-        for line in attempts_log.read_text(encoding="utf-8").splitlines():
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError:
-                infra_error(f"{attempts_log}: unreadable line; the attempt ledger must be repaired by hand, never rewritten")
-            # Field comparison, not digest comparison, so rows written before
-            # `os_major` existed still block a rerun on the major they ran on.
-            same = all(rec.get(k) == key[k] for k in ("exam", "exam_manifest_sha256", "judge", "execution_identity"))
-            if same and rec.get("os_major", LEGACY_LEDGER_OS_MAJOR) == os_major and rec.get("status") in ("started", "completed"):
-                prior.append(rec)
-    if prior:
-        infra_error(f"an inference attempt for this exam, candidate identity and macOS {os_major} already exists ({prior[0].get('started_at')}, status {prior[0].get('status')}); one run per locked candidate per exam version per macOS major")
-    rec = {"key_digest": key_digest, **key, "host": host, "status": "started", "started_at": now_iso(), "command": command}
-    attempts_log.parent.mkdir(parents=True, exist_ok=True)
-    with attempts_log.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    return rec
-
-
-def complete_attempt(rec: dict, status: str, run_dir: Optional[Path], attempts_log: Path = ATTEMPTS_LOG) -> None:
-    """Append the terminal state of a reservation (`completed` or `infra`)."""
-    done = dict(rec, status=status, ended_at=now_iso(), run_dir=str(run_dir) if run_dir else None)
-    with attempts_log.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(done, ensure_ascii=False) + "\n")
-
-
-def frozen_exposure(judge: str, runs_dir: Path = RUNS_DIR, exam: str = "legacy") -> dict:
-    """How many frozen-report receipts already exist for this judge. The
-    frozen rows are exposed to a judge every time it is scored on them; the
-    count is printed so a reader can see how often a candidate's authors
-    have looked at the report set."""
-    prior: list[str] = []
-    if runs_dir.exists():
-        for card in sorted(runs_dir.glob("*/scorecard.json")):
-            try:
-                doc = json.loads(card.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            # Scorecards written before exam v2 carry no `exam` key: legacy.
-            if doc.get("partition") == "frozen-report" and doc.get("judge") == judge and doc.get("exam", "legacy") == exam:
-                prior.append(card.parent.name)
-    return {"judge": judge, "exam": exam, "prior_frozen_report_runs": len(prior), "receipts": prior}
 
 
 # --- Scoring ---
@@ -814,43 +690,6 @@ def score(
     return card
 
 
-# --- Runner ---
-
-
-def manifest_path_mode(manifest: Optional[Path]) -> str:
-    """`judge` or `shape+judge`, as the bound manifest declares (default judge)."""
-    if manifest is None or not manifest.exists():
-        return "judge"
-    try:
-        doc = json.loads(manifest.read_text(encoding="utf-8"))
-    except json.JSONDecodeError:
-        return "judge"
-    mode = doc.get("path", "judge")
-    if mode not in ("judge", "shape+judge"):
-        infra_error(f"{manifest}: unknown path {mode!r}")
-    return mode
-
-
-def run_runner(corpus_path: Path, judge: str, out_path: Path, model_manifest: Optional[Path] = None) -> int:
-    try:
-        runner_bin = eval_bin.runner_bin("AliasRunner")
-    except eval_bin.RunnerMissing as e:
-        infra_error(f"AliasRunner binary missing. {e}")
-    args = [str(runner_bin), "judge", "--corpus", str(corpus_path), "--judge", judge, "--out", str(out_path), "--path", manifest_path_mode(model_manifest)]
-    if judge.startswith("xenc-"):
-        # A trained classifier runs from its bound export manifest; the runner
-        # derives the execution identity from what that manifest points at.
-        if model_manifest is None:
-            infra_error(f"{judge} needs --training-manifest <export training-manifest.json> (the runner loads the classifier from it)")
-        args += ["--model-manifest", str(model_manifest)]
-    proc = subprocess.run(args, capture_output=True, text=True)
-    if proc.returncode == 2:
-        infra_error(f"AliasRunner judge exit 2 (usage/infra): {proc.stderr.strip()}")
-    if proc.returncode not in (0, 3):
-        infra_error(f"AliasRunner judge exit {proc.returncode}: {proc.stderr.strip()}")
-    return proc.returncode
-
-
 # --- Modes ---
 
 
@@ -1021,81 +860,6 @@ def mode_score(corpus_path: Path, results_path: Path, judge_name: str, partition
     card = score(load_jsonl(corpus_path), load_jsonl(results_path), judge_name, partition, training, exam=exam)
     print(json.dumps(card.to_dict(), indent=2, ensure_ascii=False))
     return 0 if card.verdict()[0] else 1
-
-
-def mode_run(judge: str, partition: str, corpus_path: Optional[Path], training_path: Optional[Path], exam: str = "legacy") -> int:
-    frozen, loaded, problems = load_exam(exam)
-    if problems:
-        infra_error(f"exam {exam} partitions are not intact: " + "; ".join(problems))
-    stamp = now_iso()
-    if partition == "dev":
-        if corpus_path is None:
-            infra_error("--partition dev needs --corpus <labelled jsonl>")
-        if not corpus_path.exists():
-            infra_error(f"corpus missing: {corpus_path}")
-        rows = load_jsonl(corpus_path)
-        row_problems = validate_rows(rows, "dev")
-        if row_problems:
-            infra_error("; ".join(row_problems))
-        require_clean_dev(rows, frozen)
-        run_dir = new_run_dir(stamp, judge, "dev")
-        out_path = run_dir / "records.jsonl"
-        rc = run_runner(corpus_path, judge, out_path, training_path)
-        card = score(rows, load_jsonl(out_path), judge, "dev")
-        summary = card.to_dict()
-        summary["runner_exit"] = rc
-        summary["corpus"] = {"path": str(corpus_path), "sha256": sha256_file(corpus_path), "rows": len(rows)}
-        summary["frozen_overlap"] = "refused before the run (require_clean_dev), so zero by construction"
-        (run_dir / "scorecard.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
-        print(json.dumps(summary, indent=2, ensure_ascii=False))
-        print(f"receipt: {run_dir}", file=sys.stderr)
-        return 0 if summary["pass"] else 1
-
-    training = _training_for(judge, training_path, frozen)
-    exposure = frozen_exposure(judge, exam=exam)
-    ident = exam_identity(exam)
-    host = host_identity()
-    reservation = reserve_attempt(exam, ident["manifest_sha256"], judge, training.get("execution_identity") or {}, sys.argv, host=host)
-    # The receipt name carries the major so two receipts for one candidate
-    # on different Macs are told apart by name, not only by content.
-    receipt_kind = "frozen-report" if exam == "legacy" else f"exam-{exam}"
-    run_dir = new_run_dir(stamp, judge, f"{receipt_kind}-macos{host['os_major']}")
-    per_partition: dict[str, dict] = {}
-    all_rows: list[dict] = []
-    all_records: list[dict] = []
-    runner_exits: dict[str, int] = {}
-    try:
-        for name, path in EXAMS[exam]["partitions"].items():
-            out_path = run_dir / f"records-{name}.jsonl"
-            runner_exits[name] = run_runner(path, judge, out_path, training_path)
-            records = load_jsonl(out_path)
-            rows = loaded[name]
-            card = score(rows, records, judge, "frozen-report", training, exam=exam)
-            per_partition[name] = card.to_dict()
-            all_rows.extend(rows)
-            all_records.extend(records)
-    except SystemExit:
-        complete_attempt(reservation, "infra", run_dir)
-        raise
-    complete_attempt(reservation, "completed", run_dir)
-    pooled = score(all_rows, all_records, judge, "frozen-report", training, exam=exam)
-    summary = pooled.to_dict()
-    summary["per_partition"] = per_partition
-    summary["runner_exit"] = runner_exits
-    manifest_path = EXAMS[exam]["manifest"]
-    summary["frozen"] = {
-        "exam": exam,
-        "manifest": str(manifest_path),
-        "sha256": sha256_file(manifest_path),
-        "partitions": {p["name"]: {"file_sha256": p["file_sha256"], "rows": p["rows"]} for p in frozen["partitions"]},
-    }
-    summary["frozen_exposure_before_this_run"] = exposure
-    summary["attempt"] = {"key_digest": reservation["key_digest"], "ledger": str(ATTEMPTS_LOG)}
-    summary["host"] = host
-    (run_dir / "scorecard.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
-    print(json.dumps(summary, indent=2, ensure_ascii=False))
-    print(f"receipt: {run_dir}", file=sys.stderr)
-    return 0 if summary["pass"] else 1
 
 
 # --- Selftest ---
@@ -1523,12 +1287,6 @@ def mode_selftest() -> int:
         bad_identity = _training_doc("xenc-selftest", identity={"checkpoint_sha256": ""})
         check("an execution identity with an empty value is refused", any("keys and values must be non-empty strings" in p for p in manifest_problems(bad_identity)))
 
-    # Receipt directories never collide, even within one second.
-    with tempfile.TemporaryDirectory() as td:
-        a = new_run_dir("stamp", "rules", "frozen-report", Path(td))
-        b = new_run_dir("stamp", "rules", "frozen-report", Path(td))
-        check("two receipts in one second get distinct directories", a != b and a.exists() and b.exists())
-
     # Family split: every family on one side, deterministic, all rows kept.
     # 30 families of uneven size (1..8 rows each) so the greedy fill has
     # something to balance and every partition must end up non-empty.
@@ -1573,18 +1331,18 @@ def mode_selftest() -> int:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--mode", choices=["validate-corpus", "freeze", "score", "run", "selftest"], required=True)
+    p.add_argument("--mode", choices=["validate-corpus", "freeze", "score", "selftest"], required=True)
     p.add_argument("--working", type=Path, default=WORKING_CORPUS)
     p.add_argument("--holdout-corpus", type=Path, default=HOLDOUT_CORPUS)
     p.add_argument("--frozen-manifest", type=Path, default=FROZEN_MANIFEST)
     p.add_argument("--refreeze", action="store_true", help="freeze: replace an existing frozen manifest (the report set changes)")
     p.add_argument("--note", default="", help="freeze: provenance note stored in the manifest")
-    p.add_argument("--corpus", type=Path, help="score: the corpus the results were run on; run --partition dev: the labelled dev file")
-    p.add_argument("--results", type=Path, help="score: runner records JSONL")
-    p.add_argument("--judge", help="run: judge candidate name; score: label for the scorecard")
-    p.add_argument("--partition", choices=PARTITIONS, help="run/score: dev (never evidence) or frozen-report (needs --training-manifest)")
+    p.add_argument("--corpus", type=Path, help="score: the corpus the results were run on")
+    p.add_argument("--results", type=Path, help="score: judge records JSONL")
+    p.add_argument("--judge", help="score: judge candidate name, the label for the scorecard")
+    p.add_argument("--partition", choices=PARTITIONS, help="score: dev (never evidence) or frozen-report (needs --training-manifest)")
     p.add_argument("--training-manifest", type=Path, help="frozen-report: the judge's training manifest (edit_judge_data.py)")
-    p.add_argument("--exam", choices=sorted(EXAMS), default="legacy", help="run/freeze: which frozen exam (legacy 209 rows, or v2)")
+    p.add_argument("--exam", choices=sorted(EXAMS), default="legacy", help="score/freeze: which frozen exam (legacy 209 rows, or v2)")
     args = p.parse_args()
 
     if args.mode == "validate-corpus":
@@ -1597,12 +1355,6 @@ def main() -> int:
         if not args.partition:
             infra_error("--mode score needs --partition dev|frozen-report")
         return mode_score(args.corpus or WORKING_CORPUS, args.results, args.judge or "", args.partition, args.training_manifest, exam=args.exam)
-    if args.mode == "run":
-        if not args.judge:
-            infra_error("--mode run needs --judge")
-        if not args.partition:
-            infra_error("--mode run needs --partition dev|frozen-report")
-        return mode_run(args.judge, args.partition, args.corpus, args.training_manifest, exam=args.exam)
     return mode_selftest()
 
 

@@ -24,18 +24,11 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
   /// behind our first-party name in the delivery manifest, the admission
   /// marker and telemetry.
   case s1Mini = "s1_mini"
-  /// #996 phase D: the learn-from-edits correction judge, a Core ML
-  /// cross-encoder we trained (`xenc-mmbert-small`). Its own family because
-  /// it is our own weights with our own examined revision, delivered as a
-  /// self-contained folder (package, tokenizer, contract) that
-  /// `CoreMLCorrectionJudge` loads; nothing about it is an ASR or polish
-  /// engine, so it shares no other family's marker, folder or kill switch.
-  case editJudge = "edit_judge"
   /// #3105: S1-mini's learned-word checker (D5), a LoRA adapter admitted on
   /// its own like `egOneChecker`, never a member of S1-mini's shard set.
   case s1MiniChecker = "s1_mini_checker"
   /// #3242: the learned-word check for polish engines without their own (Kev, a Qwen3.5 decision
-  /// model on MLX). A standalone folder like `editJudge`, NOT a checker adapter: it runs on no
+  /// model on MLX). A standalone folder, NOT a checker adapter: it runs on no
   /// base, so it has no `checkerBaseFamily` and no `checkerContract`.
   case wordCheck = "word_check"
   /// #4355 PR C: the live meeting speaker model (FluidAudio Nemotron3 diarizer, preset `low`),
@@ -65,7 +58,7 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
     case .s1MiniChecker: .s1Mini
     case .egOneMiniChecker: .egOneMini
     case .egOneMicroChecker: .egOneMicro
-    case .parakeet, .whisper, .cohere, .egOne, .s1Mini, .editJudge, .wordCheck, .speakerLive, .egOneMini,
+    case .parakeet, .whisper, .cohere, .egOne, .s1Mini, .wordCheck, .speakerLive, .egOneMini,
       .egOneMicro, .egM:
       nil
     }

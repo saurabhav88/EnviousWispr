@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprPostProcessing
 import EnviousWisprServices
 import Foundation
@@ -17,9 +18,9 @@ import Foundation
 //
 // Three guards, kept separate on purpose:
 //   generation  the paste. A new paste supersedes everything before it.
-//   cancelled   the toggle went off, the model disappeared, or capture never
-//               began. A new dictation finishes a live observation but does
-//               not cancel evidence already read from the previous paste.
+//   cancelled   the toggle went off, or capture never began. A new dictation
+//               finishes a live observation but does not cancel evidence
+//               already read from the previous paste.
 //               Every pending suspension re-checks it before any side effect;
 //               an observer ending (`.ended`) does NOT set it, because a
 //               settled snapshot already sent to the judge is still evidence
@@ -35,7 +36,6 @@ import Foundation
 //   pasteCompleted, watch on   | (sync)                         | learn_skipped{watch_active} (deferred)
 //   pasteCompleted             | (sync)                         | generation+1, paste booked, task
 //   begin: gates fail          | current, not cancelled         | learn_skipped{reason}, watch cleared
-//   begin: after capabilities  | current, not cancelled         | else nothing (cancelled: no capture)
 //   begin: capture ended       | current, not cancelled         | observation_ended{reason, 0}
 //   begin: captured            | current, not cancelled         | observer.start
 //   observer .changed          | current, not cancelled, live   | revision+1, remembered
@@ -65,16 +65,16 @@ import Foundation
 //   boundary                     | P       | D        | T                    | E      | R
 //   -----------------------------|---------|----------|----------------------|--------|-------
 //   B1 begin entry (queued task) | drop    | drop     | skipped{toggle_off}  | n/a    | n/a
-//   B2 after `await capabilities`| drop    | drop     | skipped{toggle_off}  | n/a    | n/a
+//   B2 after `await` the capture | drop    | drop     | skipped{toggle_off}  | n/a    | n/a
 //   B3 observer event entry      | drop    | drop     | cancel: stop, count  | n/a    | n/a
 //   B4 judge task start          | stale   | ask      | cancel + stale       | ask    | stale
 //   B5 after `await judge`       | stale   | apply    | cancel + stale       | apply  | stale
 //   B6 learn loop                | re-checked before EACH save: the sink and every
 //                                |   `learn` can re-enter synchronously (the presenter,
-//                                |   a setting observer); only a newer paste, toggle-off,
-//                                |   model removal or revision change drops the rest of
-//                                |   the answer as one stale result. A pill that replaces
-//                                |   the previous pill does not stop later saves.
+//                                |   a setting observer); only a newer paste, toggle-off
+//                                |   or revision change drops the rest of the answer as
+//                                |   one stale result. A pill that replaces the previous
+//                                |   pill does not stop later saves.
 //
 // Ordered settles (#4930 phase 6). Reading the learning memory never touches the disk on
 // the main actor, so a settled snapshot is handled in two steps. At ingress, synchronously,
@@ -95,18 +95,6 @@ import Foundation
 // a pending fix like a send) and pending answers stay valid; accepted pairs
 // save immediately, even when the Undo pill cannot claim the overlay slot.
 
-/// The runtime arm the watcher may ask. Production selection comes from
-/// `CorrectionJudgeArmSelection.select` and its measured qualification table;
-/// tests inject an arm directly.
-struct SelectedCorrectionJudge {
-  let arm: TelemetryService.LearnFromEditsTelemetry.Arm
-  let judge: any CorrectionJudging
-  /// The delivered classifier's pinned revision (the delivery manifest's), or
-  /// `uat_door` for the Debug export door; nil for the rules and AFM arms. Only
-  /// Judge 1's Sentry reports read it (#3105).
-  var revision: String? = nil
-}
-
 /// The watcher's four telemetry events (#996 §4, #3975): why a paste was not
 /// watched, how a watched paste ended, what the judge answered, and a pair
 /// the user blocked being refused (#3975). Counts,
@@ -125,11 +113,11 @@ protocol LearnFromEditsTelemetrySink: AnyObject {
   func learnObservationEnded(
     reason: PastedRegionEndReason, settledBursts: Int, appClass: T.AppClass, durationMs: Int,
     unfinishedEdits: Int, takeID: String?, regionDetail: PastedRegionEndDetail?)
-  /// `queueWaitMs` nil = not measured by this arm (the wire row omits the key).
   /// `evidence` (#3101): how strongly the observer knew the edit was finished.
+  /// `judgeRevision` (#5673): the dictionary model that was asked.
   func learnJudged(
     arm: T.Arm, outcome: T.JudgeOutcome, candidates: Int, accepted: Int, latencyMs: Int,
-    queueWaitMs: Int?, takeID: String?, evidence: SettleEvidence)
+    takeID: String?, evidence: SettleEvidence, judgeRevision: String)
   /// Once per distinct blocked pair per watched paste (#3975); `takeID` is
   /// that paste's take, kept even when the refusal comes after it ended.
   func learnBlockedSeen(takeID: String?)
@@ -138,8 +126,8 @@ protocol LearnFromEditsTelemetrySink: AnyObject {
 @MainActor
 struct ObservedCorrectionWatcherDependencies {
   let isLearnFromEditsOn: () -> Bool
-  /// nil = `model_unavailable`.
-  let selectJudge: () -> SelectedCorrectionJudge?
+  /// nil = `model_unavailable`: the bundled model did not load in this run of the app.
+  let selectJudge: () -> (any CorrectionJudging)?
   /// The applications that may hold keyboard input, front first, then the confirmed focus owner
   /// (#3423), each sampled ONCE per gate pass so pid and bundle id describe the same process.
   /// Given the paste's destination bundle id.
@@ -153,13 +141,11 @@ struct ObservedCorrectionWatcherDependencies {
   let coordinator: LearnedCorrectionCoordinator
   /// Per-pair learning memory (#3975): judge refusals, repeats, blocks.
   let memory: LearnMemory
-  /// Bound on ONE judge call, whatever the arm: the AFM judge bounds itself,
-  /// the rules judge is immediate, but a Core ML `prediction` can wedge and
-  /// nothing above it would ever answer. Production: `correctionJudgeDeadlineSeconds`
-  /// plus one, so the AFM judge's own deadline reports first. Tests shorten it.
-  var judgeDeadlineSeconds: Double = WordSuggestionService.correctionJudgeDeadlineSeconds + 1
+  /// Bound on ONE judge call, the load of the model at the first question included: a
+  /// Core ML `prediction` can wedge and nothing above it would ever answer. Tests shorten it.
+  var judgeDeadlineSeconds: Double = 6
   let telemetry: any LearnFromEditsTelemetrySink
-  /// Judge 1 defects reach Sentry once per process per kind (#3105).
+  /// Defects of the judge reach Sentry once per process per kind (#3105).
   var failureReporter: LearnJudgeFailureReporter = .shared
 }
 
@@ -209,7 +195,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// refusal whose pair is still in the text, as a refusal on a finished edit.
     /// Each key carries the Forget epoch of the settle whose judge answer refused it.
     var weakRefusedKeys: [String: Int] = [:]
-    /// Cancelled (toggle off, model removed, capture never began). Kept with the watch's own
+    /// Cancelled (toggle off, capture never began). Kept with the watch's own
     /// books, so a newer paste that replaces the `Watch` cannot hide it from a settle still running.
     /// Cancelling drops the look-alike holds and their baselines (#5281).
     var cancelled = false {
@@ -278,7 +264,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var lastStrong: Settle?
     var latestRegion: String?
     var releasesAfterEnd = false
-    var selected: SelectedCorrectionJudge?
+    var judge: (any CorrectionJudging)?
     var target: PastedRegionTarget?
     var appClass: TelemetryService.LearnFromEditsTelemetry.AppClass = .other
     var revision: UInt64 = 0
@@ -300,8 +286,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var strongRevision: UInt64 = 0
     /// The observer finished (naturally). Judge answers may still arrive.
     var ended = false
-    /// Cut short before or during observation by toggle-off, model removal, or
-    /// a watch that never reached capture. A new dictation is not cancellation.
+    /// Cut short before or during observation by toggle-off, or a watch that
+    /// never reached capture. A new dictation is not cancellation.
     var cancelled = false
     var isLive: Bool { !ended && !cancelled }
   }
@@ -312,7 +298,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   private var watch: Watch?
   private var generation: UInt64 = 0
   /// Diagnostics: reserved judge calls not asked, or answers dropped, because
-  /// a newer paste, toggle-off, model removal, or edit superseded them.
+  /// a newer paste, toggle-off, or edit superseded them.
   private(set) var staleResults = 0
   /// Diagnostics: watches cut short because the toggle went off mid-watch.
   private(set) var toggledOffMidWatch = 0
@@ -325,10 +311,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// non-answer) was fully handled.
   private(set) var settlesFinished = 0
   private(set) var judgeAnswersFinished = 0
-  /// `learn_skipped{model_unavailable}` is reported ONCE per launch. The arm
-  /// selection is fixed for the process (production has no judge on every
-  /// macOS today), so a row per paste would add one contentless event to
-  /// every dictation for every user; the first row already says it.
+  /// `learn_skipped{model_unavailable}` is reported ONCE per launch. A failed load
+  /// stays failed for the process, so a row per paste would add one contentless event to
+  /// every dictation of that user; the first row already says it.
   private var reportedModelUnavailable = false
 
   init(dependencies: ObservedCorrectionWatcherDependencies) {
@@ -396,28 +381,6 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     cancelForToggleOff(generation: w.generation)
   }
 
-  /// #996 phase D: the delivered judge is being removed. A live watch is cut
-  /// and its capture stopped, with NO telemetry: the observation vocabulary has
-  /// no reason for it and `toggle_off` / `next_dictation_started` would be
-  /// lies. A judgement already in flight finishes against the actor, which the
-  /// wiring drains before the bytes go; its answer is dropped as stale by the
-  /// cancelled watch. Idempotent.
-  func modelBecameUnavailable() {
-    // The watch's `selected` is a strong reference to the judge (cloud review
-    // P2): an ended watch would keep the model mapped until the next paste, and
-    // removal would report success without reclaiming the disk. Dropped here;
-    // an in-flight judgement holds its own copy and the wiring drains the
-    // actor before the bytes go.
-    watch?.selected = nil
-    guard let w = watch, !w.cancelled else { return }
-    watch?.cancelled = true
-    watch?.books.cancelled = true
-    watch?.witnessBaseline = nil
-    guard !w.ended else { return }
-    w.event.editCapture?.cancelEditWatchCapture()
-    deps.observer.stop()
-  }
-
   /// One accounting for the toggle going off wherever it is noticed (B3, B4,
   /// B5 or the setting observer): a LIVE watch is cut, capture stops and the
   /// paste is counted as learn_skipped{toggle_off} (the observation vocabulary
@@ -449,22 +412,14 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   }
 
   private func begin(generation gen: UInt64) async {
-    guard let booked = watch, booked.generation == gen, booked.isLive else { return }
-    guard deps.isLearnFromEditsOn() else {
-      skip(.toggleOff, generation: gen)
-      return
-    }
-    guard let selected = deps.selectJudge() else {
-      skip(.modelUnavailable, generation: gen, report: !reportedModelUnavailable)
-      reportedModelUnavailable = true
-      return
-    }
-    let capabilities = await selected.judge.capabilities
-    // Anything can have happened during the await: a new paste, a dictation,
-    // the toggle. Re-read the watch; a cancelled or superseded one does no AX work.
     guard var w = watch, w.generation == gen, w.isLive else { return }
     guard deps.isLearnFromEditsOn() else {
       skip(.toggleOff, generation: gen)
+      return
+    }
+    guard let judge = deps.selectJudge() else {
+      skip(.modelUnavailable, generation: gen, report: !reportedModelUnavailable)
+      reportedModelUnavailable = true
       return
     }
     // #3423: among the active applications with the destination's bundle, the confirmed focus
@@ -477,7 +432,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       skip(.destinationMismatch, generation: gen)
       return
     }
-    w.selected = selected
+    w.judge = judge
     // #3106 PR A: the paste's own arrival session reads the field and owns the retries (its capture
     // grace runs from THIS request, however long the gates above took). The watcher only asks.
     guard let editCapture = w.event.editCapture else {
@@ -489,9 +444,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       return
     }
     let outcome = await editCapture.editWatchCapture(pastedAtMs: w.pastedAtMs)
-    // Anything can have happened during the await: a new paste, a dictation,
-    // the toggle. The same re-reads as after the capabilities await; a stale
-    // answer never starts a watch on a later take.
+    // B2: anything can have happened during the await: a new paste, a dictation,
+    // the toggle. Re-read the watch; a stale answer never starts a watch on a later take.
     guard let live = watch, live.generation == gen, live.isLive else { return }
     guard deps.isLearnFromEditsOn() else {
       skip(.toggleOff, generation: gen)
@@ -713,7 +667,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     revision: UInt64, forgetEpoch: Int, witnessBaseline: LearnMemory.WitnessBaseline?
   ) {
     // Not `isLive`: a settle accepted before the observer ended still runs (see the header).
-    guard let w = watch, w.generation == gen, !w.cancelled, let selected = w.selected,
+    guard let w = watch, w.generation == gen, !w.cancelled, let judge = w.judge,
       let target = w.target
     else { return }
     let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
@@ -728,7 +682,6 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
     #endif
     guard !alignment.limitExceeded, !alignment.runs.isEmpty else { return }
-    let language = w.event.language
     // The live words and the pairs the user blocked (#3975); no open-proposal
     // ledger any more (2026-09-21 plan §3.1 step 11).
     let inputs = CorrectionCandidateFilter.Inputs(
@@ -839,34 +792,44 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // A pair one of its occurrences saved or held above is not also sent to the judge.
     judged.removeAll { watch?.sentPairKeys.contains($0.pairKey) == true }
     guard judgeable, !judged.isEmpty else { return }
-    // One request per judge WINDOW of the pasted sentence: the judge was
-    // trained and examined on the PASTED sentence (`Sentence:` is the
-    // dictation, `Edit:` the pair; `train_edit_judge.py`, the exam,
-    // `CoreMLCorrectionJudge`), so each request's context is the immutable
-    // pasted text centred on that group's first candidate through the run's
-    // ORIGINAL-side token range, and every candidate in the request lies
-    // inside that window (cloud review of PR #3054, rounds 5 and 6). Groups
-    // beyond the per-paste call budget are left unreserved.
-    let arm = selected.arm
-    let judge = selected.judge
-    for group in Self.windowGroups(judged, in: target.pastedText) {
+    // Each pair carries its own question (#5673): its place in the PASTED text, because the
+    // judge was trained on the sentence as it was dictated; the edit reaches it only as the new
+    // word. A pair is asked once (a second edit of the same pair is the same correction), and
+    // an edit whose place is not found is not asked.
+    var places: [String: Range<String.Index>] = [:]
+    var waiting = judged.filter { f in
+      guard places[f.pairKey] == nil,
+        let place = EditAlignment.coreSpan(of: f.run, in: target.pastedText)
+      else { return false }
+      places[f.pairKey] = place
+      return true
+    }
+    // The first four pairs go in one call and the next four in a second. Pairs beyond the
+    // per-paste call budget are left unreserved.
+    while !waiting.isEmpty {
       guard let live = watch, live.generation == gen, !live.cancelled,
         live.judgeCalls < Self.maxJudgeCallsPerPaste, live.revision == revision
       else { return }
-      let prepared = CorrectionCandidateFilter.prepare(group)
-      guard let first = prepared.candidates.first, let anchor = prepared.byID[first.id] else { continue }
-      let context = Self.contextExcerpt(target.pastedText, focusTokens: anchor.run.originalRange)
+      let prepared = CorrectionCandidateFilter.prepare(waiting)
+      waiting = prepared.overflow
+      let questions = prepared.candidates.compactMap { candidate in
+        prepared.byID[candidate.id].flatMap { places[$0.pairKey] }.map { place in
+          LearnedWordCheckQuestion(
+            id: candidate.id, sentence: target.pastedText, range: place,
+            contextRange: LearnedWordCandidates.contextRange(
+              in: target.pastedText, around: place),
+            word: candidate.replacement)
+        }
+      }
       let request: CorrectionJudgeRequest
       do {
-        request = try CorrectionJudgeRequest(
-          candidates: prepared.candidates, context: context, language: language)
+        request = try CorrectionJudgeRequest(candidates: prepared.candidates, questions: questions)
       } catch {
         // A request the watcher built and the judge contract refused is our
         // defect, not the user's edit: report its closed cause, no text.
         deps.failureReporter.report(
           .requestBuildFailed,
-          cause: (error as? CorrectionJudgeRequestError)?.causeCode ?? "other",
-          arm: arm.rawValue, judgeRevision: selected.revision)
+          cause: (error as? CorrectionJudgeRequestError)?.causeCode ?? "other")
         continue
       }
       // Reservation, atomically with the checks above (no suspension so far).
@@ -874,17 +837,16 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       for key in prepared.byID.values.map(\.pairKey) { watch?.sentPairKeys.insert(key) }
       Task { @MainActor [weak self] in
         await self?.ask(
-          judge, arm: arm, request: request, prepared: prepared, region: region,
+          judge, request: request, prepared: prepared, region: region,
           evidence: evidence, generation: gen, revision: revision, forgetEpoch: forgetEpoch)
       }
     }
   }
 
   private func ask(
-    _ judge: any CorrectionJudging, arm: TelemetryService.LearnFromEditsTelemetry.Arm,
-    request: CorrectionJudgeRequest, prepared: CorrectionCandidateFilter.Prepared,
-    region: String, evidence: SettleEvidence, generation gen: UInt64, revision: UInt64,
-    forgetEpoch: Int
+    _ judge: any CorrectionJudging, request: CorrectionJudgeRequest,
+    prepared: CorrectionCandidateFilter.Prepared, region: String, evidence: SettleEvidence,
+    generation gen: UInt64, revision: UInt64, forgetEpoch: Int
   ) async {
     defer { judgeAnswersFinished += 1 }
     // B4: the queued call may run after the watch moved on. A reserved call
@@ -915,12 +877,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       accepted = decisions.filter { Self.accepts($0, evidence: evidence) }.count
     case .bypass: accepted = 0
     }
-    // Queue wait is a property of the AFM arm's permit; the watcher does not
-    // measure it, so it is reported as unknown rather than as zero.
     deps.telemetry.learnJudged(
-      arm: arm, outcome: .init(outcome), candidates: prepared.candidates.count,
-      accepted: accepted, latencyMs: latency, queueWaitMs: nil,
-      takeID: watch?.event.takeID, evidence: evidence)
+      arm: .classifier, outcome: .init(outcome), candidates: prepared.candidates.count,
+      accepted: accepted, latencyMs: latency, takeID: watch?.event.takeID, evidence: evidence,
+      judgeRevision: DictionaryJudge.revision)
     guard case .verdict(let decisions) = outcome else { return }
     // #3975: a refusal on a FINISHED edit (effective strong evidence, after
     // the weak-to-strong promotion above) is remembered so the same fix in a
@@ -928,7 +888,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // answers and accepted pairs record nothing.
     // A refusal on weak evidence waits for the next strong settle
     // (`releaseWeakHeld`), which remembers it only if the pair is still there.
-    for decision in decisions where !decision.verdict.vocabularyCorrection {
+    for decision in decisions where !decision.isCorrection {
       guard let f = prepared.byID[decision.id], case .candidate = f.disposition else { continue }
       switch evidence {
       case .strong: admitRefusal(f.pairKey, epoch: forgetEpoch)
@@ -943,15 +903,15 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         let pair =
           prepared.byID[decision.id].map { "\"\($0.run.coreOriginal)\" -> \"\($0.run.coreReplacement)\"" }
           ?? "id \(decision.id)"
-        let p = decision.probability.map { String(format: "%.2f", $0) } ?? "nil"
         LearnedCorrectionCoordinator.debugLog(
-          "judged \(pair) verdict=\(decision.verdict) p=\(p) evidence=\(evidence.rawValue) "
+          "judged \(pair) verdict=\(decision.isCorrection ? "correction" : "notCorrection") "
+            + "p=\(String(format: "%.4f", decision.probability)) evidence=\(evidence.rawValue) "
             + "accepted=\(Self.accepts(decision, evidence: evidence))")
       }
     #endif
     if evidence == .weak {
       let held = decisions.compactMap { decision -> HeldCorrection? in
-        guard decision.verdict.vocabularyCorrection, !Self.accepts(decision, evidence: .weak),
+        guard decision.isCorrection, !Self.accepts(decision, evidence: .weak),
           let f = prepared.byID[decision.id], case .candidate(let target) = f.disposition
         else { return nil }
         return HeldCorrection(pairKey: f.pairKey, expectedTarget: target, via: .judge)
@@ -1159,26 +1119,23 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// #3101: the judge score weak completion evidence must reach. A half-typed
   /// retype ("Tipu" -> "Tippecan") and a finished fix followed by an app switch
   /// look the same to the observer, so weak evidence is not refused, it is
-  /// held to a higher score. Chosen on the English tune half of the real-speech
-  /// bench with the shipped v31 package (docs/audits/2026-09-30-3101-graded-
-  /// review.txt): at 0.95, 24 of 401 half-typed edits are learned (63 at the
-  /// shipped 0.68) and 709 of the 954 finished fixes the shipped threshold
-  /// learns still are. Founder 2026-09-22: missing a word is cheaper than
-  /// learning junk. Revisit with the `evidence` field on learn_judged.
-  nonisolated static let weakEvidenceThreshold = 0.95
+  /// held to a higher score. `DictionaryJudge.learnWeakEvidence` was chosen on the
+  /// practice half of the real-speech bench (#5673 plan §3.6): there 8 of 401
+  /// half-typed edits are learned (17 at the normal cutoff) and 823 of 1,122 finished
+  /// fixes (954 at the normal cutoff). Founder 2026-09-22: missing a word is cheaper
+  /// than learning junk. Revisit with the `evidence` field on learn_judged.
+  nonisolated static let weakEvidenceThreshold = DictionaryJudge.probability(
+    DictionaryJudge.learnWeakEvidence)
 
   /// A decision saves only when the judge calls it a correction and, on weak
-  /// evidence, its score reaches `weakEvidenceThreshold`. An arm with no score
-  /// (rules, Apple) keeps today's behaviour on weak evidence.
+  /// evidence, its score reaches `weakEvidenceThreshold`.
   nonisolated static func accepts(
     _ decision: CorrectionJudgeDecision, evidence: SettleEvidence
   ) -> Bool {
-    guard decision.verdict.vocabularyCorrection else { return false }
+    guard decision.isCorrection else { return false }
     switch evidence {
     case .strong: return true
-    case .weak:
-      guard let p = decision.probability else { return true }
-      return p.isFinite && p >= weakEvidenceThreshold && p <= 1
+    case .weak: return decision.probability >= weakEvidenceThreshold && decision.probability <= 1
     }
   }
 
@@ -1295,134 +1252,5 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       return false
     }
     return true
-  }
-
-  /// At most `CorrectionJudgeRequest.maxContextUTF16` units of the settled
-  /// text, cut on a Character boundary so no grapheme is split.
-  /// The judge's `Sentence:` context, at most `maxContextUTF16` units of the
-  /// settled region. A region longer than that is CENTRED on `focusTokens`
-  /// (the edited-side TOKEN range of the candidate the judge will see, from
-  /// `EditAlignment.Run.editedRange`, counted the way the aligner counts:
-  /// whitespace-separated words), then moved forward to a word boundary, so a
-  /// fix late in a long dictation is judged with its own sentence and not
-  /// with the paragraph's opening (cloud review of PR #3054, two rounds: a
-  /// text search for the replacement found an EARLIER occurrence belonging to
-  /// a run the filter had dropped). With no focus the prefix is kept.
-  static func contextExcerpt(
-    _ text: String, focusTokens: Range<Int>? = nil,
-    limit: Int = CorrectionJudgeRequest.maxContextUTF16
-  ) -> String {
-    String(text[excerptWindow(text, focusTokens: focusTokens, limit: limit)])
-  }
-
-  /// The window `contextExcerpt` cuts, as a range of `text`, so a caller can
-  /// also ask which OTHER candidates fall inside it (cloud review of PR #3054,
-  /// round 6: two eligible edits more than a window apart were sent in one
-  /// request and the second was judged without its sentence).
-  static func excerptWindow(
-    _ text: String, focusTokens: Range<Int>? = nil,
-    limit: Int = CorrectionJudgeRequest.maxContextUTF16
-  ) -> Range<String.Index> {
-    let total = text.utf16.count
-    guard total > limit else { return text.startIndex..<text.endIndex }
-    var start = text.startIndex
-    if let focusTokens, !focusTokens.isEmpty, let hit = Self.tokenSpan(focusTokens, in: text) {
-      let hitStart = text.utf16.distance(from: text.startIndex, to: hit.lowerBound)
-      let hitLength = text.utf16.distance(from: hit.lowerBound, to: hit.upperBound)
-      // Leave the hit in the middle of the window, and never start past the
-      // point where a full window would run off the end.
-      var want = max(0, hitStart - (limit - min(hitLength, limit)) / 2)
-      want = min(want, max(0, total - limit))
-      var walked = 0
-      var index = text.startIndex
-      while index < text.endIndex, walked < want {
-        walked += String(text[index]).utf16.count
-        index = text.index(after: index)
-      }
-      start = index
-      // Forward to the next word start, never back: backing up would push the
-      // window's END before the text's end when the start was clamped there.
-      while start < text.endIndex, start > text.startIndex,
-        !text[text.index(before: start)].isWhitespace
-      {
-        start = text.index(after: start)
-      }
-    }
-    var used = 0
-    var end = start
-    while end < text.endIndex {
-      let unit = String(text[end]).utf16.count
-      if used + unit > limit { break }
-      used += unit
-      end = text.index(after: end)
-    }
-    return start..<end
-  }
-
-  /// Split eligible runs into groups that each fit ONE judge window of the
-  /// pasted text. The anchor of a group is the run `prepare` would put FIRST
-  /// (capitalised replacements first, then source order), so the window the
-  /// group is admitted to is the window the request is centred on; every run
-  /// whose original tokens lie inside it joins, the rest anchor the next
-  /// group. A pair key occurs once (a second edit of the same pair is the same
-  /// correction pair), and a run whose original tokens cannot be found in the pasted
-  /// text is left out rather than judged under an unrelated window (Codex
-  /// round 8).
-  static func windowGroups(
-    _ runs: [CorrectionCandidateFilter.Filtered], in text: String,
-    limit: Int = CorrectionJudgeRequest.maxContextUTF16
-  ) -> [[CorrectionCandidateFilter.Filtered]] {
-    var seenPairKeys = Set<String>()
-    var remaining = runs.filter { run in
-      guard tokenSpan(run.run.originalRange, in: text) != nil else { return false }
-      return seenPairKeys.insert(run.pairKey).inserted
-    }
-    var groups: [[CorrectionCandidateFilter.Filtered]] = []
-    while !remaining.isEmpty {
-      let ordered = CorrectionCandidateFilter.prepare(remaining)
-      guard let first = ordered.candidates.first, let anchor = ordered.byID[first.id] else { break }
-      let window = excerptWindow(text, focusTokens: anchor.run.originalRange, limit: limit)
-      var inside: [CorrectionCandidateFilter.Filtered] = []
-      var outside: [CorrectionCandidateFilter.Filtered] = []
-      for run in remaining {
-        if run.pairKey == anchor.pairKey {
-          inside.append(run)
-          continue
-        }
-        guard let span = tokenSpan(run.run.originalRange, in: text) else { continue }
-        if span.lowerBound >= window.lowerBound, span.upperBound <= window.upperBound {
-          inside.append(run)
-        } else {
-          outside.append(run)
-        }
-      }
-      groups.append(inside)
-      remaining = outside
-    }
-    return groups
-  }
-
-  /// The character span of whitespace-separated tokens `range` in `text`, the
-  /// same tokenisation `EditAlignment.align` uses (`splitWords`: split on
-  /// `Character.isWhitespace`). `nil` when the text has fewer tokens.
-  static func tokenSpan(_ range: Range<Int>, in text: String) -> Range<String.Index>? {
-    var tokenIndex = -1
-    var inToken = false
-    var spanStart: String.Index?
-    var index = text.startIndex
-    while index < text.endIndex {
-      let isSpace = text[index].isWhitespace
-      if !isSpace, !inToken {
-        tokenIndex += 1
-        if tokenIndex == range.lowerBound { spanStart = index }
-      }
-      if isSpace, inToken, tokenIndex == range.upperBound - 1, let spanStart {
-        return spanStart..<index
-      }
-      inToken = !isSpace
-      index = text.index(after: index)
-    }
-    if let spanStart, tokenIndex == range.upperBound - 1 { return spanStart..<text.endIndex }
-    return nil
   }
 }

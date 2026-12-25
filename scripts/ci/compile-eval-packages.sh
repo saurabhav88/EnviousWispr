@@ -40,9 +40,9 @@ PKG=scripts/eval
 # 2026-07-29: PostHog 3.68.4 / Sentry 9.24.0 / swift-argument-parser 1.8.2
 # against the app's then-pinned 3.62.4 / 9.19.0 / 1.7.1). Root Package.resolved
 # is the one source of pin truth for shared dependencies. A dependency the app
-# does NOT have (#996 chunk 2b-ii: AliasRunner's swift-transformers) is pinned in
-# the tracked scripts/eval/Package.runner-only-pins.json and merged in after the
-# root pins; an identity present in both is refused
+# does NOT have is pinned in the tracked
+# scripts/eval/Package.runner-only-pins.json (empty today) and merged in after
+# the root pins; an identity present in both is refused
 # (scripts/ci/seed-eval-package-pins.py).
 python3 scripts/ci/seed-eval-package-pins.py Package.resolved "$PKG"
 # --only-use-versions-from-resolved-file makes the seeding a GUARANTEE: an

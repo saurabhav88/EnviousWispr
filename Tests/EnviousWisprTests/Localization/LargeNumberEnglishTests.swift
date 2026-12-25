@@ -62,13 +62,4 @@ struct LargeNumberEnglishTests {
       SnippetImportSourceError.malformedCSV(line: 1_234).errorDescription
         == "That CSV has a quoting problem on line 1234. Nothing was imported.")
   }
-
-  @Test("the correction model download prints megabytes without a separator")
-  func downloadMegabytes() {
-    let mb: Int64 = 1_048_576
-    #expect(
-      LearnFromEditsSettingsPresentation.downloadingLine(
-        written: 1_500 * mb, total: 2_000 * mb)
-        == "Downloading the correction model (1500 of 2000 MB)")
-  }
 }

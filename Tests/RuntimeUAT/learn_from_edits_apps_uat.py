@@ -2,8 +2,10 @@
 """Learn-from-edits across REAL destination apps (#996): does the feature see
 a fix made in each app the way a person makes it, with the keyboard?
 
-    python3 Tests/RuntimeUAT/learn_from_edits_apps_uat.py --run-dir <dir> --export <fp32 dir> \\
+    python3 Tests/RuntimeUAT/learn_from_edits_apps_uat.py --run-dir <dir> \\
         [--apps slack,discord,whatsapp,gmail,word,excel,notes,mail,safari,vscode,ghostty,obsidian,textedit]
+
+The app learns with the dictionary model it carries inside it, `dj-1`.
 
 Per app: open a fresh text field, dictate the carrier sentence (ends in "sorab") through
 BlackHole, wait for the paste, then fix the LAST word with the keyboard the
@@ -1704,9 +1706,6 @@ def main():
     parser.add_argument("--run-dir")
     parser.add_argument("--screenshots", action="store_true",
                         help="take optional full-screen pictures")
-    parser.add_argument("--export", help="judge export dir for the DEBUG door; omit with --shipped-judge")
-    parser.add_argument("--shipped-judge", action="store_true",
-                        help="#3948: run the judge the app ships (no export door, no banner wait)")
     parser.add_argument("--paragraph", action="store_true",
                         help="dictate a three-sentence paragraph with the mishearing in the middle sentence")
     parser.add_argument("--send-fast", type=int, default=0, metavar="MS",
@@ -1765,8 +1764,6 @@ def run(args, backup, parser):
         parser.error("--half types the first four letters of the fix; the fix must be longer than four characters")
     if EXPECT.lower() not in [re.sub(r"^\W+|\W+$", "", word) for word in SENTENCE.lower().split()]:
         parser.error(f"the sentence does not contain the expected word {EXPECT!r}; pass --expect")
-    if not args.shipped_judge and not args.export:
-        parser.error("--export is required unless --shipped-judge")
     d.run_dir = os.path.abspath(args.run_dir)
     os.makedirs(d.run_dir, exist_ok=True)
     apps = [a.strip() for a in args.apps.split(",") if a.strip()]
@@ -1788,7 +1785,7 @@ def run(args, backup, parser):
     if others:
         raise d.Aborted(f"another EnviousWispr instance is running: {others}; refusing to choose")
     initially_running = d.app_pid() is not None
-    snaps = {"defaults": d.defaults_snapshot(), "launchctl": d.launchctl_get()}
+    snaps = {"defaults": d.defaults_snapshot()}
     if not args.screenshots:
         print("Full-screen screenshots skipped (use --screenshots to enable).", flush=True)
     rows = []
@@ -1800,8 +1797,7 @@ def run(args, backup, parser):
         if d.app_pid() is None:
             # Startup can migrate the live dictionary before the first clear.
             snaps["words"] = save_words_backup(backup)
-            d.launchctl_set(None if args.shipped_judge else args.export)
-            d.start_app(shipped_judge=args.shipped_judge)
+            d.start_app()
         route = d.audio_route()
         route.apply()
         d.stop_app()
@@ -1809,8 +1805,7 @@ def run(args, backup, parser):
             snaps["words"] = save_words_backup(backup)
         d.file_restore(d.WORDS, d.empty_words_like(snaps["words"]))
         d.defaults_write_bool(True)
-        d.launchctl_set(None if args.shipped_judge else args.export)
-        d.start_app(shipped_judge=args.shipped_judge)
+        d.start_app()
         for app in apps:
             print(f"\n=== {app} ===", flush=True)
             d.park_pointer()
@@ -1904,7 +1899,7 @@ def run(args, backup, parser):
             # Each app starts from the same state: the word is forgotten again.
             d.stop_app()
             d.file_restore(d.WORDS, d.empty_words_like(snaps["words"]))
-            d.start_app(shipped_judge=args.shipped_judge)
+            d.start_app()
     except d.Aborted as error:
         rows.append({"outcome": f"INSTRUMENT: {error}"})
         exit_code = 2

@@ -556,23 +556,7 @@
       "reason": "bundledModelRemove"
     },
     {
-      "id": "selfLearningDictionary.cancel",
-      "reason": "learningSetupAction"
-    },
-    {
-      "id": "selfLearningDictionary.download",
-      "reason": "learningSetupAction"
-    },
-    {
-      "id": "selfLearningDictionary.removeAndDownload",
-      "reason": "learningSetupAction"
-    },
-    {
       "id": "selfLearningDictionary.retryChecker",
-      "reason": "learningSetupAction"
-    },
-    {
-      "id": "selfLearningDictionary.retryLoad",
       "reason": "learningSetupAction"
     },
     {

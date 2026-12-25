@@ -650,16 +650,10 @@ struct SettingsMapRenderingTests {
       }
       return Rendered(list: list, destination: .dictionary, alwaysOnThisPage: always)
     }
-    // A third label part picks the Self-Learning row's picture: `dictionary.selfLearning.download` is the
-    // state whose row offers an action button, which the default `.unwired` picture never shows.
-    // `dictionary.selfLearning.memory` is the state whose learning memory holds a
-    // blocked pair, so the Forget row shows (#3975).
-    let presentation: LearnFromEditsSettingsPresentation =
-      parts.count > 2 && parts[2] == "download"
-      ? .init(selection: .unavailable(.noQualifiedArm), judge: .notInstalled) : .unwired
+    // A third label part picks the Self-Learning tab's picture: `dictionary.selfLearning.memory`
+    // is the state whose learning memory holds a blocked pair, so the Forget row shows (#3975).
     let list = try await dictionaryTab(
-      tab, learnFromPresentation: presentation,
-      learnMemoryStored: parts.count > 2 && parts[2] == "memory")
+      tab, learnMemoryStored: parts.count > 2 && parts[2] == "memory")
     let strays = mapped(list).filter {
       SettingsMap.node($0).dictionaryTab.map { $0 != tab } ?? false
     }
@@ -671,9 +665,7 @@ struct SettingsMapRenderingTests {
 
   /// One tab's content, hosted as DictionaryPageView hosts it in its pane.
   static func dictionaryTab(
-    _ tab: DictionaryTab, searching: Bool = false,
-    learnFromPresentation: LearnFromEditsSettingsPresentation = .unwired,
-    learnMemoryStored: Bool = false
+    _ tab: DictionaryTab, searching: Bool = false, learnMemoryStored: Bool = false
   ) async throws -> [SettingsMapRegistration] {
     let (home, words) = try Self.dictionaryHome()
     if searching { try await #require(words.add(CustomWord(canonical: "Envious")) == nil) }
@@ -708,14 +700,13 @@ struct SettingsMapRenderingTests {
             .environment(
               \.settingsArrivalContent,
               SettingsArrivalContent(page: .dictionary, dictionaryTab: tab))),
-        home: home, words: words, learnFromPresentation: learnFromPresentation))
+        home: home, words: words))
   }
 
   /// Everything the Dictionary page's tabs read from the environment, from isolated stores
   /// (shared with the arrival tests that host the real page, #3545).
   static func dictionaryEnvironment(
-    _ view: AnyView, home: Home, words: CustomWordsCoordinator,
-    learnFromPresentation: LearnFromEditsSettingsPresentation = .unwired
+    _ view: AnyView, home: Home, words: CustomWordsCoordinator
   ) throws -> AnyView {
     let dir = home.directory
     let packs = VocabularyPackManager(
@@ -744,7 +735,7 @@ struct SettingsMapRenderingTests {
       view
         .environment(home.settings).environment(words).environment(packs)
         .environment(contacts).environment(checker)
-        .environment(LearnFromEditsAvailability(presentation: learnFromPresentation)))
+        .environment(LearnFromEditsAvailability()))
   }
 
   // MARK: - Snippets, Keybinds, App Settings, Transcribe a File

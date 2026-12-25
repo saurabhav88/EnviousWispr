@@ -155,6 +155,8 @@ package enum DictationLanguageResolver {
     /// learn. The document rung leaves this nil: it says the DOCUMENT is not
     /// English, nothing about the insertion. Wispr Flow takes this language
     /// from the user's setting and its ASR, never from a confidence read.
+    /// Since #5673 learning asks in every language and only the names on the screen (#5556)
+    /// read this.
     let learnLanguage: String?
     /// #3111: what the dictation TEXT alone says, at `minConfidence`, whatever
     /// rung answered `language`. A lock is intent and an engine answer can come

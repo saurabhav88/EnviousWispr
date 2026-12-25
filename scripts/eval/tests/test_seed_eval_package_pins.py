@@ -3,8 +3,8 @@
 
 compile-eval-packages.sh seeds the eval package's (scripts/eval, #4293)
 Package.resolved from the app's tracked pins and then builds with
-`--only-use-versions-from-resolved-file`. AliasRunner depends on a package the
-app does not (swift-transformers), so the seed must also carry the package's
+`--only-use-versions-from-resolved-file`. A runner may depend on a package the
+app does not (none does today), so the seed must also carry the package's
 tracked runner-only pins, and it must refuse a runner-only pin that would shadow
 an app pin. The tracked runner-only pins file is run through the same merge, so
 it cannot drift into a shape the merge refuses; SwiftPM's own acceptance is proven
@@ -25,7 +25,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "scripts" / "ci" / "seed-eval-package-pins.py"
-# The one eval package (#4293); it holds AliasRunner's runner-only pins.
+# The one eval package (#4293); it holds the runner-only pins.
 EVAL_PACKAGE = REPO / "scripts" / "eval"
 
 _spec = importlib.util.spec_from_file_location("seed_eval_package_pins", SCRIPT)
@@ -129,11 +129,13 @@ class SeedEvalPackagePinsTests(unittest.TestCase):
                 (EVAL_PACKAGE / seed_mod.RUNNER_ONLY_NAME).read_bytes()
             )
             seed_mod.seed(REPO / "Package.resolved", pkg)
-            identities = [p["identity"] for p in json.loads((pkg / "Package.resolved").read_text())["pins"]]
-        self.assertIn("swift-transformers", identities)
+            merged = json.loads((pkg / "Package.resolved").read_text())["pins"]
+        root = json.loads((REPO / "Package.resolved").read_text())["pins"]
+        runner_only = json.loads((EVAL_PACKAGE / seed_mod.RUNNER_ONLY_NAME).read_text())["pins"]
+        identities = [p["identity"] for p in merged]
+        self.assertGreater(len(root), 0)
+        self.assertEqual(sorted(identities), sorted(p["identity"] for p in root + runner_only))
         self.assertEqual(len(identities), len(set(identities)))
-        manifest = (EVAL_PACKAGE / "Package.swift").read_text()
-        self.assertIn('url: "https://github.com/huggingface/swift-transformers"', manifest)
 
 
 EXPECTED_TESTS = 6
