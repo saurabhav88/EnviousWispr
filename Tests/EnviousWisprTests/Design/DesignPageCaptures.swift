@@ -26,17 +26,9 @@ import Testing
 /// positions each page has; the harness fails when the page needs a different number, so a page
 /// that grows a section cannot fall out of the set unnoticed.
 ///
-/// Not staged, with the reason (listed so nothing is silently skipped):
-/// - History: its only rebuilt parts are the action buttons on the meeting page
-///   (`HistoryMeetingAfterView`), which shows only with a saved meeting selected. Staging that needs
-///   a meeting record plus the page's services (polish setup monitor, navigation, runtime, backend
-///   metadata, history paste, previous-app tracker, window coordinator, meeting start flow, among
-///   others); no test assembles them today, and building that fixture is outside this change.
-///   Those buttons are NOT VERIFIED: the #4531 Live UAT could not select a meeting row through
-///   accessibility, so they still need a live check.
-/// - Onboarding: being rebuilt with more steps in a separate change (founder 2026-11-11), and its
-///   rainbow mark animates, so its pictures are not repeatable; it is photographed after that
-///   rebuild lands.
+/// Not staged here: Setup is drawn by `DesignSetupCaptures` and History by `DesignHistoryCaptures`,
+/// for the screen atlas only. Neither is in `render-manifest.json`, so the before-and-after pixel
+/// comparison does not cover them.
 ///
 /// The EnviousMeet pages show `MeetingRainbowLogo`, whose sound waves animate on a clock
 /// (`symbolEffect`), so two runs differ there (a 17x30 pixel box at the pinned heading). Every

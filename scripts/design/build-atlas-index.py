@@ -178,7 +178,7 @@ const groups = {};
 for (const p of data.pictures) (groups[p.group] = groups[p.group] || []).push(p);
 const holder = document.getElementById("pictures");
 for (const [group, list] of Object.entries(groups)) {
-  const grid = el("div", {class: "grid" + (group === "Settings pages" ? " pages" : "")});
+  const grid = el("div", {class: "grid" + (["Settings pages", "Setup screens", "History screens"].includes(group) ? " pages" : "")});
   holder.append(el("h2", {}, [group]), grid);
   for (const p of list) {
     const shot = el("div", {class: "shot"});

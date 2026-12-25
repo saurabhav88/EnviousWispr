@@ -205,6 +205,8 @@ struct DesignAtlasSyncTests {
     struct Source: Decodable {
       let page: String?
       let manifest: String?
+      let setup: String?
+      let history: String?
     }
     let pictures: [Picture]
   }
@@ -253,10 +255,24 @@ struct DesignAtlasSyncTests {
             $0.fixture == "page:\(page)" && $0.window == DesignAtlasRender.window
           },
           "\(picture.id): the render manifest has no \(page) page at the atlas width")
+      } else if let screen = source.setup {
+        #expect(
+          DesignSetupCaptures.screens.contains(screen),
+          "\(picture.id): DesignSetupCaptures draws no \(screen)")
+      } else if let screen = source.history {
+        #expect(
+          DesignHistoryCaptures.screens.contains(screen),
+          "\(picture.id): DesignHistoryCaptures draws no \(screen)")
       } else {
-        Issue.record("\(picture.id): a harness source names neither a page nor a manifest capture")
+        Issue.record("\(picture.id): a harness source names no capture")
       }
     }
+    #expect(
+      atlas.pictures.compactMap { $0.source?.setup } == DesignSetupCaptures.screens,
+      "atlas.json does not list every Setup screen once, in order")
+    #expect(
+      atlas.pictures.compactMap { $0.source?.history } == DesignHistoryCaptures.screens,
+      "atlas.json does not list every History screen once, in order")
   }
 
   /// `DesignPageCaptures.atlasPicture(for:)` switches over every `PillCatalogRequest` case, so a

@@ -35,8 +35,9 @@ Light and dark: the parts follow the system appearance, or `data-theme="light"` 
 
 It shows all three pill designs with their recording, locked, words and notice states, and one picture per distinct notice look (the other notice reasons reuse a look with other words). It does not show:
 
-- Onboarding (Setup): only Welcome, Language, Speech pick and Polish pick have hand photos, from one Mac in English at full height. Speech compare, Polish intro, Polish see all, Downloads, Permissions, Key, Getting ready, Practice and the closing film have no pictures, and neither do other languages (German included), the short-screen layout or other Macs' recommendations. Setup has no photo-test pictures (`SetupWindowRoot.swift`).
-- History: the rebuilt three-tab chronological diary (`HistoryContentView` / `HistoryDiaryView`: Dictations, Transcripts, Meetings), full-width transcript detail (`HistoryTranscriptView`), split-pane meeting detail (`HistoryMeetingAfterView`), and audio playback have no atlas pictures yet (the older pre-diary split-column `hand-history` photos were retired so mockups read the live Swift views instead).
+- Setup (first run): other languages (German included), the short-screen layout, other Macs' recommendations, and most problem states (a stopped download, a failed model, a permission turned off). Every step has a picture in English at full height, and the film has two of its seven scenes.
+- History: the narrow-window layout, the filter and search controls in use, selected rows, the export and send menus open, audio while it plays, and the summary while it is written.
+- EnviousMeet's own set-up steps (`MeetingOnboardingView`) and its Note Apps tab.
 - Sheets and pop-ups opened from a page (editors, the language installer, help bubbles open).
 - The menu bar menu in light mode.
 
@@ -44,8 +45,8 @@ For these, read the Swift view named in `DESIGN.md` or `inventory.md`. Never gue
 
 ## Where the pictures come from
 
-- **Photo test pictures** (`"kind": "harness"`): `DesignRenderHarness` draws the real SwiftUI views offscreen with fixed fixtures (`Tests/EnviousWisprTests/Design/`). Pages are drawn at the 820pt window (578pt page area) and show the whole page, top to bottom.
-- **Hand photos** (`"kind": "hand"`): screens the photo test cannot set up (the full window with its sidebar, the menu bar menu, the Transcribe a File Set up and Done steps, four Setup screens), photographed from the running dev app. Refresh them by hand.
+- **Photo test pictures** (`"kind": "harness"`): `DesignRenderHarness` draws the real SwiftUI views offscreen with fixed fixtures (`Tests/EnviousWisprTests/Design/`). Pages are drawn at the 820pt window (578pt page area) and show the whole page, top to bottom. Setup (`DesignSetupCaptures`) is drawn below its title bar for one made-up Mac. History (`DesignHistoryCaptures`) is the page card of the 1100 x 760pt window with made-up people and words; it never opens the History on the Mac.
+- **Hand photos** (`"kind": "hand"`): screens the photo test cannot set up (the full window with its sidebar, the menu bar menu, the Transcribe a File Set up and Done steps, a video in History, and four Setup screens with their window frame and keyboard focus), photographed from the running dev app. Refresh them by hand.
 
 If a picture and the running app disagree, the app wins. Refresh the pictures.
 
@@ -57,7 +58,7 @@ After a visible UI change:
 TEST_RUNNER_EW_RENDER_ATLAS=1 scripts/xcode-test.sh --host local --filter EnviousWisprTests/DesignAtlasRender
 ```
 
-It rewrites only the photo test pictures. Then update the matching `inventory.md` sections and run:
+It rewrites only the photo test pictures. To draw a few of them, name the start of their ids: add `TEST_RUNNER_EW_RENDER_ATLAS_ONLY=setup-,history-` in front. Then update the matching `inventory.md` sections and run:
 
 ```bash
 python3 scripts/design/build-atlas-index.py

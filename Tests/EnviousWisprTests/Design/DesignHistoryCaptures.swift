@@ -16,6 +16,7 @@ import Testing
 /// `HistoryContentView`: the empty Dictations tab, the Dictations, Transcripts and Meetings lists,
 /// one transcript page and one meeting page. The page area is 858 x 692 pt, what an 1100 pt wide
 /// window leaves beside the sidebar, the same settings as `DesignPageCaptures.capturePage`.
+/// `DesignAtlasRender` calls it for every atlas picture whose source is `{"history": "<screen>"}`.
 ///
 /// **The data is made up.** People, file names and words are samples written for these pictures
 /// (`HistorySampleData`). No capture opens the real History: every store lives in a fresh folder
@@ -742,38 +743,5 @@ private enum HistorySampleData {
           processedText: isCleaned ? line.words : nil, wasPolished: true, granularity: .segment))
     }
     return (text, turns)
-  }
-}
-
-// MARK: - Suite
-
-/// Draws every History screen once in light and once in dark, for a person to look at. Off by
-/// default, like the atlas it feeds:
-///
-///     TEST_RUNNER_EW_RENDER_ATLAS=1 scripts/xcode-test.sh --host local \
-///       --filter EnviousWisprTests/DesignHistoryCapturesTests
-@MainActor
-@Suite(.tags(.harnessContract))
-struct DesignHistoryCapturesTests {
-
-  init() { _ = NSApplication.shared }
-
-  @Test(
-    "every History screen draws in light and dark", .enabled(if: DesignAtlasRender.enabled))
-  func drawEveryScreen() async throws {
-    let folder = RepoRoot.url.appending(
-      path:
-        "build/design-render/history-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString.prefix(8))"
-    )
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    for screen in DesignHistoryCaptures.screens {
-      for dark in [false, true] {
-        let capture = try await DesignHistoryCaptures.capture(
-          screen, dark: dark, name: "history-\(screen)-\(dark ? "dark" : "light")", into: folder)
-        print("HISTORY-CAPTURE \(capture.url.path)")
-      }
-    }
-    let made = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-    #expect(made.count == DesignHistoryCaptures.screens.count * 2, "\(made.sorted())")
   }
 }

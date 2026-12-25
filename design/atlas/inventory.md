@@ -35,7 +35,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 ## page-appSettings-appearance
 **App Settings > Appearance.** Sets the app's theme, interface language, Dock icon and menu bar update alert.
 - **Top to bottom:** two-row tab strip (Appearance, Permissions, Privacy, Recordings / Licenses; Appearance selected), APPEARANCE, UPDATES.
-- **Controls:** Theme: choice bar (System, Light, Dark; System selected). Language: dropdown (`SettingsMenuPicker`) "System default". Show app in Dock: switch (on). Update alert in menu bar: switch (on). Install updates automatically: switch (off).
+- **Controls:** Theme: choice bar (System, Light, Dark; System selected). App language: dropdown (`SettingsMenuPicker`) "System default". Show app in Dock: switch (on). Update alert in menu bar: switch (on). Install updates automatically: switch (off).
 - **Buttons:** none besides the ? help buttons.
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, SettingsMenuPicker, BrandedToggleStyle.
 
@@ -86,17 +86,16 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 ## page-dictation-clipboard
 **Dictation > Clipboard.** Sets how dictation uses and restores the clipboard.
 - **Top to bottom:** tab strip (Clipboard selected), CLIPBOARD ("Changes apply to the next recording"), QUICK ADD.
-- **Controls:** Paste dictations automatically: switch (on). Auto-copy to clipboard: switch (on). Restore clipboard after paste: switch (on). Hide dictations from clipboard manager apps: switch (off). Remote desktop paste: dropdown (`SettingsMenuPicker`, set to "Off (copy only)"). Smart insertion: switch (on). Read selections through the clipboard: switch (on).
-- **Buttons:** none besides the ? help buttons.
+- **Controls:** Paste dictations automatically: switch (on). Auto-copy to clipboard: switch (on). Restore clipboard after paste: switch (on). Hide dictations from clipboard manager apps: switch (off). Remote desktop paste: dropdown (`SettingsMenuPicker`, set to "Off (copy only)"). Smart insertion: switch (on). Use what's on screen: switch (on), with "Apps to skip" under it ("Password boxes and password apps are always skipped."). Read selections through the clipboard: switch (on).
+- **Buttons:** Add app (outlined, plus sign, on Apps to skip).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, SettingsMenuPicker.
 
 ## page-dictation-engine
-**Dictation > Engine.** Picks the transcription engine and sets language and text cleanup options.
-- **Top to bottom:** two-row tab strip (Engine selected), TRANSCRIPTION ENGINE ("Changes apply to the next recording") with the "Fast Parakeet v3" summary card, FAST · PARAKEET V3, APPLIES TO BOTH ENGINES.
-- **Controls:** Auto-detect language: switch (off). English: language row. Faster Transcription: switch (off). Stop recording on silence: off. Remove filler words (um, uh, hmm...): on. Convert spoken emoji (e.g. "thumbs up emoji" → 👍): on. Spoken punctuation: off. Casual mode: off. Unload model after: dropdown (`SettingsMenuPicker`) "Never".
-- **Buttons:** Change (outlined, engine card), Change (outlined, English row), Reset suggestions (link), refresh icon.
+**Dictation > Engine.** Picks the speech model and sets the spoken language and text cleanup options.
+- **Top to bottom:** two-row tab strip (Engine selected), SPEECH MODEL ("Changes apply to the next recording") with the "Parakeet v3" summary card ("Fastest", green "In use"), PARAKEET V3 (bolt icon), APPLIES TO ALL MODELS.
+- **Controls:** Spoken language: button "English". Faster Transcription: switch (off). Stop recording on silence: off. Remove filler words: on. Spoken emoji: on. Spoken punctuation: off. Casual mode: off. Unload model after: dropdown (`SettingsMenuPicker`) "Never".
+- **Buttons:** Change (outlined, model card), English (outlined, opens the language list).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, SettingsMenuPicker, BrandedToggleStyle, .settingsButton.
-- **Fixture state:** "Checking model status...".
 
 ## page-dictation-livePreview
 **Dictation > Live Preview.** Shows words on screen while you speak and picks the preview engine and languages.
@@ -170,14 +169,14 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-callApps
 **EnviousMeet > Call Apps.** Chooses which call apps EnviousMeet watches for calls.
-- **Top to bottom:** two-row tab strip (General, Models, Summaries, Call Apps / Permissions; Call Apps selected), Notice calls in card, footnote "EnviousMeet checks for calls on your Mac and never sends this anywhere."
+- **Top to bottom:** two-row tab strip (General, Transcription, Summaries, Call Apps / Note Apps, Permissions; Call Apps selected), Notice calls in card, footnote "EnviousMeet checks for calls on your Mac and never sends this anywhere."
 - **Controls:** Notice calls in: list of apps with switches (all on): Zoom, Microsoft Teams, FaceTime, Slack, Meetings in a browser.
 - **Buttons:** none besides the ? help button.
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
 
 ## page-meetings-general
 **EnviousMeet > General.** Sets what happens when a call starts and how meetings are recorded.
-- **Top to bottom:** two-row tab strip (General, Transcription, Summaries, Call Apps / Permissions; General selected), settings card, two note lines (audio kept until you delete it; start and stop from the menu bar), recording laws notice, footer text.
+- **Top to bottom:** two-row tab strip (General, Transcription, Summaries, Call Apps / Note Apps, Permissions; General selected), settings card, two note lines (audio kept until you delete it; start and stop from the menu bar), recording laws notice, footer text.
 - **Controls:** When a call starts: choice bar (Off, Ask, Start by itself; Ask selected). Record only my voice: switch (off). Turn off dictation during meetings: switch (off). Leave my voice out when I'm muted: switch (on). Name meetings from my calendar: switch (off).
 - **Buttons:** Change in Recordings (link), Show recordings (link).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle, InsetNotice.
@@ -202,7 +201,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 **EnviousMeet > Summaries.** Turns meeting summaries on and picks the engine that writes them.
 - **Top to bottom:** two-row tab strip (Summaries selected), Write a summary card, "No summary engine chosen" card, ABOUT YOU card.
 - **Controls:** Write a summary when a meeting ends: switch (on), "Needs a summary engine below before summaries can start." "No summary engine chosen": "Choose an engine when you are ready. Meetings are not summarized until then." Your name: text field ("Alex Rivera"). Role or company: text field (placeholder "Optional, e.g. Product Lead at Acme").
-- **Buttons:** Change (outlined, on the summary engine card).
+- **Buttons:** Choose model (outlined, on the summary engine card).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
 - **Fixture state:** "No summary engine chosen", engine chooser closed.
 
@@ -216,7 +215,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-transcribeFile
 **Transcribe a File.** Turns an audio or video file into a cleaned transcript. Four steps: Choose a file, Set up, Working, Done.
-- **Top to bottom:** step bar (1 Choose a file, 2 Set up, 3 Working, 4 Done; the first selected), dashed drop panel with floating paper sheets, privacy band "Secure. Private. Local.", three feature cards (AI polish, speaker labels, SRT subtitles).
+- **Top to bottom:** step bar (1 Choose a file, 2 Set up, 3 Working, 4 Done; the first selected), dashed drop panel with floating paper sheets, privacy band "Secure. Private. Local.", "What you get back" with three slim feature cards ("AI-Polished Text", "Speaker Labels", "Export SRT"). On a wide page they are three big cards side by side with a moving picture each.
 - **Controls:** the whole drop panel is one button and also takes a dropped file. Under its button: "or drop an audio or video file here" and the file types as quiet text (m4a, mp3, wav, aiff, caf, flac, mp4, mov).
 - **Buttons:** Choose a file (filled, `.hero` size, drawn inside the panel).
 - **Parts:** `TranscribeFileStartPanel`, `TranscribeFileFloatingSheets`, `TranscribeFileFeatureCards`, `TranscribeFileFillLayout`.
@@ -389,6 +388,121 @@ Every approved part on one sheet, from `DesignPartsSheets` (`Tests/EnviousWisprT
 
 ## parts-cards
 **Summary and engine cards.** A summary card (bolt icon tile, "Fast Parakeet v3", description, "Change" button, "Ready" status) and two engine cards: "Fast" selected (accent border, check badge) and "All Languages" not selected, each with Model and Runs on facts. Below them, labelled "CorrectionLearnedPillFace", the learned-word pill at rest (`CorrectionLearnedPillFace`): a round book icon, "Tuist" with "Added to dictionary" under it, a filled "Undo" button, a quiet ×, and the brand countdown line along the bottom edge, drawn 40% of the way. Below that, labelled "DictionaryHelpTour", the Help tour card on its first way (`DictionaryHelpTour`): title, the three-way strip, the Notes picture, the three step captions and the footer (Open Self-Learning, Play again, Next). Last, labelled "HelpQuestionRow", two question rows (`HelpQuestionRow`) in a card: the first closed, the second open with its answer. At the bottom, labelled ".floatingCardSurface", the empty body of a card in the pill's place (`.floatingCardSurface()`): 320 pt wide, 18 pt corners, a thin accent border, no shadow.
+
+# Setup screens
+
+First-run Setup below its title bar (`460 x 734 pt`), in the order a person meets the steps, drawn by the photo test (`DesignSetupCaptures`) through the real `SetupWindowRoot`. The Mac is made up: English, 32 GB of memory, Apple Intelligence available, Parakeet Ultra and EG-1 picked. Welcome, Language, Speech pick and Polish pick are hand photos (`hand-setup-*`), which also show the window frame and title bar. Motion rests as under Reduce Motion, and no control has the keyboard focus ring.
+
+Every step has the step strip at the top left (six bars: Language, Speech model, AI polish, Permissions, Your key, First dictation; Welcome and the film have none), the lips mark, a rounded title, one grey line, the content, one full-width main button (black in light, purple in dark) and underlined quiet links below it.
+
+## setup-speechCompare
+**Setup, all speech models (step strip 2 of 6).** Opened with "Compare speech models" on the Speech pick.
+- **Top to bottom:** "Choose your speech model", "All of them run on your Mac.", the column names "Wait time" and "Languages", four choice cards, "Wait time: after 30 seconds of speech on an M6 Mac.", "Use Parakeet Ultra" and Back.
+- **Cards:** radio dot, icon tile, name with a grey line, wait time, languages. Parakeet Ultra ("Recommended", 0.2 s, 25, selected with an accent border), Cohere Large ("Most accurate", 0.5 s, 14), Cohere Small ("Smallest", 0.3 s, 14), Whisper ("Most languages", 1.1 s, 99+). The best value of each column is green.
+- **Swift:** `SetupSpeechScreen`; the facts come from `SpeechModelTable`.
+
+## setup-polishIntro
+**Setup, what AI polish does (step strip 3 of 6).** Shown between the Speech pick and the Polish pick.
+- **Top to bottom:** "Cleaner writing that still sounds like you", six rows with a green check ("Fixes filler words", "Formats numbers, dates and times", "Corrects grammar", "Formats lists", "Recognizes when you misspeak", "Formats emails"), "Choose my AI polish" and Back.
+- **Swift:** `SetupPolishIntroScreen`.
+
+## setup-polishSeeAll
+**Setup, all AI polish choices, On your Mac tab (step strip 3 of 6).** Opened with "See all" on the Polish pick.
+- **Top to bottom:** "Choose your AI polish", "On your Mac or with your own provider.", the two-part tab bar (On your Mac, Cloud), three EG-1 size cards side by side, "Polish time for a short dictation, measured on an Apple M5 Max.", two wide choice cards, "Continue with EG-1", "Recommended options" and "Skip AI polish".
+- **Cards:** EG-1 ("Best quality", "4.7 GB · 101 ms", selected, with the green tag "BEST FOR THIS MAC" on its top edge), EG-1 Mini ("Balanced speed and quality", "2.1 GB · 55 ms"), EG-1 Micro ("Smallest and fastest", "805 MB · 35 ms"); Apple Intelligence ("Built in. Ready right away.", "No download") and S1-mini ("Light and quick · By Superwhisper", "484 MB download").
+- **Example values:** the tag, the preselected card and Apple Intelligence come from the made-up Mac. Sizes and times come from the bundled model files.
+- **Swift:** `SetupPolishScreen`; choice rules and words in `SetupPolish`.
+
+## setup-polishSeeAllCloud
+**Setup, all AI polish choices, Cloud tab (step strip 3 of 6).** Same screen as `setup-polishSeeAll` with no key typed.
+- **Top to bottom:** the tab bar with Cloud selected, three provider buttons (OpenAI selected, Google Gemini, Claude), "OpenAI API key" with a "Get a key" link, the key field ("Your OpenAI API key", an eye button at its right end), a lock line "Sends text and dictation context to OpenAI. Never audio.", "Check my key", "Recommended options" and "Add my key later".
+- **Swift:** `SetupCloudPanel` inside `SetupPolishScreen`.
+
+## setup-downloads
+**Setup, Downloads (step strip 3 of 6).** The speech model is at half; the polish model waits.
+- **Top to bottom:** "Downloading your models", "You can keep setting up while this runs.", two model cards, the link "Cancel downloads" at the right, "Continue setup" and "The download keeps going on every screen."
+- **Cards:** SPEECH MODEL, "Parakeet Ultra" (spinner ring, "50%", accent progress bar, "Downloading · 316 MB of 632 MB"); AI POLISH, "EG-1" (empty ring, "Starts right after the speech model · 4.7 GB").
+- **Swift:** `SetupGateScreen`; cards and words from `SetupGate`.
+
+## setup-permissions
+**Setup, Permissions before the first answer (step strip 4 of 6).**
+- **Top to bottom:** "Two quick permissions", "macOS asks before any app can listen or type. You stay in control of both.", the Microphone card ("So EnviousWispr can hear you.", accent button "Continue", "macOS will ask you once. Choose Allow.", a lock line "Your audio never leaves this Mac."), the Accessibility card at rest ("So your words land in any app.", "STEP 2 OF 2"), "Setup continues once both permissions are on." and Back. No main button: the step moves on by itself when both are on.
+- **Swift:** `SetupPermissionsScreen`; states and words in `SetupPermissions`.
+
+## setup-permissionsAccessibility
+**Setup, Permissions with the microphone allowed (step strip 4 of 6).**
+- **Cards:** Microphone ("Allowed. Your audio stays on this Mac.", green check); Accessibility, now open, with the accent button "Open Settings", "Click + below the list to add EnviousWispr. We'll show you how." and four check lines.
+- **Depends on the Mac that draws it:** the "Click +" line is for macOS 27.3 and later. Earlier versions show the System Settings place instead (`SetupPermissions.usesAddMenu`).
+- **Swift:** `SetupPermissionsScreen`.
+
+## setup-key
+**Setup, dictation key (step strip 5 of 6).** The shipped key, Right Option.
+- **Top to bottom:** "Choose your dictation key", "Which key do you want to press to start dictating?", one card with an accent border, "Try your first dictation", Back and "You can change the key any time in Settings."
+- **Card:** a large key cap "Right ⌥" / "Right Option" with a purple "CHANGE" tag on its top right corner; the bottom key row of a keyboard (fn, control, option, command, space, command, option) with Right Option filled and checked; two small lessons, "Hold to dictate" and "Double-press for hands-free".
+- **Swift:** `SetupShortcutScreen`, `SetupShortcutKeycap`, `SetupShortcutDemos`.
+
+## setup-gettingReady
+**Setup, Getting ready with the Skip ahead card (step strip 6 of 6).** Shown after the Key step while the models are not ready.
+- **Top to bottom:** the "Downloading models" pill at the top right, "Almost ready", "About 6 minutes left. Your first dictation starts the moment this finishes.", then four cards. No main button.
+- **Cards:** SPEECH MODEL "Parakeet Ultra" (green check, "Ready to dictate"); AI POLISH "EG-1" (spinner ring, "34%", progress bar, "Downloading · 4.7 GB"); the Skip ahead card (accent border, "This download is taking longer than expected.", "Skip ahead" and "Keep waiting"), which shows when only the polish model is missing and the wait is longer than a minute (after "Keep waiting" one line replaces it, `OnboardingSkipOffer`); Microphone ("Allowed. Ready to hear you.").
+- **Swift:** `SetupGateScreen`; `SetupSkipAheadOffer` holds the card's facts.
+
+## setup-practice
+**Setup, first dictation, before the person speaks (step strip 6 of 6).**
+- **Top to bottom:** "Time for your first dictation!", "Hold Right ⌥ and say the line below. Let go when you are done.", the lavender "TRY SAYING" card ("Um, I think we should, uh, meet tomorrow morning."), an empty text field ("Your words land here"), the microphone menu ("Choose a microphone", "Auto"), "Continue" (off until a dictation works), Back and "Skip practice".
+- **Swift:** `SetupPracticeScreen` through `SetupPracticeRoute`.
+
+## setup-film
+**Setup, closing film, scene 3 of 7 at its end.** The film plays by itself after the first dictation: ready, apps, land (this one), copied, learn, more, yours (`FilmScript.scenes`).
+- **Top to bottom:** the lips mark (no step strip), "Your words land where you started.", "EnviousWispr brings Mail back and pastes.", a drawn Mac desktop (`404 pt` wide: menu bar, a Mail message to "Priya" over a Slack window, an Option key cap "held", a dock with seven app icons), seven progress bars with "Pause", "Start using EnviousWispr" and "Watch again".
+- **Swift:** `SetupFilmScreen` through `SetupFilmRoute`; scenes in `Views/Onboarding/Film/`.
+
+## setup-filmEnd
+**Setup, closing film, last scene.** The film stops here.
+- **Top to bottom:** "You're all set.", one card with a drawn menu bar and a short line from the EnviousWispr icon ("Find EnviousWispr in your menu bar."), "Bring your words with you.", "Import your custom words from another dictation app.", "Wispr Flow · FluidVoice · Superwhisper · and more" and the line "Check out Dictionary → Import" on a lavender tile. Nothing in the film can be clicked. Then the seven full progress bars, "Start using EnviousWispr" and "Watch again".
+- **Swift:** `SetupFilmScreen`.
+
+# History screens
+
+The page card of the `1100 x 760 pt` window (`858 x 692 pt`, no sidebar), first screenful, drawn by the photo test (`DesignHistoryCaptures`) from the real `HistoryContentView`. People, file names and words are made up; the stores are temporary folders, never the History on a Mac. The dates are fixed in September 2025, so a day heading shows the full date; for new items the app writes Today or Yesterday. In light the Sunlit picture is fitted to the page here; in the app it spans the whole window.
+
+The three tab pictures share the top: the three-part tab bar (Dictations, Transcripts, Meetings, accent text and underline on the open tab), the full-width search field, then one row with the tab's main button on the left (none on Dictations) and the outlined filters, "Select" and a round "?" on the right. Below it runs the diary: a bold day heading with a hairline, and per item the time at the left, a dot on a thin vertical line, and a card.
+
+## history-empty
+**History, Dictations tab with no dictations.** The tab bar, "Search history", "Any time", "Any app" and "Select" stay; the middle of the page shows a grey microphone, "No dictations yet" and "Press your keybind and start talking."
+- **Swift:** `HistoryEmptyView` in `Views/Main/HistoryDiaryView.swift`.
+
+## history-dictations
+**History, Dictations tab.** "Wednesday, September 10, 2025" with "3 dictations" at the right end, then three cards.
+- **Left of a card:** the time and, under it in grey, the app the words went to (Mail, Notes, Messages).
+- **Card:** the polished text (four lines, then "Show more"), one facts line (round accent Play button, length, "Parakeet", "EG-1"), then the buttons "Show edits" (outlined; only when the polish changed words), Copy and More as quiet icon buttons. The third card is cut by the bottom of the page.
+- **Swift:** `HistoryDiaryView`; the card is `HistoryDictationCard`.
+
+## history-transcripts
+**History, Transcripts tab.** Main button "Transcribe a File" (filled); filters "Any time" and "Select", no app filter.
+- **Card:** the file name in bold, the first lines of the text, one facts line (length, "Parakeet", "EG-1", "2 speakers"), then "Open" with a chevron (outlined), Copy and More. A card has no Play button here; the transcript page plays it.
+- **Swift:** `HistoryTranscriptCard` in `HistoryDiaryView`.
+
+## history-meetings
+**History, Meetings tab.** Main button "Record a meeting" (filled); filters "Any time", "Any app" and "Select".
+- **Card:** the meeting name in bold, the first lines of the summary, one facts line (length, "Parakeet", "Summary by EG-1", "3 speakers"), then "Open", Copy and More.
+- **Swift:** `HistoryMeetingCard` in `HistoryDiaryView`.
+
+## history-transcript
+**History, the page of a transcript made from a sound file.** "Book club interview.m4a", two speakers. A video adds a right column: `hand-history-transcript-video`.
+- **Top:** back to "Transcripts", previous (off on the first one), next and More at the right; the name; one line with date, time, length, the speakers menu (one color dot per speaker) and the grey chips "Parakeet" and "EG-1".
+- **Transcript card:** the choice bar "Polished", "Marked up", "Original", "Copy" and the transcript settings button; a hairline; then the turns, each with a colored line at the left, the speaker's name in bold and the start time in accent. The text scrolls inside the card.
+- **Player card:** back 15 seconds, the large round accent Play button, forward 15 seconds, the time played, the slider, the length and the speed "1×".
+- **Swift:** `HistoryTranscriptView`; the top is `HistoryDocumentHeader.swift`.
+
+## history-meeting
+**History, the page of a finished meeting.** "Community garden planning", three speakers, AI summary open.
+- **Top:** as `history-transcript`, with back to "Meetings" and one outlined chip "Parakeet".
+- **Left card:** the choice bar "Your notes" and "AI summary", "Edit" and "Copy"; then the summary with accent capital headings (OVERVIEW, DECISIONS, ACTION ITEMS) and bullets. "Transcript · 0:26" under a bullet jumps to that place in the transcript.
+- **Right card:** "Transcript", "Copy" and the transcript settings button; then the turns, as on the transcript page.
+- **Player card:** as `history-transcript`, under both cards.
+- **Known fault in the picture:** the left card is drawn about 6 pt wider than its column on each side, so it starts left of the page margin and nearly touches the right card. Do not copy that into a mockup: both cards belong inside the page margins with a 12 pt gap.
+- **Swift:** `HistoryMeetingAfterView`.
 
 # Hand photos
 

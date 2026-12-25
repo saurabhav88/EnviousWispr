@@ -1251,6 +1251,186 @@
    }
   },
   {
+   "id": "setup-speechCompare",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Compare speech models",
+   "view": "SetupSpeechScreen",
+   "source": {
+    "setup": "speechCompare"
+   }
+  },
+  {
+   "id": "setup-polishIntro",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: AI polish intro",
+   "view": "SetupPolishIntroScreen",
+   "source": {
+    "setup": "polishIntro"
+   }
+  },
+  {
+   "id": "setup-polishSeeAll",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: See all polish models, On your Mac tab",
+   "view": "SetupPolishScreen",
+   "source": {
+    "setup": "polishSeeAll"
+   }
+  },
+  {
+   "id": "setup-polishSeeAllCloud",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: See all polish models, Cloud tab",
+   "view": "SetupCloudPanel",
+   "source": {
+    "setup": "polishSeeAllCloud"
+   }
+  },
+  {
+   "id": "setup-downloads",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Downloads, speech model at half",
+   "view": "SetupGateScreen",
+   "source": {
+    "setup": "downloads"
+   }
+  },
+  {
+   "id": "setup-permissions",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Permissions, microphone not asked yet",
+   "view": "SetupPermissionsScreen",
+   "source": {
+    "setup": "permissions"
+   }
+  },
+  {
+   "id": "setup-permissionsAccessibility",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Permissions, Accessibility is next",
+   "view": "SetupPermissionsScreen",
+   "source": {
+    "setup": "permissionsAccessibility"
+   }
+  },
+  {
+   "id": "setup-key",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Dictation key",
+   "view": "SetupShortcutScreen",
+   "source": {
+    "setup": "key"
+   }
+  },
+  {
+   "id": "setup-gettingReady",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Getting ready, with the Skip ahead card",
+   "view": "SetupGateScreen",
+   "source": {
+    "setup": "gettingReady"
+   }
+  },
+  {
+   "id": "setup-practice",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Practice, waiting for the first take",
+   "view": "SetupPracticeScreen",
+   "source": {
+    "setup": "practice"
+   }
+  },
+  {
+   "id": "setup-film",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Closing film, third scene",
+   "view": "SetupFilmScreen",
+   "source": {
+    "setup": "film"
+   }
+  },
+  {
+   "id": "setup-filmEnd",
+   "kind": "harness",
+   "group": "Setup screens",
+   "title": "Setup: Closing film, last scene",
+   "view": "SetupFilmScreen",
+   "source": {
+    "setup": "filmEnd"
+   }
+  },
+  {
+   "id": "history-empty",
+   "kind": "harness",
+   "group": "History screens",
+   "title": "History: Dictations tab with no dictations",
+   "view": "HistoryEmptyView",
+   "source": {
+    "history": "empty"
+   }
+  },
+  {
+   "id": "history-dictations",
+   "kind": "harness",
+   "group": "History screens",
+   "title": "History: Dictations tab",
+   "view": "HistoryDiaryView",
+   "source": {
+    "history": "dictations"
+   }
+  },
+  {
+   "id": "history-transcripts",
+   "kind": "harness",
+   "group": "History screens",
+   "title": "History: Transcripts tab",
+   "view": "HistoryTranscriptCard",
+   "source": {
+    "history": "transcripts"
+   }
+  },
+  {
+   "id": "history-meetings",
+   "kind": "harness",
+   "group": "History screens",
+   "title": "History: Meetings tab",
+   "view": "HistoryMeetingCard",
+   "source": {
+    "history": "meetings"
+   }
+  },
+  {
+   "id": "history-transcript",
+   "kind": "harness",
+   "group": "History screens",
+   "title": "History: Transcript page",
+   "view": "HistoryTranscriptView",
+   "source": {
+    "history": "transcript"
+   }
+  },
+  {
+   "id": "history-meeting",
+   "kind": "harness",
+   "group": "History screens",
+   "title": "History: Meeting page",
+   "view": "HistoryMeetingAfterView",
+   "source": {
+    "history": "meeting"
+   }
+  },
+  {
    "id": "hand-window-dictation",
    "kind": "hand",
    "group": "Hand photos",
@@ -1364,7 +1544,7 @@ const groups = {};
 for (const p of data.pictures) (groups[p.group] = groups[p.group] || []).push(p);
 const holder = document.getElementById("pictures");
 for (const [group, list] of Object.entries(groups)) {
-  const grid = el("div", {class: "grid" + (group === "Settings pages" ? " pages" : "")});
+  const grid = el("div", {class: "grid" + (["Settings pages", "Setup screens", "History screens"].includes(group) ? " pages" : "")});
   holder.append(el("h2", {}, [group]), grid);
   for (const p of list) {
     const shot = el("div", {class: "shot"});
