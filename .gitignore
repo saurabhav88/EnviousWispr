@@ -201,6 +201,7 @@ scripts/lib/*
 !scripts/lib/spm-seed-lock.sh
 !scripts/lib/spm-seed-lock-test.sh
 !scripts/lib/spm-seed.sh
+!scripts/lib/run-memory.py
 !scripts/lib/spm-seed-test.sh
 !scripts/lib/remove-tree.py
 !scripts/lib/remove-tree-test.py
