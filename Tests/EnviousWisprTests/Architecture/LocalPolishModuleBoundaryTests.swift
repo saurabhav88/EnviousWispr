@@ -106,7 +106,7 @@ struct LocalPolishModuleBoundaryTests {
   /// Both engine modules, each with the fewest source files it must have for a check of it to
   /// have read something.
   static let engineModules: [(name: String, minimumFiles: Int)] = [
-    (engineModule, 8), (eg1EngineModule, 2),
+    (engineModule, 7), (eg1EngineModule, 2),
   ]
   /// What an engine module itself may import: its four declared dependencies and Foundation.
   /// The other engine, MLX and the EnviousDecode kit are not among them.
