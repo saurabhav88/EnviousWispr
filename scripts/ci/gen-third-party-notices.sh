@@ -31,7 +31,7 @@ CO="${PROJ_ROOT}/.build/checkouts"
 # this list does not cover, so the notices can't silently go stale (Codex #2).
 COMPONENTS=(
   # #3735: the WhisperKit engine is gone; the app still links Argmax OSS for the tokenizer
-  # library the output classifier and correction judge use (ArgmaxOSS).
+  # library the output classifier uses (ArgmaxOSS).
   "Argmax OSS (argmax-oss-swift)|1.1.1|MIT|argmax-oss-swift/LICENSE|https://github.com/argmaxinc/argmax-oss-swift|argmax-oss-swift"
   # Argmax OSS itself is MIT, but it incorporates Apache-2.0 swift-transformers
   # code (Sources/ArgmaxCore/External) and ships the required attribution in its
@@ -295,12 +295,12 @@ if [[ "$MODE" == "check" ]]; then
   # nicety: the model must be identified as "S1-mini" by "Superwhisper" with
   # that exact capitalisation wherever it appears. Checked here so regenerating
   # without it fails the release gate rather than shipping quietly.
-  # #996 phase D: mmBERT-small's attribution is appended after the S1 section
-  # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's, #5556
-  # electra-small-discriminator's.
+  # #3482: multilingual-e5-small's attribution is appended after the S1 section (same
+  # reason), so the gate names it too; #5556 adds electra-small-discriminator's, #5673 the
+  # dictionary model's and its word list's.
   # #4355 PR C: OpenMDW-1.1 requires its text and the notices of origin with the
   # speaker model, so the gate names the model, NVIDIA's origin and the agreement.
-  for needle in 'SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)' 'Boost Software License - Version 1.0 - August 17th, 2003' 'https://github.com/shibatch/sleef' 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'electra-small-discriminator by Google LLC' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
+  for needle in 'SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)' 'Boost Software License - Version 1.0 - August 17th, 2003' 'https://github.com/shibatch/sleef' 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'multilingual-e5-small by Microsoft Corporation (base of the Settings search encoder' 'multilingual-e5-small by Microsoft Corporation (base of the dictionary model and its tokenizer' 'words.bin, the word frequency list of the dictionary model' 'by Robyn Speer' 'electra-small-discriminator by Google LLC' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
     if ! grep -qF "$needle" "$NOTICES"; then
       echo "error: THIRD-PARTY-NOTICES.txt is missing '$needle' — regenerate it (scripts/ci/gen-third-party-notices.sh > THIRD-PARTY-NOTICES.txt)." >&2
       stale=1
@@ -339,7 +339,7 @@ printf 'THIRD-PARTY NOTICES — EnviousWispr\n'
 printf '==================================\n\n'
 printf 'EnviousWispr itself is licensed under the GNU GPL version 3 (see LICENSE).\n'
 printf 'It bundles the following third-party components, each under its own\n'
-printf 'permissive license. The required copyright and permission notices follow.\n'
+printf 'license. The required copyright and permission notices follow.\n'
 printf 'None of these components is GPL/LGPL-licensed.\n\n'
 
 for entry in "${COMPONENTS[@]}"; do
@@ -541,52 +541,6 @@ printf '\n'
 cat "$S1_LICENSE"
 printf '\n'
 
-# The pinned mmBERT-small model card declares MIT. Its linked JHU-CLSP/mmBERT
-# project supplies the verbatim LICENSE at 3c25f01713dc73a013f0a67c5d4336c42345fd07.
-printf '\n'
-printf -- '--------------------------------------------------------------------------------\n'
-printf 'mmBERT-small by JHU CLSP (base of the correction judge, downloaded at runtime from Envious Labs)\n'
-printf '  License: MIT (base model weights)\n'
-printf '  Source:  https://huggingface.co/jhu-clsp/mmBERT-small/tree/abc32620dd4f6ab06f5fbe905dc25f310618e09f\n'
-printf -- '--------------------------------------------------------------------------------\n\n'
-printf 'Envious Labs trained its correction judge on the mmBERT-small base weights.\n'
-printf 'EnviousWispr downloads the judge from models.enviouswispr.com. The base\n'
-printf 'weights carry the following license.\n\n'
-cat "${PROJ_ROOT}/Sources/EnviousWispr/Resources/mmbert-small-LICENSE.txt"
-
-# #5141: the judge's tokenizer files are Google's Gemma 2 SentencePiece tokenizer.
-# Converting Google's Apache-2.0 tokenizer.model (google/gemma_pytorch at
-# 33b652c465537c6158f9a472ea5700e5e770ad3f, SHA-256 61a7b147...c8e2), applying
-# mmBERT-small's settings and running the training export step reproduces all three
-# shipped files byte for byte, so the Apache grant is the one we rely on and section 4
-# owes the licence text and a change notice. The licence file is that commit's LICENSE,
-# verbatim; gemma_pytorch has no NOTICE file.
-GEMMA_TOK_LICENSE="${PROJ_ROOT}/Sources/EnviousWispr/Resources/gemma-tokenizer-LICENSE.txt"
-if [[ ! -f "$GEMMA_TOK_LICENSE" ]]; then
-  echo "error: Gemma tokenizer licence text not found: ${GEMMA_TOK_LICENSE}" >&2
-  exit 1
-fi
-printf '\n'
-printf -- '--------------------------------------------------------------------------------\n'
-printf 'Gemma tokenizer by Google LLC (tokenizer of the correction judge, downloaded at runtime from Envious Labs)\n'
-printf '  License: Apache-2.0\n'
-printf '  Source:  https://github.com/google/gemma_pytorch/blob/33b652c465537c6158f9a472ea5700e5e770ad3f/tokenizer/tokenizer.model\n'
-printf -- '--------------------------------------------------------------------------------\n\n'
-printf 'The correction judge reads text with the Gemma 2 SentencePiece tokenizer,\n'
-printf 'Copyright 2024 Google LLC. Its files (tokenizer.json, tokenizer_config.json\n'
-printf 'and special_tokens_map.json) download with the judge from\n'
-printf 'models.enviouswispr.com.\n\n'
-printf 'Changes (Apache-2.0 section 4(b)): these three files are modified from\n'
-printf "Google's tokenizer.model. JHU CLSP's mmBERT-small release carries it in the\n"
-printf 'Hugging Face tokenizer format with the mmBERT-small special tokens and text\n'
-printf 'settings; Envious\n'
-printf "Labs exported JHU's files from the revision named in the mmBERT-small section\n"
-printf 'with Hugging Face Transformers 4.50.0. The vocabulary and merges are\n'
-printf "unchanged. Converting Google's file above, applying the same mmBERT-small\n"
-printf 'settings and running the same export produces these three files byte for\n'
-printf 'byte.\n\n'
-cat "$GEMMA_TOK_LICENSE"
-
 # #3482: the Settings search meaning model. Envious Labs fine-tuned it on the Settings search
 # keywords, but its base is multilingual-e5-small (Microsoft; MIT), and its tokenizer vocabulary,
 # normalizer table and segmentation scores ship inside this disk image (the compact tokenizer.unigram
@@ -621,11 +575,65 @@ printf 'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING 
 printf 'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n'
 printf 'SOFTWARE.\n'
 
+# #5673: the dictionary model and its word list, both inside this disk image. The model is
+# fine-tuned from multilingual-e5-small (MIT), whose text is printed in the section above.
+# `words.bin` (scripts/dictionary-judge/build.py) is an adapted table of CC BY-SA 4.0 data, so
+# the table is under CC BY-SA 4.0 too. The credits under it are the ones wordfreq's NOTICE.md
+# asks for (https://github.com/rspeer/wordfreq/blob/master/NOTICE.md).
+cat <<'DICTIONARY_NOTICE'
+
+--------------------------------------------------------------------------------
+multilingual-e5-small by Microsoft Corporation (base of the dictionary model and its tokenizer, bundled in this disk image)
+  License: MIT
+  Source:  https://huggingface.co/intfloat/multilingual-e5-small
+--------------------------------------------------------------------------------
+
+EnviousWispr bundles a small on-device model that decides if a corrected word
+is one to learn, and if a learned word was meant. Envious Labs changed
+multilingual-e5-small for it: its tokenizer has fewer word pieces, the model is
+trained for these two questions, its weights are stored in 8 bits and it is
+converted to Core ML. Copyright (c) Microsoft Corporation. The MIT License text
+is reproduced in full in the section directly above.
+
+--------------------------------------------------------------------------------
+words.bin, the word frequency list of the dictionary model (bundled in this disk image)
+  License: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)
+  Source:  https://github.com/rspeer/wordfreq
+           https://www.wikipedia.org
+--------------------------------------------------------------------------------
+
+The list is made from word frequency data of the Python package wordfreq
+(https://github.com/rspeer/wordfreq, data under CC BY-SA 4.0, by Robyn Speer and
+the contributors named there) and from word counts of Wikipedia articles
+(CC BY-SA 4.0, by the Wikipedia contributors).
+
+Changes: Envious Labs changed the data. It joined the counts, left out rare
+words, rounded the counts and stored a hash in place of each word. The list
+words.bin itself is licensed under CC BY-SA 4.0
+(https://creativecommons.org/licenses/by-sa/4.0/).
+
+wordfreq is Copyright 2022 Robyn Speer. Its notice file gives these credits
+for its data:
+  - Google Books Ngrams (http://books.google.com/ngrams) and Google Books
+    Syntactic Ngrams
+    (http://commondatastorage.googleapis.com/books/syntactic-ngrams/index.html)
+  - The Leeds Internet Corpus, from the University of Leeds Centre for
+    Translation Studies (http://corpus.leeds.ac.uk/list.html)
+  - Wikipedia, the free encyclopedia (http://www.wikipedia.org)
+  - ParaCrawl, a multilingual Web crawl (https://paracrawl.eu)
+  - OPUS OpenSubtitles 2018 (http://opus.nlpl.eu/OpenSubtitles.php), whose data
+    originates from the OpenSubtitles project (http://www.opensubtitles.org/)
+  - SUBTLEX-US, SUBTLEX-UK, SUBTLEX-CH, SUBTLEX-DE and SUBTLEX-NL, created by
+    Marc Brysbaert et al. and available at
+    http://crr.ugent.be/programs-data/subtitle-frequencies. SUBTLEX is freely
+    available data.
+DICTIONARY_NOTICE
+
 # #5556: the small model that checks a name from the screen. Envious Labs fine-tuned it from
 # electra-small-discriminator (Google; Apache-2.0) and it ships inside this disk image, so
 # section 4 owes the licence text and a change notice. The model card declares `apache-2.0`, the
 # project (https://github.com/google-research/electra) has the copyright line and no NOTICE file.
-# The licence text is the one printed above for Google's Gemma tokenizer.
+# The licence text is the one printed above in the S1-mini section.
 printf '\n'
 printf -- '--------------------------------------------------------------------------------\n'
 printf 'electra-small-discriminator by Google LLC (base of the model that checks names on screen, bundled in this disk image)\n'
@@ -637,7 +645,7 @@ printf 'your screen is the name you said. Copyright 2020 The Google Research Aut
 printf 'Changes (Apache-2.0 section 4(b)): Envious Labs fine-tuned the model for this\n'
 printf 'question, added its own final layers, stored its weights in 8 bits and\n'
 printf 'converted it to Core ML. Licensed under the Apache License, Version 2.0,\n'
-printf 'reproduced in full in the Gemma tokenizer section above.\n'
+printf 'reproduced in full in the S1-mini section above.\n'
 
 # #4473 BEGIN: the EG-1 family on the EnviousDecode engine (EG-1, EG-1 Mini, EG-1 Micro).
 # Envious Labs trained these models, but each polish model is a fine-tune of a Qwen3.5 base
@@ -691,8 +699,7 @@ printf 'section above. DFlash: arXiv:2602.06036.\n'
 # #4443 BEGIN: EG-M (EnviousMeet meeting summary model, downloaded at runtime from
 # models.enviouswispr.com). Base weights are Gemma 4 12B It by Google LLC (Apache-2.0),
 # quantized to IQ4_XS GGUF by Unsloth (Apache-2.0), paired with Envious Labs LLC's
-# egm-12b-biz-dpo-v2 LoRA adapter (Apache-2.0). Distinct from the Gemma 2 SentencePiece
-# tokenizer section above used by the correction judge. Apache-2.0 section 4(a) and 4(b)
+# egm-12b-biz-dpo-v2 LoRA adapter (Apache-2.0). Apache-2.0 section 4(a) and 4(b)
 # require reproducing the license (already included in full in the S1-mini section above)
 # and carrying prominent modification notices for our sharded CDN distribution and LoRA.
 printf '\n'
