@@ -516,12 +516,6 @@ def cmd_run(args):
         if not run_dir:
             raise SystemExit(f"REFUSED: recipe {args.recipe!r} writes its receipts into --run-dir; pass an existing directory")
         command = [sys.executable, "-u", os.path.join(HERE, recipe["script"]), "--run-dir", run_dir]
-        if recipe.get("export"):
-            if not args.export:
-                raise SystemExit(f"REFUSED: recipe {args.recipe!r} needs --export <locked candidate fp32 directory>")
-            command += ["--export", args.export]
-        elif args.export:
-            raise SystemExit(f"REFUSED: recipe {args.recipe!r} takes no --export")
         if recipe.get("target"):
             if not args.target:
                 raise SystemExit(f"REFUSED: recipe {args.recipe!r} needs --target <bundle id of the app in front>")
@@ -752,7 +746,6 @@ def main(argv=None):
     run.add_argument("--expect")
     run.add_argument("--audio")
     run.add_argument("--run-dir")
-    run.add_argument("--export", help="script-backed recipes only: the locked candidate's fp32 export directory")
     run.add_argument("--target", help="paste target bundle id (default: a new TextEdit document)")
     run.set_defaults(fn=cmd_run)
     rc = sub.add_parser("rig-check", help="set up BlackHole and a TextEdit target, prove both, restore; no take")

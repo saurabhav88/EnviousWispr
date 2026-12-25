@@ -50,10 +50,9 @@ RECIPES = {
     },
     "learn-from-edits": {
         # Script-backed (#996): a multi-case drill with its own restore, not one
-        # wispr_eyes call. `uat.py run learn-from-edits --run-dir D --export E`
+        # wispr_eyes call. `uat.py run learn-from-edits --run-dir D`
         # delegates to the script and returns its exit code.
         "script": "learn_from_edits_uat.py",
-        "export": True,
         "purpose": "Learn-from-edits end to end on the real Debug app: dictate into TextEdit, fix a misheard word "
                    "through accessibility, card Accept / Reject / expiry into Pending, Pending Accept, the learned "
                    "word on the next take, a negative control, toggle off, and a new recording cancelling a watch.",
@@ -61,7 +60,7 @@ RECIPES = {
                    "content; exit 0 PASS, 1 FAIL, 2 INSTRUMENT, 3 restore unverified (overrides all)",
         "audio": True,
         "needs": "screen unlocked and hands off; one debug instance of THIS worktree's build or none; BlackHole 2ch "
-                 "installed (the drill routes audio through it and restores); --export <locked candidate fp32 dir>",
+                 "installed (the drill routes audio through it and restores)",
     },
     "settings-search": {
         # Script-backed (#3545): seven searches from plan section 11.1 and three EnviousMeet ones (#4058), each typed into the
@@ -325,8 +324,6 @@ def _self_test():
     check("every script-backed recipe names a script beside this catalog",
           all(os.path.isfile(os.path.join(HERE, r["script"])) for r in RECIPES.values() if "script" in r))
     check("learn-from-edits is script-backed", RECIPES["learn-from-edits"].get("script") == "learn_from_edits_uat.py")
-    check("only learn-from-edits needs --export",
-          [rid for rid, r in RECIPES.items() if r.get("export")] == ["learn-from-edits"])
     check("settings-search is script-backed", RECIPES["settings-search"].get("script") == "settings_search_uat.py")
     check("meeting is script-backed", RECIPES["meeting"].get("script") == "meeting_uat.py")
     check("only paste-check-app takes --target as its app",

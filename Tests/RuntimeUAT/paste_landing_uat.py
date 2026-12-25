@@ -2253,6 +2253,7 @@ def phase_launcher_tier2():
         close_panel()
 
 
+# A trailing `judge_revision=dj-1` after `take=` is allowed: the take id stops at the space.
 LEARN_JUDGED = re.compile(r"learn_judged arm=(\w+) outcome=(\w+) candidates=(\d+) accepted=(\d+) .*?take=(\S+)")
 LEARN_ADDED = re.compile(r"learn_added state=(\w+)")
 LEARN_SAVE_FAILED = re.compile(r"learn_save_failed reason=(\w+)")
