@@ -555,6 +555,13 @@ def dictate(path, label, pair, need_heard=True):
     return mark, text, None
 
 
+def heard_raw(mark, pair):
+    """The heard form in the recogniser's OWN output: a word check that approves the
+    target removes the misspelling from the delivered text, never from this line."""
+    raw = re.search(r"\[RAW ASR\] (.*)", log_since(mark) or "")
+    return pair.heard_in(raw.group(1)) if raw else None
+
+
 def apply_fix(path, label, src, dst, is_regex=False):
     """Replace ONE occurrence, case-insensitively, keeping every other character."""
     area = textedit_area(path)
@@ -908,33 +915,23 @@ def case_existing_word(path):
     # No Undo: the pill leaves on its own and the word persists (checked again
     # after the window in `case_persists_then_your_words`).
     # Positive half first (code-uat.md FACT: a-negative-UAT-result-must-be-attributed):
-    # the take reached the corrector and the recogniser delivered THE LEARNED
-    # ALIAS again; only then does "the target is absent" say the learned alias
-    # held. A different garble ("Pixie Eye" after "PixieI", 2026-09-26) is not
+    # the take reached the corrector and the recogniser wrote THE LEARNED
+    # ALIAS again. A different garble ("Pixie Eye" after "PixieI", 2026-09-26) is not
     # the alias: the old Word Correction may fuzzy-match it to the hand-added
     # word, which says nothing about the learned alias. One retake, then the
     # half is INSTRUMENT (no verdict), never a product FAIL.
     for attempt in (1, 2):
-        raw_heard = None  # per take, so a retake's record never shows the first take's hearing
         clear_field(path)
-        mark2, text2, heard2 = dictate(path, "learned-alias", pair, need_heard=False)
+        mark2, text2, _ = dictate(path, "learned-alias", pair, need_heard=False)
         reached = wait_for("the take's Word Correction line", lambda: has(mark2, "WordCorrection enter"), deadline=10.0)
         if not reached:
             raise Aborted(f"learned-alias: the take never reached Word Correction (delivered={text2!r})")
-        heard_again = pair.heard_in(text2 or "")
-        if heard_again is None:
-            # The recogniser dropped an anchor word: a transient hearing, so it
-            # spends the one retake rather than ending the case.
-            continue
-        raw = re.search(r"\[RAW ASR\] (.*)", log_since(mark2) or "")
-        raw_heard = pair.heard_in(raw.group(1)) if raw else None
-        # The alias must reach BOTH the recogniser's output and the delivered text: a
-        # correction that turned it into some other non-target word tests nothing here.
-        if raw_heard is not None and raw_heard.lower() == heard.lower() and heard_again.lower() == heard.lower():
+        heard_again = heard_raw(mark2, pair)
+        if heard_again is not None and heard_again.lower() == heard.lower():
             break
     else:
         record("learned-alias-not-swapped", "INSTRUMENT",
-               f"the recogniser never delivered the learned alias {heard!r} again (raw heard={raw_heard!r} delivered={text2!r})")
+               f"the recogniser never wrote the learned alias {heard!r} again (raw heard={heard_again!r} delivered={text2!r})")
         return ok
     line = wait_for("the LearnedWordCheck line", lambda: CHECK_LINE.search(log_since(mark2)), deadline=15.0)
     applied = int(line.group(3)) if line else 0
@@ -1401,8 +1398,8 @@ def case_learned_check_door_off(path):
     if not reached:
         raise Aborted("learned-check-off: the take never completed")
     # Positive input first (code-uat.md FACT: a-negative-UAT-result-must-be-attributed):
-    # "unchanged" says something only when the take carried a seeded misspelling.
-    heard = pair.heard_in(text or "")
+    # the outcome says something only when the recogniser wrote a seeded misspelling.
+    heard = heard_raw(mark, pair)
     if heard is None or heard.lower() not in {a.lower() for a in LEARNED_ALIASES}:
         raise Aborted(f"learned-check-off: no seeded misspelling was heard (heard={heard!r} delivered={text!r})")
     # The step logs from its own task, which can land after the terminal line.
@@ -1412,8 +1409,9 @@ def case_learned_check_door_off(path):
     flagged, applied, arm, reason = int(line.group(1)), int(line.group(3)), line.group(6), line.group(7)
     if arm == delivered_arm:
         # The checker ran: it must have been ASKED (a flagged candidate)
-        # and have answered; whether it approved the word is the model's answer.
-        ok = reason == "none" and flagged >= 1
+        # and have answered; whether it approved the word is the model's answer,
+        # and the text must follow that answer.
+        ok = reason == "none" and flagged >= 1 and (pair.correct.lower() in text.lower()) == (applied > 0)
         return check("learned-check-door-off", ok,
                      f"delivered checker arm={arm} heard={heard!r} line={line.group(0)} delivered={text!r}")
     ok = (delivered_arm != BUNDLED_CHECKER_ARM and arm == "none" and reason == "no_checker" and applied == 0
