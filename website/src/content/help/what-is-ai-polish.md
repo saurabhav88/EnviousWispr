@@ -6,7 +6,7 @@ section: "Polish"
 order: 1
 keywords: ["polish", "ai polish", "cleanup", "clean up my text", "grammar", "punctuation", "tidy", "what does ai do", "editing", "email", "dictate an email", "email formatting", "paragraphs", "paragraph breaks", "bullet list", "make a list", "polish not working", "turn off polish"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 AI Polish is the optional step EnviousWispr runs after transcribing your speech. It fixes grammar and punctuation, cuts filler words, and is told to keep your meaning and your language.
@@ -17,7 +17,11 @@ Open **AI Polish**. With **Enable AI Polish** on, click **Change** and pick an o
 
 ### Why is AI Polish not changing my text?
 
-Apple Intelligence polish needs macOS 26 or later. If Apple Intelligence is your polish engine on a Mac running macOS 14 or 15, the AI step is skipped and you get the cleaned-up text from immediately before it. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **AI Polish**. EG-1 and S1-mini do not need macOS 26. To get on-device polish on an older Mac, click **Change** in **AI Polish** and choose either one. Very short dictations also skip the AI step, and your other clean-up settings still apply.
+Apple Intelligence polish needs macOS 26 or later. If Apple Intelligence is selected on a Mac running macOS 14 or 15, the AI step is skipped and you get the cleaned-up text from immediately before it.
+
+After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **AI Polish**.
+
+EG-1 and S1-mini do not need macOS 26. To get on-device polish on an older Mac, click **Change** in **AI Polish** and choose either one. Very short dictations also skip the AI step, and your other clean-up settings still apply.
 
 ### What is AI Polish told not to do?
 
@@ -27,7 +31,7 @@ The polish step has limits that protect what you said.
 - **Answer questions.** If you dictate a question, the model tidies the wording instead of replying.
 - **Translate text.** It is told to keep your language. If you dictate in French, you should get French back. The one exception is a key you set yourself: **Record and translate** in **Keybinds** translates one dictation into the language you choose, and needs a cloud model in **AI Polish**. Your normal record key never translates. See [Dictating in other languages](/help/multi-language-dictation/).
 
-AI can still make mistakes. EnviousWispr checks the result and rejects the obvious failures. Read [_Hallucination Protection_](/help/hallucination-protection/) for details, and read anything important before you send it.
+AI can still make mistakes. EnviousWispr checks the result and rejects the obvious failures. Read [Hallucination Protection](/help/hallucination-protection/) for details, and read anything important before you send it.
 
 ### What do I get if AI Polish fails?
 
@@ -41,11 +45,11 @@ Every option is listed under **AI Polish**, in three groups.
 - **Your own setup.** Ollama, a free app that runs AI models you choose, on your Mac or hosted on Ollama's servers.
 - **Cloud.** OpenAI, with your [ChatGPT plan](/help/using-your-chatgpt-plan-for-ai-polish/) or your own API key, and Google Gemini or Claude, with your own API key. These receive your transcribed text, never your audio.
 
-To compare them, read [_Choosing an AI Provider_](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
+To compare them, read [Choosing an AI Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
 
 ### Does AI Polish have style settings?
 
-EnviousWispr uses a single polish style, tuned for dictation. The one exception is S1-mini, which has three writing style settings: Tone, Structure and Context. Read [_S1-mini by Superwhisper and Its Writing Style Settings_](/help/s1-mini-by-superwhisper-and-writing-style/).
+EnviousWispr uses a single polish style, tuned for dictation. The one exception is S1-mini, which has three writing style settings: Tone, Structure and Context. Read [S1-mini by Superwhisper and Its Writing Style Settings](/help/s1-mini-by-superwhisper-and-writing-style/).
 
 ### Will EG-1 add paragraphs and lists?
 
