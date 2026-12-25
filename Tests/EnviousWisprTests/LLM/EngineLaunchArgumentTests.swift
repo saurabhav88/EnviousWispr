@@ -88,73 +88,57 @@ struct EngineLaunchArgumentTests {
       spec: .fixture(
         serverBinaryURL: URL(fileURLWithPath: "/tmp/ew-args/server"),
         modelURL: URL(fileURLWithPath: "/tmp/ew-args/model.gguf"), contextTokens: 16384,
-        learnedWordAdapterURL: URL(fileURLWithPath: "/tmp/ew-args/checker.gguf"),
-        extraArguments: ["-fa", "on", "--spec-type", "ngram-simple"],
-        learnedWordAdapterArguments: ["--lora-scaled", "/tmp/ew-args/checker.gguf:0", "-np", "9"]),
+        extraArguments: ["-fa", "on", "--spec-type", "ngram-simple"]),
       makeLaunch: LlamaServerLaunchBuilder.launch)
-    let base = [
-      "-m", "/tmp/ew-args/model.gguf", "--host", "/l/ewlp/7-1-1-abcdef01/s.sock",
-      "-c", "16384", "--api-key-file", "/l/ewlp/7-1-1-abcdef01/k",
-      "-fa", "on", "--spec-type", "ngram-simple",
-    ]
 
     let launch = configuration.makeLaunch(configuration.spec, Self.inputs)
     #expect(
       launch
         == LocalPolishLaunchCommand(
-          arguments: base + ["--lora-scaled", "/tmp/ew-args/checker.gguf:0", "-np", "9"],
+          arguments: [
+            "-m", "/tmp/ew-args/model.gguf", "--host", "/l/ewlp/7-1-1-abcdef01/s.sock",
+            "-c", "16384", "--api-key-file", "/l/ewlp/7-1-1-abcdef01/k",
+            "-fa", "on", "--spec-type", "ngram-simple",
+          ],
           environment: ["EW_STOP_ON_STDIN_EOF": "1"], stdinPreamble: nil, writesKeyFile: true))
     #expect(launch.arguments.contains { $0.contains("bearer-1") } == false)
     for removed in ["--port", "--api-key", "--token"] {
       #expect(launch.arguments.contains(removed) == false, "\(removed)")
     }
-    // The bare-base fallback copy renders without the adapter's flags.
-    let fallback = configuration.withoutLearnedWordAdapter()
-    #expect(fallback.makeLaunch(fallback.spec, Self.inputs).arguments == base)
   }
 
-  /// #4473: the configuration the composition root's factory builds for each bundled model,
-  /// with and without a word-check adapter, against values written out here. When this is
-  /// wrong the model starts with another model's flags, a wrong context size or a checker
-  /// the app did not ask for, and polish silently degrades or returns nothing.
-  @Test(
-    "the launch factory builds each model's complete configuration",
-    // #4473: S1-mini is the model on llama-server. EG-1's factory is `EnviousDecodeEngine`,
-    // with its own suite.
-    arguments: [(LLMProvider.s1Mini, false), (.s1Mini, true)])
-  func launchFactoryBuildsTheCompleteConfiguration(provider: LLMProvider, withAdapter: Bool) {
-    let footprint = ["-fa", "on", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
-    let flags = footprint + ["--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#]
-    let adapter = withAdapter ? URL(fileURLWithPath: "/tmp/ew-factory/checker.gguf") : nil
-    let adapterFlags =
-      withAdapter
-      ? [
-        "--lora-scaled", "/tmp/ew-factory/checker.gguf:0",
-        "-np", "9", "--kv-unified", "--no-cache-idle-slots",
-      ] : []
+  /// #4473: the configuration the composition root's factory builds for S1-mini, against values
+  /// written out here. When this is wrong the model starts with another model's flags, a wrong
+  /// context size or an old-prompt memory that grows (`--cache-ram`, #5673), and polish
+  /// silently degrades, returns nothing or takes memory the user did not give it.
+  @Test("S1-mini's complete launch, word for word", arguments: [nil, 300] as [Int?])
+  func s1MiniCompleteLaunch(sleepIdleSeconds: Int?) {
+    let flags =
+      [
+        "-fa", "on", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0",
+        "--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#, "--cache-ram", "0",
+      ] + (sleepIdleSeconds == nil ? [] : ["--sleep-idle-seconds", "300"])
     let identity = ModelIdentity(
-      family: .egOne, name: "fixture", revision: "fixture-a", variant: "fixture",
+      family: .s1Mini, name: "fixture", revision: "fixture-a", variant: "fixture",
       runtimeABI: "fixture")
     let server = URL(fileURLWithPath: "/tmp/ew-factory/server")
     let model = URL(fileURLWithPath: "/tmp/ew-factory/model.gguf")
 
-    let factory: LocalPolishLaunchConfigurationFactory = LlamaServerEngine().makeLaunchConfiguration
-    let configuration = factory(
-      .singleModel(for: provider), identity, server, model, 16384, adapter)
+    let factory: LocalPolishLaunchConfigurationFactory =
+      LlamaServerEngine(sleepIdleSeconds: { sleepIdleSeconds }).makeLaunchConfiguration
+    let configuration = factory(.s1Mini, identity, server, model, 16384)
 
     #expect(
       configuration.spec
         == LocalPolishLaunchSpec(
-          engineKind: .llamaServer, modelID: .singleModel(for: provider),
-          artifactIdentity: identity, serverBinaryURL: server, modelURL: model,
-          contextTokens: 16384, learnedWordAdapterURL: adapter, extraArguments: flags,
-          learnedWordAdapterArguments: adapterFlags))
+          engineKind: .llamaServer, modelID: .s1Mini, artifactIdentity: identity,
+          serverBinaryURL: server, modelURL: model, contextTokens: 16384, extraArguments: flags))
     #expect(
       configuration.makeLaunch(configuration.spec, Self.inputs).arguments
         == [
           "-m", "/tmp/ew-factory/model.gguf", "--host", "/l/ewlp/7-1-1-abcdef01/s.sock",
           "-c", "16384", "--api-key-file", "/l/ewlp/7-1-1-abcdef01/k",
-        ] + flags + adapterFlags)
+        ] + flags)
     // Execution controls the factory does not set keep their defaults.
     #expect(configuration.readinessBudgetSeconds == 60)
     #expect(configuration.owningProvider == nil)

@@ -32,25 +32,6 @@ struct LocalPolishP1CharacterizationTests {
     #expect(s1Mini.makeConnector(endpoint) is S1MiniConnector)
   }
 
-  // MARK: - Launch arguments
-
-  @Test("the complete launch flags of S1-mini on llama-server, with and without a word-check adapter")
-  func completeLaunchArguments() {
-    let footprint = ["-fa", "on", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]
-    let s1Mini = footprint + ["--jinja", "--chat-template-kwargs", #"{"enable_thinking":false}"#]
-    let adapter = URL(fileURLWithPath: "/tmp/ew-p1/checker.gguf")
-    // Scale 0 at launch, nine slots (one polish slot plus eight checker slots), one shared cache.
-    let adapterFlags = [
-      "--lora-scaled", "/tmp/ew-p1/checker.gguf:0",
-      "-np", "9", "--kv-unified", "--no-cache-idle-slots",
-    ]
-
-    #expect(LlamaServerLaunchBuilder.launchArguments(for: .s1Mini, learnedWordAdapterURL: nil) == s1Mini)
-    #expect(
-      LlamaServerLaunchBuilder.launchArguments(for: .s1Mini, learnedWordAdapterURL: adapter)
-        == s1Mini + adapterFlags)
-  }
-
   // MARK: - Runtime lookup
 
   @MainActor

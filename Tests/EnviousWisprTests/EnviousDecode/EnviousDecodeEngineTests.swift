@@ -117,25 +117,23 @@ struct EnviousDecodeEngineTests {
     let draft = URL(fileURLWithPath: "/models/eg1-mini-draft", isDirectory: true)
     let modelIdentity = Self.identity("eg1-mini", "m1")
     let draftIdentity = Self.identity("eg1-mini-draft", "d1")
-    let adapter = URL(fileURLWithPath: "/models/eg1-mini-checker/adapters.safetensors")
     func configuration(
       draft: URL = draft, draftIdentity: ModelIdentity = draftIdentity,
-      cacheLimit: Int = 268_435_456, adapter: URL? = nil
+      cacheLimit: Int = 268_435_456
     ) -> LocalPolishProcessManager.Configuration {
       EnviousDecodeEngine(
         draftModelURL: draft, draftArtifactIdentity: draftIdentity, cacheLimitBytes: cacheLimit
-      ).makeLaunchConfiguration(.egOne(.mini), modelIdentity, helper, model, 8192, adapter)
+      ).makeLaunchConfiguration(.egOne(.mini), modelIdentity, helper, model, 8192)
     }
 
     // The spec, field by field.
     let launch = configuration()
     let expected = LocalPolishLaunchSpec(
       engineKind: .enviousDecode, modelID: .egOne(.mini), artifactIdentity: modelIdentity,
-      serverBinaryURL: helper, modelURL: model, contextTokens: 8192, learnedWordAdapterURL: nil,
-      extraArguments: ["--cache-limit-bytes", "268435456"], learnedWordAdapterArguments: [],
+      serverBinaryURL: helper, modelURL: model, contextTokens: 8192,
+      extraArguments: ["--cache-limit-bytes", "268435456"],
       draftModelURL: draft, draftArtifactIdentity: draftIdentity)
     #expect(launch.spec == expected)
-    #expect(launch.spec.learnedWordAdapterURL == nil)
     // The helper's six arguments, with the socket of one spawn; the bearer is the first line
     // of its standard input, never an argument or a variable (#4493).
     let command = launch.makeLaunch(launch.spec, Self.inputs)
@@ -151,31 +149,8 @@ struct EnviousDecodeEngineTests {
     for removed in ["--port", "--token", "--api-key"] {
       #expect(command.arguments.contains(removed) == false, "\(removed)")
     }
-    // The same values again are the same launch; the fallback copy keeps the draft model.
+    // The same values again are the same launch.
     #expect(configuration().spec == launch.spec)
-    #expect(launch.spec.withoutLearnedWordAdapter() == launch.spec)
-
-    // With the checker adapter's weights file offered (#4473 P3): the spec carries that file,
-    // the helper is told its folder after its six arguments, and it is another launch. The
-    // fallback copy is the launch without the adapter, argument included.
-    let adapted = configuration(adapter: adapter)
-    #expect(
-      adapted.spec
-        == LocalPolishLaunchSpec(
-          engineKind: .enviousDecode, modelID: .egOne(.mini), artifactIdentity: modelIdentity,
-          serverBinaryURL: helper, modelURL: model, contextTokens: 8192,
-          learnedWordAdapterURL: adapter, extraArguments: ["--cache-limit-bytes", "268435456"],
-          learnedWordAdapterArguments: ["--word-check-adapter", "/models/eg1-mini-checker"],
-          draftModelURL: draft, draftArtifactIdentity: draftIdentity))
-    #expect(
-      adapted.makeLaunch(adapted.spec, Self.inputs).arguments == [
-        "--model", "/models/eg1-mini", "--draft-model", "/models/eg1-mini-draft",
-        "--model-name", "eg-1", "--socket", "/l/ewlp/7-1-1-abcdef01/s.sock",
-        "--ctx-size", "8192", "--cache-limit-bytes", "268435456",
-        "--word-check-adapter", "/models/eg1-mini-checker",
-      ])
-    #expect(adapted.spec != launch.spec)
-    #expect(adapted.spec.withoutLearnedWordAdapter() == launch.spec)
 
     // Another draft revision, another draft folder, another cache limit: each another launch.
     let otherRevision = configuration(draftIdentity: Self.identity("eg1-mini-draft", "d2")).spec
@@ -206,8 +181,8 @@ struct EnviousDecodeEngineTests {
     let sameButLlama = LocalPolishLaunchSpec(
       engineKind: .llamaServer, modelID: expected.modelID,
       artifactIdentity: expected.artifactIdentity, serverBinaryURL: helper, modelURL: model,
-      contextTokens: 8192, learnedWordAdapterURL: nil, extraArguments: expected.extraArguments,
-      learnedWordAdapterArguments: [], draftModelURL: draft, draftArtifactIdentity: draftIdentity)
+      contextTokens: 8192, extraArguments: expected.extraArguments,
+      draftModelURL: draft, draftArtifactIdentity: draftIdentity)
     #expect(sameButLlama != expected)
   }
 
@@ -234,7 +209,7 @@ struct EnviousDecodeEngineTests {
       .egOne(.mini), Self.identity("eg1-mini", "candidate"),
       try #require(Integration.helperCandidates.first),
       URL(fileURLWithPath: try #require(folders.targetFolders["mini"] ?? nil), isDirectory: true),
-      8192, nil)
+      8192)
     configuration.readinessBudgetSeconds = 180
 
     let manager = LocalPolishProcessManager()
@@ -242,7 +217,7 @@ struct EnviousDecodeEngineTests {
     await manager.start(configuration: configuration)
     let state = await manager.currentLifecycle().state
     let endpoint = try #require(await manager.activeEndpoint(), "the helper is \(state)")
-    #expect(endpoint.contextTokens == 8192 && !endpoint.hasLearnedWordAdapter)
+    #expect(endpoint.contextTokens == 8192)
 
     // The health check is a real polish through the connector; it is the helper's first
     // request, so it also pays the helper's one-time first-request work. The verdict read here
@@ -316,7 +291,7 @@ struct EnviousDecodeEngineTests {
       .egOne(.mini), Self.identity("eg1-mini", "candidate"),
       try #require(Integration.helperCandidates.first),
       URL(fileURLWithPath: try #require(folders.targetFolders["mini"] ?? nil), isDirectory: true),
-      8192, nil)
+      8192)
     configuration.readinessBudgetSeconds = 180
     configuration = configuration.inLaunchHome(TestLaunchHome.make().home)
 
@@ -372,10 +347,9 @@ struct EnviousDecodeEngineTests {
         cacheLimitBytes: Self.cacheLimit)
     }
     func target(_ engine: EnviousDecodeEngine) -> LocalPolishTarget {
-      // No checker adapter is offered here; the launch with one is in the word checker's suite.
       var configuration = engine.makeLaunchConfiguration(
         .singleModel(for: .egOne), Self.identity("model", "m1"), fixture.binary, model,
-        4096, nil)
+        4096)
       configuration.readinessBudgetSeconds = 4
       return LocalPolishTarget(configuration: configuration.inLaunchHome(fixture.launchHome))
     }
@@ -389,10 +363,9 @@ struct EnviousDecodeEngineTests {
     let first = engine(draft, revision: "d1")
     let coordinator = LocalPolishServerCoordinator()
 
-    // Start: the child was started with the engine's command line, and no checker rides it.
+    // Start: the child was started with the engine's command line.
     await coordinator.transition(to: .run(target(first)), intent: coordinator.claimIntent())
     let endpoint = try #require(await coordinator.endpoint(for: .egOne))
-    #expect(!endpoint.hasLearnedWordAdapter)
     #expect(try fixture.launches() == [arguments(draft, endpoint)])
     let firstPID = try fixture.lastPID()
 

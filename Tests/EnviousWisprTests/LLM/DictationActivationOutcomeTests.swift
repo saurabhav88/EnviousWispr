@@ -71,7 +71,6 @@ struct DictationActivationOutcomeTests {
   /// the probe answered by `ProbeScript`.
   func makeRig(
     prepareRepair: (@MainActor @Sendable () async -> Bool)? = nil,
-    withAdapter: Bool = false,
     launch: @escaping LocalPolishLaunchConfigurationFactory = TestLocalPolishEngine.launch
   ) async throws -> Rig {
     let fixture = try Fixture()
@@ -107,8 +106,7 @@ struct DictationActivationOutcomeTests {
       let runtime = LocalPolishRuntime(
         manifest: manifest.runtimeFacts(expectedModelName: LLMProvider.egOneModelName),
         serverBinaryURL: fixture.binary, delivery: delivery,
-        engine: fixture.engine(engine), defaults: store, coordinator: coordinator, modelID: model,
-        learnedWordAdapterProvider: { withAdapter ? fixture.adapter : nil })
+        engine: fixture.engine(engine), defaults: store, coordinator: coordinator, modelID: model)
       runtime.isActiveProvider = { facts.active }
       runtime.isSharedEngineBusy = { facts.busy }
       runtime.downloadConfirmationQuietPeriod = .zero
@@ -432,7 +430,9 @@ struct DictationActivationOutcomeTests {
     let release: @MainActor () async -> Void
     switch hold {
     case .lease:
-      guard case .granted(let lease) = await rig.runtime.acquireLocalServerLease() else {
+      guard case .granted(let lease) = await rig.coordinator.acquireLease(
+        for: .egOne(.full), purpose: .inference)
+      else {
         Issue.record("the outgoing model did not grant a lease")
         return
       }
@@ -468,8 +468,8 @@ struct DictationActivationOutcomeTests {
   @Test("a replay that starts before a summary still owes its probe after release")
   func replayedStartupWaitsForSummaryRelease() async throws {
     let polling = ReleaseRecorder(), queued = ReleaseRecorder(), settled = ReleaseRecorder()
-    let rig = try await makeRig(withAdapter: true, launch: { model, artifact, binary, path, tokens, adapter in
-      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens, adapter)
+    let rig = try await makeRig(launch: { model, artifact, binary, path, tokens in
+      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens)
       configuration.onReadinessPollForTesting = { _ in Task { @MainActor in polling.record() } }
       return configuration
     })
@@ -479,9 +479,8 @@ struct DictationActivationOutcomeTests {
     }
     rig.runtime.onDictationActivationSettledForTesting = { _ in settled.record() }
     try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
-    try Data().write(to: rig.fixture.root.appendingPathComponent("fail_adapter"))
     try #require(await rig.coordinator.beginRemoval(for: .s1Mini, intent: 0) { true })
-    let activation = rig.runtime.activateForDictation(retriesAdapterFallback: true)
+    let activation = rig.runtime.activateForDictation()
     try #require(await queued.reach(1))
     let replay = Task { await rig.coordinator.endRemoval() }
     try #require(await polling.reach(1))
@@ -498,13 +497,12 @@ struct DictationActivationOutcomeTests {
     #expect(await withDeadline(seconds: 5) { await activation.value } == .deferred)
     #expect(rig.probe.calls == 0)
     let serving = try #require(await rig.runtime.activeEndpoint())
-    #expect(serving.hasLearnedWordAdapter == false)
     await rig.runtime.releaseServerReservation(token)
     try #require(await settled.reach(1))
     #expect(rig.probe.calls == 1)
     #expect(rig.runtime.health == .green)
     #expect(await rig.runtime.activeEndpoint() == serving)
-    #expect(try rig.fixture.launches().count == 2)
+    #expect(try rig.fixture.launches().count == 1)
   }
 
   @Test("a stopped helper is unavailable even if activation had reached the probe")
@@ -524,8 +522,8 @@ struct DictationActivationOutcomeTests {
   @Test("a queued refresh waits to probe until the summary releases the server")
   func queuedRefreshWaitsForSummaryRelease() async throws {
     let polling = ReleaseRecorder(), settled = ReleaseRecorder()
-    let rig = try await makeRig(launch: { model, artifact, binary, path, tokens, adapter in
-      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens, adapter)
+    let rig = try await makeRig(launch: { model, artifact, binary, path, tokens in
+      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens)
       configuration.onReadinessPollForTesting = { _ in Task { @MainActor in polling.record() } }
       return configuration
     })
@@ -631,8 +629,8 @@ struct DictationActivationOutcomeTests {
   func cancellingStartupObservation(observer: StartupObserver) async throws {
     let receivedPoll = ReleaseRecorder()
     let polls = OSAllocatedUnfairLock<[(Int32, ContinuousClock.Instant)]>(initialState: [])
-    let rig = try await makeRig(launch: { model, artifact, binary, path, tokens, adapter in
-      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens, adapter)
+    let rig = try await makeRig(launch: { model, artifact, binary, path, tokens in
+      var configuration = TestLocalPolishEngine.launch(model, artifact, binary, path, tokens)
       configuration.onReadinessPollForTesting = { pid in
         polls.withLock { $0.append((pid, .now)) }
         Task { @MainActor in receivedPoll.record() }
@@ -690,7 +688,9 @@ struct DictationActivationOutcomeTests {
 
     // The user switches to another polish model while the confirmation's probe runs.
     rig.probe.duringProbe = { [facts = rig.facts] in facts.active = false }
-    guard case .granted(let lease) = await rig.runtime.acquireLocalServerLease() else {
+    guard case .granted(let lease) = await rig.coordinator.acquireLease(
+      for: .egOne(.full), purpose: .inference)
+    else {
       Issue.record("no lease")
       return
     }

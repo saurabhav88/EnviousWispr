@@ -1,9 +1,9 @@
 import Foundation
 
-/// What the app tells the helper on its command line. Every value but the word-check adapter is
+/// What the app tells the helper on its command line. Every value but the idle sleep is
 /// required, and each is checked before any model file is read. The bearer token is not here
-/// (#4493): it is the first line of the helper's standard input, read by `HelperSecret`, so it
-/// never appears in the process's arguments.
+/// (#4493): it is the first line of the helper's standard input, read by `HelperStandardInput`,
+/// so it never appears in the process's arguments.
 struct HelperArguments: Equatable {
   /// The polish model's folder.
   let modelFolder: URL
@@ -17,9 +17,6 @@ struct HelperArguments: Equatable {
   let contextTokens: Int
   /// MLX's buffer cache limit, in bytes, set before a model is loaded.
   let cacheLimitBytes: Int
-  /// The folder of the learned-word adapter for this polish model (`adapter_config.json` and
-  /// `adapters.safetensors`), or nil when the helper serves no word check.
-  let wordCheckAdapterFolder: URL?
   /// Seconds without any use of the models after which the helper frees them and keeps
   /// running (#3853), or nil to keep them loaded. Same name and meaning as `llama-server`'s
   /// `--sleep-idle-seconds`.
@@ -46,13 +43,12 @@ struct HelperArguments: Equatable {
   static let usage =
     "usage: envious-decode --model <folder> --draft-model <folder> --model-name <name> "
     + "--socket <path> --ctx-size <tokens> --cache-limit-bytes <bytes> "
-    + "[--word-check-adapter <folder>] [--sleep-idle-seconds <seconds>] (the bearer is the first line of standard input)"
+    + "[--sleep-idle-seconds <seconds>] (the bearer is the first line of standard input)"
 
   static let names: Set<String> = [
     "--model", "--draft-model", "--model-name", "--socket", "--ctx-size",
-    "--cache-limit-bytes", wordCheckAdapterName, sleepIdleSecondsName,
+    "--cache-limit-bytes", sleepIdleSecondsName,
   ]
-  static let wordCheckAdapterName = "--word-check-adapter"
   static let sleepIdleSecondsName = "--sleep-idle-seconds"
 
   static func parse(_ arguments: [String]) throws -> HelperArguments {
@@ -107,8 +103,6 @@ struct HelperArguments: Equatable {
       modelName: modelName, socketPath: socketPath,
       contextTokens: try number("--ctx-size", in: 1...1_048_576),
       cacheLimitBytes: try number("--cache-limit-bytes", in: 0...Int.max),
-      wordCheckAdapterFolder: values[wordCheckAdapterName] == nil
-        ? nil : try folder(wordCheckAdapterName),
       sleepIdleSeconds: values[sleepIdleSecondsName] == nil
         ? nil : try number(sleepIdleSecondsName, in: 1...86_400))
   }

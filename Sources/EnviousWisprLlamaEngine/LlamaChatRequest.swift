@@ -15,13 +15,12 @@ enum LlamaChatRequest {
   /// uncapped request is an invariant breach and throws through the
   /// ordinary limb-failure path.
   static func makeBody(
-    system: String, user: String, config: LLMProviderConfig,
-    hasLearnedWordAdapter: Bool = false
+    system: String, user: String, config: LLMProviderConfig
   ) throws -> [String: Any] {
     guard case .capped(let maxTokens) = config.outputTokens else {
       throw LLMError.requestFailed("Local polish requires an explicit output-token cap")
     }
-    let body: [String: Any] = [
+    return [
       "model": config.model,
       "messages": [
         ["role": "system", "content": system],
@@ -30,21 +29,5 @@ enum LlamaChatRequest {
       "max_tokens": maxTokens,
       "temperature": config.temperature,
     ]
-    return withLearnedWordAdapterOff(body, hasLearnedWordAdapter: hasLearnedWordAdapter)
-  }
-
-  /// The one owner of how a non-checker request rides a server that loaded the learned-word
-  /// adapter (#3105): the adapter at scale 0 and the polish slot, so the checker's eight slots
-  /// stay its own. The bundled server applies a loaded adapter at full scale to any request that
-  /// names none, so a request without these fields would be answered by the checker's weights.
-  /// Without an adapter the body is unchanged.
-  static func withLearnedWordAdapterOff(
-    _ body: [String: Any], hasLearnedWordAdapter: Bool
-  ) -> [String: Any] {
-    guard hasLearnedWordAdapter else { return body }
-    var adapted = body
-    adapted["lora"] = [["id": 0 as Int, "scale": 0.0 as Double] as [String: Any]]
-    adapted["id_slot"] = EGOneSlots.polish
-    return adapted
   }
 }

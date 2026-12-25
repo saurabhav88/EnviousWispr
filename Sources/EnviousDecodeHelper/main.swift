@@ -4,8 +4,7 @@ import MLX
 // #4473 P2: the EnviousDecode helper. The app starts it with two model folders and the path of
 // a Unix socket in the launch's private folder (#4493), and writes the bearer token as the
 // first line of its standard input. It loads the polish model and its draft model once, then
-// answers the app's chat requests on that socket until it is told to stop. With a word-check
-// adapter folder (#4473 P3) it also loads that adapter and answers learned-word questions.
+// answers the app's chat requests on that socket until it is told to stop.
 //
 // It stops when SIGTERM arrives or when its standard input ends: the app holds the only writer
 // of that pipe, so end-of-file means the app released the helper, quit or died (#4493).
@@ -46,12 +45,10 @@ do {
   }
   stopRequest.attach(server)
 
-  // The socket opens only now, after both models (and the word-check adapter, when one is
-  // given) are loaded: a socket that answers is a helper that can serve.
+  // The socket opens only now, after both models are loaded: a socket that answers is a helper
+  // that can serve.
   try await server.start()
-  helperLog(
-    "ready socket model=\(arguments.modelName) ctx=\(arguments.contextTokens) wordcheck=\(arguments.wordCheckAdapterFolder == nil ? "off" : "on")"
-  )
+  helperLog("ready socket model=\(arguments.modelName) ctx=\(arguments.contextTokens)")
   while true { try await Task.sleep(for: .seconds(3600)) }
 } catch {
   helperLog("failed to start: \(error)")

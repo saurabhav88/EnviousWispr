@@ -6,9 +6,8 @@ import EnviousWisprCore
 /// launch configuration and a health probe, with the runtime's own model identity; the process
 /// manager and the coordinator execute what comes back. Everything about the PROCESS stays
 /// with them and never moves here: residency, leases and reservations; start and stop order,
-/// readiness budgets and launch generations; crash classification, retry and fallback; and,
-/// with the runtime, admission, downloads, upgrades, persistence and the checker adapter the
-/// launch should carry.
+/// readiness budgets and launch generations; crash classification and retry; and, with the
+/// runtime, admission, downloads, upgrades and persistence.
 ///
 /// Each runtime holds exactly one engine, required at construction with no default, so a
 /// runtime cannot be built that quietly runs on an engine nobody chose. The pipeline never

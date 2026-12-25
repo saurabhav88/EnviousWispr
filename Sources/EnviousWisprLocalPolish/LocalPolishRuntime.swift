@@ -20,7 +20,6 @@ public protocol EGOneLeaseProviding: EGOneEndpointProviding {
   /// outside stopped, wake a sleeping EG-1). A requirement, not an extension
   /// default: a default would leave a conformer's engine asleep silently.
   func loadForTake() async
-  func acquireLocalServerLease() async -> LocalPolishLeaseAdmission
   func releaseLocalServerLease(_ lease: LocalPolishServerLease) async
   /// #3988: admission, the endpoint and the outside-stop evidence behind a
   /// miss, decided together. A requirement, not an extension default: a
@@ -259,12 +258,6 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// still needs it.
   public var isPinnedInFlight: (@MainActor () -> Bool)?
 
-  /// Deletes this engine's learned-word checker adapter (#3105), set by the
-  /// composition root. Remove Model calls it inside the same removal
-  /// exclusion as the base, after the server stopped; the delivery layer
-  /// drains an in-flight adapter fetch before deleting.
-  public var removeLearnedWordAdapter:
-    (@MainActor () async -> ModelDeliveryController.RemoveOutcome)?
   /// Live "did an in-flight recording freeze the OTHER local engine?" read,
   /// set by the composition root (#2649, cloud review P1). Two engines share
   /// one server, so starting this one evicts whichever is resident, and a
@@ -276,13 +269,14 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// recording ends, so a refused start is delayed, never lost.
   public var isBlockedByOtherPinnedSession: (@MainActor () -> Bool)?
 
-  /// Live "is another workload using the one inference slot right now?" read,
-  /// set by the composition root (#2648).
+  /// Live "is another workload using the engine right now?" read, set by the
+  /// composition root (#2648).
   ///
-  /// **Suppresses the PROBE, never the activation.** The server launches with no
-  /// `-np`, so it serves one request at a time. A probe issued while a file
-  /// import is polishing a passage queues behind it for seconds and then reports
-  /// `probe_slow` or `probe_failed` for an engine that is perfectly healthy —
+  /// **Suppresses the PROBE, never the activation.** EG-1's helper serves one
+  /// request at a time, and S1-mini's llama-server (automatic slots, four of
+  /// them) runs all its requests on the one GPU. A probe issued while a file
+  /// import is polishing a passage waits behind it or slows down beside it, and
+  /// then reports `probe_slow` or `probe_failed` for an engine that is perfectly healthy —
   /// opening AI Polish mid-import was enough to do it. A health check that fails
   /// because something else is legitimately using the engine is worse than no
   /// health check. The engine still starts; only the verdict is skipped, and the
@@ -290,9 +284,9 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   public var isSharedEngineBusy: (@MainActor () -> Bool)?
 
   /// How many workloads the shared lease has admitted, ever. Read before and
-  /// after a health probe: any change means something occupied the one inference
-  /// slot while the probe was in flight, whatever the instantaneous busy flag
-  /// said at either end. See `EngineLease.admissionEpoch`.
+  /// after a health probe: any change means something used the engine while the
+  /// probe was in flight, whatever the instantaneous busy flag said at either
+  /// end. See `EngineLease.admissionEpoch`.
   public var sharedEngineAdmissionEpoch: (@MainActor () -> Int)?
 
   /// Memory pressure at the moment of the call, or nil when unreadable (#3988). Sampled once
@@ -366,8 +360,6 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// command line.
   private let engine: any LocalPolishEngine
   private let serverBinaryURL: URL?
-  /// Called for each EG-1 boot, after base admission, not cached at launch.
-  private let learnedWordAdapterProvider: @MainActor () async -> URL?
 
   // MARK: - Init
 
@@ -386,8 +378,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     defaults: UserDefaults? = nil,
     coordinator: LocalPolishServerCoordinator? = nil,
     modelID: LocalPolishModelID = .egOne(.full),
-    launchLocation: (@MainActor () -> URL?)? = nil,
-    learnedWordAdapterProvider: @escaping @MainActor () async -> URL? = { nil }
+    launchLocation: (@MainActor () -> URL?)? = nil
   ) {
     self.launchLocation = launchLocation
     let provider = modelID.provider
@@ -424,7 +415,6 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     self.engine = engine
     self.manifest = manifest
     self.serverBinaryURL = serverBinaryURL
-    self.learnedWordAdapterProvider = learnedWordAdapterProvider
     self.delivery = delivery
     self.defaults = defaults ?? SettingsDefaults.store
     // Restore the paused projection from the last launch (#2109, whole-diff
@@ -848,19 +838,10 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       // A saved selection vetoed the claim. No server was stopped by this removal.
       guard claimed else { return }
       if !self.isStillSelectedForRemoval {
-        let base = await delivery.remove()
-        // The adapter runs only on this base, so it goes with it, whether or
-        // not the base's own deletion succeeded; each failure is its own line.
-        let adapter = await self.removeLearnedWordAdapter?()
-        let parts: [(String, ModelDeliveryController.RemoveOutcome?)] = [
-          ("model", base), ("learned-word checker", adapter),
-        ]
-        for (part, outcome) in parts {
-          if case .failed(let failure)? = outcome {
-            await AppLogger.shared.log(
-              "\(self.provider.displayName) Remove Model: \(part) removal failed: \(failure)",
-              level: .info, category: "LLM")
-          }
+        if case .failed(let failure) = await delivery.remove() {
+          await AppLogger.shared.log(
+            "\(self.provider.displayName) Remove Model: model removal failed: \(failure)",
+            level: .info, category: "LLM")
         }
       } else if self.isActiveProvider?() == true {
         // Reselection while the removal waited on a lease keeps the bytes.
@@ -906,9 +887,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// Codex r6); the generation token handles switch-away. The returned task is
   /// discardable in production and gives tests the exact completion signal.
   @discardableResult
-  public func activateAndProbe(retriesAdapterFallback: Bool = false) -> Task<Void, Never>? {
-    guard case .started(let activation) = beginDictationActivation(retriesAdapterFallback)
-    else { return nil }
+  public func activateAndProbe() -> Task<Void, Never>? {
+    guard case .started(let activation) = beginDictationActivation() else { return nil }
     return Task {
       await withTaskCancellationHandler {
         _ = await activation.value
@@ -921,10 +901,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// #4845 LIFE-5: `activateAndProbe` with its outcome. A refusal before any work (the same
   /// refusals `activateAndProbe` answers with nil) is `.skipped`.
   @discardableResult
-  public func activateForDictation(retriesAdapterFallback: Bool = false)
-    -> Task<DictationActivationOutcome, Never>
-  {
-    switch beginDictationActivation(retriesAdapterFallback) {
+  public func activateForDictation() -> Task<DictationActivationOutcome, Never> {
+    switch beginDictationActivation() {
     case .started(let activation): return activation
     case .refused(let skip): return Task { .skipped(skip) }
     }
@@ -985,9 +963,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     }
   }
 
-  private func beginDictationActivation(_ retriesAdapterFallback: Bool)
-    -> DictationActivationStart
-  {
+  private func beginDictationActivation() -> DictationActivationStart {
     // Choosing EG-1 cancels any deferred removal FIRST, even if activation
     // itself then bails on a blocker — otherwise remove-during-recording
     // followed by re-selecting EG-1 still deletes the model the user just
@@ -1005,8 +981,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       return .refused(.manifestBlocked)
     }
     let generation = activationGeneration
-    let intent = server.claimActivationIntent(
-      for: modelID, retriesAdapterFallback: retriesAdapterFallback)
+    let intent = server.claimActivationIntent(for: modelID)
     dictationActivationsInFlight += 1
     let (outcomes, reply) = AsyncStream<ActivationCompletion>.makeStream(
       bufferingPolicy: .bufferingOldest(1))
@@ -1015,7 +990,6 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     Task {
       let outcome = await self.runDictationActivation(
         manifest: manifest, generation: generation, intent: intent,
-        retriesAdapterFallback: retriesAdapterFallback,
         onHold: {
           reply.yield(.deferred)
           reply.finish()
@@ -1046,7 +1020,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
 
   private func runDictationActivation(
     manifest: LocalPolishManifestFacts, generation: Int, intent: Int,
-    retriesAdapterFallback: Bool, onHold: @escaping @Sendable () -> Void
+    onHold: @escaping @Sendable () -> Void
   ) async -> ActivationCompletion {
     defer {
       self.dictationActivationsInFlight -= 1
@@ -1062,8 +1036,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     }
     guard !Task.isCancelled, generation == self.activationGeneration else { return .deferred }
     let start = await self.startServerIfInstalled(
-      generation: generation, intent: intent, retriesAdapterFallback: retriesAdapterFallback,
-      onHold: onHold)
+      generation: generation, intent: intent, onHold: onHold)
     guard !Task.isCancelled, generation == self.activationGeneration else { return .deferred }
     let endpoint: LocalPolishEndpoint?
     switch start {
@@ -1367,14 +1340,14 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// give-up and a deliberate stop keep their own owners.
   ///
   /// #3853: then ask a sleeping EG-1 helper to load its model, so the take's polish
-  /// and learned-word check find it ready. A helper that is not running or already
-  /// awake costs one quick answer, and every failure is silent (the polish request
-  /// wakes the helper by itself, only later).
+  /// finds it ready. A helper that is not running or already awake costs one quick
+  /// answer, and every failure is silent (the polish request wakes the helper by
+  /// itself, only later).
   ///
   /// The take's engine may no longer be the selected one, so a take that
-  /// pinned it still counts (same rule as `adapterAvailabilityDidChange`). The
-  /// decision reads the coordinator's lifecycle, not this runtime's display
-  /// copy, which can still say ready when the stop has not reached it yet.
+  /// pinned it still counts. The decision reads the coordinator's lifecycle, not
+  /// this runtime's display copy, which can still say ready when the stop has not
+  /// reached it yet.
   public func loadForTake() async {
     guard isActiveProvider?() == true || isPinnedInFlight?() == true else { return }
     let generation = activationGeneration
@@ -1491,24 +1464,6 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     Task { await self.server.transition(to: .idle(self.modelID), intent: intent) }
   }
 
-  /// Delivery calls this when admission changes. The coordinator compares the
-  /// new boot request with the resident process and defers if a take pins it.
-  @discardableResult
-  public func adapterAvailabilityDidChange() -> Task<Void, Never>? {
-    guard isActiveProvider?() == true || isPinnedInFlight?() == true
-    else { return nil }
-    return activateAndProbe(retriesAdapterFallback: true)
-  }
-
-  /// Called by the existing take/import release path, after its pin clears.
-  public func retryPendingAdapterReconfiguration() {
-    Task { await server.retryDeferredReconfiguration() }
-  }
-
-  public func checkerFailureReason() async -> LocalPolishProcessManager.CheckerFailureReason? {
-    await server.checkerFailureReason(for: modelID)
-  }
-
   /// App-quit path (#1271 Codex r1 P1): `applicationWillTerminate` cannot
   /// await into the server actor, and `Process` children are NOT killed
   /// when the parent exits — kill synchronously or orphan a multi-GB
@@ -1527,8 +1482,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// fetches. Delivery may continue after a provider switch-away, but the boot
   /// is generation-gated.
   private func startServerIfInstalled(
-    generation: Int, intent: Int, retriesAdapterFallback: Bool,
-    onHold: @escaping @Sendable () -> Void
+    generation: Int, intent: Int, onHold: @escaping @Sendable () -> Void
   ) async -> LocalPolishServerCoordinator.StartResult {
     guard let manifest, let delivery, let serverBinaryURL else { return .failed(repair: nil) }
     let admitted = await delivery.adoptIfPresent()
@@ -1549,13 +1503,12 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
         return .failed(repair: canRepair ? .admittedLocationMissing : nil)
       }
       await registerProcessFailureObserver()
-      let configuration = await makeServerConfiguration(
+      let configuration = makeServerConfiguration(
         serverBinaryURL: serverBinaryURL, modelURL: modelURL, contextTokens: manifest.contextTokens,
         artifactIdentity: delivery.modelIdentity)
       guard generation == activationGeneration, !Task.isCancelled else { return .deferred }
       return await server.startForDictation(
-        LocalPolishTarget(
-          configuration: configuration, retriesAdapterFallback: retriesAdapterFallback),
+        LocalPolishTarget(configuration: configuration),
         intent: intent, canRepair: canRepair, onHold: onHold)
     }
     let first = await boot(canRepair: true)
@@ -1590,22 +1543,11 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// Internal seam tests can use without staging a multi-shard base model.
   func makeServerConfiguration(
     serverBinaryURL: URL, modelURL: URL, contextTokens: Int, artifactIdentity: ModelIdentity
-  ) async -> LocalPolishProcessManager.Configuration {
-    // Each bundled engine's runtime owns its own adapter provider (#3105: EG-1's
-    // eg1c, S1-mini's D5); a runtime built without one boots without an adapter.
-    let adapterURL = await learnedWordAdapterProvider()
+  ) -> LocalPolishProcessManager.Configuration {
     // #4473: the engine builds the configuration; this runtime supplies its own identity and
     // the admitted values, once.
-    let configuration = engine.makeLaunchConfiguration(
-      modelID, artifactIdentity, serverBinaryURL, modelURL, contextTokens, adapterURL)
-    // A path the server cannot take boots the engine without its checker, and
-    // the endpoint must then not claim an adapter the requests would name.
-    if adapterURL != nil, configuration.spec.learnedWordAdapterURL == nil {
-      await AppLogger.shared.log(
-        "Learned-word checker adapter not loaded: its path holds ',' or ':'",
-        level: .info, category: "LLM")
-    }
-    return configuration
+    engine.makeLaunchConfiguration(
+      modelID, artifactIdentity, serverBinaryURL, modelURL, contextTokens)
   }
 
   // MARK: - EGOneEndpointProviding (pipeline seam)
@@ -1643,12 +1585,6 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       provider: provider, generation: generation,
       memoryPressure: lastSampledOutsideStop?.generation == generation
         ? lastSampledOutsideStop?.memoryPressure : nil)
-  }
-
-  /// A hold for requests: a learned-word check (#3105). Polish takes its own through
-  /// `beginPolishAttempt`.
-  public func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
-    await server.acquireLease(for: modelID, purpose: .inference)
   }
 
   /// #4319: a file import's whole-run hold. It sends nothing itself, so a summary never drains
@@ -1694,7 +1630,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
       return nil
     }
     await registerProcessFailureObserver()
-    let configuration = await makeServerConfiguration(
+    let configuration = makeServerConfiguration(
       serverBinaryURL: serverBinaryURL, modelURL: modelURL,
       contextTokens: manifest.contextTokens, artifactIdentity: delivery.modelIdentity)
     await server.transition(

@@ -28,7 +28,6 @@ struct TakeModelLoadTests {
     func loadForTake() async { events.append("load") }
     func memoryPauseMiss() async -> OutsideStopContext? { nil }
     func activeEndpoint() async -> LocalPolishEndpoint? { endpoint }
-    func acquireLocalServerLease() async -> LocalPolishLeaseAdmission { .changing }
     func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {}
     func beginPolishAttempt(takeID: String?) async -> LocalPolishAttempt {
       events.append("ask")

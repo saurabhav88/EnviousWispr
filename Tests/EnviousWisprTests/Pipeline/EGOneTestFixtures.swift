@@ -86,7 +86,7 @@ extension BundledLocalPolisherFactories {
 /// #4473: the engine of a runtime in a test that is about the RUNTIME (install state, leases,
 /// holds, upgrade, telemetry), not about an engine. Its operations are the test's own: it
 /// starts the test's fake server with the generic command line every fake server here reads
-/// (model, socket, context, key file, and the adapter flag when one is asked for), and
+/// (model, socket, context, key file), and
 /// probes it with the stand-in connector. No model's real flags are in it, so it serves an
 /// EG-1 size or S1-mini alike. A test about llama-server itself uses `LlamaServerEngine()`.
 /// Each operation can be replaced: `TestLocalPolishEngine(makeLaunchConfiguration: { … })`.
@@ -98,19 +98,14 @@ struct TestLocalPolishEngine: LocalPolishEngine {
     var inspectSlots: LocalPolishSlotInspection = LlamaServerSlotReader.operation()
   #endif
 
-  /// The fake server's command line. An adapter path holding `,` or `:` cannot be passed in
-  /// the `path:scale` flag, so such a launch carries no adapter (the spec says so too).
+  /// The fake server's command line.
   static let launch: LocalPolishLaunchConfigurationFactory = {
-    modelID, artifactIdentity, serverBinaryURL, modelURL, contextTokens, adapterURL in
-    let adapter = adapterURL.flatMap {
-      $0.path.contains(",") || $0.path.contains(":") ? nil : $0
-    }
-    return LocalPolishProcessManager.Configuration(
+    modelID, artifactIdentity, serverBinaryURL, modelURL, contextTokens in
+    LocalPolishProcessManager.Configuration(
       spec: LocalPolishLaunchSpec(
         engineKind: .llamaServer, modelID: modelID, artifactIdentity: artifactIdentity,
         serverBinaryURL: serverBinaryURL, modelURL: modelURL, contextTokens: contextTokens,
-        learnedWordAdapterURL: adapter, extraArguments: [],
-        learnedWordAdapterArguments: adapter.map { ["--lora-scaled", "\($0.path):0"] } ?? []),
+        extraArguments: []),
       makeLaunch: LlamaServerLaunchBuilder.launch)
   }
 

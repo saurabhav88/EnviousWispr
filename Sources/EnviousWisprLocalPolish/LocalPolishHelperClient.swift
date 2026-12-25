@@ -104,8 +104,8 @@ enum LocalPolishHelperClient {
 
   typealias ResourceObserver = @Sendable (ResourceEvent) -> Void
 
-  /// Blocking socket work runs here, never on the cooperative pool. Concurrent, because the
-  /// llama word check sends eight requests at once and each blocks in `poll`.
+  /// Blocking socket work runs here, never on the cooperative pool. Concurrent, because each
+  /// request blocks in `poll` until its answer comes and must not hold up another request.
   private static let sharedIOQueue = DispatchQueue(
     label: "com.enviouswispr.localpolish.helper-client", qos: .userInitiated,
     attributes: .concurrent)

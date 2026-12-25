@@ -7,8 +7,7 @@ import Foundation
 ///
 /// It sends the one request the helper serves: `model`, a system turn and a user turn,
 /// `max_tokens` and `temperature`. The helper refuses any field it does not know, so nothing
-/// else is sent: no adapter field and no slot number. The learned-word check does not ride
-/// polish requests on this engine, so `LocalPolishEndpoint.hasLearnedWordAdapter` is not read.
+/// else is sent.
 ///
 /// What an answer MEANS is EG-1's contract and is the same as on the llama engine: an answer
 /// that stopped at the token cap is a partial rewrite and is skipped whole, an empty or

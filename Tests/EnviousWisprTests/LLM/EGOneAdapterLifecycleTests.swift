@@ -11,17 +11,15 @@ import os
 @testable import EnviousWisprPipeline
 import EnviousWisprAppKitTestSupport
 
-@Suite("EG-1 adapter server lifecycle (#3105)", .serialized, .tags(.driftGuard, .localParallel))
+@Suite("Local polish server lifecycle (#3105)", .serialized, .tags(.driftGuard, .localParallel))
 struct EGOneAdapterLifecycleTests {
-  /// A tiny HTTP server that records argv before answering /health. An
-  /// adapter-failure marker makes only --lora-scaled launches exit before readiness.
+  /// A tiny HTTP server that records argv before answering /health.
   /// Shared with `EGOneOutsideStopRecoveryTests` below, which needs the same
   /// fake server to be stopped from outside once it is ready (#3988).
   struct Fixture {
     let root: URL
     let binary: URL
     let model: URL
-    let adapter: URL
     let log: URL
     /// #4493: the parent of this fixture's launch folders. Short on purpose: a socket path may
     /// have at most 103 bytes (see `LocalPolishLaunchHome`), and each fixture has its own so
@@ -30,14 +28,12 @@ struct EGOneAdapterLifecycleTests {
 
     init() throws {
       root = TestTemporaryDirectory.url.appendingPathComponent(
-        "eg1-adapter-lifecycle-\(UUID().uuidString)", isDirectory: true)
+        "eg1-lifecycle-\(UUID().uuidString)", isDirectory: true)
       try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
       binary = root.appendingPathComponent("fake-server")
       model = root.appendingPathComponent("base.gguf")
-      adapter = root.appendingPathComponent("checker.gguf")
       log = root.appendingPathComponent("launches.jsonl")
       try Data("base".utf8).write(to: model)
-      try Data("checker".utf8).write(to: adapter)
       let script = #"""
         #!/usr/bin/env python3
         import http.server, json, os, signal, socketserver, sys, threading, time
@@ -48,8 +44,6 @@ struct EGOneAdapterLifecycleTests {
         # #3988: SIGUSR1 = a clean exit, SIGUSR2 = a nonzero exit, on cue.
         signal.signal(signal.SIGUSR1, lambda *_: os._exit(0))
         signal.signal(signal.SIGUSR2, lambda *_: os._exit(3))
-        adapter_root = (os.path.dirname(args[args.index('--lora-scaled') + 1].rsplit(':', 1)[0])
-                        if '--lora-scaled' in args else None)
         with open(os.path.join(root, 'launches.jsonl'), 'a') as log:
             log.write(json.dumps(args) + '\n')
         # #4493: llama-server's launch has a Unix socket as its host and the bearer in a key
@@ -78,12 +72,6 @@ struct EGOneAdapterLifecycleTests {
             while not os.path.exists(os.path.join(root, 'release_ready')):
                 # test-fixture-timer: park startup until the test releases it
                 time.sleep(0.05)
-        if adapter_root and os.path.exists(os.path.join(adapter_root, 'fail_adapter')):
-            sys.exit(2)
-        if adapter_root and os.path.exists(os.path.join(adapter_root, 'hang_adapter')):
-            while True:
-                # test-fixture-timer: hold the child alive past the readiness deadline
-                time.sleep(0.1)
         class Handler(http.server.BaseHTTPRequestHandler):
             # The app's client takes exactly one Content-Length and one request per connection.
             def answer(self, status, body=b'', content_type=None):
@@ -136,11 +124,6 @@ struct EGOneAdapterLifecycleTests {
                 if os.path.exists(status_path):
                     self.answer(int(open(status_path).read()))
                     return
-                # #4493 C0: a test may script the exact bytes of a /completion answer.
-                completion_path = os.path.join(root, 'completion_reply')
-                if self.path == '/completion' and os.path.exists(completion_path):
-                    self.answer(200, open(completion_path, 'rb').read(), 'application/json')
-                    return
                 content_path = os.path.join(root, 'post_content')
                 content = (open(content_path).read() if os.path.exists(content_path)
                            else 'Move the meeting to Friday.')
@@ -165,22 +148,16 @@ struct EGOneAdapterLifecycleTests {
     /// The helper is a real Python process: if it starts later than the budget, the test sees a
     /// failed start it never asked for (#5615). A test of expiry itself passes its own small value.
     func configuration(
-      provider: LLMProvider = .egOne, adapterURL: URL? = nil, readinessBudgetSeconds: Int = 60
+      provider: LLMProvider = .egOne, contextTokens: Int = 4096, readinessBudgetSeconds: Int = 60
     ) -> LocalPolishProcessManager.Configuration {
       LocalPolishProcessManager.Configuration(
         spec: .fixture(
           modelID: .singleModel(for: provider), serverBinaryURL: binary, modelURL: model,
-          contextTokens: 4096, learnedWordAdapterURL: adapterURL,
+          contextTokens: contextTokens,
           // #4473: the fake server reads llama-server's command line. S1-mini is the model
           // that still has one; an EG-1 runtime here carries no model flags of its own.
           extraArguments: provider == .s1Mini
-            ? LlamaServerLaunchBuilder.engineArguments(for: .s1Mini) : [],
-          learnedWordAdapterArguments: adapterURL.map {
-            Array(
-              LlamaServerLaunchBuilder.launchArguments(
-                for: .s1Mini, learnedWordAdapterURL: $0
-              ).dropFirst(LlamaServerLaunchBuilder.engineArguments(for: .s1Mini).count))
-          } ?? []),
+            ? LlamaServerLaunchBuilder.engineArguments(for: .s1Mini) : []),
         makeLaunch: LlamaServerLaunchBuilder.launch,
         readinessBudgetSeconds: readinessBudgetSeconds
       ).inLaunchHome(launchHome)
@@ -238,65 +215,10 @@ struct EGOneAdapterLifecycleTests {
     }
   }
 
-  @MainActor
-  @Test("each runtime reads its own adapter provider on every boot configuration")
-  func providerPerBoot() async {
-    var calls = 0
-    var available: URL? = nil
-    let egOne = LocalPolishRuntime(
-      manifest: nil, serverBinaryURL: nil, delivery: nil,
-      engine: TestLocalPolishEngine(),
-      learnedWordAdapterProvider: {
-        calls += 1
-        return available
-      })
-    let binary = URL(fileURLWithPath: "/fake/server")
-    let model = URL(fileURLWithPath: "/fake/base.gguf")
-    let identity = ModelIdentity(
-      family: .egOne, name: "fixture", revision: "fixture-a", variant: "fixture",
-      runtimeABI: "fixture")
-    let first = await egOne.makeServerConfiguration(
-      serverBinaryURL: binary, modelURL: model, contextTokens: 4096, artifactIdentity: identity)
-    available = URL(fileURLWithPath: "/fake/checker.gguf")
-    let second = await egOne.makeServerConfiguration(
-      serverBinaryURL: binary, modelURL: model, contextTokens: 4096, artifactIdentity: identity)
-    #expect(calls == 2)
-    #expect(first.spec.learnedWordAdapterURL == nil)
-    #expect(second.spec.learnedWordAdapterURL == available)
-    // #3105: S1-mini boots with its own D5 adapter from its own provider.
-    let d5 = URL(fileURLWithPath: "/fake/s1-d5.gguf")
-    let s1 = LocalPolishRuntime(
-      manifest: nil, serverBinaryURL: nil, delivery: nil,
-      engine: LlamaServerEngine(), modelID: .s1Mini,
-      learnedWordAdapterProvider: { d5 })
-    let s1Config = await s1.makeServerConfiguration(
-      serverBinaryURL: binary, modelURL: model, contextTokens: 4096, artifactIdentity: identity)
-    #expect(s1Config.spec.learnedWordAdapterURL == d5)
-    #expect(s1Config.spec.extraArguments == LlamaServerLaunchBuilder.engineArguments(for: .s1Mini))
-    // A runtime built without a provider boots bare.
-    let bare = LocalPolishRuntime(
-      manifest: nil, serverBinaryURL: nil, delivery: nil,
-      engine: LlamaServerEngine(), modelID: .s1Mini)
-    let bareConfig = await bare.makeServerConfiguration(
-      serverBinaryURL: binary, modelURL: model, contextTokens: 4096, artifactIdentity: identity)
-    #expect(bareConfig.spec.learnedWordAdapterURL == nil)
-    #expect(bareConfig.spec.learnedWordAdapterArguments.isEmpty)
-    // A path the server cannot split boots without the checker, and the endpoint
-    // does not claim an adapter the requests would name.
-    let unsplittable = LocalPolishRuntime(
-      manifest: nil, serverBinaryURL: nil, delivery: nil,
-      engine: LlamaServerEngine(), modelID: .s1Mini,
-      learnedWordAdapterProvider: { URL(fileURLWithPath: "/fake/a,b/s1-d5.gguf") })
-    let refused = await unsplittable.makeServerConfiguration(
-      serverBinaryURL: binary, modelURL: model, contextTokens: 4096, artifactIdentity: identity)
-    #expect(refused.spec.learnedWordAdapterURL == nil)
-    #expect(refused.spec.learnedWordAdapterArguments.isEmpty)
-  }
-
   /// #4473: the runtime builds its launch configuration through the factory it was handed.
   /// When this is wrong the injection is ignored (the runtime launches some other engine's
-  /// command line), or the factory is asked with a stale checker or another model's identity,
-  /// and the model that starts is not the one the app admitted. Silent until polish fails.
+  /// command line), or the factory is asked with another model's identity, and the model that
+  /// starts is not the one the app admitted. Silent until polish fails.
   @MainActor
   @Test("the runtime asks its launch factory once, with its own identity, and uses the answer")
   func runtimeUsesItsLaunchFactory() async {
@@ -306,11 +228,9 @@ struct EGOneAdapterLifecycleTests {
       let serverBinaryURL: URL
       let modelURL: URL
       let contextTokens: Int
-      let adapterURL: URL?
     }
     let binary = URL(fileURLWithPath: "/fake/server")
     let model = URL(fileURLWithPath: "/fake/base.gguf")
-    let adapter = URL(fileURLWithPath: "/fake/s1-d5.gguf")
     let identity = ModelIdentity(
       family: .s1Mini, name: "fixture", revision: "fixture-a", variant: "fixture",
       runtimeABI: "fixture")
@@ -321,39 +241,33 @@ struct EGOneAdapterLifecycleTests {
         modelID: .singleModel(for: .s1Mini), identityRevision: "from-the-factory",
         serverBinaryURL: URL(fileURLWithPath: "/factory/server"),
         modelURL: URL(fileURLWithPath: "/factory/model"), contextTokens: 7777,
-        learnedWordAdapterURL: adapter, extraArguments: ["--from-the-factory"]),
+        extraArguments: ["--from-the-factory"]),
       makeLaunch: { _, _ in LocalPolishLaunchCommand(arguments: ["rendered-by-the-factory"]) },
       readinessBudgetSeconds: 7)
     let calls = OSAllocatedUnfairLock(initialState: [Call]())
-    var adapterReads = 0
     let runtime = LocalPolishRuntime(
       manifest: nil, serverBinaryURL: nil, delivery: nil,
       engine: TestLocalPolishEngine(makeLaunchConfiguration: {
-        modelID, artifact, server, modelFile, context, adapterURL in
+        modelID, artifact, server, modelFile, context in
         calls.withLock {
           $0.append(
             Call(
               modelID: modelID, artifactIdentity: artifact, serverBinaryURL: server,
-              modelURL: modelFile, contextTokens: context, adapterURL: adapterURL))
+              modelURL: modelFile, contextTokens: context))
         }
         return answer
       }),
-      modelID: .s1Mini,
-      learnedWordAdapterProvider: {
-        adapterReads += 1
-        return adapter
-      })
+      modelID: .s1Mini)
 
-    let configuration = await runtime.makeServerConfiguration(
+    let configuration = runtime.makeServerConfiguration(
       serverBinaryURL: binary, modelURL: model, contextTokens: 4096, artifactIdentity: identity)
 
     #expect(
       calls.withLock { $0 } == [
         Call(
           modelID: .singleModel(for: .s1Mini), artifactIdentity: identity,
-          serverBinaryURL: binary, modelURL: model, contextTokens: 4096, adapterURL: adapter)
+          serverBinaryURL: binary, modelURL: model, contextTokens: 4096)
       ])
-    #expect(adapterReads == 1)
     #expect(configuration.spec == answer.spec)
     #expect(configuration.readinessBudgetSeconds == 7)
     #expect(
@@ -363,18 +277,19 @@ struct EGOneAdapterLifecycleTests {
         == ["rendered-by-the-factory"])
   }
 
-  @Test("adapter-free polish bodies keep the original bytes across inputs")
-  func adapterFreePolishBodyParity() throws {
-    for (system, user, cap) in [
-      ("", "", 1),
-      ("System\nline two", "Tuist and café 👋", 128),
-      ("<TRANSCRIPT>", "a\n\nb", 2048),
+  @Test("polish bodies keep the original bytes across inputs")
+  func polishBodyParity() throws {
+    for (model, system, user, cap) in [
+      (LLMProvider.egOneModelName, "", "", 1),
+      (LLMProvider.egOneModelName, "System\nline two", "Tuist and café 👋", 128),
+      (LLMProvider.egOneModelName, "<TRANSCRIPT>", "a\n\nb", 2048),
+      (LLMProvider.s1MiniModelName, "sys", "text", 12),
     ] {
       let config = LLMProviderConfig(
-        model: LLMProvider.egOneModelName, apiKeyKeychainId: nil,
+        model: model, apiKeyKeychainId: nil,
         outputTokens: .capped(cap), temperature: 0, thinking: nil)
       let expected: [String: Any] = [
-        "model": LLMProvider.egOneModelName,
+        "model": model,
         "messages": [
           ["role": "system", "content": system],
           ["role": "user", "content": user],
@@ -382,228 +297,36 @@ struct EGOneAdapterLifecycleTests {
         "max_tokens": cap,
         "temperature": 0,
       ]
-      let actual = try LlamaChatRequest.makeBody(
-        system: system, user: user, config: config, hasLearnedWordAdapter: false)
+      let actual = try LlamaChatRequest.makeBody(system: system, user: user, config: config)
       #expect(
         try JSONSerialization.data(withJSONObject: actual, options: .sortedKeys)
           == JSONSerialization.data(withJSONObject: expected, options: .sortedKeys))
     }
   }
 
-  @Test("adapter startup fault retries the admitted base with no adapter")
-  func failedAdapterFallsBack() async throws {
-    let fixture = try Fixture()
-    let manager = LocalPolishProcessManager()
-    defer { fixture.cleanup() }
-    try Data().write(to: fixture.root.appendingPathComponent("fail_adapter"))
-    await manager.start(configuration: fixture.configuration(adapterURL: fixture.adapter))
-    #expect(await manager.activeEndpoint()?.hasLearnedWordAdapter == false)
-    #expect(await manager.checkerFailureReason == .adapterServerExited)
-    let launches = try fixture.launches()
-    #expect(launches.count == 2)
-    #expect(launches[0].contains("--lora-scaled"))
-    #expect(!launches[1].contains("--lora-scaled"))
-    await manager.stop()
-  }
-
-  @MainActor
-  @Test("adapter startup fault does not call base shard repair")
-  func adapterFaultSkipsBaseRepair() async throws {
-    let fixture = try Fixture()
-    let suite = "eg1-adapter-repair-\(UUID().uuidString)"
-    let store = try #require(TestDefaults.suite(suite))
-    defer {
-      store.removePersistentDomain(forName: suite)
-      fixture.cleanup()
-    }
-    let install = fixture.root.appendingPathComponent("base-install", isDirectory: true)
-    let metadata = fixture.root.appendingPathComponent("metadata", isDirectory: true)
-    try FileManager.default.createDirectory(at: install, withIntermediateDirectories: true)
-    try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: true)
-    let registration = try EGOneDeliveryAdapterMappingTests.shardedFixtureRegistration(
-      install: install, metadata: metadata)
-    try Data(count: 1000).write(
-      to: install.appendingPathComponent("eg-1-00001-of-00002.gguf"))
-    try Data(count: 2000).write(
-      to: install.appendingPathComponent("eg-1-00002-of-00002.gguf"))
-    let controller = ModelDeliveryController(defaults: TestDefaults.suite(suite)!)
-    let delivery = EGOneDeliveryAdapter(
-      controller: controller, registration: registration, version: nil, defaults: store)
-    #expect(await delivery.adoptIfPresent())
-    try Data().write(to: fixture.root.appendingPathComponent("fail_adapter"))
-    var repairCalls = 0
-    delivery.onRepairForTesting = { repairCalls += 1 }
-    let manifest = EGOneManifest(
-      modelName: LLMProvider.egOneModelName, version: "v2-sharded",
-      contextTokens: 4096, promptTemplateID: "eg1-v1", minAppVersion: "0",
-      downloadURL: URL(string: "https://example.invalid/eg1.gguf")!)
-    let coordinator = LocalPolishServerCoordinator()
-    let runtime = LocalPolishRuntime(
-      manifest: manifest.runtimeFacts(expectedModelName: LLMProvider.egOneModelName),
-      serverBinaryURL: fixture.binary, delivery: delivery,
-      engine: fixture.engine(TestLocalPolishEngine()),
-      defaults: store, coordinator: coordinator,
-      learnedWordAdapterProvider: { fixture.adapter })
-    let activation = try #require(runtime.activateAndProbe())
-    await activation.value
-    #expect(await runtime.activeEndpoint()?.hasLearnedWordAdapter == false)
-    #expect(await runtime.checkerFailureReason() == .adapterServerExited)
-    #expect(repairCalls == 0)
-    #expect(await controller.isAdmitted(registration))
-    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
-  }
-
-  @Test("adapter that never becomes ready falls back with a closed reason")
-  func unreadyAdapterFallsBack() async throws {
-    let fixture = try Fixture()
-    let manager = LocalPolishProcessManager()
-    defer { fixture.cleanup() }
-    try Data().write(to: fixture.root.appendingPathComponent("hang_adapter"))
-    let configuration = fixture.configuration(
-      adapterURL: fixture.adapter, readinessBudgetSeconds: 3)
-    await manager.start(configuration: configuration)
-    #expect(await manager.activeEndpoint()?.hasLearnedWordAdapter == false)
-    #expect(await manager.checkerFailureReason == .adapterServerNeverReady)
-    #expect(try fixture.launches().count == 2)
-    await manager.stop()
-  }
-
-  @Test(
-    "a bare-base fallback keeps the delivery retry through an equivalent refresh",
-    arguments: ["direct", "preparing", "held"])
-  func fallbackRetriesOnlyOnAdapterSignal(stage: String) async throws {
+  @Test("a running request holds the server: a changed launch waits for its release")
+  func leaseDefersChangedLaunch() async throws {
     let fixture = try Fixture()
     let coordinator = LocalPolishServerCoordinator()
     defer { fixture.cleanup() }
-    let marker = fixture.root.appendingPathComponent("fail_adapter")
-    try Data().write(to: marker)
-    let adapted = LocalPolishTarget(
-      configuration: fixture.configuration(adapterURL: fixture.adapter))
-    await coordinator.transition(to: .run(adapted), intent: coordinator.claimIntent())
-    let firstState = await coordinator.lifecycle(for: .egOne).state
-    #expect(
-      await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == false,
-      "after the first start: \(firstState)")
-    #expect(try fixture.launches().count == 2)
-
-    // A restatement (launch, switch, settings open) leaves the fallback alone.
-    try FileManager.default.removeItem(at: marker)
-    await coordinator.transition(to: .run(adapted), intent: coordinator.claimIntent())
-    #expect(try fixture.launches().count == 2)
-
-    let signalled = LocalPolishTarget(
-      configuration: fixture.configuration(adapterURL: fixture.adapter),
-      retriesAdapterFallback: true)
-    switch stage {
-    case "preparing":
-      let signal = coordinator.claimActivationIntent(for: .egOne, retriesAdapterFallback: true)
-      let refresh = coordinator.claimActivationIntent(for: .egOne)
-      await coordinator.dictationSelectionFinished(intent: signal)
-      await coordinator.transition(to: .run(adapted), intent: refresh)
-      await coordinator.dictationSelectionFinished(intent: refresh)
-    case "held":
-      guard case .granted(let lease) = await coordinator.acquireLease(
-        for: .egOne, purpose: .inference)
-      else {
-        Issue.record("the fixture's helper refused its lease")
-        return
-      }
-      await coordinator.transition(to: .run(signalled), intent: coordinator.claimIntent())
-      await coordinator.transition(to: .run(adapted), intent: coordinator.claimIntent())
-      #expect(try fixture.launches().count == 2)
-      await coordinator.releaseLease(lease)
-    default:
-      await coordinator.transition(to: .run(signalled), intent: coordinator.claimIntent())
+    let running = LocalPolishTarget(configuration: fixture.configuration())
+    let changed = LocalPolishTarget(configuration: fixture.configuration(contextTokens: 8192))
+    await coordinator.transition(to: .run(running), intent: coordinator.claimIntent())
+    let endpoint = try #require(await coordinator.endpoint(for: .egOne))
+    guard case .granted(let lease) = await coordinator.acquireLease(
+      for: .egOne, purpose: .inference)
+    else {
+      Issue.record("the fixture's helper refused its lease")
+      return
     }
-    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == true)
-    #expect(try fixture.launches().count == 3)
-    #expect(await coordinator.checkerFailureReason(for: .egOne) == nil)
-
-    // Once the adapter is live, the same signal is an ordinary restatement.
-    await coordinator.transition(to: .run(signalled), intent: coordinator.claimIntent())
-    #expect(try fixture.launches().count == 3)
-    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
-  }
-
-  // Socket recovery and adapter fallback each cross the real fixture helper's readiness wait.
-  @Test("a same-spec refresh reads the checker from the helper that recovered")
-  func recoveredCheckerStateIsCurrent() async throws {
-    let fixture = try Fixture()
-    defer { fixture.cleanup() }
-    let coordinator = LocalPolishServerCoordinator()
-    let configuration = fixture.configuration(adapterURL: fixture.adapter)
-    let target = LocalPolishTarget(configuration: configuration)
-    await coordinator.transition(to: .run(target), intent: coordinator.claimIntent())
-    let first = try #require(await coordinator.endpoint(for: .egOne))
-    try #require(first.hasLearnedWordAdapter)
-    let (events, ready) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
-    await coordinator.setStateObserver(for: .egOne) { event in
-      if case .ready(let endpoint) = event.lifecycle.state, !endpoint.hasLearnedWordAdapter {
-        ready.yield(true)
-        ready.finish()
-      }
-    }
-    let failure = fixture.root.appendingPathComponent("fail_adapter")
-    try Data().write(to: failure)
-    try #require(unlink(first.socketPath) == 0)
-    let fallback = await withDeadline(seconds: 5) {
-      for await result in events { return result }
-      return false
-    }
-    try #require(fallback == true)
-    await coordinator.transition(to: .run(target), intent: coordinator.claimIntent())
-    #expect(await coordinator.checkerFailureReason(for: .egOne) == .adapterServerExited)
-    try FileManager.default.removeItem(at: failure)
-    let updated = LocalPolishTarget(configuration: configuration, retriesAdapterFallback: true)
-    await coordinator.transition(to: .run(updated), intent: coordinator.claimIntent())
-    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == true)
-    #expect(await coordinator.checkerFailureReason(for: .egOne) == nil)
-    await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
-  }
-
-  /// The lease seam `LocalPolishRuntime` provides, over a bare coordinator.
-  @MainActor
-  private final class CoordinatorServer: EGOneLeaseProviding {
-    let coordinator: LocalPolishServerCoordinator
-    init(_ coordinator: LocalPolishServerCoordinator) { self.coordinator = coordinator }
-    func loadForTake() async {}
-    func memoryPauseMiss() async -> OutsideStopContext? { nil }
-    func activeEndpoint() async -> LocalPolishEndpoint? { await coordinator.endpoint(for: .egOne) }
-    func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
-      await coordinator.acquireLease(for: .egOne, purpose: .inference)
-    }
-    func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {
-      await coordinator.releaseLease(lease)
-    }
-    func beginPolishAttempt(takeID: String?) async -> LocalPolishAttempt {
-      let (admission, availability) = await coordinator.admitPolish(for: .egOne, takeID: takeID)
-      return LocalPolishAttempt(
-        admission: admission, endpoint: availability.endpoint, missedOutsideStop: nil,
-        recoveryOutsideStop: nil)
-    }
-  }
-
-  @MainActor
-  @Test("a running word check holds the server: an adapter change waits for its release")
-  func checkerHoldDefersAdapterChange() async throws {
-    let fixture = try Fixture()
-    let coordinator = LocalPolishServerCoordinator()
-    defer { fixture.cleanup() }
-    let bare = LocalPolishTarget(configuration: fixture.configuration())
-    let adapted = LocalPolishTarget(
-      configuration: fixture.configuration(adapterURL: fixture.adapter))
-    await coordinator.transition(to: .run(adapted), intent: coordinator.claimIntent())
-    let hold = try #require(
-      await LlamaLearnedWordChecker.hold(on: CoordinatorServer(coordinator)))
-    #expect(hold.endpoint.hasLearnedWordAdapter)
     #expect(try fixture.launches().count == 1)
 
-    await coordinator.transition(to: .run(bare), intent: coordinator.claimIntent())
-    #expect(await coordinator.endpoint(for: .egOne) == hold.endpoint)
+    await coordinator.transition(to: .run(changed), intent: coordinator.claimIntent())
+    #expect(await coordinator.endpoint(for: .egOne) == endpoint)
     #expect(try fixture.launches().count == 1)
 
-    await hold.release()
-    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == false)
+    await coordinator.releaseLease(lease)
+    #expect(await coordinator.endpoint(for: .egOne)?.contextTokens == 8192)
     #expect(try fixture.launches().count == 2)
     await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
   }
@@ -679,22 +402,21 @@ struct EGOneAdapterLifecycleTests {
     }
   }
 
-  @Test("switching to S1 and back boots EG-1 with the latest adapter set")
+  @Test("switching to S1 and back boots EG-1 with its latest launch")
   func switchToS1AndBack() async throws {
     let fixture = try Fixture()
     let coordinator = LocalPolishServerCoordinator()
     defer { fixture.cleanup() }
-    let bare = LocalPolishTarget(configuration: fixture.configuration())
-    let adapted = LocalPolishTarget(
-      configuration: fixture.configuration(adapterURL: fixture.adapter))
+    let first = LocalPolishTarget(configuration: fixture.configuration())
+    let latest = LocalPolishTarget(configuration: fixture.configuration(contextTokens: 8192))
     let s1Config = fixture.configuration(provider: .s1Mini)
     let s1 = LocalPolishTarget(configuration: s1Config)
-    await coordinator.transition(to: .run(bare), intent: coordinator.claimIntent())
+    await coordinator.transition(to: .run(first), intent: coordinator.claimIntent())
     await coordinator.transition(to: .run(s1), intent: coordinator.claimIntent())
     #expect(await coordinator.endpoint(for: .egOne) == nil)
-    #expect(await coordinator.endpoint(for: .s1Mini)?.hasLearnedWordAdapter == false)
-    await coordinator.transition(to: .run(adapted), intent: coordinator.claimIntent())
-    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == true)
+    #expect(await coordinator.endpoint(for: .s1Mini) != nil)
+    await coordinator.transition(to: .run(latest), intent: coordinator.claimIntent())
+    #expect(await coordinator.endpoint(for: .egOne)?.contextTokens == 8192)
     #expect(try fixture.launches().count == 3)
     await coordinator.transition(to: .idle(.egOne), intent: coordinator.claimIntent())
   }
@@ -1080,7 +802,7 @@ struct EGOneRecordingRecoveryTests {
   }
 
   /// A runtime over the shared fake server with an admitted model, the same
-  /// rig as `EGOneAdapterLifecycleTests.adapterFaultSkipsBaseRepair`.
+  /// rig as `EGOneAdapterLifecycleTests.activateForSummaryLoadsOwnedServer`.
   private struct Rig {
     let fixture: Fixture
     let runtime: LocalPolishRuntime
@@ -1442,9 +1164,6 @@ struct EGOneRecordingRecoveryTests {
     func loadForTake() async { await runtime.loadForTake() }
     func memoryPauseMiss() async -> OutsideStopContext? { await runtime.memoryPauseMiss() }
     func activeEndpoint() async -> LocalPolishEndpoint? { await runtime.activeEndpoint() }
-    func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
-      await runtime.acquireLocalServerLease()
-    }
     func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {
       await runtime.releaseLocalServerLease(lease)
       releases += 1
@@ -1826,8 +1545,8 @@ extension EGOneAdapterLifecycleTests {
     #expect(await coordinator.residentModelForTesting == .egOne)
     #expect(await runtime.activeEndpoint() == endpoint, "the endpoint is the server it owns")
     // Anyone else's admission is still refused while the summary holds it.
-    guard case .changing = await runtime.acquireLocalServerLease() else {
-      Issue.record("a word check was admitted during the summary")
+    guard case .changing = await coordinator.acquireLease(for: .egOne, purpose: .inference) else {
+      Issue.record("another request was admitted during the summary")
       return
     }
     await runtime.releaseServerReservation(reservation)
