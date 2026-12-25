@@ -204,7 +204,6 @@ struct EGOneMLXDeliveryTests {
     let folders = try #require(EGOneArtifactCatalog.launchFolders(for: registration))
     #expect(folders.model == install && folders.draft == install.appendingPathComponent("helper"))
     #expect(manifest.resolvedEntrypointPath == "config.json")
-    #expect(EGOneArtifactCatalog.checkerFolder(for: registration) == nil)
     let llama = DeliveryRegistration(
       manifest: try DeliveryManifest.load(
         from: ManifestFixture.manifestJSON(
@@ -212,7 +211,7 @@ struct EGOneMLXDeliveryTests {
       installDirectory: install, metadataDirectory: registration.metadataDirectory)
     #expect(EGOneArtifactCatalog.launchFolders(for: llama) == nil)
 
-    // The six artifacts, written out.
+    // The three artifacts, written out.
     typealias Catalog = EGOneArtifactCatalog
     #expect(
       EGOneSize.allCases.map { Catalog.model($0) } == [
@@ -220,17 +219,6 @@ struct EGOneMLXDeliveryTests {
         .init(family: .egOneMini, name: "eg-1-mini", variant: "mlx-q6", installFolder: "eg-1-mini"),
         .init(
           family: .egOneMicro, name: "eg-1-micro", variant: "mlx-q6", installFolder: "eg-1-micro"),
-      ])
-    #expect(
-      EGOneSize.allCases.map { Catalog.checker($0) } == [
-        .init(
-          family: .egOneChecker, name: "eg1c", variant: "mlx-f32", installFolder: "eg-1-checker"),
-        .init(
-          family: .egOneMiniChecker, name: "eg1c-mini", variant: "mlx-f32",
-          installFolder: "eg-1-mini-checker"),
-        .init(
-          family: .egOneMicroChecker, name: "eg1c-micro", variant: "mlx-f32",
-          installFolder: "eg-1-micro-checker"),
       ])
     #expect(Catalog.runtimeABI == "enviousdecode-v1" && Catalog.draftComponent == "helper")
 
@@ -377,7 +365,6 @@ struct EGOneMLXDeliveryTests {
     #expect(
       PriorRevisionAdmission.approvedPredecessorVariants == [
         "eg_one|eg-1": ["mlx-q6": ["q5km"]],
-        "eg_one_checker|eg1c": ["mlx-f32": ["f16"]],
       ])
     for (model, pairs) in PriorRevisionAdmission.approvedPredecessorVariants {
       let registered = try #require(ShippedModelNames.variants[model], "\(model)")
@@ -428,7 +415,6 @@ struct EGOneMLXDeliveryTests {
       Self.identity(.egOne, "eg-1", "eg1-1.3-x", "mlx-q8"),  // a variant that is not in the table
       Self.identity(.egOne, "eg-2", "eg1-1.3-x", "mlx-q6"),  // another name
       Self.identity(.egOneMini, "eg-1-mini", "eg1-mini-x", "mlx-q6"),  // another size
-      Self.identity(.egOneChecker, "eg1c", "eg1c-x", "mlx-f32"),  // the checker
       Self.identity(.s1Mini, "s1-mini", "s1-x", "q4km"),  // S-1
     ] {
       #expect(!survives(stranger), "\(stranger.cacheKey)")

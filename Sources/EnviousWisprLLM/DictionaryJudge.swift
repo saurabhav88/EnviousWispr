@@ -43,6 +43,7 @@ package final class DictionaryJudge: LearnedWordChecking, Sendable {
   }
 
   package let armName = "dictionary_judge"
+  package var identity: String { Self.revision }
   /// One model and one scale, so two scores can be compared.
   package let scoresAreComparable = true
 

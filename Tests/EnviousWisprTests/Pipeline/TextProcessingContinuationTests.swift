@@ -7,7 +7,7 @@ import Testing
 @testable import EnviousWisprPipeline
 
 /// Characterizes the context handoff, not linguistic quality. Losing this state can remove a
-/// spelling preference, a protected expansion, checker selection or honest polish attribution.
+/// spelling preference, a protected expansion, a learned fix or honest polish attribution.
 @Suite(.tags(.driftGuard))
 @MainActor
 struct TextProcessingContinuationTests {
@@ -72,9 +72,6 @@ struct TextProcessingContinuationTests {
       actual.protectedExpansions.map { Array($0.expansion.utf8) }
         == expected.protectedExpansions.map { Array($0.expansion.utf8) },
       sourceLocation: sourceLocation)
-    #expect(
-      (actual.frozenLearnedWordChecker?.checker as? Checker) === Fixture.checker,
-      sourceLocation: sourceLocation)
   }
 
   @MainActor
@@ -84,13 +81,11 @@ struct TextProcessingContinuationTests {
       terms: [CustomWord(canonical: "Color"), CustomWord(
         canonical: "Tuist", aliases: ["toast"], learnedAliases: ["toast"],
         learnedAt: Date(timeIntervalSince1970: 1_790_000_000))], generation: 71)
-    static let checker = Checker()
 
     let scenario: Scenario
     let executor = FakeTimeoutExecutor(throwBelowSeconds: 0)
     var identified = 0
-    var selected = 0
-    var selectedProvider: LocalPolishModelID?
+    var checkerAsked = 0
     var seeded: TextProcessingContext?
     var suffixInput: TextProcessingContext?
     var sequence: [String] = []
@@ -170,12 +165,9 @@ struct TextProcessingContinuationTests {
       wordCorrection.correctorVocabulary = Self.vocabulary
       learned.correctorVocabulary = Self.vocabulary
       learned.wordCorrectionEnabled = true
-      learned.selectionProvider = { [weak self] provider, _ in
-        guard let self else { return LearnedWordCheckerSelection(absence: .serverUnavailable) }
-        selected += 1
-        selectedProvider = provider
-        return LearnedWordCheckerSelection(
-          checker: Self.checker, identity: "frozen-checker", judge: LearnedWordJudge(displayName: "Fixture"))
+      learned.checker = { [weak self] in
+        self?.checkerAsked += 1
+        return Checker()
       }
       polish.setPolish(provider: .claude)
       polish.llmModel = "claude-haiku-4-5"
@@ -192,19 +184,13 @@ struct TextProcessingContinuationTests {
       sourceLocation: SourceLocation = #_sourceLocation
     ) {
       #expect(identified == 1, sourceLocation: sourceLocation)
-      #expect(selected == 1, sourceLocation: sourceLocation)
-      #expect(
-        selectedProvider == .singleModel(for: .claude), sourceLocation: sourceLocation)
+      #expect(checkerAsked == 1, sourceLocation: sourceLocation)
       #expect(sequence == ["prefix", "receipt", "suffix"], sourceLocation: sourceLocation)
       #expect(seeded?.frozenCorrectorVocabulary == Self.vocabulary, sourceLocation: sourceLocation)
       #expect(seeded?.spellingProtectedWords.contains("color") == true, sourceLocation: sourceLocation)
       #expect(seeded?.englishSpelling == .british, sourceLocation: sourceLocation)
       #expect(seeded?.takeID == "take-2905", sourceLocation: sourceLocation)
       #expect(seeded?.targetAppName == "Notes", sourceLocation: sourceLocation)
-      #expect(
-        (result.context.frozenLearnedWordChecker?.checker as? Checker) === Self.checker,
-        sourceLocation: sourceLocation)
-      #expect(result.context.frozenLearnedWordChecker?.identity == "frozen-checker", sourceLocation: sourceLocation)
       #expect(result.context.protectedExpansions.count == 1, sourceLocation: sourceLocation)
       #expect(result.context.spokenFinalFullStop, sourceLocation: sourceLocation)
       #expect(result.context.cleanupRoute == .english, sourceLocation: sourceLocation)
@@ -231,7 +217,7 @@ struct TextProcessingContinuationTests {
     }
   }
 
-  private final class Checker: LearnedWordChecking {
+  private struct Checker: LearnedWordChecking {
     let armName = "context-fixture"
     let scoresAreComparable = false
     func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision] {

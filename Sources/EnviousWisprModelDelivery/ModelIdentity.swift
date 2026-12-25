@@ -15,18 +15,12 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
   /// kill switch (`modelDelivery.cohere.enabled`), as the two Whisper models do.
   case cohere
   case egOne = "eg_one"
-  /// #3105: independently admitted companion, never a member of EG-1's
-  /// exhaustive shard set or its revision cleanup.
-  case egOneChecker = "eg_one_checker"
   /// #2649: S1-mini, a third-party ASR-output normalizer served by the same
   /// bundled llama-server as EG-1. A SEPARATE family, not an EG-1 variant:
   /// folding someone else's weights into the `eg_one` identity would put them
   /// behind our first-party name in the delivery manifest, the admission
   /// marker and telemetry.
   case s1Mini = "s1_mini"
-  /// #3105: S1-mini's learned-word checker (D5), a LoRA adapter admitted on
-  /// its own like `egOneChecker`, never a member of S1-mini's shard set.
-  case s1MiniChecker = "s1_mini_checker"
   /// #4355 PR C: the live meeting speaker model (FluidAudio Nemotron3 diarizer, preset `low`),
   /// third-party weights loaded by `LiveSpeakerSession`. Its own family so its folder, marker
   /// and delivery switch are shared with no transcription or polish model.
@@ -38,27 +32,9 @@ public enum ModelFamily: String, Codable, Sendable, CaseIterable {
   /// installed EG-1 is replaced by the new full size.)
   case egOneMini = "eg_one_mini"
   case egOneMicro = "eg_one_micro"
-  /// #4473: the learned-word checker adapter of each smaller size, admitted on its own like
-  /// `egOneChecker`.
-  case egOneMiniChecker = "eg_one_mini_checker"
-  case egOneMicroChecker = "eg_one_micro_checker"
   /// #4443: EG-M (EnviousMeet meeting summary engine, Gemma 4 12B IQ4_XS + DPO LoRA).
   /// Delivered as its own family in `Models/eg-m` with its own marker and kill switch.
   case egM = "eg_m"
-
-  /// The base family a checker adapter runs on; nil for a family that is not
-  /// a checker. Exhaustive, so a new family must say whether it is one.
-  public var checkerBaseFamily: ModelFamily? {
-    switch self {
-    case .egOneChecker: .egOne
-    case .s1MiniChecker: .s1Mini
-    case .egOneMiniChecker: .egOneMini
-    case .egOneMicroChecker: .egOneMicro
-    case .parakeet, .whisper, .cohere, .egOne, .s1Mini, .speakerLive, .egOneMini,
-      .egOneMicro, .egM:
-      nil
-    }
-  }
 }
 
 /// Canonical identity of one deliverable model (contract §3, D2 §1).

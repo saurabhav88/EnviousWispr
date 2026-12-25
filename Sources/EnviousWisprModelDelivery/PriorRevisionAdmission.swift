@@ -32,10 +32,8 @@ public enum PriorRevisionAdmission {
   ///
   /// - EG-1 (full size): the EnviousDecode revision (`mlx-q6`) replaces the llama revision
   ///   (`q5km`) in the same install folder.
-  /// - EG-1's checker adapter: the MLX adapter (`mlx-f32`) replaces the llama adapter (`f16`).
   static let approvedPredecessorVariants: [String: [String: Set<String>]] = [
     "eg_one|eg-1": ["mlx-q6": ["q5km"]],
-    "eg_one_checker|eg1c": ["mlx-f32": ["f16"]],
   ]
 
   /// The variants a prior revision of `identity` may carry: its own, and the approved

@@ -110,8 +110,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
   /// #2649: a recovered take is re-polished with the provider it was captured
   /// under, so the second engine needs its own handle here too.
   private let s1MiniRuntime: (any EGOneEndpointProviding)?
-  private let checkerSelectionProvider:
-    (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)?
+  private let learnedWordChecker: @MainActor () -> (any LearnedWordChecking)?
   /// #3853: told the recovered recording's frozen polish engine just before it is transcribed, so
   /// the output classifier can load behind the transcription, and again when this replay ends on
   /// any path, so the classifier stops counting it as a consumer. Nil in tests that do not care.
@@ -169,7 +168,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     egOneRuntime: (any EGOneEndpointProviding)? = nil,
     additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
     s1MiniRuntime: (any EGOneEndpointProviding)? = nil,
-    checkerSelectionProvider: (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)? = nil,
+    learnedWordChecker: @escaping @MainActor () -> (any LearnedWordChecking)? = { nil },
     onReplayWillTranscribe: (@MainActor (LLMProvider) -> Void)? = nil,
     onReplayFinished: (@MainActor (LLMProvider) -> Void)? = nil,
     activeEngineMissing: (@MainActor () async -> ASRBackendType?)? = nil,
@@ -195,7 +194,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
     self.egOneRuntime = egOneRuntime
     self.additionalLocalRuntimes = additionalLocalRuntimes
     self.s1MiniRuntime = s1MiniRuntime
-    self.checkerSelectionProvider = checkerSelectionProvider
+    self.learnedWordChecker = learnedWordChecker
     self.onReplayWillTranscribe = onReplayWillTranscribe
     self.onReplayFinished = onReplayFinished
     self.activeEngineMissing = activeEngineMissing
@@ -505,7 +504,7 @@ final class RecoverySpoolReplayer: RecoverySpoolReplaying {
       egOneRuntime: egOneRuntime,
       additionalLocalRuntimes: additionalLocalRuntimes,
       s1MiniRuntime: s1MiniRuntime,
-      checkerSelectionProvider: checkerSelectionProvider)
+      learnedWordChecker: learnedWordChecker)
     if let settings = replaySettings { processor.applySettings(settings) }
     let vocab = currentVocabulary()
     processor.applyCustomWordsVocabulary(corrector: vocab.corrector, polish: vocab.polish)

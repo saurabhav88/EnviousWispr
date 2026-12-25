@@ -48,13 +48,10 @@ import Testing
     for resource in [
       "parakeet-delivery-manifest",
       "parakeet-v3-retired-manifest",
-      "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
-      "whisper-preview-delivery-manifest",
+      "s1-delivery-manifest", "whisper-delivery-manifest", "whisper-preview-delivery-manifest",
       "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
-      "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
-      "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
-      "eg1-mini-delivery-manifest", "eg1-mini-checker-delivery-manifest",
+      "eg1-mlx-delivery-manifest", "eg1-micro-delivery-manifest", "eg1-mini-delivery-manifest",
       "egm-delivery-manifest",
     ] {
       let url = resourceDir.appendingPathComponent("\(resource).json")
@@ -82,21 +79,18 @@ import Testing
       .cohere: ["cohere-large-gguf", "cohere-small-gguf"],
       .egM: ["eg-m"],
       .egOne: ["eg-1"],
-      .egOneChecker: ["eg1c"],
       .egOneMicro: ["eg-1-micro"],
-      .egOneMicroChecker: ["eg1c-micro"],
       .egOneMini: ["eg-1-mini"],
-      .egOneMiniChecker: ["eg1c-mini"],
       .parakeet: ["parakeet-tdt-0.6b-v3-coreml", "parakeet-ultra-coreml"],
       .s1Mini: ["s1-mini"],
-      .s1MiniChecker: ["s1c"],
       .speakerLive: ["nemotron-3-diarization-coreml"],
       .whisper: ["whisper-large-v3-turbo-gguf", "whisper-small-gguf"],
     ]
-    // The three deliberate removals: the retired `whisper_kit` family (#3735), the first
-    // learning model's and the downloaded word check's (#5673) left with their `ModelFamily` cases, so no registration (and
-    // no sweep, which runs per family) can exist for them again; their leftovers are
-    // recognized by literal name in `WhisperModelMigration` and `RetiredModelCleanup` instead.
+    // The deliberate removals: the retired `whisper_kit` family (#3735), the first learning
+    // model's, the downloaded word check's and the four polish engines' word checks' (#5673)
+    // left with their `ModelFamily` cases, so no registration (and no sweep, which runs per
+    // family) can exist for them again; their leftovers are recognized by literal name in
+    // `WhisperModelMigration` and `RetiredModelCleanup` instead.
     // EXACT equality, not containment. Containment would let the registry GROW
     // without this minimum growing with it, so a name added today could be
     // silently deleted tomorrow with nothing failing. Equality forces both to
@@ -157,13 +151,10 @@ import Testing
     for resource in [
       "parakeet-delivery-manifest",
       "parakeet-v3-retired-manifest",
-      "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
-      "whisper-preview-delivery-manifest",
+      "s1-delivery-manifest", "whisper-delivery-manifest", "whisper-preview-delivery-manifest",
       "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
-      "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
-      "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
-      "eg1-mini-delivery-manifest", "eg1-mini-checker-delivery-manifest",
+      "eg1-mlx-delivery-manifest", "eg1-micro-delivery-manifest", "eg1-mini-delivery-manifest",
       "egm-delivery-manifest",
     ] {
       let url = resourceDir.appendingPathComponent("\(resource).json")
@@ -175,7 +166,7 @@ import Testing
       Self.firstCollision(keys) == nil,
       "two bundled manifests share family+name+variant, so the staging sweep would treat one as a superseded revision of the other and delete a live download"
     )
-    #expect(keys.count == 16, "expected sixteen bundled registrations, got \(keys.count)")
+    #expect(keys.count == 12, "expected twelve bundled registrations, got \(keys.count)")
   }
 
   /// Two-way control that drives the REAL detector. Every set we ship is
@@ -242,13 +233,10 @@ import Testing
     for resource in [
       "parakeet-delivery-manifest",
       "parakeet-v3-retired-manifest",
-      "s1-checker-delivery-manifest", "s1-delivery-manifest", "whisper-delivery-manifest",
-      "whisper-preview-delivery-manifest",
+      "s1-delivery-manifest", "whisper-delivery-manifest", "whisper-preview-delivery-manifest",
       "cohere-large-delivery-manifest", "cohere-small-delivery-manifest",
       "speaker-live-delivery-manifest",
-      "eg1-mlx-delivery-manifest", "eg1-mlx-checker-delivery-manifest",
-      "eg1-micro-delivery-manifest", "eg1-micro-checker-delivery-manifest",
-      "eg1-mini-delivery-manifest", "eg1-mini-checker-delivery-manifest",
+      "eg1-mlx-delivery-manifest", "eg1-micro-delivery-manifest", "eg1-mini-delivery-manifest",
       "egm-delivery-manifest",
     ] {
       let url = resourceDir.appendingPathComponent("\(resource).json")

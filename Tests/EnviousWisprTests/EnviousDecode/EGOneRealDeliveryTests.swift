@@ -174,20 +174,14 @@ struct EGOneRealDeliveryTests {
     entries.map { "\($0.method) \($0.path) range=\($0.range ?? "-") -> \($0.status)" }
   }
 
-  /// Starts the helper from the admitted folders with the admitted checker, and asks for one
-  /// polish and one word check the way the app does. Returns what it saw.
-  static func serve(
-    model: DeliveryRegistration, checker: DeliveryRegistration
-  ) async throws -> [String: Any] {
+  /// Starts the helper from the admitted folders and asks for one polish the way the app does.
+  /// Returns what it saw.
+  static func serve(model: DeliveryRegistration) async throws -> [String: Any] {
     let folders = try #require(EGOneArtifactCatalog.launchFolders(for: model))
-    let adapter = try #require(EGOneArtifactCatalog.checkerFolder(for: checker))
-    let contract = try #require(checker.manifest.checkerContract)
-    let helper = try HelperTests.Helper(
-      model: folders.model.path, draft: folders.draft.path, wordCheckAdapter: adapter.path)
+    let helper = try HelperTests.Helper(model: folders.model.path, draft: folders.draft.path)
     defer { helper.stop() }
     try await helper.untilReady()
     let ready = try #require(helper.lines.first { $0.contains("ready socket ") })
-    #expect(ready.contains("wordcheck=on"))
     #expect(try await helper.request("/health", bearer: helper.token).status == 200)
 
     let body = try EnviousDecodeRequestMapperTests.data(
@@ -199,21 +193,10 @@ struct EGOneRealDeliveryTests {
     #expect(answer.finish == "stop")
     #expect(!answer.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
-    let threshold = try #require(Double(contract.qualifiedThreshold))
-    let endpoint = helper.endpoint
-    let wordChecker = EnviousDecodeWordChecker(threshold: threshold) {
-      EnviousDecodeWordChecker.Hold(endpoint: endpoint) {}
-    }
-    let decisions = try await wordChecker.decide(try EnviousDecodeWordCheckerTests.questions(2))
-    #expect(decisions.count == 2)
-    let scores = decisions.compactMap(\.score)
-    #expect(scores.count == 2 && scores.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 })
-
     helper.stop()
     #expect(!helper.process.isRunning, "the helper is still running after it was stopped")
     return [
       "ready": ready, "polish_finish": answer.finish, "polish_content": answer.content,
-      "wordcheck_scores": scores, "threshold": contract.qualifiedThreshold,
       "helper_running_after_stop": helper.process.isRunning,
       "helper_exit_status": Int(helper.process.terminationStatus),
     ]
@@ -222,7 +205,7 @@ struct EGOneRealDeliveryTests {
   // MARK: - Full size: cancel and resume inside the two-part file, replace the llama revision
 
   @Test(
-    "the full size downloads from the public address, a cancel inside the two-part file resumes from the bytes already there, the installed llama EG-1 and its checker are replaced, another size is not touched, and the helper serves from the folders",
+    "the full size downloads from the public address, a cancel inside the two-part file resumes from the bytes already there, the installed llama EG-1 is replaced, another size is not touched, and the helper serves from the folders",
     .enabled(if: EGOneRealDeliveryTests.canRun), .timeLimit(.minutes(60)))
   func theFullSizeDownloadsResumesReplacesAndServes() async throws {
     let scratch = try #require(Self.scratch).appendingPathComponent("full", isDirectory: true)
@@ -234,34 +217,18 @@ struct EGOneRealDeliveryTests {
     let manifest = try Self.manifest("eg1-mlx-delivery-manifest")
     let model = try EGOneArtifactCatalog.modelRegistration(
       .full, manifest: manifest, appSupport: appSupport)
-    let checker = try EGOneArtifactCatalog.checkerRegistration(
-      .full, manifest: try Self.manifest("eg1-mlx-checker-delivery-manifest"),
-      appSupport: appSupport)
     let metadata = model.metadataDirectory
     try FileManager.default.createDirectory(at: metadata, withIntermediateDirectories: true)
 
-    // What is installed before: the llama EG-1, its checker, and another size.
+    // What is installed before: the llama EG-1 and another size.
     typealias Seed = EGOneMLXDeliveryTests
     let oldModel = Seed.identity(.egOne, "eg-1", "eg1-1.2-c003", "q5km")
-    // The shipped llama checker's own manifest, with a tiny file in place of its 66 MB.
-    let oldCheckerManifest = try LearnedWordCheckerDeliveryTests.tinyChecker(Data("lora".utf8))
-    let oldChecker = oldCheckerManifest.identity
     let otherSize = Seed.identity(.egOneMini, "eg-1-mini", "mini-a", "mlx-q6")
     let otherInstall = appSupport.appendingPathComponent("EnviousWispr/Models/eg-1-mini")
     try Seed.seedAdmitted(
       oldModel,
       files: [("old-00001-of-00001.gguf", Data("gguf".utf8), "old-00001-of-00001.gguf")],
       install: model.installDirectory, metadata: metadata)
-    let oldCheckerFile = try #require(oldCheckerManifest.resolvedEntrypointPath)
-    let seedStaging = metadata.appendingPathComponent("seed-checker", isDirectory: true)
-    try FileManager.default.createDirectory(at: seedStaging, withIntermediateDirectories: true)
-    try Data("lora".utf8).write(to: seedStaging.appendingPathComponent(oldCheckerFile))
-    try CacheAdmission(
-      manifest: oldCheckerManifest, installDirectory: checker.installDirectory,
-      metadataDirectory: metadata
-    ).promoteAndAdmit(
-      stagedComponents: [oldCheckerFile], stagingDirectory: seedStaging, untouchedComponents: [])
-    try? FileManager.default.removeItem(at: seedStaging)
     try Seed.seedAdmitted(
       otherSize, files: [("m.bin", Data("m".utf8), "m.bin")], install: otherInstall,
       metadata: metadata)
@@ -269,7 +236,7 @@ struct EGOneRealDeliveryTests {
       FileManager.default.fileExists(
         atPath: metadata.appendingPathComponent("\(identity.cacheKey).admission.json").path)
     }
-    #expect(marker(oldModel) && marker(oldChecker) && marker(otherSize))
+    #expect(marker(oldModel) && marker(otherSize))
 
     // First attempt: cancelled when the first part of the two-part file has bytes.
     let parted = try #require(manifest.files.first { $0.parts != nil })
@@ -319,29 +286,20 @@ struct EGOneRealDeliveryTests {
     let hashes = try Self.expectInstalled(model)
     #expect(hashes[parted.resolvedInstallPath] == parted.sha256)
     #expect(!FileManager.default.fileExists(atPath: staging.path))
-    // The llama EG-1 is replaced; the checker and the other size are not touched yet.
-    #expect(!marker(oldModel) && marker(manifest.identity))
-    #expect(marker(oldChecker) && marker(otherSize))
+    // The llama EG-1 is replaced; the other size is not touched.
+    #expect(!marker(oldModel) && marker(manifest.identity) && marker(otherSize))
     #expect(try Data(contentsOf: otherInstall.appendingPathComponent("m.bin")) == Data("m".utf8))
 
-    // The checker: downloaded, and the llama checker replaced.
-    let beforeChecker = RequestRecorder.log.count
-    #expect(await delivery.ensureModelAvailable(checker) == .admitted)
-    _ = try Self.expectInstalled(checker)
-    #expect(!marker(oldChecker) && marker(checker.manifest.identity) && marker(otherSize))
-
-    let served = try await Self.serve(model: model, checker: checker)
+    let served = try await Self.serve(model: model)
     try Self.write(
       [
         "manifest_digest": manifest.manifestDigest,
         "first_attempt": "\(firstOutcome)", "cancel": "\(cancelOutcome)",
         "part_bytes_at_cancel": partBytes, "part_size": part.sizeBytes,
         "requests_first_attempt": Self.lines(RequestRecorder.log.prefix(beforeResume)),
-        "requests_resume": Self.lines(RequestRecorder.log[beforeResume..<beforeChecker]),
-        "requests_checker": Self.lines(RequestRecorder.log.dropFirst(beforeChecker)),
+        "requests_resume": Self.lines(resumed),
         "installed_sha256": hashes, "staging_removed": true,
         "old_llama_model_marker_removed": !marker(oldModel),
-        "old_llama_checker_marker_removed": !marker(oldChecker),
         "other_size_kept": marker(otherSize), "helper": served,
       ], "report-full.json", in: try #require(Self.scratch))
     try FileManager.default.removeItem(at: scratch)
@@ -354,8 +312,7 @@ struct EGOneRealDeliveryTests {
     .enabled(if: EGOneRealDeliveryTests.canRun), .timeLimit(.minutes(30)))
   func theMicroSizeDownloadsRepairsAndServes() async throws {
     try await Self.downloadRepairAndServe(
-      .micro, model: "eg1-micro-delivery-manifest",
-      checker: "eg1-micro-checker-delivery-manifest", label: "micro")
+      .micro, model: "eg1-micro-delivery-manifest", label: "micro")
   }
 
   @Test(
@@ -363,13 +320,12 @@ struct EGOneRealDeliveryTests {
     .enabled(if: EGOneRealDeliveryTests.canRun), .timeLimit(.minutes(30)))
   func theMiniSizeDownloadsRepairsAndServes() async throws {
     try await Self.downloadRepairAndServe(
-      .mini, model: "eg1-mini-delivery-manifest",
-      checker: "eg1-mini-checker-delivery-manifest", label: "mini")
+      .mini, model: "eg1-mini-delivery-manifest", label: "mini")
   }
 
   /// One size whose files all travel whole: download, damage the draft model, repair, serve.
   private static func downloadRepairAndServe(
-    _ size: EGOneSize, model modelName: String, checker checkerName: String, label: String
+    _ size: EGOneSize, model modelName: String, label: String
   ) async throws {
     let scratch = try #require(Self.scratch).appendingPathComponent(label, isDirectory: true)
     try? FileManager.default.removeItem(at: scratch)
@@ -380,8 +336,6 @@ struct EGOneRealDeliveryTests {
     let manifest = try Self.manifest(modelName)
     let model = try EGOneArtifactCatalog.modelRegistration(
       size, manifest: manifest, appSupport: appSupport)
-    let checker = try EGOneArtifactCatalog.checkerRegistration(
-      size, manifest: try Self.manifest(checkerName), appSupport: appSupport)
     let delivery = Self.controller()
     #expect(await delivery.ensureModelAvailable(model) == .admitted)
     let prefix = "/eg1/\(manifest.identity.revision)/"
@@ -407,18 +361,14 @@ struct EGOneRealDeliveryTests {
       !FileManager.default.fileExists(
         atPath: ModelDeliveryController.stagingDirectoryURL(for: model).path))
 
-    let beforeChecker = RequestRecorder.log.count
-    #expect(await delivery.ensureModelAvailable(checker) == .admitted)
-    _ = try Self.expectInstalled(checker)
     #expect(RequestRecorder.log.allSatisfy { [200, 206].contains($0.status) })
 
-    let served = try await Self.serve(model: model, checker: checker)
+    let served = try await Self.serve(model: model)
     try Self.write(
       [
         "manifest_digest": manifest.manifestDigest,
         "requests_first": Self.lines(firstRequests[...]),
         "requests_repair": Self.lines(repair),
-        "requests_checker": Self.lines(RequestRecorder.log.dropFirst(beforeChecker)),
         "damaged_file": weights.resolvedInstallPath, "installed_sha256": hashes,
         "staging_removed": true, "helper": served,
       ], "report-\(label).json", in: try #require(Self.scratch))

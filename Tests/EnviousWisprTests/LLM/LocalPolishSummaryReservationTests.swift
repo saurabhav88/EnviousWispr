@@ -627,7 +627,7 @@ struct LocalPolishSummaryReservationTests {
           canonical: "Tuist", aliases: ["toast"], learnedAliases: ["toast"],
           learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
       ], generation: 1)
-    step.checker = checker
+    step.checker = { checker }
     step.wordCorrectionEnabled = true
     let text = "The plot twist surprised me more than the day toast regenerated my project."
     let result = try await step.process(TextProcessingContext(text: text, language: "en"))

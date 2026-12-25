@@ -99,9 +99,9 @@ struct TelemetryEmitterRegistryTests {
   /// identity of the same single `custom_words.learn_observation_ended` site. No new site, no new
   /// event, same once-per-watched-paste cadence; one Int count on the existing row (checklist items
   /// 4-8: existing row, a count not content, Int on the wire, registry row unchanged).
-  /// #3105 PR 4: `LearnedCheckTerminalFacts` adds checker identity, status and closed absence
-  /// reason to the existing `dictation.terminal` site. Checklist: one row per accepted take
-  /// already emitted; no new row/month, same take_id, content-free enums and signed revision;
+  /// #3105 PR 4: `LearnedCheckTerminalFacts` adds checker identity and status to the existing
+  /// `dictation.terminal` site (its absence reason left in #5673). Checklist: one row per accepted
+  /// take already emitted; no new row/month, same take_id, content-free enums and signed revision;
   /// the Auto Dictionary readiness query reads it. That site did not move, so sitesFingerprint
   /// stays unchanged; its registry row is now graded as the folded terminal summary.
   /// #3195 PR B: `llmPolishCompleted` gains `afmPrewarm:` (closed hit/miss_key/none) on the

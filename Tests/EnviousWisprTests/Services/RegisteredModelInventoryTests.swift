@@ -37,9 +37,6 @@ struct RegisteredModelInventoryTests {
       if EGOneArtifactCatalog.model(size).installFolder.isEmpty {
         missing.append("artifact: model (EGOneArtifactCatalog.model)")
       }
-      if EGOneArtifactCatalog.checker(size).installFolder.isEmpty {
-        missing.append("artifact: checker (EGOneArtifactCatalog.checker)")
-      }
       // The call may wrap its first argument onto the next line (`makeEGOne(\n      .micro, ...`).
       let wiring = #"makeEGOne\(\s*\."# + size.rawValue + #"\b"#
       if bootstrapper.range(of: wiring, options: .regularExpression) == nil {

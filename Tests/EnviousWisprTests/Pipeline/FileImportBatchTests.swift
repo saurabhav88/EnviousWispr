@@ -82,14 +82,13 @@ struct FileImportBatchTests {
   }
   private func runner(
     _ capture: Capture, identify: @escaping (String) -> (language: String, confidence: Double)? = { _ in ("en", 0.99) },
-    selection: (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)? =
-      nil
+    learnedWordChecker: @escaping @MainActor () -> (any LearnedWordChecking)? = { nil }
   ) -> FileImportRunner {
     FileImportRunner(
       keychainManager: KeychainManager(), localPolishers: .llamaForTests,
       egOneRuntime: nil, additionalLocalRuntimes: [:], s1MiniRuntime: nil,
       outputClassifierHolder: nil, languageIdentifier: identify,
-      promptPlanner: nil, checkerSelectionProvider: selection,
+      promptPlanner: nil, learnedWordChecker: learnedWordChecker,
       makePolisher: { _, _, _, _ in Polisher(capture: capture) })
   }
 
@@ -331,7 +330,7 @@ struct FileImportBatchTests {
     #expect(capture.users.count == 1)
   }
 
-  @Test("Cancellation and superseded freezes/releases during a request publish nothing further", arguments: ["cancel", "freeze", "release"])
+  @Test("Cancellation and a superseding freeze during a request publish nothing further", arguments: ["cancel", "freeze"])
   func suspendedRequest(action: String) async throws {
     let capture = Capture(); let subject = runner(capture)
     subject.freeze(settings: snapshot(), vocabulary: nil, cloudModelList: nil)
@@ -345,8 +344,7 @@ struct FileImportBatchTests {
     defer { work.cancel(); release.fire() }
     try await BoundedWait.until(entered)
     if action == "cancel" { work.cancel() }
-    else if action == "freeze" { subject.freeze(settings: snapshot(provider: .gemini), vocabulary: nil, cloudModelList: nil) }
-    else { subject.releaseCheckerSelections() }
+    else { subject.freeze(settings: snapshot(provider: .gemini), vocabulary: nil, cloudModelList: nil) }
     release.fire()
     let result = try await BoundedWait.result(of: work, onExpiry: { release.fire() })
     switch result {
@@ -357,29 +355,36 @@ struct FileImportBatchTests {
     #expect(capture.users.count == 1)
   }
 
-  @Test("A suspended preparation cannot refill the cache of a newer freeze or released run", arguments: ["freeze", "release"])
-  func suspendedPreparation(action: String) async throws {
-    let capture = Capture()
+  /// Holds its answer until the test opens the gate.
+  private final class GatedChecker: LearnedWordChecking {
+    let armName = "gated"
+    let scoresAreComparable = false
     let entered = BoundedWait.Signal(); let release = BoundedWait.Signal()
-    var selections = 0
-    let subject = runner(capture, selection: { _, _ in
-      selections += 1
-      if selections == 1 { entered.fire(); try? await BoundedWait.until(release) }
-      return .init(absence: .serverUnavailable)
-    })
+    func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision] {
+      entered.fire(); try await BoundedWait.until(release)
+      return questions.map { .init(questionID: $0.id, approved: false) }
+    }
+  }
+
+  @Test("A preparation suspended in the word check publishes nothing for a newer freeze")
+  func suspendedPreparation() async throws {
+    let capture = Capture()
+    let checker = GatedChecker()
+    let entered = checker.entered; let release = checker.release
+    let subject = runner(capture, learnedWordChecker: { checker })
     let vocabulary = CorrectorVocabulary(terms: [CustomWord(
       canonical: "Tuist", aliases: ["toast"], learnedAliases: ["toast"],
       learnedAt: Date(timeIntervalSince1970: 1_790_000_000))], generation: 1)
     let settings = snapshot(correction: true)
     subject.freeze(settings: settings, vocabulary: vocabulary, cloudModelList: nil)
     var emitted = 0
+    let heard = "please run toast on the whole project again before lunch tomorrow"
     let work = Task {
-      try await subject.process(parts: Self.passages) { _, _ in emitted += 1; return true }
+      try await subject.process(parts: [heard, Self.passages[1]]) { _, _ in emitted += 1; return true }
     }
     defer { work.cancel(); release.fire() }
     try await BoundedWait.until(entered)
-    if action == "freeze" { subject.freeze(settings: settings, vocabulary: vocabulary, cloudModelList: nil) }
-    else { subject.releaseCheckerSelections() }
+    subject.freeze(settings: settings, vocabulary: vocabulary, cloudModelList: nil)
     release.fire()
     let result = try await BoundedWait.result(of: work, onExpiry: { release.fire() })
     switch result {
@@ -389,7 +394,6 @@ struct FileImportBatchTests {
     #expect(emitted == 0)
     #expect(capture.users.isEmpty)
     try await subject.process(parts: [Self.passages[0]]) { _, _ in true }
-    #expect(selections == 2)
     #expect(capture.users.count == 1)
   }
 

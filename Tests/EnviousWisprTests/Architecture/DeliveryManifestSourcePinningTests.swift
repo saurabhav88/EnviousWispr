@@ -155,9 +155,7 @@ struct DeliveryManifestSourcePinningTests {
 
   /// #3271: every `our_copy` source names the one mirror host, and no bundled model
   /// list names the pre-#3271 host, which stays live only for installed older builds.
-  /// A literal on purpose: `ModelDeliveryHome.ownedModelHost` is what the checker gate
-  /// reads, and `ModelDeliveryHomeTests` pins that constant to this same literal, so
-  /// data and code are each checked against an oracle neither of them produced.
+  /// A literal on purpose: the data is checked against an oracle that it did not produce.
   @Test("every our_copy source is on models.enviouswispr.com and no model list names the old host")
   func ourCopySourcesUseTheOneMirrorHost() throws {
     var ourCopySeen = 0

@@ -5373,98 +5373,6 @@
         }
       }
     },
-    "%@'s word check couldn't download" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Wortprüfung für %@ konnte nicht heruntergeladen werden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ : vérification des mots impossible à télécharger"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo descargar el componente de comprobación de palabras de %@"
-          }
-        }
-      }
-    },
-    "%@'s word check is downloading" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Wortprüfung für %@ wird heruntergeladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ : téléchargement de la vérification des mots en cours"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se está descargando el componente de comprobación de palabras de %@"
-          }
-        }
-      }
-    },
-    "%@'s word check isn't available yet" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Wortprüfung für %@ ist noch nicht verfügbar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ : vérification des mots pas encore disponible"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La comprobación de palabras de %@ todavía no está disponible"
-          }
-        }
-      }
-    },
-    "%@'s word check isn't ready" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Wortprüfung für %@ ist noch nicht einsatzbereit"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ : la vérification des mots n’est pas prête"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La comprobación de palabras de %@ no está lista"
-          }
-        }
-      }
-    },
     "%@, %@" : {
       "comment" : "Note Apps tab: a client's row. First a notes app, then its folder or page.\nVoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value.\nVoiceOver, speech model list: a column heading, then this row's value, as in Wait time, 0.3 s.",
       "localizations" : {
@@ -14665,29 +14573,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Idiomas de interfaz disponibles"
-          }
-        }
-      }
-    },
-    "Available with %@" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verfügbar mit %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponible avec %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disponible con %@"
           }
         }
       }
@@ -46473,7 +46358,7 @@
       }
     },
     "Not ready" : {
-      "comment" : "Dictionary, Learn from: status word after a switch: it is downloading, loading or needs a retry.\nTranscribe a File, AI polish page: the line under an engine's name.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69221,29 +69106,6 @@
         }
       }
     },
-    "The polish engine" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nachbearbeitungs-Engine"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le moteur de retouche"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El motor de pulido"
-          }
-        }
-      }
-    },
     "“Immediately” waits about 10 seconds after the last use, then frees the polish model. Expect a short wait on the next dictation." : {
       "comment" : "AI Polish settings: warning under the unload polish model row when Immediately is chosen.",
       "localizations" : {
@@ -71576,29 +71438,6 @@
         }
       }
     },
-    "This polish choice can't check learned words." : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: which word check is in use, or why none is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit der gewählten Überarbeitungsoption können gelernte Wörter nicht geprüft werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette option de retouche ne peut pas vérifier les mots appris."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta opción de pulido no puede comprobar las palabras aprendidas."
-          }
-        }
-      }
-    },
     "This recording is no longer available." : {
       "comment" : "History Save audio alert: the recording was removed before saving started.",
       "localizations" : {
@@ -72697,29 +72536,6 @@
         }
       }
     },
-    "Transcribe a File: %@" : {
-      "comment" : "Dictionary: word checker status for file transcription.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datei transkribieren: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcrire un fichier : %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcribir un archivo: %@"
-          }
-        }
-      }
-    },
     "Transcribe again" : {
       "comment" : "EnviousMeet setup: welcome tile title.\nHistory meeting: confirms Transcribe again with.\nHistory transcript: confirms Transcribe again with.",
       "localizations" : {
@@ -73519,7 +73335,7 @@
       }
     },
     "Try again" : {
-      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nApple Notes setup window: button that asks the Notes app for its folders again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nNotion setup window: button that signs in again, or reads the pages again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
+      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nApple Notes setup window: button that asks the Notes app for its folders again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nNotion setup window: button that signs in again, or reads the pages again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -104493,7 +104309,7 @@
       }
     },
     "Not available" : {
-      "comment" : "Dictionary, Learn from: status word after a switch: this Mac or this polish choice cannot do it.",
+      "comment" : "Dictionary, Learn from: status word after a switch: it cannot work now.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -105827,25 +105643,25 @@
         }
       }
     },
-    "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Corrections you saved as Self-Learning in Quick Add also stop applying. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not ready or Not available, that switch cannot work in dictation yet." : {
+    "Learn new words can add a word when you correct text EnviousWispr pasted, in apps where it can read your edit. Fix words it learned uses those learned words in new recordings. Turn off learning to stop adding words; words it already learned can still be fixed. Turn off fixing to stop applying learned corrections. Corrections you saved as Self-Learning in Quick Add also stop applying. Hard swaps, other words you added and enabled packs still work. When the status beside a switch says Not available, that switch cannot work in dictation yet." : {
       "comment" : "Dictionary Help answer. Learn new words and Fix words it learned are switch names; Self-Learning and Hard swap are Quick Add save choices.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Neue Wörter lernen“ kann ein Wort hinzufügen, wenn du von EnviousWispr eingefügten Text in einer App korrigierst, in der EnviousWispr deine Änderung lesen kann. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Korrekturen, die du unter „Schnell hinzufügen“ mit der Option „Selbstlernen“ gespeichert hast, werden ebenfalls nicht mehr angewendet. Schreibweisen, die du mit der Option „Direkter Ersatz“ gespeichert hast, andere selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht bereit“ oder „Nicht verfügbar“, kann dieser Schalter beim Diktieren noch nicht funktionieren."
+            "value" : "„Neue Wörter lernen“ kann ein Wort hinzufügen, wenn du von EnviousWispr eingefügten Text in einer App korrigierst, in der EnviousWispr deine Änderung lesen kann. „Gelernte Korrekturen anwenden“ nutzt gelernte Wörter, um neue Aufnahmen zu korrigieren. Wenn du das Lernen ausschaltest, kommen keine Wörter mehr automatisch hinzu. Bereits gelernte Korrekturen können aber weiter angewendet werden. Wenn du auch diese Korrekturen nicht mehr anwenden möchtest, schalte „Gelernte Korrekturen anwenden“ aus. Korrekturen, die du unter „Schnell hinzufügen“ mit der Option „Selbstlernen“ gespeichert hast, werden ebenfalls nicht mehr angewendet. Schreibweisen, die du mit der Option „Direkter Ersatz“ gespeichert hast, andere selbst hinzugefügte Wörter und aktivierte Wortschatzpakete bleiben wirksam. Steht neben einem Schalter „Nicht verfügbar“, kann dieser Schalter beim Diktieren noch nicht funktionieren."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« Apprendre de nouveaux mots » peut ajouter un mot lorsque vous corrigez un texte collé par EnviousWispr dans une app où EnviousWispr peut lire votre correction. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les corrections que vous avez enregistrées dans « Ajout rapide » avec l’option « Autoapprentissage » cessent aussi de s’appliquer. Les graphies enregistrées avec l’option « Remplacement direct », les autres mots que vous avez ajoutés et les Lexiques activés restent pris en compte. Si la mention « Pas prêt » ou « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner pendant la dictée."
+            "value" : "« Apprendre de nouveaux mots » peut ajouter un mot lorsque vous corrigez un texte collé par EnviousWispr dans une app où EnviousWispr peut lire votre correction. « Corriger les mots appris » utilise les mots appris pour corriger les nouveaux enregistrements. Si vous désactivez l’apprentissage, aucun mot ne sera plus ajouté automatiquement, mais les corrections déjà apprises pourront toujours s’appliquer. Pour ne plus les appliquer, désactivez « Corriger les mots appris ». Les corrections que vous avez enregistrées dans « Ajout rapide » avec l’option « Autoapprentissage » cessent aussi de s’appliquer. Les graphies enregistrées avec l’option « Remplacement direct », les autres mots que vous avez ajoutés et les Lexiques activés restent pris en compte. Si la mention « Non disponible » s’affiche à côté d’un interrupteur, la fonction correspondante ne peut pas encore fonctionner pendant la dictée."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Aprender palabras nuevas” puede añadir una palabra cuando corriges un texto que EnviousWispr ha pegado en una app en la que puede leer tu corrección. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. También dejan de aplicarse las correcciones que has guardado en “Añadir rápidamente” con la opción “Autoaprendizaje”. Las grafías guardadas con la opción “Reemplazo directo”, las demás palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No está listo” o “No disponible”, la función correspondiente aún no funciona durante el dictado."
+            "value" : "“Aprender palabras nuevas” puede añadir una palabra cuando corriges un texto que EnviousWispr ha pegado en una app en la que puede leer tu corrección. “Corregir palabras aprendidas” utiliza las palabras aprendidas para corregir grabaciones nuevas. Si desactivas el aprendizaje, dejarán de añadirse palabras automáticamente, pero se podrán seguir aplicando las correcciones ya aprendidas. Para dejar de aplicarlas, desactiva “Corregir palabras aprendidas”. También dejan de aplicarse las correcciones que has guardado en “Añadir rápidamente” con la opción “Autoaprendizaje”. Las grafías guardadas con la opción “Reemplazo directo”, las demás palabras que has añadido y los Vocabularios que has activado siguen funcionando. Si junto a un interruptor aparece “No disponible”, la función correspondiente aún no funciona durante el dictado."
           }
         }
       }

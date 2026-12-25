@@ -66,7 +66,7 @@ public final class RecoveryTextProcessor {
     egOneRuntime: (any EGOneEndpointProviding)? = nil,
     additionalLocalRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:],
     s1MiniRuntime: (any EGOneEndpointProviding)? = nil,
-    checkerSelectionProvider: (@MainActor (LocalPolishModelID, String?) async -> LearnedWordCheckerSelection)? = nil
+    learnedWordChecker: @escaping @MainActor () -> (any LearnedWordChecking)? = { nil }
   ) {
     let llmPolish = LLMPolishStep(
       keychainManager: keychainManager, localPolishers: localPolishers, telemetry: .silent())
@@ -100,7 +100,7 @@ public final class RecoveryTextProcessor {
       llmPolish: llmPolish,
       englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
       emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep())
-    self.steps.learnedWordCheck.selectionProvider = checkerSelectionProvider
+    self.steps.learnedWordCheck.checker = learnedWordChecker
     // #945 / #1446 / #1461: crash recovery is invisible to live-polish
     // telemetry. The runner and LLMPolishStep each own separate emitter sets,
     // so recovery constructs both with their complete `.silent` presets.

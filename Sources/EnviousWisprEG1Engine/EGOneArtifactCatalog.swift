@@ -4,16 +4,12 @@ import Foundation
 
 /// What each EG-1 size is, as a delivered artifact for the EnviousDecode engine (#4473 P4).
 ///
-/// One size is two independent deliveries:
-/// - the MODEL: the polish model's folder with the draft model in its `helper` sub-folder.
-///   The two are one registration, so they are admitted together or not at all: the engine
-///   never sees a polish model without the draft model that was matched to it.
-/// - the CHECKER: the size's learned-word adapter, admitted on its own.
+/// One size is one delivery: the polish model's folder with the draft model in its `helper`
+/// sub-folder. The two are one registration, so they are admitted together or not at all: the
+/// engine never sees a polish model without the draft model that was matched to it.
 ///
-/// This type names the six registrations and builds each from a delivery manifest it is
-/// GIVEN. It reads no bundled resource and holds no address: the manifests with their
-/// download sources are authored after the files are uploaded and verified. Nothing here is
-/// registered at launch yet.
+/// This type names the three registrations and builds each from a delivery manifest it is
+/// GIVEN. It reads no bundled resource and holds no address.
 ///
 /// The engine is handed FOLDERS, not an entrypoint file. That hand-off is decided here, by
 /// the manifest's runtime ABI, and never by a file name or extension: a manifest of another
@@ -23,11 +19,10 @@ public enum EGOneArtifactCatalog {
   public static let runtimeABI = "enviousdecode-v1"
   /// The component (top path segment) that holds the draft model inside a model's folder.
   public static let draftComponent = "helper"
-  /// The variant of a 6-bit MLX polish model, and of a float32 MLX checker adapter.
+  /// The variant of a 6-bit MLX polish model.
   public static let modelVariant = "mlx-q6"
-  public static let checkerVariant = "mlx-f32"
 
-  /// The delivered identity of one size's model or checker, and where it is installed.
+  /// The delivered identity of one size's model, and where it is installed.
   public struct Artifact: Sendable, Equatable {
     public let family: ModelFamily
     public let name: String
@@ -52,23 +47,6 @@ public enum EGOneArtifactCatalog {
     }
   }
 
-  public static func checker(_ size: EGOneSize) -> Artifact {
-    switch size {
-    case .full:
-      Artifact(
-        family: .egOneChecker, name: "eg1c", variant: checkerVariant,
-        installFolder: "eg-1-checker")
-    case .mini:
-      Artifact(
-        family: .egOneMiniChecker, name: "eg1c-mini", variant: checkerVariant,
-        installFolder: "eg-1-mini-checker")
-    case .micro:
-      Artifact(
-        family: .egOneMicroChecker, name: "eg1c-micro", variant: checkerVariant,
-        installFolder: "eg-1-micro-checker")
-    }
-  }
-
   /// Why a manifest is not the artifact it is offered as. Nothing is registered.
   public enum Refusal: Error, Equatable, Sendable {
     /// Family, name, variant or runtime ABI is not this artifact's.
@@ -76,8 +54,6 @@ public enum EGOneArtifactCatalog {
     /// A model manifest with no file, or no draft model file, outside or inside `helper`.
     case draftModelMissing
     case polishModelMissing
-    /// A checker manifest whose contract is not the MLX adapter layout.
-    case checkerLayout(String)
   }
 
   /// The registration of one size's model, from the manifest given. The manifest must be this
@@ -94,26 +70,6 @@ public enum EGOneArtifactCatalog {
     return registration(artifact, manifest: manifest, appSupport: appSupport)
   }
 
-  /// The registration of one size's checker adapter, from the manifest given. The manifest
-  /// must be this size's checker and carry the MLX adapter contract; `DeliveryManifest`
-  /// has already checked that contract's files and hashes when it was loaded.
-  public static func checkerRegistration(
-    _ size: EGOneSize, manifest: DeliveryManifest, appSupport: URL
-  ) throws -> DeliveryRegistration {
-    let artifact = checker(size)
-    try require(artifact, manifest.identity)
-    guard let contract = manifest.checkerContract else {
-      throw Refusal.checkerLayout("no checker contract")
-    }
-    guard contract.format == LearnedWordCheckerContract.mlxLoRAFormat else {
-      throw Refusal.checkerLayout("format \(contract.format)")
-    }
-    guard contract.base.runtimeABI == runtimeABI else {
-      throw Refusal.checkerLayout("base ABI \(contract.base.runtimeABI)")
-    }
-    return registration(artifact, manifest: manifest, appSupport: appSupport)
-  }
-
   /// The folders the engine launches with, for an installed model registration: the polish
   /// model's folder and the draft model's folder inside it. Nil for a manifest of another
   /// runtime ABI (a llama model is one file and is launched through its entrypoint). The
@@ -121,22 +77,11 @@ public enum EGOneArtifactCatalog {
   public static func launchFolders(for registration: DeliveryRegistration)
     -> (model: URL, draft: URL)?
   {
-    guard registration.manifest.identity.runtimeABI == runtimeABI,
-      registration.manifest.identity.family.checkerBaseFamily == nil
-    else { return nil }
+    guard registration.manifest.identity.runtimeABI == runtimeABI else { return nil }
     return (
       registration.installDirectory,
       registration.installDirectory.appendingPathComponent(draftComponent, isDirectory: true)
     )
-  }
-
-  /// The folder the helper is told for an installed checker registration (it holds the
-  /// adapter's weights and settings files). Nil for a manifest that is not an MLX checker.
-  public static func checkerFolder(for registration: DeliveryRegistration) -> URL? {
-    guard registration.manifest.identity.runtimeABI == runtimeABI,
-      registration.manifest.checkerContract?.format == LearnedWordCheckerContract.mlxLoRAFormat
-    else { return nil }
-    return registration.installDirectory
   }
 
   // MARK: - The engine

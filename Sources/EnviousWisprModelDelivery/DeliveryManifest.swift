@@ -98,9 +98,6 @@ public struct DeliveryManifest: Codable, Sendable, Equatable {
   public let totalBytes: Int64
   public let sources: [Source]
   public let admission: Admission
-  /// #3105: signed-app, digest-covered checker qualification and exact-base pin.
-  /// Required for the checker family; absent for every other model.
-  public let checkerContract: LearnedWordCheckerContract?
   public let manifestDigest: String
 
   /// The only supported schema version. A manifest with any other version is
@@ -143,52 +140,8 @@ public struct DeliveryManifest: Codable, Sendable, Equatable {
     return manifest
   }
 
-  /// The file a checker contract pins, when the manifest's files are exactly the set its
-  /// format is made of. nil for a format this app does not load and for any other set of
-  /// files: one file for `gguf-lora`; for `mlx-lora` the weights and the settings file, both
-  /// by the names the loader reads, and nothing else.
-  private static func checkerWeightsFile(in files: [File], format: String) -> File? {
-    switch format {
-    case LearnedWordCheckerContract.ggufLoRAFormat:
-      return files.count == 1 ? files.first : nil
-    case LearnedWordCheckerContract.mlxLoRAFormat:
-      let weights = LearnedWordCheckerContract.mlxWeightsFileName
-      let settings = LearnedWordCheckerContract.mlxSettingsFileName
-      guard files.count == 2, Set(files.map(\.resolvedInstallPath)) == [weights, settings],
-        files.allSatisfy({ $0.sizeBytes > 0 })
-      else { return nil }
-      return files.first { $0.resolvedInstallPath == weights }
-    default:
-      return nil
-    }
-  }
-
   private func validateStructure() throws {
     guard !files.isEmpty else { throw ManifestError.structurallyInvalid("files[] empty") }
-    if identity.family.checkerBaseFamily != nil {
-      guard let checkerContract, checkerContract.version == 1,
-        let file = Self.checkerWeightsFile(in: files, format: checkerContract.format),
-        checkerContract.adapterFileName == file.resolvedInstallPath,
-        checkerContract.adapterSizeBytes == file.sizeBytes,
-        checkerContract.adapterSHA256 == file.sha256,
-        // The signed contract, not this parser, names the threshold a checker
-        // revision is qualified at, so a new threshold is a manifest change.
-        // The parser only refuses values no checker can mean.
-        let threshold = Double(checkerContract.qualifiedThreshold), threshold.isFinite,
-        threshold > 0, threshold <= 1,
-        checkerContract.adapterSizeBytes > 0,
-        !checkerContract.base.revision.isEmpty,
-        !checkerContract.base.variant.isEmpty,
-        !checkerContract.base.promptTemplateID.isEmpty,
-        checkerContract.base.runtimeABI == identity.runtimeABI,
-        !checkerContract.base.shardSHA256.isEmpty,
-        checkerContract.base.shardSHA256.allSatisfy({
-          $0.count == 64 && $0.allSatisfy({ "0123456789abcdef".contains($0) })
-        })
-      else { throw ManifestError.structurallyInvalid("invalid learned-word checker contract") }
-    } else if checkerContract != nil {
-      throw ManifestError.structurallyInvalid("checker contract on non-checker model")
-    }
     guard totalBytes == files.reduce(0, { $0 + $1.sizeBytes }) else {
       throw ManifestError.structurallyInvalid("totalBytes != sum(files)")
     }

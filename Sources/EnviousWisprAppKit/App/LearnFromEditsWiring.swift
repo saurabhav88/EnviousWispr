@@ -14,10 +14,10 @@ import Foundation
 // what keeps it alive), the paste observer and the watcher (the paste
 // registry holds subscribers WEAKLY, likewise). `WisprBootstrapper` constructs
 // it with the app's one `DictionaryJudge` (#5673) and injects `availability`
-// into the Settings environment. `LearnedWordCheckerEligibility` asks the same
-// model whether a learned word was meant. After a failed load the watcher gets
-// no judge (`model_unavailable`) and the Settings row says Not available, both
-// read from `availability`.
+// into the Settings environment. The word check (`LearnedWordCheckStep`) asks the
+// same model whether a learned word was meant. After a failed load the watcher gets
+// no judge (`model_unavailable`), the word check gets no checker (`no_checker`)
+// and the Settings rows say Not available, all read from `availability`.
 // The ask-first ledger (`correction-proposals.json`) is no longer read; its
 // file is removed once at launch (plan §3.1 step 12).
 
@@ -293,7 +293,6 @@ final class LearnFromEditsWiring {
 }
 
 extension SettingsManager {
-  /// Whether a switch uses the dictionary model (#5673): learning, or fixing learned words. Not
-  /// whether a question will come: an engine with a checker of its own answers the second itself.
+  /// Whether a switch uses the dictionary model (#5673): learning, or fixing learned words.
   var usesDictionaryJudge: Bool { learnFromEdits || (wordCorrectionEnabled && fixLearnedWords) }
 }

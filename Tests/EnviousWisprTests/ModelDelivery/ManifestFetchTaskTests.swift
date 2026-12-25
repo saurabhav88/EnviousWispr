@@ -423,14 +423,17 @@ final class AsyncHold: @unchecked Sendable {
     }
   }
 
-  @Test func checkerCancelDuringRetryThenAdmitsOnRetry() async throws {
+  @Test func cancelDuringRetryThenAdmitsOnRetry() async throws {
     let bytes = Data("adapter".utf8)
-    let manifest = try LearnedWordCheckerDeliveryTests.tinyChecker(bytes)
+    let manifest = try DeliveryManifest.load(
+      from: ManifestFixture.manifestJSON(
+        files: [("adapter.gguf", bytes, "adapter.gguf")],
+        sources: [["id": "our_copy", "baseURL": "https://mirror.invalid.example/base/"]]))
     let staging = try makeStaging()
     let install = staging.deletingLastPathComponent().appendingPathComponent(
-      "checker-install-\(UUID().uuidString)")
+      "retry-install-\(UUID().uuidString)")
     let metadata = staging.deletingLastPathComponent().appendingPathComponent(
-      "checker-metadata-\(UUID().uuidString)")
+      "retry-metadata-\(UUID().uuidString)")
     try await withStubs {
       let url = manifest.sources[0].baseURL
         .appendingPathComponent(manifest.files[0].path).absoluteString
@@ -464,13 +467,13 @@ final class AsyncHold: @unchecked Sendable {
       if !reachedBackoff {
         first.cancel()
         _ = try? await first.value
-        Issue.record("checker never reached retry backoff")
+        Issue.record("the fetch never reached retry backoff")
         return
       }
       first.cancel()
       do {
         _ = try await first.value
-        Issue.record("cancelled checker fetch unexpectedly completed")
+        Issue.record("the cancelled fetch unexpectedly completed")
       } catch let failure as DeliveryFailure {
         #expect(failure.reason == .cancelled)
       } catch is CancellationError {

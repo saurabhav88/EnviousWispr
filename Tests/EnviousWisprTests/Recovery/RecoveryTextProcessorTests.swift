@@ -237,8 +237,9 @@ struct RecoveryTextProcessorTests {
   }
 
   /// A recording from a newer build names an EG-1 size this build does not know: its words stay
-  /// as the deterministic steps left them, and no other size's server or checker answers.
-  @Test("#4473 a recovered take of an unknown EG-1 size reaches no server and no checker")
+  /// as the deterministic steps left them, and no other size's server answers. The dictionary
+  /// model is in the app, so the word check asks it whatever the size (#5673).
+  @Test("#4473 a recovered take of an unknown EG-1 size reaches no server")
   func recoveryOfAnUnknownSizeReachesNothing() async {
     let spoken = LocalPolisherFactorySpy.transcript + " and the day toast regenerated my project"
     let vocabulary = CorrectorVocabulary(
@@ -255,9 +256,9 @@ struct RecoveryTextProcessorTests {
       let processor = RecoveryTextProcessor(
         keychainManager: KeychainManager(), localPolishers: spy.factories, cloudModelList: nil,
         egOneRuntime: ReadyEGOneRuntime(), s1MiniRuntime: ReadyEGOneRuntime(),
-        checkerSelectionProvider: { _, _ in
+        learnedWordChecker: {
           checkerCalls += 1
-          return .init(absence: .serverUnavailable)
+          return nil
         })
       processor.applySettings(snapshot)
       processor.applyCustomWordsVocabulary(corrector: vocabulary, polish: .empty)
@@ -270,9 +271,9 @@ struct RecoveryTextProcessorTests {
     #expect(unknown.outcome.polishedText == nil)
     #expect(unknown.outcome.text == baseline.outcome.text)
     #expect(unknown.spy.egOneEndpoints.isEmpty && unknown.spy.s1MiniEndpoints.isEmpty)
-    #expect(unknown.checkerCalls == 0)
+    #expect(unknown.checkerCalls == 1)
 
-    // Control: no size saved means the full size, which does reach its server and checker.
+    // Control: no size saved means the full size, which does reach its server.
     let full = await run(LocalPolishExactModelTests.snapshot(provider: .egOne, size: nil))
     #expect(full.spy.egOneEndpoints == [LocalPolisherFactorySpy.endpoint])
     #expect(full.checkerCalls == 1)

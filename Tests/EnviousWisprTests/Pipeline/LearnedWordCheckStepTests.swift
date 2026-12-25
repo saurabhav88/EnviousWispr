@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprServices
 import Foundation
 import Testing
@@ -49,7 +50,7 @@ struct LearnedWordCheckStepTests {
   private func step(_ mode: Checker.Mode?, words: [CustomWord]? = nil) -> LearnedWordCheckStep {
     let step = LearnedWordCheckStep()
     step.correctorVocabulary = CorrectorVocabulary(terms: words ?? [tuist], generation: 1)
-    step.checker = mode.map { Checker(mode: $0) }
+    step.checker = { mode.map { Checker(mode: $0) } }
     step.wordCorrectionEnabled = true
     return step
   }
@@ -58,7 +59,7 @@ struct LearnedWordCheckStepTests {
     try await step.process(TextProcessingContext(text: text, language: "en")).text
   }
 
-  @Test("turning learned fixes off keeps saved corrections and bypasses checker selection")
+  @Test("turning learned fixes off keeps saved corrections and asks no checker")
   func fixingSwitchKeepsSavedCorrections() async throws {
     let saved = CustomWord(canonical: "Mise", aliases: ["meez", "mease"], learnedAliases: ["mease"])
     let microphone = CustomWord(canonical: "Microphone X", aliases: ["microphone"])
@@ -70,10 +71,10 @@ struct LearnedWordCheckStepTests {
     wordCorrection.wordCorrectionEnabled = true
     wordCorrection.correctorVocabulary = vocabulary
     let learnedCheck = step(nil, words: vocabulary.terms)
-    var selections = 0
-    learnedCheck.selectionProvider = { _, _ in
-      selections += 1
-      return LearnedWordCheckerSelection(checker: Checker(mode: .approveAll), identity: "test")
+    var asked = 0
+    learnedCheck.checker = {
+      asked += 1
+      return Checker(mode: .approveAll)
     }
     let runner = TextProcessingRunner(telemetry: .silent)
     let input = "I checked toast and meez today."
@@ -83,80 +84,42 @@ struct LearnedWordCheckStepTests {
       rawText: input, evidence: .locked("en"), targetAppName: nil, steps: steps,
       frozenCorrectorVocabulary: vocabulary, fixLearnedWords: true)
     #expect(on.context.text == "I checked Tuist and Mise today.")
-    #expect(selections == 1)
+    #expect(asked == 1)
 
     let off = try await runner.run(
       rawText: input, evidence: .locked("en"), targetAppName: nil, steps: steps,
       frozenCorrectorVocabulary: vocabulary, fixLearnedWords: false)
     #expect(off.context.text == "I checked toast and Mise today.")
-    #expect(selections == 1)
+    #expect(asked == 1)
     #expect(off.context.frozenCorrectorVocabulary?.terms.first?.aliases == ["meez"])
 
     let protected = try await runner.run(
       rawText: "Two microphones on the desk.", evidence: .locked("en"), targetAppName: nil,
       steps: steps, frozenCorrectorVocabulary: vocabulary, fixLearnedWords: false)
     #expect(protected.context.text == "Two microphones on the desk.")
-    #expect(selections == 1)
+    #expect(asked == 1)
   }
 
-  @Test("no checker installed: the step records why and changes nothing")
-  func noCheckerIsOff() async throws {
+  @Test("asks for the dictionary model once and reports its identity; without it the text stays")
+  func identityAndNoChecker() async throws {
     let s = step(nil)
-    #expect(s.isEnabled)
-    #expect(try await run(s, twin) == twin)
-    #expect(s.lastOutcome?.fallbackReason == .noChecker)
-  }
-
-  @Test("a frozen ready choice survives a later provider change")
-  func frozenReadyChoice() async throws {
-    let s = step(nil)
-    var context = TextProcessingContext(text: twin, language: "en")
-    context.frozenLearnedWordChecker = LearnedWordCheckerSelection(
-      checker: Checker(mode: .approveWord("toast")), identity: "test_ready")
-    #expect(try await s.process(context).text.contains("day Tuist regenerated"))
-  }
-
-  @Test("a frozen absent choice stays absent after a checker appears")
-  func frozenAbsentChoiceAndFacts() async throws {
-    let s = step(.approveWord("toast"))
     var recorded: [LearnedCheckTerminalFacts] = []
     s.recordTerminalFacts = { _, facts in recorded.append(facts) }
     var context = TextProcessingContext(text: twin, language: "en")
-    context.takeID = "take-absent"
-    context.frozenLearnedWordChecker = .init(absence: .adapterDownloading)
+    context.takeID = "take-1"
     #expect(try await s.process(context).text == twin)
-    #expect(recorded.count == 1)
-    #expect(recorded.first?.fallbackReason == "no_checker")
-    #expect(recorded.first?.checkerStatus == "no_checker")
-    #expect(recorded.first?.absenceReason == "adapter_downloading")
-  }
-
-  @Test("the absence vocabulary is closed and content-free")
-  func absenceCodes() {
-    let values: [(LearnedWordCheckerAbsence, String)] = [
-      (.engineHasNoChecker, "engine_has_no_checker"), (.baseNotAdmitted, "base_not_admitted"),
-      (.adapterDownloading, "adapter_downloading"),
-      (.adapterDeliveryFailed, "adapter_delivery_failed"),
-      (.deliveryDisabled, "delivery_disabled"),
-      (.baseMismatch("family"), "base_mismatch_family"),
-      (.baseMismatch("revision"), "base_mismatch_revision"),
-      (.baseMismatch("variant"), "base_mismatch_variant"),
-      (.baseMismatch("shard_hash"), "base_mismatch_shard_hash"),
-      (.baseMismatch("prompt_template"), "base_mismatch_prompt_template"),
-      (.baseMismatch("runtime"), "base_mismatch_runtime"),
-      (.serverWithoutAdapter("adapter_missing"), "server_without_adapter_adapter_missing"),
-      (
-        .serverWithoutAdapter("adapter_server_exited"),
-        "server_without_adapter_adapter_server_exited"
-      ),
-      (
-        .serverWithoutAdapter("adapter_server_never_ready"),
-        "server_without_adapter_adapter_server_never_ready"
-      ),
-      (.serverUnavailable, "server_unavailable"),
-      (.selectionTimedOut, "selection_timed_out"),
-    ]
-    for (absence, expected) in values { #expect(absence.code == expected) }
+    #expect(s.lastOutcome?.fallbackReason == .noChecker)
+    var asked = 0
+    // The real model's identity; with no model file it cannot answer, so the text stays too.
+    let judge = DictionaryJudge(resourceURL: nil)
+    s.checker = {
+      asked += 1
+      return judge
+    }
+    #expect(try await s.process(context).text == twin)
+    #expect(asked == 1)
+    #expect(recorded.map(\.checkerIdentity) == [nil, "dj-1"])
+    #expect(recorded.map(\.checkerStatus) == ["no_checker", "ran"])
   }
 
   @Test("only the approved spot changes; the everyday twin stays")
@@ -262,30 +225,6 @@ struct LearnedWordCheckStepTests {
     #expect(try await run(s, twin) == twin)
     #expect(ContinuousClock.now - start < .milliseconds(1000))
     #expect(s.lastOutcome?.fallbackReason == .deadline)
-  }
-
-  @Test("a selection that never answers cannot hold the take; a prompt one is kept")
-  func selectionIsBounded() async {
-    final class Gate: @unchecked Sendable {
-      var parked: CheckedContinuation<Void, Never>?
-    }
-    let gate = Gate()
-    let s = step(nil)
-    s.selectionDeadline = .milliseconds(100)
-    s.selectionProvider = { _, _ in
-      await withCheckedContinuation { gate.parked = $0 }
-      return LearnedWordCheckerSelection(absence: .engineHasNoChecker)
-    }
-    let start = ContinuousClock.now
-    let stalled = await s.boundedSelection(for: .egOne, language: "en")
-    #expect(stalled?.absence == .selectionTimedOut)
-    #expect(ContinuousClock.now - start < .milliseconds(1000))
-    gate.parked?.resume()
-
-    s.selectionProvider = { _, _ in LearnedWordCheckerSelection(absence: .serverUnavailable) }
-    #expect(await s.boundedSelection(for: .egOne, language: "de")?.absence == .serverUnavailable)
-    s.selectionProvider = nil
-    #expect(await s.boundedSelection(for: .egOne, language: "en") == nil)
   }
 
   /// #3518 (founder live test 2026-10-07): the word check turned "Sarab A V" into
