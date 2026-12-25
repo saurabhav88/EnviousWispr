@@ -204,6 +204,9 @@ def run(host_name, start, args):
             return fail(f"results not fetched from {run_dir}/result")
         print(f"==> remote results: {local_results}", flush=True)
         note_results(tree, local_results)
+        log = local_results / "lane/xcode-test-debug.log"
+        if code != 0 and log.exists():  # the child named the log's path on its own Mac
+            print(f"==> log on this Mac: {log}", flush=True)
         if full and code == 0:
             return adopt_receipt(start, local_results / "ew-validation-receipt.json", host["name"])
         return code
