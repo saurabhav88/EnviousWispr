@@ -44,7 +44,7 @@ For a full session loop from outline to final read-through, read [Voice to Prose
 
 ## Privacy and keeping your own voice
 
-Your voice audio never leaves your Mac, and your finished drafts and optional playback clips stay locally in **History** (you can adjust retention or turn off **Save new dictation audio** under **App Settings > Recordings**). Under **AI Polish**, you can keep your text on your Mac too with **Enable AI Polish** off for basic cleanup or an on-Mac model (**EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model), or opt into cloud polish straight to your chosen provider while audio stays local.
+Your voice audio never leaves your Mac, and your finished drafts and any playback clips saved by **Save new dictation audio** stay locally in **History** (you can adjust retention or turn off audio saving under **App Settings > Recordings**). Under **AI Polish**, **EG-1** (**EG-1**, **EG-1 Mini**, and **EG-1 Micro**), EnviousWispr's own free on-device cleanup models under the EG-1 Community Model License, keep your text on your Mac too and scored **96.8%**, **95.6%**, and **92.4%** on our 1,462-case English [public cleanup benchmarks](/benchmarks/). You can also use **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model locally, switch **Enable AI Polish** off for basic cleanup, or opt into cloud polish straight to your chosen provider while audio stays local.
 
 Read [Privacy Overview](/help/privacy-overview/), [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/), [Transcript History](/help/transcript-history/), and [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/) for details on choosing a cleanup level that keeps your rhythm.
 

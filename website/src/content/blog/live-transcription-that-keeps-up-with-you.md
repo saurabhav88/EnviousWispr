@@ -28,7 +28,7 @@ faqs:
 
 Finish a five-minute dictation and wait while your Mac processes the recording, and that quiet gap pulls you right out of your train of thought. On long notes, especially when you talk through a whole idea in [an hour-long session](/blog/you-can-now-dictate-for-a-full-hour/), waiting after you stop is the part you feel.
 
-EnviousWispr is a free, on-device dictation app for Apple Silicon Macs. When you turn on [Faster Transcription](/help/live-transcription-streaming-asr/) in **Dictation Settings** > **Engine**, a supported speech model transcribes while you speak instead of waiting until you release the key. (That covers transcription; optional AI polish runs afterward and takes time that scales with length.)
+EnviousWispr is a free, on-device dictation app for Apple Silicon Macs. When you turn on [Faster Transcription](/help/live-transcription-streaming-asr/) in **Dictation Settings** > **Engine**, a supported speech model transcribes while you speak instead of waiting until you release the key. (That covers transcription; AI polish with our own **EG-1** cleanup models, **EG-1**, **EG-1 Mini**, and **EG-1 Micro**, scoring **96.8%**, **95.6%**, and **92.4%** on our 1,462-case English [public cleanup benchmarks](/benchmarks/), or your chosen polish engine runs afterward and takes time that scales with length.)
 
 One distinction up front: **Faster Transcription** changes when the speech engine does its work, while [Live Preview](/help/live-preview-words-on-screen/) is the separate setting that shows words on screen as you speak. Turning Faster Transcription on can pause the Universal Live Preview engine while you're talking.
 

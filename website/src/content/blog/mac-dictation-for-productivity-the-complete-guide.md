@@ -20,7 +20,7 @@ faqs:
 
 By 9:30 on a Tuesday morning, your inbox, three Slack channels, a ticket queue, and post-call action items are all competing for the same pair of hands. Typing every message word by word slows that loop down and tempts you into rewriting sentence one before finishing the thought.
 
-Speaking routine prose clears the pile before lunch. Built as a free, open-source (GPLv3) dictation app for Apple Silicon Macs (macOS 14 or later) with no account or subscription, and paired with a separate free [Android app](/android/), EnviousWispr transcribes locally and drops finished text where your cursor sat when you started.
+Speaking routine prose clears the pile before lunch. Built as a free, open-source (GPLv3) dictation app for Apple Silicon Macs (macOS 14 or later) with no account or subscription, and paired with a separate free [Android app](/android/) where you keep your own keyboard and use **EG-1 Micro**, **Cohere Small**, **Self-Learning Dictionary**, and **Snippets** on the go ([Android offline dictation comparison](/compare/best-offline-voice-to-text-android/)), EnviousWispr transcribes locally and drops finished text where your cursor sat when you started.
 
 ## Where voice saves the most time
 
@@ -42,7 +42,7 @@ For long status updates or rough specs, double-press your keybind within half a 
 
 ## Calls and post-meeting recaps
 
-After a quick 1:1, speak a 30-second action list straight into Notes while the decisions are fresh. For full calls, [EnviousMeet](/meetings/) is the free, open-source meeting recorder inside EnviousWispr for Mac (tagged **Beta**, not on Android): no bot joins the call, audio stays on your Mac, and transcripts are written locally.
+After a quick 1:1, speak a 30-second action list straight into Notes while the decisions are fresh. For full calls, [EnviousMeet](/meetings/) is the free, open-source meeting recorder inside EnviousWispr for Mac (tagged **Beta**, Mac-only and not in the Android app): no bot joins the call, audio stays on your Mac, and transcripts are written locally.
 
 - **Capture and mute-following:** Records your mic and, on macOS 14.2 or later, call sound, and can offer to record calls across supported desktop and browser services without auto-starting. In the **Zoom app**, **Microsoft Teams app**, and **Google Meet in Chrome or Safari**, **Leave my voice out when I'm muted** keeps your mic out once mute is confirmed (requires Accessibility).
 - **Local or cloud summaries:** Summaries stay on your Mac with **EG-M** (16 GB+ memory), **Apple Intelligence** (macOS 26+), or a downloaded Ollama model (0.12.6+), or go straight from your Mac to OpenAI (ChatGPT Plus or Pro plan or API key), Gemini, Claude, or hosted Ollama. Tell participants and get consent where required; full details live in [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/) and [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/).
@@ -58,7 +58,7 @@ After a quick 1:1, speak a 30-second action list straight into Notes while the d
 Click the menu bar icon and choose **Open EnviousWispr** to tune your setup:
 
 1. **Pick a comfortable keybind.** Right Option works out of the box in **Push to Talk** (with double-press or Hold + Space for hands-free takes), or switch to **Toggle** under **Keybinds**.
-2. **Choose where AI Polish runs.** Your voice audio always stays on your Mac, and any recordings you keep via **Save new dictation audio** live in **History** under **App Settings > Recordings** ([History](/help/transcript-history/)). Under **AI Polish**, turn **Enable AI Polish** off for filler removal and custom words alone, pick an on-Mac model (**EG-1** in three sizes, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded Ollama model), or choose a cloud provider (OpenAI via ChatGPT Plus/Pro sign-in or API key, Gemini or Claude via API key, or hosted Ollama) that sends text straight from your Mac ([Choosing an AI Polish Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/), [Privacy Overview](/help/privacy-overview/)).
+2. **Choose where AI Polish runs.** Your voice audio always stays on your Mac, and any recordings you keep via **Save new dictation audio** live in **History** under **App Settings > Recordings** ([History](/help/transcript-history/)). Under **AI Polish**, our own free on-device models (**EG-1**, **EG-1 Mini**, and **EG-1 Micro**, under the EG-1 Community Model License) keep your text on your Mac and scored **96.8%**, **95.6%**, and **92.4%** on our 1,462-case English [public cleanup benchmarks](/benchmarks/). You can also pick **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded Ollama model locally, turn **Enable AI Polish** off for filler removal and custom words alone, or choose a cloud provider (OpenAI via ChatGPT Plus/Pro sign-in or API key, Gemini or Claude via API key, or hosted Ollama) that sends text straight from your Mac ([Choosing an AI Polish Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/), [Privacy Overview](/help/privacy-overview/)).
 3. **Stick to one channel for a day.** Start with email replies or Slack updates and see how quickly it sticks.
 
 Browse [our dictation comparison hub](/compare/) or [download EnviousWispr free](/#download) with no account or subscription.
