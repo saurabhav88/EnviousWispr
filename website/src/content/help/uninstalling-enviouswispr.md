@@ -6,14 +6,14 @@ section: "Basics"
 order: 6
 keywords: ["uninstall", "remove", "delete", "get rid of it", "clean up", "free up space", "leftover files", "models taking up space", "delete EnviousWispr", "remove models", "remove cohere", "cohere files", "where are the models", "reinstall", "start fresh", "Trash"]
 related: ["model-downloads-and-management"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
 Removing EnviousWispr takes two parts: deleting the application, and deleting the support files it saved on your Mac. Deleting the application alone leaves your history, custom words, snippets, and downloaded models in place.
 
 ### Remove the app
 
-1. **Quit the application.** Click the EnviousWispr icon in your menu bar and choose **Quit**. This stops macOS holding the program files open.
+1. **Quit the application.** Click the EnviousWispr icon in your menu bar and choose **Quit EnviousWispr**. This stops macOS holding the program files open.
 2. **Move it to the Trash.** Open your Applications folder in Finder and drag EnviousWispr to the Trash.
 
 ### Delete your data, models and settings
@@ -21,7 +21,7 @@ Removing EnviousWispr takes two parts: deleting the application, and deleting th
 The support files can add up to a few gigabytes. To clear them:
 
 1. **Open the Go to Folder box.** In Finder, press **Shift+Cmd+G**.
-2. **Delete the support folder.** Paste `~/Library/Application Support/EnviousWispr` into the box, press Enter, and move that folder to the Trash. It holds your dictation history, your EnviousMeet recordings and their audio, transcripts, notes and summaries, your custom words, your snippets, and models EnviousWispr downloaded: the speech models (Parakeet Ultra, Cohere Large, Cohere Small and Whisper), the Live Preview model, EG-1, EG-M, S1-mini, the speaker models EnviousMeet uses to tell voices apart, the model that spots your corrections, and the word-check models. Any recording that Escape Recovery was still holding for you sits in there too, and goes with it. If EnviousWispr used its fallback model folder, also check `~/EnviousWispr` for downloaded models.
+2. **Delete the support folder.** Paste `~/Library/Application Support/EnviousWispr` into the box, press Enter, and move that folder to the Trash. It holds your dictation history, your EnviousMeet recordings and their audio, transcripts, notes and summaries, your custom words, your snippets, and models EnviousWispr downloaded: the speech models (Parakeet Ultra, Cohere Large, Cohere Small and Whisper), the Live Preview model, EG-1, EG-M, S1-mini, the speaker models EnviousMeet uses to tell voices apart, the model that spots your corrections, and the word-check models. Any recording that Escape Recovery was still holding for you sits in there too, and goes with it. If EnviousWispr used `~/EnviousWispr` as its fallback data folder, check it for remaining app data and models before deleting it.
 3. **Delete the preferences file.** Press **Shift+Cmd+G** again, paste `~/Library/Preferences`, press Enter, and move `com.enviouswispr.app.plist` to the Trash. That file stores your settings.
 
 ### Remove the Cohere models
