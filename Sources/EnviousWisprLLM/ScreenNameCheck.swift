@@ -53,7 +53,7 @@ package final class ScreenNameCheck: LearnedWordChecking {
   private static func load(resourceURL: URL) async throws -> SmallModel {
     let (tokenizer, contract) = try await CoreMLOutputClassifier.loadTokenizer(
       resourceURL: resourceURL)
-    let pieces = try ScreenNamePieces(contract: contract) { text in
+    let pieces = try SmallModelPieces(contract: contract) { text in
       tokenizer.encode(text: text, addSpecialTokens: false)
     }
     let model = try await SmallModel.load(

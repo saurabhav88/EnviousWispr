@@ -1,7 +1,7 @@
 import EnviousWisprCore
 import os
 
-/// The word check of one dictation, for the names on screen (#5556). It is asked while the AI polish runs,
+/// A word check of one dictation, for the names on screen (#5556). It is asked while the AI polish runs,
 /// so that the paste finds the answers and does not wait for them.
 ///
 /// It only saves time. The paste makes its own questions from the final text, and an answer counts for a
@@ -11,6 +11,7 @@ final class RememberedNameCheck: LearnedWordChecking {
   /// name. As bytes, because Swift calls two ways to write "é" the same text and the check does not.
   private struct Question: Hashable {
     private let parts: [[UInt8]]
+    private let code: CodeNameFacts?
 
     init(_ question: LearnedWordCheckQuestion) {
       let (sentence, heard, around) = (question.sentence, question.range, question.contextRange)
@@ -18,6 +19,7 @@ final class RememberedNameCheck: LearnedWordChecking {
         sentence[around.lowerBound..<heard.lowerBound], sentence[heard],
         sentence[heard.upperBound..<around.upperBound], question.word[...],
       ].map { Array($0.utf8) }
+      code = question.code
     }
   }
 
@@ -40,10 +42,10 @@ final class RememberedNameCheck: LearnedWordChecking {
 
   /// Asks these questions in the background, one after the other. Nobody waits for the answers, and a check
   /// that fails leaves the rest to the paste.
-  func askAhead(_ questions: @escaping @Sendable () -> [LearnedWordCheckQuestion]) {
+  func askAhead(_ questions: @escaping @Sendable () async -> [LearnedWordCheckQuestion]) {
     let early = Task {
       if Task.isCancelled { return }
-      for question in questions() {
+      for question in await questions() {
         if Task.isCancelled { return }
         do { _ = try await ask(question) } catch { return }
       }

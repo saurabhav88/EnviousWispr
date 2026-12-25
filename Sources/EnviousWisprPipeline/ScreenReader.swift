@@ -12,10 +12,10 @@ import os
 /// the target is off limits, and otherwise reads on its own background lane. Delivery asks once and
 /// never waits: an answer that is not there yet is an answer that is not used.
 ///
-/// What it keeps is the text box, whether it is the message of an email, and the file names and the
-/// other names in the window, all of them only until the take ends. A page address and the other words
-/// of the window are looked at inside the read and dropped there. Nothing from here is logged, saved or
-/// sent anywhere.
+/// What it keeps is the text box, whether it is the message of an email, and the file names, code
+/// names and other names in the window, all of them only until the take ends. A page address and the
+/// other words of the window are looked at inside the read and dropped there. Nothing from here is
+/// logged, saved or sent anywhere.
 @MainActor
 package final class ScreenReader {
   /// How a take's read ended. The raw value is the `screen_read` telemetry value.
@@ -111,6 +111,8 @@ package final class ScreenReader {
     /// Comes after the rest of the answer, and again with more names while the window is still being read.
     /// Nil until then, and when the window has none.
     var fileNames: ScreenFileNames?
+    /// The same for names in code. Only read in a `CodeNameApp`.
+    var codeNames: ScreenCodeNames?
     /// The other names, from the same looks at the window. A little later: each word asks the dictionary.
     var spelling: ScreenSpelling?
   }
@@ -161,10 +163,12 @@ package final class ScreenReader {
   ///   - namesWanted: false when this take can use no name. Then only the text box is looked at.
   ///   - willReadNames: called once when the app is about to look at the window, so never for a target or
   ///     a text box that is off limits.
+  ///   - didSeeCodeNames: called at each look that shows a code name.
   @discardableResult
   package func begin(
     _ target: Target?, enabled: Bool, skippedApps: [String], namesWanted: Bool = true,
-    willReadNames: (@MainActor () -> Void)? = nil
+    willReadNames: (@MainActor () -> Void)? = nil,
+    didSeeCodeNames: (@MainActor () -> Void)? = nil
   ) -> Task<Void, Never>? {
     let take = advance()
     self.target = target
@@ -192,7 +196,8 @@ package final class ScreenReader {
           looks.finish()
         }
       }
-      // A look is used at once for the file names. The dictionary gets the newest one when it is free.
+      // A look is used at once for the file names and the code names. The dictionary gets the newest
+      // one when it is free.
       let (toSpell, spell) = AsyncStream.makeStream(
         of: [ScreenItem].self, bufferingPolicy: .bufferingNewest(1))
       let spelling = Task {
@@ -204,10 +209,11 @@ package final class ScreenReader {
         }
         return firstNames
       }
-      var hasFileNames = false
+      var hasNames = false
       for await look in looks {
         guard self?.finish(look.reading, take: take) == true else { break }
-        hasFileNames = look.reading.fileNames != nil
+        hasNames = look.reading.fileNames != nil || look.reading.codeNames != nil
+        if look.reading.codeNames != nil { didSeeCodeNames?() }
         spell.yield(look.items)
       }
       spell.finish()
@@ -217,7 +223,7 @@ package final class ScreenReader {
         "SCREEN_READ box_ms=\(Int((boxDone - start) / .milliseconds(1))) "
           + "first_names_ms=\(Int(((firstNames ?? clock.now) - start) / .milliseconds(1))) "
           + "names_ms=\(Int((clock.now - start) / .milliseconds(1))) "
-          + "has_names=\(hasFileNames || self?.reading?.spelling != nil)",
+          + "has_names=\(hasNames || self?.reading?.spelling != nil)",
         level: .info, category: "ScreenReader")
     }
   }
@@ -254,6 +260,9 @@ package final class ScreenReader {
 
   /// The file names in the window, or nil when there are none or they came too late.
   package var fileNames: ScreenFileNames? { reading?.fileNames }
+
+  /// The code names in the window, or nil when there are none, they came too late or the app shows no code.
+  package var codeNames: ScreenCodeNames? { reading?.codeNames }
 
   /// The other names in the window, or nil when there are none or they came too late.
   package var spelling: ScreenSpelling? { reading?.spelling }
@@ -315,7 +324,8 @@ package final class ScreenReader {
 
   // MARK: - On the lane
 
-  /// What one look at the window came to: the answer with the file names, and the words for `spelling`.
+  /// What one look at the window came to: the answer with the file and code names, and the words for
+  /// `spelling`.
   private struct Look: Sendable {
     let reading: Reading
     let items: [ScreenItem]
@@ -404,6 +414,10 @@ package final class ScreenReader {
         let names = ScreenFileNames(texts: items.map(\.text))
         var reading = first
         reading.fileNames = names.isEmpty ? nil : names
+        if CodeNameApp.contains(bundleID) {
+          let codeNames = ScreenCodeNames(items: items)
+          reading.codeNames = codeNames.isEmpty ? nil : codeNames
+        }
         look(Look(reading: reading, items: items))
       }
       var marks = pace.handOuts[...]

@@ -9,6 +9,8 @@ import Foundation
 package struct ScreenCodeNames: Sendable {
   package struct Draft: Sendable {
     package let questions: [LearnedWordCheckQuestion]
+    /// Changes that need no question.
+    fileprivate let sure: [ScreenSpelling.Edit]
   }
 
   private typealias Bytes = [UInt8]
@@ -105,7 +107,8 @@ package struct ScreenCodeNames: Sendable {
     return name == name.lowercased()
       && (before.suffix(1).contains { "`'\"$<@#=:(){}[]/.\\".contains($0) }
         || after.prefix(1).contains { "`$<@#=({}[]/\\".contains($0) }
-        || before.hasSuffix("--") || (before + after).allSatisfy(\.isWhitespace))
+        || before.hasSuffix("--")
+        || before.allSatisfy(\.isWhitespace) && after.allSatisfy(\.isWhitespace))
   }
 
   private static func form(of name: String) -> String {
@@ -141,13 +144,17 @@ package struct ScreenCodeNames: Sendable {
     let length: Int
   }
 
-  /// - Parameter protected: places that somebody else already changes (file names).
+  /// - Parameters:
+  ///   - before: the same words before the AI polish, which can write a name in its own way.
+  ///   - protected: places that somebody else already changes (file names).
   package func draft(
-    _ text: String, saved: [String], protected: [Range<String.Index>] = []
+    _ text: String, before: String? = nil, saved: [String], protected: [Range<String.Index>] = []
   ) -> Draft {
     let places = names.isEmpty ? [] : places(in: text)
-    guard !places.isEmpty else { return Draft(questions: []) }
-    var kept = protected + ScreenNames.Saved(saved).places(in: text)
+    guard !places.isEmpty else { return Draft(questions: [], sure: []) }
+    let before = (before ?? text).lowercased()
+    var kept =
+      protected + ScreenNames.places(of: Set(saved.map(ScreenNameSound.plain)), in: text)
     // "Caf" in "Café" is no word.
     kept += text.split { !$0.isLetter && !$0.isNumber }.filter { $0.contains { !$0.isASCII } }
       .map { $0.startIndex..<$0.endIndex }
@@ -162,6 +169,12 @@ package struct ScreenCodeNames: Sendable {
           id: id, sentence: text, range: place.range,
           contextRange: LearnedWordCandidates.contextRange(in: text, around: place.range),
           word: place.name.shown, code: Self.facts(of: place, in: text))
+      },
+      sure: places.filter { place in
+        isRewritten(place, in: text, before: before) && !kept.contains { $0.overlaps(place.range) }
+      }.map {
+        ScreenSpelling.Edit(
+          range: $0.range, heard: String(text[$0.range]), shown: $0.name.shown)
       })
   }
 
@@ -221,15 +234,30 @@ package struct ScreenCodeNames: Sendable {
 
   /// The text already has the name, or the place stands inside a piece of code.
   private func isWritten(_ range: Range<String.Index>, in text: String) -> Bool {
-    if names.contains(where: { $0.shown == text[range] }) { return true }
+    let code = "_|[a-z][A-Z]\\w*[a-z]|=|\\w/\\w|\\w\\.\\w|\\(\\)|`|--"
+    return names.contains { $0.shown == text[range] }
+      || Self.word(around: range, in: text).range(of: code, options: .regularExpression) != nil
+  }
+
+  /// The user said "start upload", the window has `startUpload`, and the AI polish made `StartUpload` of it.
+  /// A word that was heard as one ("YouTube") stays, and so does one that the window shows too.
+  private func isRewritten(_ place: Place, in text: String, before: String) -> Bool {
+    let said = text[place.range]
+    return place.likeness == 1 && place.pieces.count > 1 && place.name.shown != said
+      && !said.contains { $0.isWhitespace || $0 == "-" }
+      && Self.word(around: place.range, in: text).trimmingCharacters(in: ["`"]) == said
+      && names.count { $0.key.letters == place.name.key.letters } == 1
+      && !before.contains(said.lowercased())
+  }
+
+  /// All that stands around a place up to the next space, without the marks of a sentence.
+  private static func word(around range: Range<String.Index>, in text: String) -> String {
     let space = text[..<range.lowerBound].lastIndex(where: \.isWhitespace)
     let start = space.map(text.index(after:)) ?? text.startIndex
     let end = text[range.upperBound...].firstIndex(where: \.isWhitespace) ?? text.endIndex
-    let word = text[start..<end]
+    return text[start..<end]
       .replacingOccurrences(of: "['’]s\\b", with: "", options: .regularExpression)
       .trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'()"))
-    let code = "_|[a-z][A-Z]\\w*[a-z]|=|\\w/\\w|\\w\\.\\w|\\(\\)|`|--"
-    return word.range(of: code, options: .regularExpression) != nil
   }
 
   private static func facts(of place: Place, in text: String) -> CodeNameFacts {
@@ -414,7 +442,7 @@ package struct ScreenCodeNames: Sendable {
       let length = question.sentence[question.range].unicodeScalars.count
       return (question, likeness, (Self.rounded(likeness, 2), length, score, -question.id))
     }
-    var edits: [ScreenSpelling.Edit] = []
+    var edits = draft.sure
     for (question, likeness, _) in answers.sorted(by: { $0.rank > $1.rank })
     where !edits.contains(where: { $0.range.overlaps(question.range) }) {
       let heard = String(question.sentence[question.range])
@@ -424,6 +452,8 @@ package struct ScreenCodeNames: Sendable {
         ScreenSpelling.Edit(
           range: question.range, heard: heard, shown: question.word + (ending ?? plural[...])))
     }
-    return edits.sorted { $0.range.lowerBound < $1.range.lowerBound }
+    // "build-caches" beside `build-cache` was written well already.
+    return edits.filter { $0.heard != $0.shown }
+      .sorted { $0.range.lowerBound < $1.range.lowerBound }
   }
 }

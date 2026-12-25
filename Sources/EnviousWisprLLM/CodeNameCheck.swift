@@ -69,6 +69,9 @@ package final class CodeNameCheck: LearnedWordChecking {
   }
 
   /// A made-up question. The trial copy answers 0.994; a broken model or no number is far off.
+  ///
+  /// Keep it: a first copy of this model gave wrong answers without any error on an M1 with macOS 26.6,
+  /// and right ones on an M6. The step was "gather along an axis" in 16 bit; the model has none now.
   private static func selfTest(_ model: SmallModel) async throws {
     let sentence = "Set the max retree count to five."
     let heard = sentence.index(sentence.startIndex, offsetBy: 8)

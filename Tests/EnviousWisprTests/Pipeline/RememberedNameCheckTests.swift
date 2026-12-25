@@ -33,12 +33,14 @@ struct RememberedNameCheckTests {
   }
 
   private static func question(
-    _ sentence: String, _ heard: String = "Joakim", shown: String = "Joaquin", id: Int = 0
+    _ sentence: String, _ heard: String = "Joakim", shown: String = "Joaquin", id: Int = 0,
+    line: String? = nil
   ) throws -> LearnedWordCheckQuestion {
     let range = try #require(sentence.range(of: heard, options: .literal))
     return LearnedWordCheckQuestion(
       id: id, sentence: sentence, range: range,
-      contextRange: sentence.startIndex..<sentence.endIndex, word: shown)
+      contextRange: sentence.startIndex..<sentence.endIndex, word: shown,
+      code: line.map { CodeNameFacts(words: "retry count", line: $0, note: "camel", numbers: [1]) })
   }
 
   @Test("The same question is asked once, and a question that differs in anything is asked again")
@@ -61,9 +63,12 @@ struct RememberedNameCheckTests {
       try Self.question("Ask Joakim about the cafe\u{301}."),
       try Self.question("Ask Joakim about the café.", shown: "Joachim"),
       try Self.question("Ask Joakin about the café.", "Joakin"),
+      // A code name with its line of the window, and the same one beside another line.
+      try Self.question("Ask Joakim about the café.", line: "let retryCount = 3"),
+      try Self.question("Ask Joakim about the café.", line: "retryCount += 1"),
     ]
     let answers = try await check.decide(others)
-    #expect(answers.map(\.score) == [2, 3, 4, 5, 6])
+    #expect(answers.map(\.score) == [2, 3, 4, 5, 6, 7, 8])
     #expect(check.reused == 1)
   }
 

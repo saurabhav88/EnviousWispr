@@ -22,11 +22,9 @@ struct SmallModelPieces: Sendable {
   }
 }
 
-/// The pieces of the small name model. They are the output classifier's: both models have the
-/// same vocabulary, so the app ships one tokenizer.
-typealias ScreenNamePieces = SmallModelPieces
-
-extension ScreenNamePieces {
+extension SmallModelPieces {
+  /// The pieces of the small name model. They are the output classifier's: both models have the
+  /// same vocabulary, so the app ships one tokenizer.
   init(contract: TokenizerContract, encode: @escaping @Sendable (String) -> [Int]) throws {
     guard let start = contract.specialTokenIds["cls"],
       let separator = contract.specialTokenIds["sep"],
@@ -102,7 +100,7 @@ struct ScreenNameCheckInput: Equatable, Sendable {
   init?(
     _ question: LearnedWordCheckQuestion,
     sound: (likeness: Double, heard: String, shown: String, sameConsonants: Bool),
-    pieces: ScreenNamePieces
+    pieces: SmallModelPieces
   ) {
     let context = question.contextRange
     let heardText = String(question.sentence[question.range])

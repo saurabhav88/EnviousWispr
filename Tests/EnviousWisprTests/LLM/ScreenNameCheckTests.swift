@@ -129,7 +129,7 @@ struct ScreenNameCheckTests {
   private static func input(before: [Int], after: [Int], word: String) throws
     -> ScreenNameCheckInput?
   {
-    let pieces = try ScreenNamePieces(
+    let pieces = try SmallModelPieces(
       contract: TokenizerContract.load(from: OutputClassifierTestPaths.contract)
     ) { text in text.split(separator: " ").map { Int($0) ?? 9 } }
     let left = before.map(String.init).joined(separator: " ") + " "

@@ -13,12 +13,12 @@ struct ScreenCodeNamesTests {
 
   /// The text after the model said the same to every question.
   private static func write(
-    _ window: String, _ said: String, saved: [String] = [], protected: String? = nil,
-    approved: Bool = true, score: Double? = 1
+    _ window: String, _ said: String, before: String? = nil, saved: [String] = [],
+    protected: String? = nil, approved: Bool = true, score: Double? = 1
   ) -> String {
     let names = names(window)
     let draft = names.draft(
-      said, saved: saved, protected: protected.flatMap { said.range(of: $0) }.map { [$0] } ?? [])
+      said, before: before, saved: saved, protected: protected.flatMap { said.range(of: $0) }.map { [$0] } ?? [])
     let decisions = draft.questions.map {
       LearnedWordCheckDecision(questionID: $0.id, approved: approved, score: score)
     }
@@ -87,6 +87,24 @@ struct ScreenCodeNamesTests {
     #expect(Self.write(window, said, protected: "session store dot swift") == said)
     #expect(Self.write(window, said, approved: false) == said)
     #expect(Self.write(window, said, score: nil) == said)
+  }
+
+  /// EG-1 writes such words itself. Nothing is asked about them.
+  @Test(
+    "When the AI polish joins the words in its own way, the window decides the spelling",
+    arguments: [
+      ("func startUpload()", "rename start upload", "Rename StartUpload.", "Rename startUpload."),
+      ("load_user_settings(a)", "load user settings", "loadUserSettings", "load_user_settings"),
+      ("let retryCount = 3", "the retry count", "The `retry_count`.", "The `retryCount`."),
+      // The user said one word.
+      ("let youTube = 1", "open youtube", "Open YouTube.", "Open YouTube."),
+      // Part of a path.
+      ("func startUpload()", "a start upload", "a/StartUpload", "a/StartUpload"),
+      // The window has both.
+      ("startUpload(StartUpload)", "start upload", "StartUpload", "StartUpload"),
+    ])
+  func respells(window: String, before: String, polished: String, written: String) {
+    #expect(Self.write(window, polished, before: before, approved: false) == written)
   }
 
   @Test("The model reads the line that looks most like code, cut around the name")

@@ -2073,6 +2073,9 @@ import os
     let metrics = outcome.transcript?.metrics
     #expect(metrics?.screenFileNames == (file == nil ? nil : 1) && metrics?.screenNames == 2)
     #expect(metrics?.screenNameCheck == "answered")
+    // The file's own name without its ending is a code name. Its place is the file name's.
+    #expect(metrics?.screenCodeNames == (file == nil ? nil : 0))
+    #expect(metrics?.screenCodeNameCheck == (file == nil ? nil : "none"))
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(request.allowedScreenTexts.isEmpty, "a paste that still waits goes back to plain text")
   }
