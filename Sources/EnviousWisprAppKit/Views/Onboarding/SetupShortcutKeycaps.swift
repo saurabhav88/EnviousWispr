@@ -123,7 +123,8 @@ struct SetupShortcutKeycap: View {
       .background { Capsule().fill(Color.obAccent) }
     return
       badge
-      .offset(x: DesignSpacing.xl, y: -DesignSpacing.xs)
+      // Centered on the key's top edge, so it stays clear of the symbols inside.
+      .offset(x: DesignSpacing.xl, y: -SetupMetrics.tagHeight / 2)
       .accessibilityHidden(true)
       .allowsHitTesting(false)
   }

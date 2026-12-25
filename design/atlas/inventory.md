@@ -438,7 +438,7 @@ Every step has the step strip at the top left (six bars: Language, Speech model,
 ## setup-key
 **Setup, dictation key (step strip 5 of 6).** The shipped key, Right Option.
 - **Top to bottom:** "Choose your dictation key", "Which key do you want to press to start dictating?", one card with an accent border, "Try your first dictation", Back and "You can change the key any time in Settings."
-- **Card:** a large key cap "Right ⌥" / "Right Option" with a purple "CHANGE" tag on its top right corner; the bottom key row of a keyboard (fn, control, option, command, space, command, option) with Right Option filled and checked; two small lessons, "Hold to dictate" and "Double-press for hands-free".
+- **Card:** a large key cap "Right ⌥" / "Right Option" with a purple "CHANGE" tag centered on its top edge at the right corner; the bottom key row of a keyboard (fn, control, option, command, space, command, option) with Right Option filled and checked; two small lessons, "Hold to dictate" and "Double-press for hands-free".
 - **Swift:** `SetupShortcutScreen`, `SetupShortcutKeycap`, `SetupShortcutDemos`.
 
 ## setup-gettingReady
@@ -498,10 +498,9 @@ The three tab pictures share the top: the three-part tab bar (Dictations, Transc
 ## history-meeting
 **History, the page of a finished meeting.** "Community garden planning", three speakers, AI summary open.
 - **Top:** as `history-transcript`, with back to "Meetings" and one outlined chip "Parakeet".
-- **Left card:** the choice bar "Your notes" and "AI summary", "Edit" and "Copy"; then the summary with accent capital headings (OVERVIEW, DECISIONS, ACTION ITEMS) and bullets. "Transcript · 0:26" under a bullet jumps to that place in the transcript.
+- **Left card:** the choice bar "Your notes" and "AI summary", "Edit" and the Copy icon ("Copy" as a word in a wider window; German puts both buttons on a second line under the choice bar); then the summary with accent capital headings (OVERVIEW, DECISIONS, ACTION ITEMS) and bullets. "Transcript · 0:26" under a bullet jumps to that place in the transcript.
 - **Right card:** "Transcript", "Copy" and the transcript settings button; then the turns, as on the transcript page.
 - **Player card:** as `history-transcript`, under both cards.
-- **Known fault in the picture:** the left card is drawn about 6 pt wider than its column on each side, so it starts left of the page margin and nearly touches the right card. Do not copy that into a mockup: both cards belong inside the page margins with a 12 pt gap.
 - **Swift:** `HistoryMeetingAfterView`.
 
 # Hand photos
