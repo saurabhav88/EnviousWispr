@@ -15,7 +15,7 @@ EnviousWispr uses Android's Accessibility access to find the text box you are ty
 
 With Accessibility access on, EnviousWispr reads the focused text box, the cursor position, and which app you are using so it can insert your words in the right place and verify that they arrived. Field text and cursor position stay on your phone and are never sent to Envious Labs.
 
-Usage reports can include which app you were typing in, whether insertion succeeded, how long it took, whether auto-paste is on and connected, its recorded stop status, and whether the accessibility shortcut is assigned. EnviousWispr is a general dictation app: it only inserts text after you start a dictation, does not operate your phone on its own, and never types into password or PIN fields.
+Usage reports can include which app you were typing in, whether insertion succeeded, how long it took, whether auto-paste is on and connected, its recorded stop status, and whether the accessibility shortcut is assigned. EnviousWispr is a general dictation app: it only inserts text after you start a dictation and does not operate your phone on its own. See [Privacy on Android](/help/android-privacy/) for full reporting details and [Which Android Phones Are Supported](/help/android-phone-requirements/) for device support.
 
 ### Turn it on
 

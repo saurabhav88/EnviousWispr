@@ -9,7 +9,7 @@ related: ["android-accessibility-access", "android-model-downloads", "android-ph
 updated: 2026-12-25
 deflection: "never_intervene"
 ---
-Setting up EnviousWispr on Android takes a few minutes: install the app from Google Play, download the two default on-device models, allow Microphone and Accessibility access, and optionally try a practice dictation. Speech recognition runs on your phone, and your voice never leaves it.
+Setting up EnviousWispr on Android takes a few minutes: install the app from Google Play, download the two default on-device models, allow Microphone and Accessibility access, and try a practice dictation. You keep Gboard, Samsung Keyboard, or whichever keyboard you already use, and speech recognition runs on your phone so your voice never leaves it. See [Privacy on Android](/help/android-privacy/) for full data details.
 
 ### Install the app
 
@@ -27,14 +27,14 @@ Setup runs in a fixed order. The model downloads and the microphone and Accessib
 6. **Watch the demo.** Tap **See how it works** once **Microphone** and **Accessibility** are granted. A short animation shows how to tap the floating bubble and how to hold it. Tap **Skip to practice** if you want to move straight to testing.
 7. **Try or skip practice.** Tap the bubble beside the practice box, say the sample sentence, and tap the **check** button when you finish. After your words land, tap **Try press and hold** to test holding the bubble, or tap **Finish setup** (you can also tap **Skip practice** beforehand).
 
-### Optional downloads after setup
+### Additional models and features after setup
 
-Once setup finishes, you can download optional models in the app without changing your default setup:
+Once setup finishes, you can download more on-device models in Settings without changing your keyboard or default setup:
 
 - **Cohere Small.** Download this 488.5 MB speech model for 14 languages under the **Transcription** tab.
-- **EG-1 Micro.** Download this alternative on-device polish model (607.4 MB download, about 1.4 GB on your phone with its weight cache) under **AI Polish** > **This phone**.
+- **EG-1 Micro.** Download Envious Labs' own on-device AI polish model (EG-1 Community Model License; 607.4 MB download, about 1.4 GB on your phone with its weight cache) under **AI Polish** > **This phone**. See [AI Polish on Android](/help/android-ai-polish/) and [cleanup benchmarks](/benchmarks/).
 - **Learn from my edits.** Turn on **Self-Learning Dictionary** under **Dictionary** settings to learn spellings from words you fix after dictating.
 
 ### How you know it worked
 
-The practice screen confirms when your words land in the practice box. After setup, the floating bubble appears above the keyboard whenever a compatible text box is active in another app. See [Start a Dictation on Android](/help/android-starting-a-dictation/).
+The practice screen confirms when your words land in the practice box. After setup, you keep your existing keyboard and the floating bubble appears above it whenever a compatible text box is active in another app. See [Start a Dictation on Android](/help/android-starting-a-dictation/).

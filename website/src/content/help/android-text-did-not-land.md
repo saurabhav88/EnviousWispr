@@ -4,7 +4,7 @@ description: "Where your words went when they did not land in the app, and how t
 category: "android"
 section: "Fixing Problems on Android"
 order: 4
-keywords: ["android text not appearing", "android paste not working", "words did not land", "copied press and hold paste", "saved in history android", "password field android", "android clipboard", "auto-copy to clipboard"]
+keywords: ["android text not appearing", "android paste not working", "words did not land", "copied press and hold paste", "saved in history android", "android clipboard", "auto-copy to clipboard", "insert", "retry", "auto-paste switched off"]
 related: ["android-accessibility-access", "android-bubble-not-showing", "android-starting-a-dictation"]
 updated: 2026-12-25
 deflection: "never_intervene"
@@ -35,7 +35,6 @@ You know it worked when **Copied** appears or your text lands in the field.
 ### Why it happens
 
 - **Accessibility access is off or disconnected.** Without Accessibility access, EnviousWispr cannot insert into other apps. Words go to the clipboard if **Auto-copy to clipboard** is on, or to **History** if it is off.
-- **It was a password or PIN field.** EnviousWispr never types into password or PIN fields. The message tells you where your words went instead.
 - **You started outside a text box.** Starting from the Quick Settings tile, the in-app microphone button, or the side button outside an editor cannot target a text box, so finished words go to the clipboard or **History**.
 
 ### Control clipboard and insertion behavior

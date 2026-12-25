@@ -28,7 +28,7 @@ If you choose **Cloud** polish under **AI Polish** with your own API key, your d
 EnviousWispr sends limited usage reports to PostHog and crash reports to Sentry (both stored in the United States) so problems can be found and fixed. Reports can include:
 
 - Whether a dictation finished, how long each step took, which settings are on, and which app the words went to.
-- When a dictation tries to use Bluetooth earbuds: their make (never their name), how they connected, and whether a call or another app was using a microphone.
+- When a dictation tries to use Bluetooth earbuds: their make (never their name), how they connected, how loud their microphone got while the app waited for it, and whether a call or another app was using a microphone.
 - Limited campaign labels and install timing from Google Play to understand how people find the app.
 - Whether auto-paste is on and connected, its recorded stop status, the app's most recent recorded exit reason and approximate age, whether the accessibility shortcut is assigned, and the app's battery and background status.
 - When the app fails, a crash report that can include the technical location in the code where it failed.

@@ -32,7 +32,7 @@ You know it worked when a confirmation message says the word was added to **Your
 
 ### Turn on Self-Learning Dictionary
 
-**Self-Learning Dictionary** watches for words you fix right after dictating and saves them automatically, marked with a sparkle (`✦`) in your **Dictionary** list with an **Undo** option when learned. It requires **Auto-paste** (Accessibility access) and downloads about 360 to 410 MB over Wi-Fi (plus about 700 MB on your phone if you use **EG-1 Micro**).
+**Self-Learning Dictionary** watches for words you fix right after dictating and saves them automatically, marked with a sparkle (`✦`) in your **Dictionary** list with an **Undo** option when learned. It requires **Auto-paste** ([Accessibility access](/help/android-accessibility-access/)) and downloads about 360 to 410 MB over Wi-Fi (plus about 700 MB on your phone if you use **EG-1 Micro**).
 
 1. **Open Dictionary settings.** On the **Dictionary** tab, tap the gear button beside **Export**.
 2. **Turn learning on.** Tap **Turn on** beside **Self-Learning Dictionary**, read the consent notice, and tap **Turn on** to start downloading the learning files.

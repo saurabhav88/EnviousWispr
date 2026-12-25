@@ -9,11 +9,11 @@ related: ["android-bubble-not-showing", "android-text-did-not-land", "android-ai
 updated: 2026-12-25
 deflection: "never_intervene"
 ---
-You can start a dictation on Android from the floating bubble beside your keyboard, by pressing your phone's side button twice, from the Quick Settings tile, or from the microphone button inside EnviousWispr.
+You can start a dictation on Android from the floating bubble beside Gboard, Samsung Keyboard, or whichever keyboard you already use, by pressing your phone's side button twice, from the Quick Settings tile, or from the microphone button inside EnviousWispr.
 
 ### Tap or hold the bubble
 
-When Accessibility access is on, the floating bubble appears above the keyboard on the right edge whenever a compatible text box is active, unless you dragged it to another spot.
+When [Accessibility access](/help/android-accessibility-access/) is on, the floating bubble appears above your keyboard on the right edge whenever a compatible text box is active, unless you dragged it to another spot. See [Privacy on Android](/help/android-privacy/) for what stays on your phone and what is reported.
 
 | How you start | How you finish | Best for |
 |---|---|---|
@@ -43,7 +43,7 @@ If you allowed notifications, a persistent notification shows **EnviousWispr is 
 
 Open the **Transcription** tab to choose your speech model and cleanup rules:
 
-- **Speech engine.** Switch between **Parakeet Ultra** (25 European languages) and optional **Cohere Small** (488.5 MB download, 14 languages including Arabic, Chinese, Japanese, Korean, and Vietnamese). Tap **Compare languages** to see the full list.
+- **Speech engine.** Switch between **Parakeet Ultra** (25 European languages) and **Cohere Small** (488.5 MB download, 14 languages including Arabic, Chinese, Japanese, Korean, and Vietnamese). Tap **Compare languages** to see the full list.
 - **Recording.** Turn **Stop on silence** on or off, and adjust **Stop after** from 0.5s to 3.0s to control how long a pause ends recording automatically.
 - **Text cleanup.** Toggle **Remove filler words** (`uh, hmm`), **Spoken emoji** (`"thumbs up emoji"` to 👍), **Spoken punctuation** (`"new paragraph"` to ¶; `"slash remind"` is always on), **Casual mode** (no final full stop), and **English preference** (**American** or **British**).
 - **Memory and processing.** Tap **Memory and processing** at the bottom of **Transcription** to toggle **Memory saver** (loads AI Polish after transcription; can be slower) or set **Unload speech model** (from **Immediately** up to **60 minutes**, or **Never**). Note that speech processing shows **Runs on CPU**, and on-device AI Polish still unloads the speech model while **Memory saver** is on.
