@@ -1,5 +1,6 @@
 import CoreML
 import EnviousWisprCore
+import EnviousWisprLLM
 import Foundation
 
 /// Turns one typed search into a vector. Production is `CoreMLQueryEncoder`; tests give the worker
@@ -22,7 +23,7 @@ struct CoreMLQueryEncoder: SettingsSearchQueryEncoding {
   }
 
   private let model: MLModel
-  private let tokenizer: SettingsSearchUnigramTokenizer
+  private let tokenizer: UnigramTokenizer
   private let sequenceLength: Int
   private let queryPrefix: String
   private let padTokenID: Int
@@ -41,7 +42,7 @@ struct CoreMLQueryEncoder: SettingsSearchQueryEncoding {
     guard encoder.inputs.count == 2 else {
       throw SettingsSearchMeaningAssets.AssetError.malformed("encoder inputs")
     }
-    let tokenizer = try SettingsSearchUnigramTokenizer(
+    let tokenizer = try UnigramTokenizer(
       data: Data(contentsOf: assets.url(manifest.tokenizer.file), options: .alwaysMapped))
     let configuration = MLModelConfiguration()
     configuration.computeUnits = .cpuOnly

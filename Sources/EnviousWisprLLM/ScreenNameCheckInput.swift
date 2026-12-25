@@ -112,7 +112,7 @@ struct ScreenNameCheckInput: Equatable, Sendable {
     return [
       likeness,
       sameConsonants ? 1 : 0,
-      (letterLikeness(a, b) * 1000).rounded(.toNearestOrEven) / 1000,
+      (PythonText.ratio(a, b) * 1000).rounded(.toNearestOrEven) / 1000,
       a.first == b.first ? 1 : 0,
       Double(min(a.count, 20)) / 20,
       Double(min(b.count, 20)) / 20,
@@ -123,44 +123,6 @@ struct ScreenNameCheckInput: Equatable, Sendable {
 
   /// The lower case letters and digits, as Python's `isalnum` sees them.
   private static func letters(_ text: String) -> [Unicode.Scalar] {
-    text.lowercased().unicodeScalars.filter { scalar in
-      switch scalar.properties.generalCategory {
-      case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter:
-        true
-      default:
-        scalar.properties.numericType != nil
-      }
-    }
-  }
-
-  /// Python's `difflib.SequenceMatcher(None, heard, shown).ratio()`. Not an edit distance.
-  private static func letterLikeness(_ heard: [Unicode.Scalar], _ shown: [Unicode.Scalar])
-    -> Double
-  {
-    let total = heard.count + shown.count
-    return total == 0 ? 1 : Double(2 * matched(heard[...], shown[...])) / Double(total)
-  }
-
-  /// The longest common block (the leftmost of equals), then the same left and right of it.
-  private static func matched(
-    _ a: ArraySlice<Unicode.Scalar>, _ b: ArraySlice<Unicode.Scalar>
-  ) -> Int {
-    var best = (length: 0, a: a.startIndex, b: b.startIndex)
-    // The length of the common block that ends at this letter of `b` and the last letter of `a`.
-    var ending = [Int](repeating: 0, count: b.count)
-    for i in a.indices {
-      var diagonal = 0
-      for (column, j) in b.indices.enumerated() {
-        let above = ending[column]
-        ending[column] = a[i] == b[j] ? diagonal + 1 : 0
-        diagonal = above
-        if ending[column] > best.length {
-          best = (ending[column], i - ending[column] + 1, j - ending[column] + 1)
-        }
-      }
-    }
-    guard best.length > 0 else { return 0 }
-    return best.length + matched(a[..<best.a], b[..<best.b])
-      + matched(a[(best.a + best.length)...], b[(best.b + best.length)...])
+    text.lowercased().unicodeScalars.filter(PythonText.isAlphanumeric)
   }
 }

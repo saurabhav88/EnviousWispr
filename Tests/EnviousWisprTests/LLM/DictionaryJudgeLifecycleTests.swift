@@ -1,0 +1,148 @@
+import EnviousWisprCore
+import Foundation
+import Testing
+import os
+
+@testable import EnviousWisprLLM
+
+/// When the dictionary model (#5673) loads, answers and lets go. **When this fails, a paste can
+/// wait for a load that the caller already gave up on, a released model can come back, or a
+/// broken model is loaded again for every question.** Every load here ends only when the test
+/// says so, so a wait that should not exist hits the time limit.
+@Suite(.tags(.productOutcome), .timeLimit(.minutes(1)))
+struct DictionaryJudgeLifecycleTests {
+  private struct Scorer: DictionaryScoring {
+    let meant: Double
+    func scores(_ question: LearnedWordCheckQuestion) async throws -> DictionaryScores {
+      DictionaryScores(learn: 4, meant: meant)
+    }
+  }
+
+  /// A load that the test holds open. `started` gets the number of each load that begins.
+  private final class Gate: Sendable {
+    let started: AsyncStream<Int>
+    private let begun: AsyncStream<Int>.Continuation
+    private let held: AsyncStream<Void>
+    private let opener: AsyncStream<Void>.Continuation
+    private let count = OSAllocatedUnfairLock(initialState: 0)
+
+    init() {
+      (started, begun) = AsyncStream.makeStream(of: Int.self)
+      (held, opener) = AsyncStream.makeStream(of: Void.self)
+    }
+
+    var loads: Int { count.withLock { $0 } }
+    func open() { opener.finish() }
+
+    func begin() -> Int {
+      let number = count.withLock { count in
+        count += 1
+        return count
+      }
+      begun.yield(number)
+      return number
+    }
+
+    func wait() async {
+      for await _ in held {}
+    }
+
+    func firstStart() async {
+      for await _ in started { return }
+    }
+  }
+
+  private static let question: LearnedWordCheckQuestion = {
+    let sentence = "Hi Sersha."
+    return LearnedWordCheckQuestion(
+      id: 3, sentence: sentence, range: sentence.range(of: "Sersha")!,
+      contextRange: sentence.startIndex..<sentence.endIndex, word: "Saoirse")
+  }()
+
+  @Test("a question during a load gets its answer")
+  func answersAfterTheLoad() async throws {
+    let gate = Gate()
+    let judge = DictionaryJudge(load: {
+      _ = gate.begin()
+      await gate.wait()
+      return Scorer(meant: DictionaryJudge.meant)
+    })
+    judge.prepare()
+    judge.prepare()
+    await gate.firstStart()
+    let answer = Task { try await judge.decide([Self.question]) }
+    while judge.waiting == 0 { await Task.yield() }
+    gate.open()
+    let decision = try #require(try await answer.value.first)
+    #expect(decision.questionID == 3)
+    #expect(decision.approved, "a score at the cutoff is approved")
+    #expect(try await judge.learnScores([Self.question]) == [4])
+    #expect(gate.loads == 1)
+  }
+
+  @Test("a load that ends after release is dropped, and the next question loads again")
+  func releaseDropsALateLoad() async throws {
+    let gate = Gate()
+    let judge = DictionaryJudge(load: {
+      guard gate.begin() == 1 else { return Scorer(meant: 2) }
+      await gate.wait()
+      return Scorer(meant: -2)
+    })
+    let waiting = Task { try await judge.decide([Self.question]) }
+    await gate.firstStart()
+    let late = try #require(judge.loading)
+    judge.release()
+    await #expect(throws: DictionaryJudge.Failure.released) { try await waiting.value }
+
+    #expect(try await judge.decide([Self.question]).first?.approved == true)
+    #expect(gate.loads == 2)
+    gate.open()
+    await late.value
+    #expect(try await judge.decide([Self.question]).first?.approved == true)
+    #expect(gate.loads == 2)
+  }
+
+  @Test("a failed load answers with its reason and is not tried again")
+  func failedLoad() async throws {
+    let gate = Gate()
+    let judge = DictionaryJudge(load: {
+      _ = gate.begin()
+      throw OutputClassifierError.disabled(.shapeMismatch)
+    })
+    let failure = DictionaryJudge.Failure.unavailable(.shapeMismatch)
+    await #expect(throws: failure) { try await judge.decide([Self.question]) }
+    judge.release()
+    judge.prepare()
+    #expect(judge.loading == nil)
+    await #expect(throws: failure) { try await judge.learnScores([Self.question]) }
+    #expect(gate.loads == 1)
+  }
+
+  @Test("a cancelled question ends without waiting for the load")
+  func cancelledWhileLoading() async throws {
+    let gate = Gate()
+    let judge = DictionaryJudge(load: {
+      _ = gate.begin()
+      await gate.wait()
+      return Scorer(meant: 2)
+    })
+    let cancelled = Task { try await judge.decide([Self.question]) }
+    await gate.firstStart()
+    cancelled.cancel()
+    await #expect(throws: CancellationError.self) { try await cancelled.value }
+
+    gate.open()
+    #expect(try await judge.decide([Self.question]).first?.approved == true)
+    #expect(gate.loads == 1)
+  }
+
+  @Test("no question starts no load, and a missing file makes the judge unavailable")
+  func missingFile() async throws {
+    let judge = DictionaryJudge(resourceURL: URL(filePath: "/none"))
+    #expect(try await judge.decide([]).isEmpty)
+    #expect(judge.loading == nil)
+    await #expect(throws: DictionaryJudge.Failure.unavailable(.missingFile)) {
+      try await judge.decide([Self.question])
+    }
+  }
+}

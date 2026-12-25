@@ -126,7 +126,7 @@ def export_fingerprints(export_path: pathlib.Path) -> dict:
 
 
 def build_unigram(tokenizer: dict) -> bytes:
-    """The compact tokenizer file the Swift tokenizer reads (SettingsSearchUnigramTokenizer).
+    """The compact tokenizer file the Swift tokenizer reads (UnigramTokenizer).
 
     Layout, little endian: magic "EWUNIG01"; ten u32 (vocabulary count, unknown id, longest piece in
     scalars, begin id, end id, flags [bit 0: scores are float32], added-token count, normalizer trie

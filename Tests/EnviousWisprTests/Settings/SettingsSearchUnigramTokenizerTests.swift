@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLLM
 
 /// #3482 chunk 3: the in-repo tokenizer of the meaning model produces the Hugging Face ids.
 /// **When this fails, a typed search is split into different pieces than the model was trained on,
@@ -29,11 +30,11 @@ struct SettingsSearchUnigramTokenizerTests {
     let cases: [Case]
   }
 
-  static func tokenizer() throws -> SettingsSearchUnigramTokenizer {
+  static func tokenizer() throws -> UnigramTokenizer {
     let manifest = try SettingsSearchMeaningAssetsTests.manifest()
     let url = SettingsSearchMeaningAssetsTests.directory.appendingPathComponent(
       manifest.tokenizer.file)
-    return try SettingsSearchUnigramTokenizer(data: Data(contentsOf: url))
+    return try UnigramTokenizer(data: Data(contentsOf: url))
   }
 
   static func fixture() throws -> Fixture {
@@ -113,19 +114,19 @@ struct SettingsSearchUnigramTokenizerTests {
   func damagedFilesAreRefused() throws {
     let url = SettingsSearchMeaningAssetsTests.directory.appendingPathComponent("tokenizer.unigram")
     let good = try Data(contentsOf: url)
-    #expect(throws: SettingsSearchUnigramTokenizer.LoadError.self) {
-      try SettingsSearchUnigramTokenizer(data: Data())
+    #expect(throws: UnigramTokenizer.LoadError.self) {
+      try UnigramTokenizer(data: Data())
     }
     var wrongMagic = good
     wrongMagic[0] ^= 0xFF
-    #expect(throws: SettingsSearchUnigramTokenizer.LoadError.self) {
-      try SettingsSearchUnigramTokenizer(data: wrongMagic)
+    #expect(throws: UnigramTokenizer.LoadError.self) {
+      try UnigramTokenizer(data: wrongMagic)
     }
-    #expect(throws: SettingsSearchUnigramTokenizer.LoadError.self) {
-      try SettingsSearchUnigramTokenizer(data: good.prefix(good.count - 1))
+    #expect(throws: UnigramTokenizer.LoadError.self) {
+      try UnigramTokenizer(data: good.prefix(good.count - 1))
     }
-    #expect(throws: SettingsSearchUnigramTokenizer.LoadError.self) {
-      try SettingsSearchUnigramTokenizer(data: good + Data([0]))
+    #expect(throws: UnigramTokenizer.LoadError.self) {
+      try UnigramTokenizer(data: good + Data([0]))
     }
   }
 

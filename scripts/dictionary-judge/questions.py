@@ -79,6 +79,8 @@ DIFFICULT = [
     ("a [b] c", "B"), ("x << [Sersha] >> y", "Saoirse"), ("<s> [Sersha] </s>", "Saoirse"),
     ("snake_case [my var] here", "my_var"), ("Is it [O'Brien]'s?", "OBrien"),
     ("The [Coca Cola] can", "Coca-Cola"), ("[MüLLER] rief an", "Mueller"),
+    ("Ask [Sersha] now. ", "Saoirse"), ("Ask [carrow] now.\n\n", "Kairav"), ("Then [twist] ran\u00a0", "Tuist"),
+    ("I saw [Quentin] there\x85", "Qwen"),
 ]
 
 
