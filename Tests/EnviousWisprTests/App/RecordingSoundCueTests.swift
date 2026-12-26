@@ -258,7 +258,8 @@ struct RecordingSoundCueTests {
       cue.handle(.recording, backend: .parakeet, enabled: true, selectedPairing: .airGlint)
       cue.handle(.transcribing, backend: .parakeet, enabled: true, selectedPairing: .airGlint)
       try #require(player.drainForTesting())
-      #expect(state.withLock { $0.calls } == 1 && player.hasStartedBackendForTesting(.parakeet) == false)
+      #expect(
+        state.withLock { $0.calls } == 1 && player.hasStartedBackendForTesting(.parakeet) == false)
       state.withLock { $0.ok = true }
       cue.handle(.recording, backend: .parakeet, enabled: true, selectedPairing: .airGlint)
       try #require(player.drainForTesting())
@@ -282,7 +283,9 @@ struct RecordingSoundCueTests {
       #expect(state.withLock { $0.calls } == 3 && state.withLock { $0.plays } == 2)
     }
 
-    @Test("#4773: a queued Settings preview cue is dropped when a recording starts, even with chimes off")
+    @Test(
+      "#4773: a queued Settings preview cue is dropped when a recording starts, even with chimes off"
+    )
     func queuedPreviewDropsWhenRecordingStarts() throws {
       let (entered, release) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
       let state = OSAllocatedUnfairLock(
@@ -336,7 +339,9 @@ struct RecordingSoundCueTests {
       init(stallInPlay: Bool) {
         let (entered, release) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
         let (freed, timers) = (OSAllocatedUnfairLock(initialState: false), ManualTimers())
-        let (plays, slept) = (OSAllocatedUnfairLock(initialState: 0), OSAllocatedUnfairLock(initialState: 0))
+        let (plays, slept) = (
+          OSAllocatedUnfairLock(initialState: 0), OSAllocatedUnfairLock(initialState: 0)
+        )
         (self.entered, self.release, self.freed, self.timers) = (entered, release, freed, timers)
         (self.plays, self.slept) = (plays, slept)
         let stall: @Sendable () -> Void = {
@@ -374,7 +379,13 @@ struct RecordingSoundCueTests {
 
     /// False when `task` has not finished within 2 s; it is then cancelled.
     nonisolated static func joins(_ task: Task<Void, Never>) async -> Bool {
-      await finishes { await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() } }
+      await finishes {
+        await withTaskCancellationHandler {
+          await task.value
+        } onCancel: {
+          task.cancel()
+        }
+      }
     }
 
     /// False when `settle` has not returned within 2 s (it honours cancellation).
@@ -542,7 +553,9 @@ struct RecordingSoundCueTests {
       #expect(!player.hasStartedBackendForTesting(.parakeet))
     }
 
-    @Test("#4971: gated stop cue expires cleanly past maxCueDelay and never consumes a newer take's ticket")
+    @Test(
+      "#4971: gated stop cue expires cleanly past maxCueDelay and never consumes a newer take's ticket"
+    )
     func outputGateExpiredOrWrongEpochStopIsDropped() async throws {
       let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
       let plays = OSAllocatedUnfairLock(initialState: 0)
@@ -587,6 +600,69 @@ struct RecordingSoundCueTests {
       try #require(player.drainForTesting())
       #expect(plays.withLock { $0 } == 2)
       #expect(player.hasStartedBackendForTesting(.parakeet))
+    }
+
+    @Test("Cue activity clears via fallback timeout when AVAudioPlayerDelegate never fires")
+    func cueActivityClearsOnDelegateTimeoutFallback() async throws {
+      final class SilentDelegatePlayer: RecordingSoundPlayback, Sendable {
+        let outputUID: String? = "out-7"
+        let isPlaying = true
+        let retained = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+        func onFinished(_ completion: @escaping @Sendable () -> Void) {
+          retained.withLock { $0 = completion }
+        }
+        func play() -> Bool { true }
+      }
+      let playback = SilentDelegatePlayer()
+      let player = RecordingSoundCuePlayer(
+        cueFinishFallbackDuration: 0.05,
+        now: { .now }, loadData: { _, _ in Data() }, makePlayer: { _ in playback })
+      let freed = DispatchSemaphore(value: 0)
+      player.enqueue(pairing: .airGlint, moment: .stop, backend: nil)
+      try #require(player.drainForTesting())
+      #expect(
+        player.activity.reserve(
+          outputUID: "out-7", whenIdle: { freed.signal() }, intercept: { $0.submit() }) == false)
+      let didFree = await Task.detached { Self.signalled(freed) }.value
+      #expect(didFree)
+      let reReserved = player.activity.reserve(outputUID: "out-7", whenIdle: {}, intercept: { $0.submit() })
+      #expect(reReserved)
+      player.activity.release()
+    }
+
+    @Test(
+      "An expired bound cue resolves and clears activity without waiting for reservation release")
+    func expiredBoundCueClearsActivityWithoutWaitingForRelease() async throws {
+      let clock = OSAllocatedUnfairLock(initialState: ContinuousClock.now)
+      let plays = OSAllocatedUnfairLock(initialState: 0)
+      let player = RecordingSoundCuePlayer(
+        maxCueDelay: .milliseconds(50),
+        now: { clock.withLock { $0 } }, loadData: { _, _ in Data() },
+        makePlayer: { _ in FakeCuePlayer(true) { plays.withLock { $0 += 1 } } })
+      var heldCue: RecordingCueActivity.Submission?
+      let reserved = player.activity.reserve(
+        outputUID: "headset", whenIdle: {},
+        intercept: { cue in heldCue = cue })
+      try #require(reserved)
+      let start = player.enqueueStart(pairing: .airGlint, backend: .parakeet)
+      let submission = try #require(heldCue)
+      clock.withLock { $0 = $0.advanced(by: .milliseconds(200)) }
+      submission.submit(boundTo: "out-7")
+      try #require(player.drainForTesting())
+      #expect(submission.pending == false)
+      #expect(start.result == .some(nil))
+      #expect(plays.withLock { $0 } == 0)
+      player.activity.release()
+      let freed = DispatchSemaphore(value: 0)
+      if !player.activity.reserve(
+        outputUID: "headset", whenIdle: { freed.signal() }, intercept: { $0.submit() })
+      {
+        let didFree = await Task.detached { Self.signalled(freed) }.value
+        #expect(didFree)
+        let reReserved = player.activity.reserve(outputUID: "headset", whenIdle: {}, intercept: { $0.submit() })
+        #expect(reReserved)
+      }
+      player.activity.release()
     }
   #endif
 }

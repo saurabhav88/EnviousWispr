@@ -282,7 +282,8 @@ extension RecordingSoundPlayback {
 
 // Playback remains on the cue worker. The delegate only signals completion
 // through the lock, without touching the player from another actor.
-private nonisolated final class CuePlayback: NSObject, RecordingSoundPlayback, AVAudioPlayerDelegate {
+private nonisolated final class CuePlayback: NSObject, RecordingSoundPlayback, AVAudioPlayerDelegate
+{
   private let player: AVAudioPlayer
   private let finished = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
 
@@ -348,6 +349,7 @@ final class RecordingSoundCuePlayer: Sendable {
   private let startTickets = OSAllocatedUnfairLock(
     initialState: [ASRBackendType: StartCueTicket]())
   private let maxCueDelay: Duration
+  let cueFinishFallbackDuration: TimeInterval
   private let now: @Sendable () -> ContinuousClock.Instant
   private let loadData: @Sendable (RecordingSoundPairing, RecordingSoundMoment) -> Data?
   private let makePlayer: @Sendable (Data) -> (any RecordingSoundPlayback)?
@@ -357,6 +359,7 @@ final class RecordingSoundCuePlayer: Sendable {
 
   init(
     maxCueDelay: Duration = .milliseconds(500),
+    cueFinishFallbackDuration: TimeInterval = 2.5,
     now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
     loadData: @escaping @Sendable (RecordingSoundPairing, RecordingSoundMoment) -> Data? =
       RecordingSoundCuePlayer.loadBundledData,
@@ -367,6 +370,7 @@ final class RecordingSoundCuePlayer: Sendable {
       RecordingSoundCuePlayer.scheduleOnGlobalQueue
   ) {
     self.maxCueDelay = maxCueDelay
+    self.cueFinishFallbackDuration = cueFinishFallbackDuration
     self.now = now
     self.loadData = loadData
     self.makePlayer = makePlayer
@@ -515,7 +519,15 @@ final class RecordingSoundCuePlayer: Sendable {
           // reservation without assigning and reading back this exact UID.
           // A stop paired with a still-deferred start must wait with it.
           if let matchingStart, matchingStart.result == nil { return }
-          guard let candidate = prepare() else { return }
+          guard let candidate = prepare() else {
+            if now() - enqueuedAt > maxCueDelay || !epochStillValid() {
+              if claim() {
+                ticket?.resolve(nil)
+                finished()
+              }
+            }
+            return
+          }
           guard candidate.bind(to: requiredUID), candidate.outputUID == requiredUID else { return }
           bound = candidate
         }
@@ -552,6 +564,9 @@ final class RecordingSoundCuePlayer: Sendable {
           ticket?.resolve(nil)
           finished()
           return
+        }
+        queue.asyncAfter(deadline: .now() + cueFinishFallbackDuration) {
+          finished()
         }
         ticket?.resolve(now())
         if let uid = requiredUID ?? player.outputUID {

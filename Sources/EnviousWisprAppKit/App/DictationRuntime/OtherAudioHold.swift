@@ -217,25 +217,26 @@ final class OtherAudioHold {
     guard pendingRecovery.isEmpty,
       case .acquired = deps.store.tryAcquireSpeakerLease()
     else { return false }
-    guard deps.cues.reserve(
-      outputUID: outputUID,
-      whenIdle: { [weak self] in self?.onFormatAvailabilityChanged?() },
-      intercept: { [weak self] cue in
-        guard let self, self.reservation?.id == id else {
-          cue.submit()
-          return
-        }
-        self.reservation?.queuedCues.removeAll { !$0.pending }
-        self.reservation?.queuedCues.append(cue)
-        let cueID = cue.id
-        guard let observer = self.deps.effects.volume as? any ManagedOutputObserving else {
-          self.routeCue(cueID, reservationID: id, outputUID: nil)
-          return
-        }
-        observer.readCueOutput { [weak self] uid in
-          self?.routeCue(cueID, reservationID: id, outputUID: uid)
-        }
-      })
+    guard
+      deps.cues.reserve(
+        outputUID: outputUID,
+        whenIdle: { [weak self] in self?.onFormatAvailabilityChanged?() },
+        intercept: { [weak self] cue in
+          guard let self, self.reservation?.id == id else {
+            cue.submit()
+            return
+          }
+          self.reservation?.queuedCues.removeAll { !$0.pending }
+          self.reservation?.queuedCues.append(cue)
+          let cueID = cue.id
+          guard let observer = self.deps.effects.volume as? any ManagedOutputObserving else {
+            self.routeCue(cueID, reservationID: id, outputUID: nil)
+            return
+          }
+          observer.readCueOutput { [weak self] uid in
+            self?.routeCue(cueID, reservationID: id, outputUID: uid)
+          }
+        })
     else {
       releaseSpeakerLeaseIfIdleAndConfirmed()
       return false
@@ -247,7 +248,8 @@ final class OtherAudioHold {
 
   private func routeCue(_ cueID: UUID, reservationID: UUID, outputUID: String?) {
     guard let current = reservation, current.id == reservationID,
-      let cue = current.queuedCues.first(where: { $0.id == cueID }) else { return }
+      let cue = current.queuedCues.first(where: { $0.id == cueID })
+    else { return }
     if quitting || deps.isMeetingCapturing() {
       cue.cancel()
     } else if let outputUID, !outputUID.isEmpty, outputUID != current.outputUID {
@@ -272,7 +274,9 @@ final class OtherAudioHold {
     let cues = reservation?.queuedCues ?? []
     reservation?.queuedCues.removeAll()
     for cue in cues { cue.cancel() }
-    withdrawFormatChange()
+    if !withdrawFormatChange() {
+      deps.cues.release()
+    }
   }
 
   /// The ticket owner serializes this exact withdrawal with actual submission.
@@ -434,12 +438,14 @@ final class OtherAudioHold {
       runDeferredBeginIfReady()
     case .idle, .loadingModel, .transcribing, .polishing, .complete, .error, .advisory:
       if let pending = preparing?.request ?? deferredBegin, pending.backend == backend,
-        takeID == nil || pending.takeID == nil || pending.takeID == takeID {
+        takeID == nil || pending.takeID == nil || pending.takeID == takeID
+      {
         cancelPendingBegin()
         notifySpeakerAvailable()
       }
       guard let current = live, current.backend == backend,
-        takeID == nil || current.takeID == nil || current.takeID == takeID else { return }
+        takeID == nil || current.takeID == nil || current.takeID == takeID
+      else { return }
       end(reason: "transition")
     }
   }
@@ -447,7 +453,9 @@ final class OtherAudioHold {
   // MARK: - Begin (P1, P2 at selection time)
 
   private func begin(_ request: DeferredBegin) {
-    let mode = request.mode, backend = request.backend, takeID = request.takeID
+    let mode = request.mode
+    let backend = request.backend
+    let takeID = request.takeID
     if mode == .pauseMusic, reservation != nil {
       beginMediaOnly(backend: backend, takeID: takeID)
       return
@@ -480,7 +488,8 @@ final class OtherAudioHold {
     let volume = deps.effects.volume
     let device = deps.defaultOutputDeviceID().flatMap { volume.identity(of: $0) }
     if let reservation, device == nil || device?.uid == reservation.outputUID,
-      !withdrawFormatChange() {
+      !withdrawFormatChange()
+    {
       deferredBegin = request
       return
     }
@@ -548,8 +557,11 @@ final class OtherAudioHold {
   private func begin(
     _ request: DeferredBegin, on device: OutputDeviceIdentity, witness: OutputControlWitness?
   ) {
-    let mode = request.mode, backend = request.backend, takeID = request.takeID
-    let startCueSettled = request.startCueSettled, startDelay = request.startDelay
+    let mode = request.mode
+    let backend = request.backend
+    let takeID = request.takeID
+    let startCueSettled = request.startCueSettled
+    let startDelay = request.startDelay
     let volume = deps.effects.volume
     let volumeRead = volume.readVolume(of: device.id)
     let muteRead = volume.readMute(of: device.id)
@@ -576,7 +588,8 @@ final class OtherAudioHold {
       releaseSpeakerLeaseIfIdleAndConfirmed()
       return
     }
-    var original = OutputVolumeSnapshot(deviceUID: device.uid, layout: witness == nil ? nil : .shared)
+    var original = OutputVolumeSnapshot(
+      deviceUID: device.uid, layout: witness == nil ? nil : .shared)
     if case .value(let v) = volumeRead { original.volume = v }
     if case .value(let m) = muteRead { original.muted = m }
 
@@ -737,21 +750,24 @@ final class OtherAudioHold {
 
     func currentControls() -> Bool {
       guard let witness else { return current.record.original.layout == nil }
-      return witness.device.id == device && witness.device.uid == managedOutput && witness.isCurrent()
+      return witness.device.id == device && witness.device.uid == managedOutput
+        && witness.isCurrent()
     }
 
     if current.record.volume == .appliedUnconfirmed, let intended = current.record.intendedVolume {
       // Re-read: a change during the cue delay means the user moved it (P2).
       if case .value(let now) = volume.readVolume(of: device),
         let original = current.record.original.volume,
-        current.record.original.matches(now, original, tolerance: Self.volumeTolerance), currentControls()
+        current.record.original.matches(now, original, tolerance: Self.volumeTolerance),
+        currentControls()
       {
         if volume.setVolume(intended, of: device, witness: witness) {
           if case .value(let readBack) = volume.volumeAfterApply(of: device, witness: witness),
             // The slider may quantize the requested value. Own the actual
             // reduction, never a stale read of the unchanged positive level.
-            witness == nil || (currentControls() && (0...1).contains(readBack)
-              && (readBack < original || original == 0 && readBack == 0))
+            witness == nil
+              || (currentControls() && (0...1).contains(readBack)
+                && (readBack < original || original == 0 && readBack == 0))
           {
             current.record.appliedVolume = readBack
             current.record.volume = .applied
@@ -1037,7 +1053,8 @@ final class OtherAudioHold {
       $0.mute = result.mute
     }
     let disk = record.original.layout == nil ? nil : deps.store.read(id: entry.id)
-    let stale = record.original.layout != nil
+    let stale =
+      record.original.layout != nil
       && (disk?.volume != result.volume || disk?.mute != result.mute)
     if !result.confirmedRestored || stale {
       retainUnconfirmed(stale ? entry.record : record)
@@ -1453,7 +1470,8 @@ final class OtherAudioHold {
 
   private func releaseSpeakerLeaseIfIdleAndConfirmed() {
     guard speakersIdle, reservation == nil, pendingRecovery.isEmpty,
-      !orphansPausedForMeeting, !unconfirmedSpeakerChangeHeld else { return }
+      !orphansPausedForMeeting, !unconfirmedSpeakerChangeHeld
+    else { return }
     deps.store.releaseSpeakerLeaseIfHeld()
   }
 
