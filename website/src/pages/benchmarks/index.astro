@@ -3,7 +3,7 @@
 import { ORG_REF } from '../../data/entities.js';
 import ThemedLayout from '../../layouts/ThemedLayout.astro';
 import DownloadClosing from '../../components/DownloadClosing.astro';
-import { cleanupTest, cleanupTestUrl, cleanupTestRepo, cleanupTestUpdated, languageTest, androidPaired, model, pct, skills } from '../../data/cleanup-test.js';
+import { cleanupTest, cleanupTestUrl, cleanupTestRepo, cleanupTestLicense, cleanupTestUpdated, languageTest, androidPaired, model, pct, skills } from '../../data/cleanup-test.js';
 import '../../styles/themed-base.css';
 
 const siteUrl = 'https://enviouswispr.com';
@@ -20,7 +20,7 @@ const ld = [
     { '@type': 'ListItem', position: 2, name: 'Cleanup test results', item: `${siteUrl}/benchmarks/` },
   ] },
   { '@context': 'https://schema.org', '@type': 'Dataset', name: cleanupTest.title, description: `${cleanupTest.task} ${cleanupTest.conflict_of_interest}`,
-    url: `${siteUrl}/benchmarks/`, dateModified: cleanupTestUpdated, creator: ORG_REF, isAccessibleForFree: true,
+    url: `${siteUrl}/benchmarks/`, dateModified: cleanupTestUpdated, creator: ORG_REF, isAccessibleForFree: true, license: cleanupTestLicense,
     distribution: { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${siteUrl}${cleanupTestUrl}` } },
 ];
 ---
@@ -140,7 +140,7 @@ const ld = [
         <li>Where we ran a published model file on its own, the app may add steps of its own before or after it.</li>
         <li>S1-mini here is the public version, which EnviousWispr also offers. Superwhisper 3.0.2, which we inspected in October 2026, installs a newer build that we did not test.</li>
       </ul>
-      <p><a href={cleanupTestUrl}>Download the summary scores and model versions</a>. To run the test yourself, <a href={cleanupTestRepo}>get the test texts and the grader on GitHub</a>. Read <a href="/help/how-we-test-enviouswispr/">how we test EnviousWispr</a>, or see <a href="/compare/">all the app comparisons</a>.</p>
+      <p><a href={cleanupTestUrl}>Download the summary scores and model versions</a> (licensed under <a href={cleanupTestLicense}>CC BY 4.0</a>). To run the test yourself, <a href={cleanupTestRepo}>get the test texts and the grader on GitHub</a>. Read <a href="/help/how-we-test-enviouswispr/">how we test EnviousWispr</a>, or see <a href="/compare/">all the app comparisons</a>.</p>
       <p>Do you make one of these apps, and did we run your model the wrong way? <a href="/contact/">Tell us</a> and we will run it again.</p>
     </section>
   </div>

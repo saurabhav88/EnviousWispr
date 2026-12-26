@@ -334,11 +334,53 @@ for (const f of headerSheets) {
   if (/\.chrome-header\[data-nav-ready\]/.test(css)) problems.push(`_astro/${f}: header layout keyed on data-nav-ready instead of html[data-nav-js]`);
   if (!css.includes('html[data-nav-js] .chrome-header')) problems.push(`_astro/${f}: no html[data-nav-js] header layout rules`);
 }
+
+// ── Dataset JSON-LD: required fields and valid license URL ─────────────────
+let datasetsChecked = 0;
+let benchmarkHasDataset = false;
+const isValidHttpsUrl = (value) => typeof value === 'string' && /^https:\/\/\S+$/.test(value);
+const walkDatasets = (route, node) => {
+  if (Array.isArray(node)) {
+    for (const item of node) walkDatasets(route, item);
+    return;
+  }
+  if (!node || typeof node !== 'object') return;
+  const type = node['@type'];
+  if (type === 'Dataset' || (Array.isArray(type) && type.includes('Dataset'))) {
+    datasetsChecked++;
+    if (route === '/benchmarks/') benchmarkHasDataset = true;
+    if (typeof node.name !== 'string' || node.name.trim().length === 0) {
+      problems.push(`${route}: Dataset JSON-LD missing name`);
+    }
+    if (typeof node.description !== 'string' || node.description.trim().length < 50) {
+      problems.push(`${route}: Dataset JSON-LD missing or short description`);
+    }
+    const lic = node.license;
+    const hasValidLicense =
+      isValidHttpsUrl(lic) ||
+      (lic && typeof lic === 'object' && lic['@type'] === 'CreativeWork' && isValidHttpsUrl(lic.url));
+    if (!hasValidLicense) {
+      problems.push(`${route}: Dataset JSON-LD missing valid license URL`);
+    }
+  }
+  for (const v of Object.values(node)) walkDatasets(route, v);
+};
+for (const [route, html] of pages) {
+  for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    try {
+      walkDatasets(route, JSON.parse(m[1]));
+    } catch {
+      if (m[1].includes('Dataset')) problems.push(`${route}: Dataset JSON-LD block does not parse`);
+    }
+  }
+}
+if (!benchmarkHasDataset) problems.push('/benchmarks/: Dataset JSON-LD missing');
+
 if (missing.length) problems.push(`launch routes missing from the build: ${missing.join(', ')}`);
 if (unexpected.length) problems.push(`launch routes built but not in the catalog: ${unexpected.join(', ')}`);
 
 console.log(
-  `features: catalog ${expected.size}, built ${builtLaunch.size}, links checked ${linksChecked}, assets reached ${assetsChecked}, pages scanned ${pages.size}`,
+  `features: catalog ${expected.size}, built ${builtLaunch.size}, links checked ${linksChecked}, assets reached ${assetsChecked}, pages scanned ${pages.size}, datasets checked ${datasetsChecked}`,
 );
 for (const p of problems) console.error(`FAIL: ${p}`);
 process.exit(problems.length ? 1 : 0);
