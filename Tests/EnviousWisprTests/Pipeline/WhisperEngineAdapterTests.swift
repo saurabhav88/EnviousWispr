@@ -1727,13 +1727,11 @@ import Testing
     await gatedCancelSession.waitForCancelEntered()
 
     let sidB = SessionID()
-    let beginB = Task {
-      try await adapter.beginSession(
-        sidB, options: TranscriptionOptions(language: "en"), streaming: false)
-    }
+    // Must complete BEFORE Take A's cancel gate releases, degrading to batch without stalling.
+    try await adapter.beginSession(
+      sidB, options: TranscriptionOptions(language: "en"), streaming: true)
     await gatedCancelSession.releaseCancel()
     await cancelA.value
-    try await beginB.value
     await adapter.cancelSession(sidA)  // stale cancel after B is active
 
     adapter.observeSpeechSegments(

@@ -68,8 +68,6 @@ final class CohereEngineAdapter: ASREngineAdapter {
 
   private var prepareTask: Task<Void, Error>?
   private var modelUnloadTask: Task<Void, Never>?
-  private var pendingSessionCancelTask: Task<Void, Never>?
-  private var pendingSessionCancelID: UInt64 = 0
   private var warmUpCancelEpoch = 0
   /// #5622: this app freed a loaded model. Cleared by any load result, Remove, park and wedge.
   private var freedByApp = false
@@ -244,10 +242,6 @@ final class CohereEngineAdapter: ASREngineAdapter {
     batchCaptureSamples.removeAll(keepingCapacity: true)
     modelUnloadTask?.cancel()
     modelUnloadTask = nil
-    if let pending = pendingSessionCancelTask {
-      await pending.value
-    }
-    guard sessionID == id, !isCancelled else { return }
     await refreshSelectedModel()
     guard sessionID == id, !isCancelled else { return }
     let ready = await backend.isReady
@@ -318,21 +312,6 @@ final class CohereEngineAdapter: ASREngineAdapter {
     }
   }
 
-  private func chainSessionCancel(_ body: @escaping @MainActor () async -> Void) async {
-    let prior = pendingSessionCancelTask
-    pendingSessionCancelID &+= 1
-    let myID = pendingSessionCancelID
-    let handle = Task { @MainActor [weak self] in
-      await prior?.value
-      await body()
-      if let self, self.pendingSessionCancelID == myID {
-        self.pendingSessionCancelTask = nil
-      }
-    }
-    pendingSessionCancelTask = handle
-    await handle.value
-  }
-
   private func cancelInFlightPrepare() {
     warmUpCancelEpoch &+= 1
     prepareTask?.cancel()
@@ -358,23 +337,14 @@ final class CohereEngineAdapter: ASREngineAdapter {
   func cancel() async {
     let expectedSession = sessionID
     latchCancelState()
-    let capturedBackend = backend
-    await chainSessionCancel { [weak self] in
-      let ready = await capturedBackend.isReady
-      guard let self, self.sessionID == expectedSession else { return }
-      self.cachedReadiness = ready ? .ready : .notReady
-    }
+    let ready = await backend.isReady
+    guard sessionID == expectedSession else { return }
+    cachedReadiness = ready ? .ready : .notReady
   }
 
   func cancelSession(_ id: SessionID) async {
     guard sessionID == id else { return }
-    latchCancelState()
-    let capturedBackend = backend
-    await chainSessionCancel { [weak self] in
-      let ready = await capturedBackend.isReady
-      guard let self, self.sessionID == id else { return }
-      self.cachedReadiness = ready ? .ready : .notReady
-    }
+    await cancel()
   }
 
   /// #5626: the take's limit ran out with the load still running.

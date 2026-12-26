@@ -1193,12 +1193,10 @@ import Testing
     await manager.waitForCancelStreamingEntered()
 
     let sidB = SessionID()
-    let beginB = Task {
-      try await adapter.beginSession(sidB, options: .default, streaming: false)
-    }
+    // Must complete BEFORE Take A's cancel gate releases, degrading to batch without stalling.
+    try await adapter.beginSession(sidB, options: .default, streaming: true)
     manager.releaseCancelStreamingGate()
     await cancelA.value
-    try await beginB.value
     await adapter.cancelSession(sidA)  // stale cancel after B is active
 
     feed(adapter, samples: [Float](repeating: 0.1, count: 160), session: sidA)

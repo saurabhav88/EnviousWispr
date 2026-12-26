@@ -577,9 +577,6 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     // after the orphan's loop has exited, bounded by that single decode.
     let orphan = streamingSession
     streamingSession = nil
-    if let pending = pendingSessionCancelTask {
-      await pending.value
-    }
     if let orphan {
       await orphan.cancel()
     }
@@ -591,12 +588,22 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     guard sessionID == id, !isCancelled else { return }
     cachedReadiness = ready ? .ready : .notReady
 
-    // Streaming ON + locked language → start the authoritative streaming session.
-    if streaming, options.language != nil {
+    // Streaming ON + locked language → start the authoritative streaming session,
+    // unless a prior session's cancelled stream is still winding down (never block
+    // the new take's capture start on an old decode).
+    if streaming, options.language != nil, pendingSessionCancelTask == nil {
       await startStreamingSession(id, options: options)
     } else {
-      if streaming { sessionStreamingDegradeReason = "auto_language" }
-      let reason = streaming ? "auto language, batch (Ship 2)" : "toggle off"
+      let reason: String
+      if streaming, options.language == nil {
+        sessionStreamingDegradeReason = "auto_language"
+        reason = "auto language, batch (Ship 2)"
+      } else if streaming, pendingSessionCancelTask != nil {
+        sessionStreamingDegradeReason = "prior_cancel_in_flight"
+        reason = "prior cancel in flight, batch"
+      } else {
+        reason = "toggle off"
+      }
       let languageForLog = options.language ?? "auto"
       Task {
         await AppLogger.shared.log(
@@ -1162,16 +1169,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
 
   func cancelSession(_ id: SessionID) async {
     guard sessionID == id else { return }
-    let live = latchCancelState()
-    let capturedBackend = backend
-    await chainSessionCancel { [weak self] in
-      await live?.cancel()
-      let ready = await capturedBackend.isReady
-      guard let self, self.sessionID == id else { return }
-      self.cachedReadiness =
-        (ready && self.pendingForcedUnloadTask == nil && !self.pendingBackendFailureUnload)
-        ? .ready : .notReady
-    }
+    await cancel()
   }
 
   /// #5626: the take's limit ran out with the load still running.

@@ -546,13 +546,9 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     // which cancels the idle timer at every session start.
     asrManager.cancelIdleTimer()
 
-    if let pending = pendingSessionCancelTask {
-      await pending.value
-    }
-    guard sessionID == id, streamingStartAttemptID == attemptID, !isCancelled else { return }
-
+    // Never block a new take's capture start on an old cancelled stream.
     let supportsStreaming: Bool
-    if streaming {
+    if streaming, pendingSessionCancelTask == nil {
       supportsStreaming = await asrManager.activeBackendSupportsStreaming
     } else {
       supportsStreaming = false
