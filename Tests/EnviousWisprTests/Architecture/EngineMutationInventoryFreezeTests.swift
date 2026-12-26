@@ -1792,7 +1792,7 @@ import Testing
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/DictationRuntime/RecordingSoundCue.swift",
       matcher: "prepare",
-      text: "guard let candidate = prepare() else { return }", classification: .unrelatedDomain),
+      text: "guard let candidate = prepare() else {", classification: .unrelatedDomain),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/DictationRuntime/RecordingSoundCue.swift",
       matcher: "prepare",
