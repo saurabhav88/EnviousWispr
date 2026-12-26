@@ -6,6 +6,7 @@ import data from '../../public/benchmarks/cleanup-test-2026-12-21.json';
 export const cleanupTest = data;
 export const cleanupTestUrl = '/benchmarks/cleanup-test-2026-12-21.json';
 export const cleanupTestRepo = 'https://github.com/saurabhav88/dictation-cleanup-benchmark';
+export const cleanupTestLicense = 'https://creativecommons.org/licenses/by/4.0/';
 export const cleanupTestUpdated = data.updated;
 export const pct = (n) => `${n.toFixed(1)}%`;
 export const languageTest = data.language_test;
