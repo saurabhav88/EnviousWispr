@@ -154,7 +154,8 @@ import Testing
       asrInterruptionRecoveryDeadlineSec: 0.05)
     let abandoned = SessionID()
     try await adapter.beginSession(abandoned, options: .default, streaming: true)
-    #expect(manager.cancelInFlightStreamingStartCount == 1, "the start was abandoned at the deadline")
+    #expect(
+      manager.cancelInFlightStreamingStartCount == 1, "the start was abandoned at the deadline")
     let abandonedWindow = try #require(manager.startedWindowObservers.first ?? nil)
     await adapter.cancel()
 
@@ -166,7 +167,8 @@ import Testing
 
     abandonedWindow()  // the abandoned stream's vendor entered a window late
     #expect(adapter.inferenceEntry(for: abandoned) != nil)
-    #expect(adapter.inferenceEntry(for: replacement) == nil, "the replacement's receipt is untouched")
+    #expect(
+      adapter.inferenceEntry(for: replacement) == nil, "the replacement's receipt is untouched")
     replacementWindow()
     #expect(adapter.inferenceEntry(for: replacement)?.session == replacement)
   }
@@ -448,7 +450,9 @@ import Testing
     #expect(manager.transcribeCount == 0, "no batch rescue when streaming succeeds")
   }
 
-  @Test("finalize: streaming empty + speech evidence runs the batch rescue over the kernel-supplied samples")
+  @Test(
+    "finalize: streaming empty + speech evidence runs the batch rescue over the kernel-supplied samples"
+  )
   func streamingEmptyTriggersBatchRescue() async throws {
     let manager = StubParakeetASRManager()
     manager.finalizeStreamingResult = makeResult("")  // streaming returns empty
@@ -1171,6 +1175,55 @@ import Testing
     #expect(abs(oneHour - 548.0) < 0.01)
   }
 
+  @Test(
+    "late cancelSession(A) never cancels session B and stale audio is dropped; cancelSession(B) aborts suspended beginSession(B)",
+    .tags(.productOutcome))
+  func sessionScopedCancelProtectsNewerAndAbortsMatching() async throws {
+    let manager = StubParakeetASRManager()
+    manager.isModelLoaded = true
+    manager.supportsStreaming = true
+    manager.gateCancelStreaming = true
+    manager.transcribeResult = makeResult("session b")
+    let adapter = ParakeetEngineAdapter(
+      asrManager: manager, parakeetUpgrade: .legacyForTesting())
+
+    let sidA = SessionID()
+    try await adapter.beginSession(sidA, options: .default, streaming: true)
+    let cancelA = Task { await adapter.cancelSession(sidA) }
+    await manager.waitForCancelStreamingEntered()
+
+    let sidB = SessionID()
+    // Must complete BEFORE Take A's cancel gate releases, degrading to batch without stalling.
+    try await adapter.beginSession(sidB, options: .default, streaming: true)
+    manager.releaseCancelStreamingGate()
+    await cancelA.value
+    await adapter.cancelSession(sidA)  // stale cancel after B is active
+
+    feed(adapter, samples: [Float](repeating: 0.1, count: 160), session: sidA)
+    let outcomeB = await adapter.finalize(batchSamples: [0.1, 0.2])
+    guard case .transcript(let result) = outcomeB else {
+      Issue.record("expected transcript for session B, got \(outcomeB)")
+      return
+    }
+    #expect(result.text == "session b")
+    #expect(manager.feedAudioCount == 0)
+
+    let sidC = SessionID()
+    manager.gateStartStreaming = true
+    let beginC = Task {
+      try await adapter.beginSession(sidC, options: .default, streaming: true)
+    }
+    await manager.waitForStartStreamingEntered()
+    await adapter.cancelSession(sidC)
+    manager.releaseStartStreamingGate()
+    try await beginC.value
+    let outcomeC = await adapter.finalize(batchSamples: [0.1, 0.2])
+    if case .cancelled = outcomeC {
+    } else {
+      Issue.record("expected .cancelled for session C, got \(outcomeC)")
+    }
+  }
+
   // MARK: Helpers
 
   /// Feed one synthetic buffer stamped with `session` — the kernel always
@@ -1253,6 +1306,14 @@ final class StubParakeetASRManager: ASRManagerInterface {
   /// silently orphan the first's continuation).
   var gateLoadModel = false
   private var loadGates: [CheckedContinuation<Void, Never>] = []
+  var gateCancelStreaming = false
+  private var cancelStreamingGate: CheckedContinuation<Void, Never>?
+  private var cancelStreamingEnteredWaiters = CountWaiters("cancelStreamingEntered")
+  private var cancelStreamingEnteredCount = 0
+  var gateStartStreaming = false
+  private var startStreamingGate: CheckedContinuation<Void, Never>?
+  private var startStreamingEnteredWaiters = CountWaiters("startStreamingEntered")
+  private var startStreamingEnteredCount = 0
 
   // Observed counters
   var loadModelCount = 0
@@ -1332,11 +1393,34 @@ final class StubParakeetASRManager: ASRManagerInterface {
   ) async throws {
     startStreamingCount += 1
     startedWindowObservers.append(onWindowInferenceEntered)
+    if gateStartStreaming {
+      startStreamingEnteredCount += 1
+      startStreamingEnteredWaiters.notify(reached: startStreamingEnteredCount)
+      await withCheckedContinuation { startStreamingGate = $0 }
+    }
     if let startStreamingDelay {
       try? await Task.sleep(for: startStreamingDelay)  // settle: deliberately outlasts the caller's own deadline under test
     }
     if startStreamingThrows { throw FakeASRError.streamingSetup }
     isStreaming = true
+  }
+
+  func waitForStartStreamingEntered(_ target: Int = 1, timeout: Duration = .seconds(5)) async {
+    if startStreamingEnteredCount >= target { return }
+    let id = UUID()
+    let timeoutTask = Task { [weak self] in
+      try? await Task.sleep(for: timeout)  // deadline-fallback: net around the count signal
+      self?.startStreamingEnteredWaiters.resume(id: id)
+    }
+    await withCheckedContinuation {
+      startStreamingEnteredWaiters.install(id: id, target: target, $0)
+    }
+    timeoutTask.cancel()
+  }
+
+  func releaseStartStreamingGate() {
+    startStreamingGate?.resume()
+    startStreamingGate = nil
   }
 
   func feedAudio(_ buffer: AVAudioPCMBuffer) async throws {
@@ -1382,7 +1466,30 @@ final class StubParakeetASRManager: ASRManagerInterface {
   func cancelStreaming() async {
     onCancelStreaming?()
     cancelStreamingCount += 1
+    if gateCancelStreaming {
+      cancelStreamingEnteredCount += 1
+      cancelStreamingEnteredWaiters.notify(reached: cancelStreamingEnteredCount)
+      await withCheckedContinuation { cancelStreamingGate = $0 }
+    }
     isStreaming = false
+  }
+
+  func waitForCancelStreamingEntered(_ target: Int = 1, timeout: Duration = .seconds(5)) async {
+    if cancelStreamingEnteredCount >= target { return }
+    let id = UUID()
+    let timeoutTask = Task { [weak self] in
+      try? await Task.sleep(for: timeout)  // deadline-fallback: net around the count signal
+      self?.cancelStreamingEnteredWaiters.resume(id: id)
+    }
+    await withCheckedContinuation {
+      cancelStreamingEnteredWaiters.install(id: id, target: target, $0)
+    }
+    timeoutTask.cancel()
+  }
+
+  func releaseCancelStreamingGate() {
+    cancelStreamingGate?.resume()
+    cancelStreamingGate = nil
   }
   func noteTranscriptionComplete(policy: ModelUnloadPolicy) { lastUnloadPolicy = policy }
   func cancelIdleTimer() { cancelIdleTimerCount += 1 }

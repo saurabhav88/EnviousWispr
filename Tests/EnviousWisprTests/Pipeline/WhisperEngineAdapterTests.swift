@@ -362,7 +362,8 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: [0.1, 0.2], session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 1600)], captureSamples: [0.1, 0.2])
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 1600)], captureSamples: [0.1, 0.2])
     // Begin a fresh session — must clear everything.
     try await adapter.beginSession(SessionID(), options: .default, streaming: false)
     #expect(adapter.lastResult == nil)
@@ -376,7 +377,9 @@ import Testing
   @Test("acceptAudio after a terminal session is a no-op")
   func acceptAudioAfterTerminalIsNoOp() async throws {
     let backend = StubWhisperBackend()
-    await backend.setStreamingSessionFactory({ StubIncrementalSession(result: .accepted(text: "ok")) })
+    await backend.setStreamingSessionFactory({
+      StubIncrementalSession(result: .accepted(text: "ok"))
+    })
     let adapter = WhisperEngineAdapter(
       backend: backend, engineMutationScope: .alwaysAllowedForTesting)
     let sid = SessionID()
@@ -400,7 +403,9 @@ import Testing
     let backend = StubWhisperBackend()
     let adapter = WhisperEngineAdapter(
       backend: backend, engineMutationScope: .alwaysAllowedForTesting)
-    await backend.setStreamingSessionFactory({ StubIncrementalSession(result: .accepted(text: "ok")) })
+    await backend.setStreamingSessionFactory({
+      StubIncrementalSession(result: .accepted(text: "ok"))
+    })
     let sidA = SessionID()
     try await adapter.beginSession(
       sidA, options: TranscriptionOptions(language: "en"), streaming: true)
@@ -426,7 +431,9 @@ import Testing
   @Test("streaming audio is bounded by the recording cap")
   func acceptAudioCappedAtMaxRecording() async throws {
     let backend = StubWhisperBackend()
-    await backend.setStreamingSessionFactory({ StubIncrementalSession(result: .accepted(text: "ok")) })
+    await backend.setStreamingSessionFactory({
+      StubIncrementalSession(result: .accepted(text: "ok"))
+    })
     let adapter = WhisperEngineAdapter(
       backend: backend, engineMutationScope: .alwaysAllowedForTesting)
     let sid = SessionID()
@@ -527,7 +534,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -549,7 +558,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .empty(let hadSpeechEvidence) = outcome else {
       Issue.record("expected .empty, got \(outcome)")
@@ -573,7 +584,8 @@ import Testing
     try await adapter.beginSession(sid, options: .default, streaming: false)
     let samples = speechSamples(count: 16_000)
     feed(adapter, samples: samples, session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: samples)
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: samples)
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .empty(let hadSpeechEvidence) = outcome, hadSpeechEvidence else {
       Issue.record("expected .empty(hadSpeechEvidence: true), got \(outcome)")
@@ -606,7 +618,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .cancelled = outcome else {
       Issue.record("expected .cancelled, got \(outcome)")
@@ -625,7 +639,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .failed(let kind) = outcome, case .decodeFailed = kind else {
       Issue.record("expected .failed(.decodeFailed), got \(outcome)")
@@ -649,7 +665,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000 * 3), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000 * 3)], captureSamples: speechSamples(count: 16_000 * 3))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000 * 3)],
+      captureSamples: speechSamples(count: 16_000 * 3))
     _ = await adapter.finalize(batchSamples: [])
     let opts = await backend.lastTranscribeOptions
     // LID confidence might still abstain depending on classifier thresholds;
@@ -672,7 +690,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     _ = await adapter.finalize(batchSamples: [])
     let opts = await backend.lastTranscribeOptions
     #expect(opts.language == nil)
@@ -690,7 +710,9 @@ import Testing
     try await adapter.beginSession(sid, options: .default, streaming: false)
     #expect(adapter.lastLanguageDetection == nil)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     _ = await adapter.finalize(batchSamples: [])
     #expect(adapter.lastLanguageDetection != nil)
     await adapter.cancel()
@@ -712,7 +734,9 @@ import Testing
     let options = TranscriptionOptions(language: "en")
     try await adapter.beginSession(sid, options: options, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -735,7 +759,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -760,7 +786,9 @@ import Testing
     let started = await stubSession.startCount
     #expect(started == 1, "streaming session started for streaming ON + locked")
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -803,7 +831,9 @@ import Testing
     let mss = await backend.makeStreamingSessionCount
     #expect(mss == 0, "auto language never vends a streaming session")
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -834,7 +864,9 @@ import Testing
     try await adapter.beginSession(
       sid, options: TranscriptionOptions(language: "en"), streaming: true)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -866,7 +898,9 @@ import Testing
     try await adapter.beginSession(
       sid, options: TranscriptionOptions(language: "en"), streaming: true)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -913,7 +947,8 @@ import Testing
       sid, options: TranscriptionOptions(language: "en"), streaming: true)
     let recording = speechSamples(count: 16_000)
     feed(adapter, samples: recording, session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: recording)
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: recording)
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -947,7 +982,9 @@ import Testing
     let mss = await backend.makeStreamingSessionCount
     #expect(mss == 0, "toggle off never vends a streaming session")
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .transcript(let result) = outcome else {
       Issue.record("expected .transcript, got \(outcome)")
@@ -979,7 +1016,8 @@ import Testing
     let retained: [Float] = (0..<16_000).map { _ in 0.1 }
     feed(adapter, samples: retained, session: sid)
     // Supply the authoritative capture buffer explicitly (all 0.1).
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: retained)
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: retained)
     // Pass a distinct, easily-identifiable batchSamples — the Whisper
     // adapter MUST ignore `finalize`'s batchSamples and decode the
     // observe-provided capture buffer instead (#827).
@@ -1060,7 +1098,9 @@ import Testing
     let backend = StubWhisperBackend()
     let adapter = WhisperEngineAdapter(
       backend: backend, engineMutationScope: .alwaysAllowedForTesting)
-    await backend.setStreamingSessionFactory({ StubIncrementalSession(result: .accepted(text: "ok")) })
+    await backend.setStreamingSessionFactory({
+      StubIncrementalSession(result: .accepted(text: "ok"))
+    })
     let sidA = SessionID()
     try await adapter.beginSession(
       sidA, options: TranscriptionOptions(language: "en"), streaming: true)
@@ -1089,7 +1129,9 @@ import Testing
     let sidA = SessionID()
     try await adapter.beginSession(sidA, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sidA)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     async let outcomeA = adapter.finalize(batchSamples: [])
     // Signal-wait until finalize actually entered the slow transcribe path,
     // rather than racing a fixed yield budget — `async let` schedules finalize
@@ -1119,7 +1161,9 @@ import Testing
     let sidA = SessionID()
     try await adapter.beginSession(sidA, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sidA)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     async let outcomeA = adapter.finalize(batchSamples: [])
     // Signal-wait until finalize entered transcribe (#875).
     await backend.waitForTranscribeCount(1)
@@ -1128,7 +1172,8 @@ import Testing
     try await adapter.beginSession(sidB, options: .default, streaming: false)
     let freshSamples: [Float] = [Float](repeating: 0.42, count: 16_000)
     feed(adapter, samples: freshSamples, session: sidB)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 8_000)], captureSamples: freshSamples)
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 8_000)], captureSamples: freshSamples)
     // The stale finalize resolves while session B is mid-flight.
     _ = await outcomeA
     // Session B's PCM and segments must remain intact — the stale guard must
@@ -1246,7 +1291,9 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     _ = await adapter.finalize(batchSamples: [])
     let txCountAfterFirst = await backend.transcribeCount
     // Second finalize on the same terminal session must short-circuit.
@@ -1275,10 +1322,13 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     _ = await adapter.finalize(batchSamples: [])
     // After terminal finalize, late observe must NOT repopulate.
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 99_999)], captureSamples: [])
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 99_999)], captureSamples: [])
     #expect(
       adapter.observedSpeechSegmentsForTests.isEmpty,
       "post-terminal observeSpeechSegments must be a no-op")
@@ -1294,7 +1344,8 @@ import Testing
     let sid = SessionID()
     try await adapter.beginSession(sid, options: .default, streaming: false)
     await adapter.cancel()
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 99_999)], captureSamples: [])
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 99_999)], captureSamples: [])
     #expect(
       adapter.observedSpeechSegmentsForTests.isEmpty,
       "post-cancel observeSpeechSegments must be a no-op")
@@ -1306,7 +1357,8 @@ import Testing
   func observeSpeechSegmentsWithoutSessionIsDropped() {
     let adapter = WhisperEngineAdapter(
       backend: StubWhisperBackend(), engineMutationScope: .alwaysAllowedForTesting)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: [])
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: [])
     #expect(
       adapter.observedSpeechSegmentsForTests.isEmpty,
       "observeSpeechSegments without a live session must be a no-op")
@@ -1408,7 +1460,9 @@ import Testing
         text: "done", language: "en", duration: 1, processingTime: 0.1,
         backendType: .whisper))
     feed(adapter, samples: speechSamples(count: 16_000), session: sidA)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     _ = await adapter.finalize(batchSamples: [])
     // Now apply policy in the terminal A state — armed unload task starts.
     adapter.applyUnloadPolicy(.immediately)
@@ -1504,7 +1558,9 @@ import Testing
     try await adapter.beginSession(
       sid, options: TranscriptionOptions(language: "en"), streaming: true)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
 
     let outcome = await adapter.finalize(batchSamples: [])
     guard case .failed = outcome else {
@@ -1556,7 +1612,9 @@ import Testing
     try await adapter.beginSession(
       sid, options: TranscriptionOptions(language: nil), streaming: false)
     feed(adapter, samples: speechSamples(count: 16_000), session: sid)
-    adapter.observeSpeechSegments([SpeechSegment(startSample: 0, endSample: 16_000)], captureSamples: speechSamples(count: 16_000))
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      captureSamples: speechSamples(count: 16_000))
     _ = await adapter.finalize(batchSamples: [])
 
     let lidCountAfterFirstAttempt = await backend.observeLIDCount
@@ -1602,6 +1660,108 @@ import Testing
     #expect(abs(oneHour - 1085.0) < 0.01)
   }
 
+  // MARK: H2 & H3 — abandonStuckLoad, unusedReload, and session-scoped cancel
+
+  @Test(
+    "abandonStuckLoad unloads a stuck Whisper load, clears warming, and lets the next take load")
+  func abandonStuckLoadUnloadsAndRecovers() async throws {
+    let backend = HeldPrepareWhisperBackend()
+    let adapter = WhisperEngineAdapter(
+      backend: backend, engineMutationScope: .alwaysAllowedForTesting)
+    await backend.setHoldPrepare(true)
+    let warmTask = Task { try await adapter.warmUp(modelReceipt: nil) }
+    await backend.waitForPrepareEntered(1)
+    #expect(adapter.readiness == .warming)
+
+    await adapter.abandonStuckLoad()
+    await backend.releasePrepare()
+    await #expect(throws: (any Error).self) { try await warmTask.value }
+    #expect(await backend.unloadCount == 1)
+    #expect(adapter.readiness == .notReady)
+
+    await backend.setHoldPrepare(false)
+    try await adapter.warmUp(modelReceipt: nil)
+    #expect(await backend.prepareCount == 2)
+    #expect(adapter.readiness == .ready)
+  }
+
+  @Test("cancelSession preserves an in-flight Whisper reload when the app freed the model")
+  func cancelSessionPreservesFreedModelReload() async throws {
+    let backend = HeldPrepareWhisperBackend()
+    let adapter = WhisperEngineAdapter(
+      backend: backend, engineMutationScope: .alwaysAllowedForTesting)
+    try await adapter.warmUp(modelReceipt: nil)
+    adapter.applyUnloadPolicy(.immediately)
+    await adapter.modelUnloadTaskForUnitTests?.value
+    #expect(adapter.canRecordWhileReloading)
+
+    await backend.setHoldPrepare(true)
+    let sid = SessionID()
+    try await adapter.beginSession(
+      sid, options: TranscriptionOptions(language: "en"), streaming: false)
+    let warmTask = Task { try await adapter.warmUp(modelReceipt: nil) }
+    await backend.waitForPrepareEntered(2)
+
+    await adapter.cancelSession(sid)
+    await backend.releasePrepare()
+    try await warmTask.value
+    #expect(adapter.readiness == .ready)
+    #expect(await backend.unloadCount == 1)
+  }
+
+  @Test(
+    "late cancelSession(A) never cancels session B; cancelSession(B) aborts suspended beginSession(B)"
+  )
+  func sessionScopedCancelProtectsNewerAndAbortsMatching() async throws {
+    let backend = HeldPrepareWhisperBackend()
+    await backend.setIsReady(true)
+    let gatedCancelSession = GatedCancelIncrementalSession()
+    await backend.setStreamingSession(gatedCancelSession)
+    let adapter = WhisperEngineAdapter(
+      backend: backend, engineMutationScope: .alwaysAllowedForTesting)
+
+    let sidA = SessionID()
+    try await adapter.beginSession(
+      sidA, options: TranscriptionOptions(language: "en"), streaming: true)
+    let cancelA = Task { await adapter.cancelSession(sidA) }
+    await gatedCancelSession.waitForCancelEntered()
+
+    let sidB = SessionID()
+    // Must complete BEFORE Take A's cancel gate releases, degrading to batch without stalling.
+    try await adapter.beginSession(
+      sidB, options: TranscriptionOptions(language: "en"), streaming: true)
+    await gatedCancelSession.releaseCancel()
+    await cancelA.value
+    await adapter.cancelSession(sidA)  // stale cancel after B is active
+
+    adapter.observeSpeechSegments(
+      [SpeechSegment(startSample: 0, endSample: 16_000)],
+      rawCaptureSamples: speechSamples(count: 16_000))
+    let outcomeB = await adapter.finalize(batchSamples: [])
+    guard case .transcript(let result) = outcomeB else {
+      Issue.record("expected transcript for session B, got \(outcomeB)")
+      return
+    }
+    #expect(result.text == "ok")
+
+    let sidC = SessionID()
+    let gatedStartC = GatedCancelIncrementalSession(holdStart: true)
+    await backend.setStreamingSession(gatedStartC)
+    let beginC = Task {
+      try await adapter.beginSession(
+        sidC, options: TranscriptionOptions(language: "en"), streaming: true)
+    }
+    await gatedStartC.waitForStartEntered()
+    await adapter.cancelSession(sidC)
+    await gatedStartC.releaseStart()
+    try await beginC.value
+    let outcomeC = await adapter.finalize(batchSamples: [])
+    if case .cancelled = outcomeC {
+    } else {
+      Issue.record("expected .cancelled for session C, got \(outcomeC)")
+    }
+  }
+
   // MARK: Helpers
 
   /// Feed one synthetic buffer stamped with `session` — the kernel always
@@ -1628,4 +1788,156 @@ import Testing
     (0..<count).map { _ in 0.1 }
   }
 
+}
+
+private actor HeldPrepareWhisperBackend: WhisperBackendDriving {
+  var isReady = false
+  var modelVariantName = "held-whisper-test"
+  var lastWarmupInferenceMs: Int?
+  private(set) var prepareCount = 0
+  private(set) var unloadCount = 0
+  private var holdPrepare = false
+  private var prepareWaiters = CountWaiters("prepareCount")
+  private var prepareGate: CheckedContinuation<Void, Never>?
+  private var streamingSession: (any WhisperIncrementalSession)?
+
+  func setIsReady(_ value: Bool) { isReady = value }
+  func setHoldPrepare(_ value: Bool) { holdPrepare = value }
+  func setStreamingSession(_ session: (any WhisperIncrementalSession)?) {
+    streamingSession = session
+  }
+
+  func waitForPrepareEntered(_ target: Int, timeout: Duration = .seconds(5)) async {
+    if prepareCount >= target { return }
+    let id = UUID()
+    let timeoutTask = Task { [weak self] in
+      try? await Task.sleep(for: timeout)  // deadline-fallback: net around the count signal
+      await self?.resumePrepareWaiter(id)
+    }
+    await withCheckedContinuation { prepareWaiters.install(id: id, target: target, $0) }
+    timeoutTask.cancel()
+  }
+
+  private func resumePrepareWaiter(_ id: UUID) { prepareWaiters.resume(id: id) }
+
+  func releasePrepare() {
+    prepareGate?.resume()
+    prepareGate = nil
+  }
+
+  func prepare() async throws {
+    prepareCount += 1
+    prepareWaiters.notify(reached: prepareCount)
+    if holdPrepare {
+      await withCheckedContinuation { prepareGate = $0 }
+    }
+    try Task.checkCancellation()
+    isReady = true
+  }
+
+  func transcribe(
+    audioSamples: [Float], options: TranscriptionOptions,
+    onInferenceEntered: ASRInferenceEntryObserver?
+  ) async throws -> ASRResult {
+    onInferenceEntered?()
+    return ASRResult(
+      text: "ok", language: "en", duration: 1, processingTime: 0.01, backendType: .whisper)
+  }
+
+  func observeLID(samples: [Float], maxWindows: Int) async -> LIDObservationBatch {
+    .observations([])
+  }
+
+  func makeStreamingSession(
+    options: TranscriptionOptions, vendorDecodeOccupancy: VendorDecodeOccupancy,
+    onDecode: ASRInferenceEntryObserver?
+  ) async -> (any WhisperIncrementalSession)? {
+    streamingSession
+  }
+
+  func unload() async {
+    unloadCount += 1
+    isReady = false
+  }
+
+  func park() async -> UnloadReceipt {
+    isReady = false
+    return UnloadReceipt(freed: 1, remaining: 0)
+  }
+
+  func unpark() async {}
+}
+
+private actor GatedCancelIncrementalSession: WhisperIncrementalSession {
+  private let holdStart: Bool
+  private var startGate: CheckedContinuation<Void, Never>?
+  private var cancelGate: CheckedContinuation<Void, Never>?
+  private var startEntered = 0
+  private var cancelEntered = 0
+  private var startWaiters = CountWaiters("startEntered")
+  private var cancelWaiters = CountWaiters("cancelEntered")
+
+  init(holdStart: Bool = false) {
+    self.holdStart = holdStart
+  }
+
+  func start(
+    audioSamplesProvider: @Sendable @escaping () async -> (samples: [Float], count: Int)
+  ) async {
+    startEntered += 1
+    startWaiters.notify(reached: startEntered)
+    if holdStart {
+      await withCheckedContinuation { startGate = $0 }
+    }
+  }
+
+  func waitForStartEntered() async {
+    if startEntered >= 1 { return }
+    let id = UUID()
+    let timeoutTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(5))  // deadline-fallback: net around the count signal
+      await self?.resumeStartWaiter(id)
+    }
+    await withCheckedContinuation { startWaiters.install(id: id, target: 1, $0) }
+    timeoutTask.cancel()
+  }
+
+  private func resumeStartWaiter(_ id: UUID) { startWaiters.resume(id: id) }
+
+  func releaseStart() {
+    startGate?.resume()
+    startGate = nil
+  }
+
+  func finalize(finalSamples: [Float], speechSegments: [SpeechSegment]) async -> IncrementalResult {
+    .rejected()
+  }
+
+  func cancel() async {
+    cancelEntered += 1
+    cancelWaiters.notify(reached: cancelEntered)
+    if !holdStart {
+      await withCheckedContinuation { cancelGate = $0 }
+    }
+  }
+
+  func waitForCancelEntered() async {
+    if cancelEntered >= 1 { return }
+    let id = UUID()
+    let timeoutTask = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(5))  // deadline-fallback: net around the count signal
+      await self?.resumeCancelWaiter(id)
+    }
+    await withCheckedContinuation { cancelWaiters.install(id: id, target: 1, $0) }
+    timeoutTask.cancel()
+  }
+
+  private func resumeCancelWaiter(_ id: UUID) { cancelWaiters.resume(id: id) }
+
+  func releaseCancel() {
+    cancelGate?.resume()
+    cancelGate = nil
+  }
+
+  func noteStopRequested() async {}
 }

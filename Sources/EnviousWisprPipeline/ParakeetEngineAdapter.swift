@@ -71,6 +71,8 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// `do/catch` (the task type is `Task<Void, Never>`), so it always completes —
   /// on success or a swallowed thrown error — never hangs.
   private var feedTasks: [Task<Void, Never>] = []
+  private var pendingSessionCancelTask: Task<Void, Never>?
+  private var pendingSessionCancelID: UInt64 = 0
 
   /// The `ASRResult` of the last successful `finalize()`, or `nil`. The kernel
   /// threads only `result.text` to its `runFinalizing` closures, so the
@@ -544,15 +546,16 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     // which cancels the idle timer at every session start.
     asrManager.cancelIdleTimer()
 
+    // Never block a new take's capture start on an old cancelled stream.
     let supportsStreaming: Bool
-    if streaming {
+    if streaming, pendingSessionCancelTask == nil {
       supportsStreaming = await asrManager.activeBackendSupportsStreaming
     } else {
       supportsStreaming = false
     }
     // #1908 round 11: re-check identity after the await above — a
     // replacement session (or a cancel) could have run during it.
-    guard streamingStartAttemptID == attemptID, !isCancelled else { return }
+    guard sessionID == id, streamingStartAttemptID == attemptID, !isCancelled else { return }
     if supportsStreaming {
       // #1908 Codex review: `startStreaming` reaches the same silent-compile-step
       // vendor call as the cold-load wedge fixed in `warmUp()`
@@ -593,7 +596,7 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
       )
       // #1908 round 11: re-check identity after the deadline resolves — a
       // replacement session (or a cancel) could have run while this awaited.
-      guard streamingStartAttemptID == attemptID, !isCancelled else { return }
+      guard sessionID == id, streamingStartAttemptID == attemptID, !isCancelled else { return }
       switch outcome {
       case .succeeded:
         streamingActive = true
@@ -645,7 +648,7 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
         // #1908 round 11: re-checked here too, not just before the switch —
         // the `await AppLogger.shared.log(...)` just above is its own
         // suspension point a replacement session could run during.
-        guard streamingStartAttemptID == attemptID, !isCancelled else { return }
+        guard sessionID == id, streamingStartAttemptID == attemptID, !isCancelled else { return }
         TelemetryService.shared.limbFailureObserved(
           limb: "asr_streaming", operation: "start",
           result: "failed",
@@ -669,7 +672,7 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
           "Streaming ASR start timed out after \(asrInterruptionRecoveryDeadlineSec)s, will use batch",
           level: .info, category: "Pipeline"
         )
-        guard streamingStartAttemptID == attemptID, !isCancelled else { return }
+        guard sessionID == id, streamingStartAttemptID == attemptID, !isCancelled else { return }
         TelemetryService.shared.limbFailureObserved(
           limb: "asr_streaming", operation: "start",
           result: "failed",
@@ -722,7 +725,7 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// decode and the batch rescue read the kernel's `batchSamples` instead
   /// (§3.2a). A call after a terminal session is a no-op (PR-1 §B.2.2).
   func acceptAudio(_ buffer: AudioBufferHandoff) {
-    guard !isTerminal else { return }
+    guard !isTerminal, !isCancelled, buffer.sessionID == sessionID else { return }
     guard streamingActive else { return }
     // Mirror the shipped per-buffer hand-off (old Parakeet pipeline):
     // each buffer is fed on its own `@MainActor` task. The buffer is already
@@ -833,10 +836,22 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// `transcribe` / `finalizeStreaming` calls.
   var isVendorDecodeInFlight: Bool { !asrManager.vendorDecodeOccupancy.isIdle }
 
-  /// The cheap, model-preserving teardown shared by `cancel()` and
-  /// `recoverFromWedge()`: cancel streaming, clear per-session state. Touches
-  /// neither the model load nor the XPC connection.
-  private func discardSession() async {
+  private func chainSessionCancel(_ body: @escaping @MainActor () async -> Void) async {
+    let prior = pendingSessionCancelTask
+    pendingSessionCancelID &+= 1
+    let myID = pendingSessionCancelID
+    let handle = Task { @MainActor [weak self] in
+      await prior?.value
+      await body()
+      if let self, self.pendingSessionCancelID == myID {
+        self.pendingSessionCancelTask = nil
+      }
+    }
+    pendingSessionCancelTask = handle
+    await handle.value
+  }
+
+  private func latchDiscardSession() -> (reclaimTask: Task<Void, Never>?, wasStreaming: Bool) {
     // #1908 round 11: abandon this session's own outstanding streaming-start
     // attempt too — cancel/recovery discarding the session must not leave a
     // stale attemptID that a later `beginSession()` would then also have to
@@ -869,12 +884,39 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     // Drop feed-task handles — the tasks see `isTerminal` and skip; `finalize()`
     // after `cancel()` short-circuits to `.cancelled` and never drains.
     feedTasks.removeAll()
-    if let reclaimTask {
-      await reclaimTask.value
-    } else if streamingActive {
-      await asrManager.cancelStreaming()
-    }
+    let wasStreaming = streamingActive
     streamingActive = false
+    return (reclaimTask, wasStreaming)
+  }
+
+  private func enqueueDiscard(
+    _ extracted: (reclaimTask: Task<Void, Never>?, wasStreaming: Bool)
+  ) async {
+    let asrManager = self.asrManager
+    await chainSessionCancel {
+      if let reclaimTask = extracted.reclaimTask {
+        await reclaimTask.value
+      } else if extracted.wasStreaming {
+        await asrManager.cancelStreaming()
+      }
+    }
+  }
+
+  /// The cheap, model-preserving teardown shared by `cancel()` and
+  /// `recoverFromWedge()`: cancel streaming, clear per-session state. Touches
+  /// neither the model load nor the XPC connection.
+  private func discardSession() async {
+    await enqueueDiscard(latchDiscardSession())
+  }
+
+  private func cancelCurrentSessionState() async {
+    let extracted = latchDiscardSession()
+    // #5626: a model the app freed keeps loading; the next press needs it. A first load or a
+    // repair is still cancelled with the take.
+    if isLoadInFlight, !asrManager.modelFreedByIdleUnload {
+      asrManager.cancelInFlightLoad()
+    }
+    await enqueueDiscard(extracted)
   }
 
   /// #959 CHEAP, model-preserving discard — what every ordinary terminal
@@ -887,12 +929,12 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// resident model has no load in flight, so this never tears down a healthy
   /// engine — that IS the seam split.
   func cancel() async {
-    await discardSession()
-    // #5626: a model the app freed keeps loading; the next press needs it. A first load or a
-    // repair is still cancelled with the take.
-    if isLoadInFlight, !asrManager.modelFreedByIdleUnload {
-      asrManager.cancelInFlightLoad()
-    }
+    await cancelCurrentSessionState()
+  }
+
+  func cancelSession(_ id: SessionID) async {
+    guard sessionID == id else { return }
+    await cancelCurrentSessionState()
   }
 
   /// #5626: the take's limit ran out with the load still running.

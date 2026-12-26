@@ -485,6 +485,10 @@ package protocol ASREngineAdapter: AnyObject, Sendable {
   /// instead — never `cancel()`.
   func cancel() async
 
+  /// Session-scoped variant of `cancel()`. No-op when `id` is not this adapter's current session,
+  /// so a late detached cancel from an earlier take cannot abort a newer one.
+  func cancelSession(_ id: SessionID) async
+
   /// #959: HEAVY wedge recovery — tear the engine down hard so the next press
   /// reloads fresh. Called ONLY by the kernel's load-wedge / finalize-wedge
   /// detectors, never for an ordinary session discard. Does everything `cancel()`

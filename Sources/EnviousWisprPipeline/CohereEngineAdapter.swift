@@ -187,18 +187,26 @@ final class CohereEngineAdapter: ASREngineAdapter {
     let task = Task<Void, Error> { try await captured.prepare() }
     prepareTask = task
     do {
-      try await task.value
-      prepareTask = nil
+      try await withTaskCancellationHandler {
+        try await task.value
+      } onCancel: {
+        task.cancel()
+      }
+      if prepareTask == task { prepareTask = nil }
+      guard cancelEpoch == warmUpCancelEpoch else { throw CancellationError() }
       let ready = await captured.isReady
+      guard cancelEpoch == warmUpCancelEpoch else { throw CancellationError() }
       cachedReadiness = ready ? .ready : .notReady
       cachedWarmupInferenceMs = ready ? await captured.lastWarmupInferenceMs : nil
       modelReceipt?.attribution = warmUpAttribution(loaded: ready)
       guard ready else { throw ASRLoadSupersededError() }
       freedByApp = false
     } catch {
-      prepareTask = nil
-      cachedReadiness = .notReady
-      if !(error is CancellationError) { freedByApp = false }
+      if prepareTask == task { prepareTask = nil }
+      if cancelEpoch == warmUpCancelEpoch {
+        cachedReadiness = .notReady
+        if !(error is CancellationError) { freedByApp = false }
+      }
       modelReceipt?.attribution = warmUpAttribution(loaded: false)
       throw error
     }
@@ -235,7 +243,10 @@ final class CohereEngineAdapter: ASREngineAdapter {
     modelUnloadTask?.cancel()
     modelUnloadTask = nil
     await refreshSelectedModel()
-    cachedReadiness = await backend.isReady ? .ready : .notReady
+    guard sessionID == id, !isCancelled else { return }
+    let ready = await backend.isReady
+    guard sessionID == id, !isCancelled else { return }
+    cachedReadiness = ready ? .ready : .notReady
     let languageForLog = options.language ?? "auto"
     Task {
       await AppLogger.shared.log(
@@ -301,24 +312,50 @@ final class CohereEngineAdapter: ASREngineAdapter {
     }
   }
 
-  /// Idempotent discard.
-  func cancel() async {
+  private func cancelInFlightPrepare() {
+    warmUpCancelEpoch &+= 1
+    prepareTask?.cancel()
+    prepareTask = nil
+  }
+
+  private func latchCancelState() {
     isCancelled = true
     isTerminal = true
     retryGeneration &+= 1
     lastResult = nil
-    warmUpCancelEpoch &+= 1
+    if !freedByApp {
+      warmUpCancelEpoch &+= 1
+      prepareTask?.cancel()
+      prepareTask = nil
+    }
     batchCaptureSamples.removeAll()
-    prepareTask?.cancel()
-    prepareTask = nil
     modelUnloadTask?.cancel()
     modelUnloadTask = nil
-    cachedReadiness = await backend.isReady ? .ready : .notReady
+  }
+
+  /// Idempotent discard.
+  func cancel() async {
+    let expectedSession = sessionID
+    latchCancelState()
+    let ready = await backend.isReady
+    guard sessionID == expectedSession else { return }
+    cachedReadiness = ready ? .ready : .notReady
+  }
+
+  func cancelSession(_ id: SessionID) async {
+    guard sessionID == id else { return }
+    await cancel()
+  }
+
+  /// #5626: the take's limit ran out with the load still running.
+  func abandonStuckLoad() async {
+    await recoverFromWedge()
   }
 
   /// #959 heavy wedge recovery: discard, then a deadline-bounded unload (fail-open). Called only
   /// by the kernel's wedge detectors, inside a live session.
   func recoverFromWedge() async {
+    cancelInFlightPrepare()
     await cancel()
     warmUpCancelEpoch &+= 1
     let captured = backend
@@ -340,6 +377,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
 
   /// The explicit user-Remove unload: cancels session and load work, then awaits a full unload.
   package func unloadModel() async {
+    cancelInFlightPrepare()
     await cancel()
     cancelPendingUnload()
     await backend.unload()
@@ -350,6 +388,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
   /// The engine switch away from Cohere (or a size change): the backend refuses loads until
   /// `unparkEngine()` and frees the model. Returns the backend's receipt.
   package func parkEngine() async -> UnloadReceipt {
+    cancelInFlightPrepare()
     await cancel()
     cancelPendingUnload()
     let receipt = await backend.park()

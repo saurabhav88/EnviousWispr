@@ -101,7 +101,8 @@ import Testing
 
   @Test("only the exact zeros at either end are dropped; interior zeros and silence stay")
   func trimmingDigitalSilenceValues() {
-    #expect(CohereEngineAdapter.trimmingDigitalSilence([0, 0, 0.5, 0, -0.25, 0]) == [0.5, 0, -0.25])
+    #expect(
+      CohereEngineAdapter.trimmingDigitalSilence([0, 0, 0.5, 0, -0.25, 0]) == [0.5, 0, -0.25])
     #expect(CohereEngineAdapter.trimmingDigitalSilence([0.5, 0.25]) == [0.5, 0.25])
     #expect(CohereEngineAdapter.trimmingDigitalSilence([0, 0, 0]) == [0, 0, 0])
     #expect(CohereEngineAdapter.trimmingDigitalSilence([]) == [])
@@ -421,6 +422,87 @@ import Testing
     #expect(transcript.duration == 1.0, "duration comes from the capture")
   }
 
+  // MARK: H2 & H3 — abandonStuckLoad, unusedReload, and session-scoped cancel
+
+  @Test("abandonStuckLoad unloads a stuck Cohere load, clears warming, and lets the next take load")
+  func abandonStuckLoadUnloadsAndRecovers() async throws {
+    let backend = FakeCohereBackend()
+    let adapter = makeAdapter(backend)
+    await backend.setHoldPrepare(true, checkCancellation: true)
+    let warmTask = Task { try await adapter.warmUp(modelReceipt: nil) }
+    await backend.waitForPrepareCount(1)
+    #expect(adapter.readiness == .warming)
+
+    await adapter.abandonStuckLoad()
+    await backend.releasePrepare()
+    await #expect(throws: (any Error).self) { try await warmTask.value }
+    #expect(await backend.unloadCount == 1)
+    #expect(adapter.readiness == .notReady)
+
+    await backend.setHoldPrepare(false)
+    try await adapter.warmUp(modelReceipt: nil)
+    #expect(await backend.prepareCount == 2)
+    #expect(adapter.readiness == .ready)
+  }
+
+  @Test("cancelSession preserves an in-flight Cohere reload when the app freed the model")
+  func cancelSessionPreservesFreedModelReload() async throws {
+    let backend = FakeCohereBackend()
+    let adapter = makeAdapter(backend)
+    try await adapter.warmUp(modelReceipt: nil)
+    adapter.applyUnloadPolicy(.immediately)
+    // deadline-fallback: Cohere's own unload is a detached task with no signal.
+    for _ in 0..<500 where !adapter.canRecordWhileReloading {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(adapter.canRecordWhileReloading)
+
+    await backend.setHoldPrepare(true, checkCancellation: true)
+    let sid = SessionID()
+    try await adapter.beginSession(sid, options: .default, streaming: false)
+    let warmTask = Task { try await adapter.warmUp(modelReceipt: nil) }
+    await backend.waitForPrepareCount(2)
+
+    await adapter.cancelSession(sid)
+    await backend.releasePrepare()
+    try await warmTask.value
+    #expect(adapter.readiness == .ready)
+    #expect(await backend.unloadCount == 1)
+  }
+
+  @Test("stale cancelSession(A) leaves session B intact; cancelSession(B) aborts B")
+  func sessionScopedCancelProtectsNewerAndAbortsMatching() async throws {
+    let backend = FakeCohereBackend()
+    await backend.setResult(Self.result("session b text"))
+    let adapter = makeAdapter(backend)
+    try await adapter.warmUp(modelReceipt: nil)
+
+    let sidA = SessionID()
+    try await adapter.beginSession(sidA, options: .default, streaming: false)
+    let cancelA = Task { await adapter.cancelSession(sidA) }
+    let sidB = SessionID()
+    try await adapter.beginSession(sidB, options: .default, streaming: false)
+    await cancelA.value
+    await adapter.cancelSession(sidA)
+
+    adapter.observeSpeechSegments([], rawCaptureSamples: Self.capture)
+    let outcomeB = await adapter.finalize(batchSamples: Self.conditioned)
+    guard case .transcript(let result) = outcomeB else {
+      Issue.record("expected transcript for session B, got \(outcomeB)")
+      return
+    }
+    #expect(result.text == "session b text")
+
+    let sidC = SessionID()
+    try await adapter.beginSession(sidC, options: .default, streaming: false)
+    await adapter.cancelSession(sidC)
+    let outcomeC = await adapter.finalize(batchSamples: Self.conditioned)
+    if case .cancelled = outcomeC {
+    } else {
+      Issue.record("expected .cancelled for session C, got \(outcomeC)")
+    }
+  }
+
   #if DEBUG
     @Test("makeForCohere builds a Cohere driver whose park reaches the Cohere backend")
     func makeForCohereBuildsACohereDriver() async throws {
@@ -513,14 +595,34 @@ actor FakeCohereBackend: CohereBackendDriving {
   }
 
   private var holdPrepare = false
+  private var checkCancelOnPrepare = false
+  private var prepareWaiters = CountWaiters("prepareCount")
   private var heldPrepares: [CheckedContinuation<Void, Never>] = []
-  func setHoldPrepare() { holdPrepare = true }
+  func setHoldPrepare(_ value: Bool = true, checkCancellation: Bool = false) {
+    holdPrepare = value
+    checkCancelOnPrepare = checkCancellation
+  }
   func releasePrepare() { if !heldPrepares.isEmpty { heldPrepares.removeFirst().resume() } }
+
+  func waitForPrepareCount(_ target: Int, timeout: Duration = .seconds(5)) async {
+    if prepareCount >= target { return }
+    let id = UUID()
+    let timeoutTask = Task { [weak self] in
+      try? await Task.sleep(for: timeout)  // deadline-fallback: net around the count signal
+      await self?.resumePrepareWaiter(id)
+    }
+    await withCheckedContinuation { prepareWaiters.install(id: id, target: target, $0) }
+    timeoutTask.cancel()
+  }
+
+  private func resumePrepareWaiter(_ id: UUID) { prepareWaiters.resume(id: id) }
 
   func prepare() async throws {
     prepareCount += 1
+    prepareWaiters.notify(reached: prepareCount)
     if parked { throw ASRError.notReady }
     if holdPrepare { await withCheckedContinuation { heldPrepares.append($0) } }
+    if checkCancelOnPrepare { try Task.checkCancellation() }
     isReady = true
   }
 

@@ -207,6 +207,11 @@ final class FakeEngine: ASREngineAdapter, @unchecked Sendable {
     heldFinalizeContinuation = nil
   }
 
+  func cancelSession(_ id: SessionID) async {
+    guard lastSessionID == id else { return }
+    await cancel()
+  }
+
   func recoverFromASRInterruption() async -> ASRInterruptionRecoveryOutcome {
     recoverFromASRInterruptionCallCount += 1
     if asrInterruptionRecoveryDelayTicks > 0 {
