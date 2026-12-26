@@ -1321,5 +1321,35 @@
       #expect(await waiting.value == .ready)
       #expect(rig.log.count("native stop") == 1)
     }
+
+    @Test("A stalled format call expires the reservation and unwedges retries while still parked")
+    func stalledCoreAudioCallExpiresReservationAndUnwedgesSession() async throws {
+      let rig = Rig()
+      rig.session.reservationMaxHold = .milliseconds(30)
+      rig.session.workerFenceDuration = .milliseconds(150)
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterEntry = gate }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let job = Task { @MainActor in
+        await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      }
+      try #require(await rig.log.waitFor("write-format-1"))
+      // Keep the native call parked through reservation expiry and worker fence expiry.
+      try #require(await rig.log.waitFor("format reservation expired"))
+      #expect(await job.value == .ready)
+      #expect(rig.release == nil)
+      let retry = try #require(rig.session.register(RevocableStartPermission()))
+      let retryResult = await rig.session.admit(
+        retry, target: rig.target, deadline: .now + .seconds(5))
+      #expect(retryResult == .ready)
+      #expect(retry.conflict == rig.target.input)
+      // Once the parked call eventually returns, stale epoch ignores it cleanly.
+      gate.open()
+      let after = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(after.conflict == nil)
+    }
   }
 #endif

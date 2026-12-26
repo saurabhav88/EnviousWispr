@@ -494,14 +494,7 @@ final class RecordingSoundCuePlayer: Sendable {
     outputGate: OutputRestoreCueGate?
   ) {
     let cueID = activity.begin()
-    let finishedGuard = OSAllocatedUnfairLock(initialState: false)
     let finished: @Sendable () -> Void = { [weak activity] in
-      let first = finishedGuard.withLock { done in
-        guard !done else { return false }
-        done = true
-        return true
-      }
-      guard first else { return }
       Task { @MainActor in activity?.finish(cueID) }
     }
     // Capture epoch at enqueue time: previews drop if a real recording enters,

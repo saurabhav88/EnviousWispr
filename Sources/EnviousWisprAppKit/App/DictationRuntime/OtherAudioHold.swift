@@ -151,8 +151,6 @@ final class OtherAudioHold {
     var fired = false
   }
 
-  var formatReservationMaxHold: Duration = .seconds(4)
-  private var formatReservationTimeoutTask: Task<Void, Never>?
   private var reservation: FormatReservation?
   private var managedOutput: String?
   private var pendingRecovery: [UUID: OtherAudioHoldRecord] = [:]
@@ -245,16 +243,6 @@ final class OtherAudioHold {
     }
     waitingForSpeaker = false
     reservation = FormatReservation(id: id, outputUID: outputUID, revoke: revoke)
-    formatReservationTimeoutTask?.cancel()
-    let maxHold = formatReservationMaxHold
-    formatReservationTimeoutTask = Task { @MainActor [weak self] in
-      try? await Task.sleep(for: maxHold)
-      guard !Task.isCancelled, let self, self.reservation?.id == id else { return }
-      self.deps.log("format_reservation_expired")
-      self.releaseReservation()
-      self.releaseSpeakerLeaseIfIdleAndConfirmed()
-      self.runDeferredBeginIfReady()
-    }
     return true
   }
 
@@ -274,8 +262,6 @@ final class OtherAudioHold {
   }
 
   private func releaseReservation() {
-    formatReservationTimeoutTask?.cancel()
-    formatReservationTimeoutTask = nil
     let cues = reservation?.queuedCues ?? []
     reservation = nil
     deps.cues.release()

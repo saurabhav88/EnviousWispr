@@ -232,6 +232,8 @@ package final class BluetoothFormatSession {
   private var uncertain: Interval?
   /// A Bose needed up to 1.9 seconds for the return. After this extra time it is over.
   var lateReturn: Duration = .seconds(2)
+  var reservationMaxHold: Duration = .seconds(4)
+  var workerFenceDuration: Duration = .seconds(2)
   private var checkingUncertain = false
   private var openLink: FastBluetoothOpen?
   private var standbyTarget: Target?
@@ -495,7 +497,7 @@ package final class BluetoothFormatSession {
     takeOver = nil
     renewing = false
     if let input {
-      let deadline = ContinuousClock.now + .seconds(2)
+      let deadline = ContinuousClock.now + workerFenceDuration
       let epoch = formatEpoch
       fencingWorker = (input, deadline)
       fencingWorkerTask = Task { @MainActor [weak self] in
@@ -666,6 +668,17 @@ package final class BluetoothFormatSession {
         })
     else { return false }
     reserved = command.id
+    quarantineTimeoutTask?.cancel()
+    let epoch = formatEpoch
+    let maxHold = reservationMaxHold
+    quarantineTimeoutTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: maxHold)
+      guard !Task.isCancelled, let self, self.formatEpoch == epoch, self.ticket === command else {
+        return
+      }
+      self.log("format reservation expired")
+      self.resetSessionState(keepWorkerFenceFor: self.workerInFlightInput)
+    }
     return true
   }
 

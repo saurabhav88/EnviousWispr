@@ -698,27 +698,6 @@ struct OtherAudioHoldTests {
     #expect(rig.volume.writes.isEmpty)
   }
 
-  @Test("A stalled format reservation auto-expires, releases the lease, and runs deferred work")
-  func formatReservationAutoExpiresWhenSessionStalls() async throws {
-    let rig = Rig()
-    rig.hold.formatReservationMaxHold = .milliseconds(30)
-    let id = UUID()
-    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
-    #expect(rig.store.hasSpeakerLease)
-    await rig.start(.mute)
-    #expect(rig.volume.writes.isEmpty)
-    let deadline = ContinuousClock.now + .seconds(2)
-    while !rig.logBox.lines.contains("format_reservation_expired") && ContinuousClock.now < deadline
-    {
-      try? await Task.sleep(for: .milliseconds(5))
-    }
-    #expect(rig.logBox.lines.contains("format_reservation_expired"))
-    await awaitApplyCompletion(rig.hold.pendingApplyForTesting)
-    #expect(rig.volume.muted == true)
-    rig.stop()
-    #expect(rig.store.hasSpeakerLease == false)
-  }
-
   @Test("Interrupting a non-revocable format change still clears the cue intercept")
   func interruptFormatChangeReleasesCueInterceptEvenWhenRevokeFails() async throws {
     let rig = Rig()
