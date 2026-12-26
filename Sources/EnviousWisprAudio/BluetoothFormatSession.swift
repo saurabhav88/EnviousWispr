@@ -58,7 +58,9 @@ package final class BluetoothFormatSession {
   struct Hardware: Sendable {
     let sample: @Sendable (AudioDeviceID) -> Snapshot.Reading?
     let observe:
-      @Sendable (Snapshot.Reading, @escaping @Sendable () -> Void) -> (any BluetoothFormatObservation)?
+      @Sendable (Snapshot.Reading, @escaping @Sendable () -> Void) -> (
+        any BluetoothFormatObservation
+      )?
     let request: @Sendable (UInt32, Bool) -> Int32
     /// The way back to music for an ordinary headset: the output and its music rate.
     let restore: @Sendable (UInt32, Double) -> Int32
@@ -248,6 +250,16 @@ package final class BluetoothFormatSession {
   private var settling: Task<Void, Never>?
   private var settleAttempts = 0
   package var onStandbyChanged: ((Bool) -> Void)?
+  private var formatEpoch: UInt64 = 0
+  private var workerInFlightInput: AudioDeviceID?
+  private var fencingWorker: (input: AudioDeviceID, until: ContinuousClock.Instant)?
+  private var fencingWorkerTask: Task<Void, Never>?
+  private var renewID: UInt64 = 0
+  private var quarantineTimeoutTask: Task<Void, Never>?
+  private var activeWorkerFenceInput: AudioDeviceID? {
+    guard let fencingWorker, .now < fencingWorker.until else { return nil }
+    return fencingWorker.input
+  }
   /// The headsets that the person switched on and macOS does not block. No other headset
   /// can have its sound mode changed, by a press or in the background.
   package var enrolled: Set<String> = [] {
@@ -256,7 +268,15 @@ package final class BluetoothFormatSession {
       func gone(_ uid: String?) -> Bool { uid.map(removed.contains) == true }
       if gone(fastTarget?.uid) { fastTarget = nil }
       if gone(standbyTarget?.uid) || gone(link?.target.inputUID) { endStandby() }
-      if ticket?.entering == true, gone(ticket?.uid) { withdrawProposed() }
+      let removedEnteringTicket = ticket?.entering == true && gone(ticket?.uid)
+      let removedQuarantined = uncertain != nil && gone(uncertain?.baseline.inputUID)
+      let removedReturnTicket =
+        ticket?.entering == false
+        && (gone(owned?.baseline.inputUID) || gone(uncertain?.baseline.inputUID))
+      if removedEnteringTicket { withdrawProposed() }
+      if removedQuarantined || removedReturnTicket || (removedEnteringTicket && ticket != nil) {
+        resetSessionState(keepWorkerFenceFor: workerInFlightInput)
+      }
     }
   }
   /// Headsets that started at the lower quality while sound played. Trying again during
@@ -324,16 +344,16 @@ package final class BluetoothFormatSession {
 
   func register(_ permission: RevocableStartPermission?) -> Claim? {
     guard hardware != nil else { return nil }
-    let candidate =
-      permission != nil && !quitting && !meeting && !standbyBlocked && ticket == nil && owned == nil
-    let claim = Claim(
-      self, permission, conflict: ticket?.input ?? closingInput,
-      offers: candidate ? enrolled.subtracting(ordinary) : [])
-    claims[claim.id] = kAudioObjectUnknown
     justClosed = nil
     if !standbyReady { endStandby() }
     link?.allowRecording(true)
     withdrawProposed()
+    let candidate =
+      permission != nil && !quitting && !meeting && !standbyBlocked && ticket == nil && owned == nil
+    let claim = Claim(
+      self, permission, conflict: ticket?.input ?? activeWorkerFenceInput ?? closingInput,
+      offers: candidate ? enrolled.subtracting(ordinary) : [])
+    claims[claim.id] = kAudioObjectUnknown
     return claim
   }
 
@@ -355,7 +375,7 @@ package final class BluetoothFormatSession {
 
   /// The next microphone can get a new voice connection only after our old link is closed.
   private var closingInput: AudioDeviceID? {
-    guard let link, link.stopping, link.target.kind == .ordinary else { return nil }
+    guard let link, link.stopping else { return nil }
     return link.target.input
   }
 
@@ -418,6 +438,9 @@ package final class BluetoothFormatSession {
       justClosed = nil
       endStandby()
       withdrawProposed()
+      if uncertain != nil {
+        resetSessionState(keepWorkerFenceFor: workerInFlightInput)
+      }
     } else {
       considerReturn()
     }
@@ -431,6 +454,9 @@ package final class BluetoothFormatSession {
     #endif
     wake(.cancelled)
     withdrawProposed()
+    if uncertain != nil && workerInFlightInput == nil {
+      resetSessionState(wakeOutcome: .cancelled)
+    }
   }
 
   package func reopenAdmission() {
@@ -440,16 +466,60 @@ package final class BluetoothFormatSession {
   }
 
   func invalidate() {
+    resetSessionState(keepWorkerFenceFor: workerInFlightInput, wakeOutcome: .cancelled)
+  }
+
+  private func clearWorkerFence(matching input: AudioDeviceID? = nil) {
+    if let input, fencingWorker?.input != input { return }
+    let hadFence = fencingWorker != nil
+    fencingWorker = nil
+    fencingWorkerTask?.cancel()
+    fencingWorkerTask = nil
+    if hadFence {
+      wake(quitting ? .cancelled : .ready)
+    }
+  }
+
+  private func resetSessionState(
+    keepWorkerFenceFor input: AudioDeviceID? = nil, wakeOutcome: Admission? = nil
+  ) {
+    let resolvedWake = wakeOutcome ?? (quitting ? .cancelled : .ready)
+    formatEpoch &+= 1
+    quarantineTimeoutTask?.cancel()
+    quarantineTimeoutTask = nil
+    fencingWorkerTask?.cancel()
+    fencingWorkerTask = nil
+    uncertain = nil
+    checkingUncertain = false
     justClosed = nil
     takeOver = nil
-    endStandby()
-    wake(.cancelled)
-    withdrawProposed()
-    if let ticket {
-      ticket.disown()
+    renewing = false
+    if let input {
+      let deadline = ContinuousClock.now + .seconds(2)
+      let epoch = formatEpoch
+      fencingWorker = (input, deadline)
+      fencingWorkerTask = Task { @MainActor [weak self] in
+        try? await Task.sleep(until: deadline, clock: .continuous)
+        guard !Task.isCancelled, let self, self.formatEpoch == epoch,
+          self.fencingWorker?.input == input
+        else { return }
+        self.clearWorkerFence(matching: input)
+      }
     } else {
-      forgetInterval()
+      fencingWorker = nil
     }
+    if let activeTicket = ticket {
+      activeTicket.withdraw()
+      activeTicket.disown()
+      ticket = nil
+      if reserved == activeTicket.id {
+        reserved = nil
+        speakers?.finish(activeTicket.id)
+      }
+    }
+    endStandby()
+    forgetInterval()
+    wake(resolvedWake)
   }
 
   private func forgetInterval() {
@@ -480,6 +550,8 @@ package final class BluetoothFormatSession {
 
   private func finish(_ command: Ticket, _ outcome: Admission) {
     guard ticket === command else { return }
+    quarantineTimeoutTask?.cancel()
+    quarantineTimeoutTask = nil
     ticket = nil
     if command.entering, command.origin == nil, owned == nil {
       standbyTarget = nil
@@ -508,11 +580,15 @@ package final class BluetoothFormatSession {
     guard .now < deadline else { return .expired }
     claims[claim.id] = input
     if let link { link.allowRecording(otherUsers(link.target.input)) }
+    let fenceInput = activeWorkerFenceInput
     let mayEnter =
-      claim.offers.contains(target.uid) && enrolled.contains(target.uid) && canOffer(claim.permission) && !meeting
-      && owned == nil && ticket == nil
+      claim.offers.contains(target.uid) && enrolled.contains(target.uid)
+      && canOffer(claim.permission) && !meeting
+      && owned == nil && ticket == nil && fenceInput == nil && closingInput == nil
       && !otherUsers(input, except: claim.id) && deadline - .now >= .milliseconds(1750)
-    if !mayEnter && ticket?.input != input && closingInput != input { return .ready }
+    if !mayEnter && ticket?.input != input && closingInput != input && fenceInput != input {
+      return .ready
+    }
     let id = claim.id
     return await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
@@ -598,6 +674,7 @@ package final class BluetoothFormatSession {
     _ cutoff: ContinuousClock.Instant, claim: Claim?
   ) async {
     guard let hardware, ticket === command else { return }
+    let epoch = formatEpoch
     let background = claim == nil
     let notify: @Sendable () -> Void = { [weak self] in
       Task { @MainActor in self?.changed() }
@@ -620,6 +697,10 @@ package final class BluetoothFormatSession {
       }
       return (Interval(baseline: first.pair, observer: observer, playing: playing), nil)
     }
+    guard epoch == formatEpoch else {
+      interval?.observer.stop()
+      return
+    }
     if let miss { note(target.uid) { $0.start = miss } }
     if let interval, interval.baseline.mode == .call {
       // #5416. The headset is already in the better call mode and nobody uses its mic.
@@ -641,12 +722,15 @@ package final class BluetoothFormatSession {
       finish(command, .ready)
       return
     }
+    workerInFlightInput = interval.baseline.input
     let result = await issue(command, interval, hardware, permission, cutoff)
-    noteEntry(result, interval)
-    guard ticket === command else {
+    if workerInFlightInput == interval.baseline.input { workerInFlightInput = nil }
+    guard epoch == formatEpoch, ticket === command else {
       interval.observer.stop()
+      clearWorkerFence(matching: interval.baseline.input)
       return
     }
+    noteEntry(result, interval)
     switch result {
     case .settled(let live):
       guard command.ownsEntry else {
@@ -748,11 +832,18 @@ package final class BluetoothFormatSession {
     }
     guard !renewing, settling == nil, let hardware else { return }
     renewing = true
+    renewID &+= 1
+    let currentRenew = renewID
+    let epoch = formatEpoch
     let notify: @Sendable () -> Void = { [weak self] in
       Task { @MainActor in self?.changed() }
     }
     Task {
       let result = await onQueue { Self.resume(interval.baseline, hardware, notify) }
+      guard epoch == formatEpoch, renewID == currentRenew else {
+        if case .renewed(let observer) = result { observer.stop() }
+        return
+      }
       renewing = false
       guard owned?.observer === interval.observer else {
         if case .renewed(let observer) = result { observer.stop() }
@@ -827,9 +918,15 @@ package final class BluetoothFormatSession {
       return
     }
     let revision = observationRevision
+    let epoch = formatEpoch
     Task {
+      workerInFlightInput = interval.baseline.input
       let result = await issue(command, interval, hardware, nil, .now + .seconds(1))
-      guard ticket === command else { return }
+      if workerInFlightInput == interval.baseline.input { workerInFlightInput = nil }
+      guard epoch == formatEpoch, ticket === command else {
+        clearWorkerFence(matching: interval.baseline.input)
+        return
+      }
       switch result {
       case .settled(let restored):
         log(
@@ -860,10 +957,13 @@ package final class BluetoothFormatSession {
   /// #5416. Nothing enters the call mode of an ordinary headset early. macOS opened it for our
   /// own dictation, so it is ours only after that microphone closed and nobody else uses it.
   private func takeOverConnection() {
-    guard let target = justClosed, takeOver == nil, canTakeOver(target), let hardware else { return }
+    guard let target = justClosed, takeOver == nil, canTakeOver(target), let hardware else {
+      return
+    }
     justClosed = nil
     let id = UUID()
     takeOver = id
+    let epoch = formatEpoch
     let notify: @Sendable () -> Void = { [weak self] in
       Task { @MainActor in self?.changed() }
     }
@@ -873,7 +973,7 @@ package final class BluetoothFormatSession {
       // itself brings the music back.
       for attempt in 0..<20 {
         if attempt > 0 { try? await Task.sleep(for: .milliseconds(50)) }
-        guard takeOver == id, canTakeOver(target) else { break }
+        guard epoch == formatEpoch, takeOver == id, canTakeOver(target) else { break }
         let (interval, again) = await onQueue { () -> (Interval?, Bool) in
           guard let first = hardware.sample(target.input) else { return (nil, true) }
           guard first.pair.inputUID == target.uid, first.pair.kind == .ordinary else {
@@ -887,11 +987,15 @@ package final class BluetoothFormatSession {
           case .lost: return (nil, false)
           }
         }
+        guard epoch == formatEpoch else {
+          interval?.observer.stop()
+          return
+        }
         found = interval
         if !again { break }
       }
       if let found {
-        if takeOver == id, canTakeOver(target) {
+        if epoch == formatEpoch, takeOver == id, canTakeOver(target) {
           // The volume rules for two-way controls do not apply here. The other-audio hold keeps
           // its usual way with an ordinary headset.
           owned = found
@@ -900,7 +1004,7 @@ package final class BluetoothFormatSession {
           found.observer.stop()
         }
       }
-      guard takeOver == id else { return }
+      guard epoch == formatEpoch, takeOver == id else { return }
       takeOver = nil
       considerReturn()
     }
@@ -914,7 +1018,8 @@ package final class BluetoothFormatSession {
 
   private enum Result: Sendable {
     case settled(Snapshot)
-    case bypassed, refused, unknown(accepted: Bool)
+    case bypassed, refused
+    case unknown(accepted: Bool)
   }
 
   private func issue(
@@ -997,21 +1102,25 @@ package final class BluetoothFormatSession {
 
   private func quarantine(_ command: Ticket, _ interval: Interval) {
     // An accepted write can take effect after its caller times out. Do not infer ownership
-    // from its target rate. A two-way headset is never released on a timer here.
+    // from its target rate. Bound quarantine so an unanswered transition cannot wedge
+    // subsequent dictations indefinitely.
     uncertain = interval
     log("unsettled")
     changed()
-    guard interval.baseline.kind == .ordinary else { return }
-    // Another app can open the microphone during the return. The headset then stays in call
-    // mode for that whole call, and our own dictations must not wait for its end.
-    Task {
-      try? await Task.sleep(for: lateReturn)
-      guard ticket === command else { return }
-      log("return given up")
-      note(interval.baseline.inputUID) { $0.giveBack = .lost }
-      uncertain = nil
-      forgetInterval()
-      finish(command, .ready)
+    guard ticket === command, uncertain != nil else { return }
+    let epoch = formatEpoch
+    let timeout = lateReturn
+    quarantineTimeoutTask?.cancel()
+    quarantineTimeoutTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: timeout)
+      guard !Task.isCancelled, let self, self.formatEpoch == epoch, self.ticket === command else {
+        return
+      }
+      if !command.entering {
+        self.note(interval.baseline.inputUID) { $0.giveBack = .lost }
+      }
+      self.log(interval.baseline.kind == .ordinary ? "return given up" : "quarantine given up")
+      self.resetSessionState()
     }
   }
 
@@ -1025,6 +1134,7 @@ package final class BluetoothFormatSession {
     guard !checkingUncertain else { return }
     checkingUncertain = true
     let revision = observationRevision
+    let epoch = formatEpoch
     Task {
       let settled = await onQueue { () -> Snapshot? in
         let watch = interval.observer
@@ -1040,6 +1150,7 @@ package final class BluetoothFormatSession {
         else { return nil }
         return b
       }
+      guard epoch == formatEpoch else { return }
       checkingUncertain = false
       guard ticket === command else { return }
       guard revision == observationRevision else {
@@ -1105,9 +1216,9 @@ extension BluetoothFormatSession {
       endStandby()
       return
     }
-    guard ticket == nil, claims.isEmpty, speakerIntents.isEmpty, .now >= nextPreparation else {
-      return
-    }
+    guard ticket == nil, activeWorkerFenceInput == nil, claims.isEmpty, speakerIntents.isEmpty,
+      .now >= nextPreparation
+    else { return }
     #if DEBUG
       guard !debugArmed, !otherTrialActive else { return }
     #endif
@@ -1175,7 +1286,8 @@ extension BluetoothFormatSession {
     guard let standbyTarget, let standbyDeadline, .now < standbyDeadline,
       let openLink, !standbyBlocked,
       standbyTarget.uid == interval.baseline.inputUID,
-      standbyTarget.input == interval.baseline.input else { return false }
+      standbyTarget.input == interval.baseline.input
+    else { return false }
     let candidate = FastBluetoothLink(
       pair: interval.baseline, observer: interval.observer, queue: queue, deadline: standbyDeadline)
     link = candidate
@@ -1266,7 +1378,7 @@ extension BluetoothFormatSession {
       guard let self, link === candidate else { return }
       checkingLink = false
       link = nil
-      if candidate.target.kind == .ordinary, ticket == nil { wake(.ready) }
+      if ticket == nil && activeWorkerFenceInput == nil { wake(.ready) }
       if safe {
         log("standby closed")
         if candidate.lost {

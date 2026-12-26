@@ -130,7 +130,8 @@
       }
 
       func send(_ output: UInt32, _ entering: Bool, rate: Double? = nil) -> Int32 {
-        log.add(rate.map { "write-rate-\(Int($0))" } ?? (entering ? "write-format-1" : "write-format-0"))
+        log.add(
+          rate.map { "write-rate-\(Int($0))" } ?? (entering ? "write-format-1" : "write-format-0"))
         let s = state.withLock { $0 }
         guard output == 8, !s.reject else { return -1 }
         if entering { s.afterEntry?.block() } else { s.afterReturn?.block() }
@@ -193,11 +194,15 @@
               }
               if s.playing {
                 processes[50] = .init(
-                  running: true, recording: false, playing: true, inputs: [], outputs: [pair.output])
+                  running: true, recording: false, playing: true, inputs: [], outputs: [pair.output]
+                )
               }
-              return (pair, HeadsetClients(
-                input: input, output: pair.output, running: own, local: own ? 17 : nil,
-                processes: processes))
+              return (
+                pair,
+                HeadsetClients(
+                  input: input, output: pair.output, running: own, local: own ? 17 : nil,
+                  processes: processes)
+              )
             },
             observe: { _, callback in Device.Watch(d, callback) },
             request: { d.send($0, $1) }, restore: { d.send($0, false, rate: $1) }))
@@ -229,11 +234,13 @@
         session.speakerHandedOff(take)
         claim.allocated(42)
         claim.retired(42, safe: true)
-        try #require(await log.waitFor("\(take): " + (returns ? "return confirmed" : "claim ended")))
+        try #require(
+          await log.waitFor("\(take): " + (returns ? "return confirmed" : "claim ended")))
       }
     }
 
-    @Test("A press never changes the sound of a headset that is off or blocked",
+    @Test(
+      "A press never changes the sound of a headset that is off or blocked",
       arguments: ["off", "another headset is on", "blocked"])
     func headsetWithoutTheMode(_ why: String) async throws {
       let rig = Rig()
@@ -243,7 +250,8 @@
       #expect(rig.log.count("write-format") == 0 && rig.log.count("managed") == 0)
     }
 
-    @Test("A headset that got the lower quality during music is not tried again until it is quiet",
+    @Test(
+      "A headset that got the lower quality during music is not tried again until it is quiet",
       arguments: ["press", "preparation", "ready first"])
     func waitForQuiet(_ start: String) async throws {
       let rig = Rig()
@@ -575,7 +583,8 @@
       #expect(rig.log.count("write-format-0") == 0)
     }
 
-    @Test("One lost notification read cannot strand the next dictation or grant a reset",
+    @Test(
+      "One lost notification read cannot strand the next dictation or grant a reset",
       arguments: [1, 2])
     func lostProfileRead(_ step: Int) async throws {
       let rig = Rig()
@@ -590,7 +599,8 @@
       claim.retired(42, safe: true)
       try #require(await rig.log.waitFor("unsettled"))
       let next = try #require(rig.session.register(nil))
-      #expect(await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2)) == .ready)
+      #expect(
+        await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2)) == .ready)
       #expect(rig.log.count("write-format-1") == 1)
       #expect(rig.log.count("write-format-0") == step - 1)
       #expect(rig.release == nil)
@@ -698,7 +708,8 @@
             d.log.add("native stop")
             d.state.withLock { $0.activity = .idle }
             return stopOK
-          })
+          }
+        )
       }
       session.updateStandby(for: headset, mayStart: true)
     }
@@ -734,7 +745,8 @@
       #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
     }
 
-    @Test("Another app's sound change keeps the connection open and still restores music",
+    @Test(
+      "Another app's sound change keeps the connection open and still restores music",
       arguments: ["unexplained", "unreadable", "handle unreadable", "during take"])
     func standbySurvivesOtherApps(_ cause: String) async throws {
       let rig = Rig()
@@ -905,7 +917,8 @@
       #expect(rig.log.count("native stop") == 1 && rig.log.count("write-format-0") == 1)
     }
 
-    @Test("Disable or quit drains a late Start exactly once without publishing ready",
+    @Test(
+      "Disable or quit drains a late Start exactly once without publishing ready",
       arguments: [false, true])
     func standbyLateStart(quit: Bool) async throws {
       let rig = Rig()
@@ -945,11 +958,13 @@
       // No speculative command can block a normal, unenhanced recording.
       let press = try #require(rig.session.register(RevocableStartPermission()))
       #expect(press.offers.isEmpty && press.conflict == nil)
-      #expect(await rig.session.admit(press, target: rig.target, deadline: .now + .seconds(2)) == .ready)
+      #expect(
+        await rig.session.admit(press, target: rig.target, deadline: .now + .seconds(2)) == .ready)
       #expect(rig.log.count("write-format-1") == 1)
     }
 
-    @Test("A lost standby cannot reset the headset after the client disappears",
+    @Test(
+      "A lost standby cannot reset the headset after the client disappears",
       arguments: ["foreign", "observer and foreign", "unexpected recording"])
     func standbyLost(_ cause: String) async throws {
       let rig = Rig()
@@ -983,7 +998,8 @@
       #expect(rig.log.count("write-format-0") == 0)
     }
 
-    @Test("A meeting or a pending speaker obligation blocks fresh standby", arguments: [true, false])
+    @Test(
+      "A meeting or a pending speaker obligation blocks fresh standby", arguments: [true, false])
     func standbyConflict(meeting: Bool) throws {
       let rig = Rig()
       if meeting {
@@ -1071,7 +1087,8 @@
       #expect(rig.log.count("write-rate-44100") == 1 && rig.log.count("write-") == 1)
     }
 
-    @Test("Other headsets: music gets its sound back, and only a new dictation can hold again",
+    @Test(
+      "Other headsets: music gets its sound back, and only a new dictation can hold again",
       arguments: [true, false])
     func ordinaryMusic(before: Bool) async throws {
       let rig = Rig()
@@ -1113,7 +1130,8 @@
       #expect(next.conflict == nil && rig.log.count("write-rate-44100") == 1)
     }
 
-    @Test("Other headsets: a connection that the headset closed is not held",
+    @Test(
+      "Other headsets: a connection that the headset closed is not held",
       arguments: ["while held", "first take", "fast repeat"])
     func ordinaryDropped(_ when: String) async throws {
       let rig = Rig()
@@ -1158,7 +1176,8 @@
       try #require(await log.waitFor("held again"))
     }
 
-    @Test("Other headsets: no hold and no command when another app has the mic, or no music rate",
+    @Test(
+      "Other headsets: no hold and no command when another app has the mic, or no music rate",
       arguments: ["call", "no rate"])
     func ordinaryHandsOff(_ why: String) async throws {
       let rig = Rig()
@@ -1171,6 +1190,136 @@
       try #require(await rig.log.waitFor(why == "call" ? "read foreign" : "return refused"))
       rig.session.updateStandby(for: nil, mayStart: false)
       #expect(rig.log.count("native start") == 0 && rig.log.count("write-") == 0)
+    }
+
+    @Test(
+      "Two-way quarantine times out and unwedges the next dictation",
+      arguments: [true, false])
+    func twoWayQuarantineTimeoutUnwedgesSession(entering: Bool) async throws {
+      let rig = Rig()
+      rig.session.lateReturn = .milliseconds(30)
+      let gate = Gate()
+      defer { gate.open() }
+      let job: Task<Session.Admission, Never>?
+      if entering {
+        rig.device.state.withLock {
+          $0.loseReadAt = 1
+          $0.afterEntry = gate
+        }
+        let permission = RevocableStartPermission()
+        rig.session.speakerStarted("test", permission: permission)
+        let claim = try #require(rig.session.register(permission))
+        job = Task { @MainActor in
+          await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+        }
+        try #require(await rig.log.waitFor("write-format-1"))
+      } else {
+        let claim = try await rig.enter()
+        rig.device.state.withLock {
+          $0.loseReadAt = 2
+          $0.afterReturn = gate
+        }
+        claim.retired(42, safe: true)
+        try #require(await rig.log.waitFor("write-format-0"))
+        job = nil
+      }
+      rig.device.state.withLock { $0.blindReads = 100 }
+      gate.open()
+      try #require(await rig.log.waitFor("quarantine given up"))
+      if let job { #expect(await job.value == .ready) }
+      #expect(rig.release == nil)
+      let next = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(next.conflict == nil)
+    }
+
+    @Test("Invalidate clears a quarantined two-way ticket immediately")
+    func invalidateDuringTwoWayQuarantineClearsImmediately() async throws {
+      let rig = Rig()
+      rig.session.lateReturn = .seconds(30)
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock {
+        $0.loseReadAt = 1
+        $0.afterEntry = gate
+      }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let job = Task { @MainActor in
+        await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      }
+      try #require(await rig.log.waitFor("write-format-1"))
+      rig.device.state.withLock { $0.blindReads = 100 }
+      gate.open()
+      try #require(await rig.log.waitFor("unsettled"))
+      rig.session.invalidate()
+      #expect(await job.value == .cancelled)
+      #expect(rig.log.count("quarantine given up") == 0)
+      #expect(rig.release == nil)
+      let next = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(next.conflict == nil)
+    }
+
+    @Test(
+      "Removing enrollment or starting a meeting clears a quarantined two-way ticket",
+      arguments: ["enrolled", "meeting"])
+    func enrolledRemovalAndMeetingClearQuarantinedTwoWayTicket(_ cause: String) async throws {
+      let rig = Rig()
+      rig.session.lateReturn = .seconds(30)
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock {
+        $0.loseReadAt = 1
+        $0.afterEntry = gate
+      }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let job = Task { @MainActor in
+        await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      }
+      try #require(await rig.log.waitFor("write-format-1"))
+      rig.device.state.withLock { $0.blindReads = 100 }
+      gate.open()
+      try #require(await rig.log.waitFor("unsettled"))
+      if cause == "enrolled" {
+        rig.session.enrolled = []
+      } else {
+        rig.session.meetingChanged(true)
+      }
+      #expect(await job.value == .ready)
+      #expect(rig.log.count("quarantine given up") == 0)
+      #expect(rig.release == nil)
+      let next = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(next.conflict == nil)
+    }
+
+    @Test(
+      "Register stops an unready standby before computing conflict and wakes when closed",
+      arguments: [false, true])
+    func registerStopsUnreadyStandbyBeforeEvaluatingClosingInput(ordinary: Bool) async throws {
+      let rig = Rig()
+      let startGate = Gate()
+      defer { startGate.open() }
+      if ordinary {
+        rig.session.ordinary = [rig.target.uid]
+        rig.device.state.withLock { $0.ordinary = true }
+        rig.startStandby(gate: startGate)
+        try await rig.dictate("first")
+      } else {
+        rig.startStandby(gate: startGate)
+      }
+      try #require(await rig.log.waitFor("native start"))
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("next", permission: permission)
+      let next = try #require(rig.session.register(permission))
+      #expect(next.conflict == rig.target.input)
+      let waiting = Task { @MainActor in
+        await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(5))
+      }
+      startGate.open()
+      #expect(await waiting.value == .ready)
+      #expect(rig.log.count("native stop") == 1)
     }
   }
 #endif

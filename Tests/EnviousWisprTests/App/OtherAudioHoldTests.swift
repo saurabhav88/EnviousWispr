@@ -1,11 +1,11 @@
 import CoreAudio
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
 import Testing
 import os
 
 @testable import EnviousWisprAppKit
-import EnviousWisprAppKitTestSupport
 
 // #1413 — the take lifecycle of `OtherAudioHold` against fakes. Nothing here
 // touches CoreAudio or Apple events; every assertion is on the fake device's
@@ -38,7 +38,10 @@ private final class FakeOutputVolume: ManagedOutputObserving {
     var onWrite: (@Sendable () -> Void)?
     var onReadVolume: (@Sendable () -> Void)?
     var onBeforePrepareVolume: (@Sendable () -> Void)?
-    var onRestore: ((OutputRestoreRequest, @escaping @MainActor @Sendable (OutputRestoreResult) -> Void) -> Bool)?
+    var onRestore:
+      (
+        (OutputRestoreRequest, @escaping @MainActor @Sendable (OutputRestoreResult) -> Void) -> Bool
+      )?
 
     func identity(of id: AudioDeviceID) -> OutputDeviceIdentity? {
       lock.withLock { device?.id == id ? device : nil }
@@ -188,7 +191,9 @@ private final class FakeOutputVolume: ManagedOutputObserving {
     get { backing.withLock { $0.onReadVolume } }
     set { backing.withLock { $0.onReadVolume = newValue } }
   }
-  var onRestore: ((OutputRestoreRequest, @escaping @MainActor @Sendable (OutputRestoreResult) -> Void) -> Bool)? {
+  var onRestore:
+    ((OutputRestoreRequest, @escaping @MainActor @Sendable (OutputRestoreResult) -> Void) -> Bool)?
+  {
     get { backing.withLock { $0.onRestore } }
     set { backing.withLock { $0.onRestore = newValue } }
   }
@@ -211,11 +216,15 @@ private final class FakeOutputVolume: ManagedOutputObserving {
 
   func identity(of id: AudioDeviceID) -> OutputDeviceIdentity? { backing.identity(of: id) }
   func device(forUID uid: String) -> AudioDeviceID? { backing.device(forUID: uid) }
-  func readVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> { backing.readVolume(of: device) }
+  func readVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> {
+    backing.readVolume(of: device)
+  }
   func readWrittenVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> {
     backing.readVolume(of: device)
   }
-  func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> { backing.readMute(of: device) }
+  func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> {
+    backing.readMute(of: device)
+  }
   func setVolume(_ v: Float, of device: AudioDeviceID) -> Bool { backing.setVolume(v, of: device) }
   func setMute(_ m: Bool, of device: AudioDeviceID) -> Bool { backing.setMute(m, of: device) }
 
@@ -478,10 +487,12 @@ struct OtherAudioHoldTests {
     let id = UUID()
     try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
     let cancelled = OutputRestoreCueGate()
-    let replaced = player.enqueueStart(pairing: .airGlint, backend: .parakeet, outputGate: cancelled)
+    let replaced = player.enqueueStart(
+      pairing: .airGlint, backend: .parakeet, outputGate: cancelled)
     player.enqueueStop(
       pairing: .airGlint, backend: .parakeet, matchingStart: replaced, outputGate: cancelled)
-    #expect(replaced.result != nil, "the original restore slot must cancel its replaced cue immediately")
+    #expect(
+      replaced.result != nil, "the original restore slot must cancel its replaced cue immediately")
     cancelled.cancelAll()
     let released = HoldTestSignal()
     rig.hold.onFormatAvailabilityChanged = { released.signal() }
@@ -498,10 +509,12 @@ struct OtherAudioHoldTests {
     try #require(rig.hold.reserveFormatChange(outputUID: "headset", id: first) { false })
     let cueID = rig.cues.begin()
     let submitted = OSAllocatedUnfairLock(initialState: 0)
-    rig.cues.submit(.init(
-      id: cueID, attempt: { _, claim in
-        if claim() { submitted.withLock { $0 += 1 } }
-      }, onCancel: {}))
+    rig.cues.submit(
+      .init(
+        id: cueID,
+        attempt: { _, claim in
+          if claim() { submitted.withLock { $0 += 1 } }
+        }, onCancel: {}))
     #expect(submitted.withLock { $0 } == 1)
     #expect(rig.store.hasSpeakerLease)
     rig.cues.playing(cueID, on: "out-7")
@@ -647,10 +660,11 @@ struct OtherAudioHoldTests {
     let rig = Rig()
     let withdrawn = OSAllocatedUnfairLock(initialState: false)
     let old = UUID()
-    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: old) {
-      withdrawn.withLock { $0 = true }
-      return true
-    })
+    try #require(
+      rig.hold.reserveFormatChange(outputUID: "out-7", id: old) {
+        withdrawn.withLock { $0 = true }
+        return true
+      })
     await rig.start(.mute)
     #expect(withdrawn.withLock { $0 })
     #expect(rig.volume.muted == true)
@@ -682,6 +696,48 @@ struct OtherAudioHoldTests {
     rig.hold.finishFormatChange(id: id)
     #expect(rig.store.hasSpeakerLease == false)
     #expect(rig.volume.writes.isEmpty)
+  }
+
+  @Test("A stalled format reservation auto-expires, releases the lease, and runs deferred work")
+  func formatReservationAutoExpiresWhenSessionStalls() async throws {
+    let rig = Rig()
+    rig.hold.formatReservationMaxHold = .milliseconds(30)
+    let id = UUID()
+    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
+    #expect(rig.store.hasSpeakerLease)
+    await rig.start(.mute)
+    #expect(rig.volume.writes.isEmpty)
+    let deadline = ContinuousClock.now + .seconds(2)
+    while !rig.logBox.lines.contains("format_reservation_expired") && ContinuousClock.now < deadline
+    {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(rig.logBox.lines.contains("format_reservation_expired"))
+    await awaitApplyCompletion(rig.hold.pendingApplyForTesting)
+    #expect(rig.volume.muted == true)
+    rig.stop()
+    #expect(rig.store.hasSpeakerLease == false)
+  }
+
+  @Test("Interrupting a non-revocable format change still clears the cue intercept")
+  func interruptFormatChangeReleasesCueInterceptEvenWhenRevokeFails() async throws {
+    let rig = Rig()
+    let id = UUID()
+    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
+    #expect(await rig.hold.meetingRecordingWillStart())
+    let cueID = rig.cues.begin()
+    let submitted = OSAllocatedUnfairLock(initialState: 0)
+    rig.cues.submit(
+      .init(
+        id: cueID,
+        attempt: { _, claim in
+          if claim() { submitted.withLock { $0 += 1 } }
+        }, onCancel: {}))
+    #expect(submitted.withLock { $0 } == 1)
+    #expect(rig.store.hasSpeakerLease)
+    rig.cues.finish(cueID)
+    rig.hold.finishFormatChange(id: id)
+    #expect(rig.store.hasSpeakerLease == false)
   }
 
   @Test("A meeting or quit cancels a deferred edit even after hardware settles")
@@ -733,7 +789,9 @@ struct OtherAudioHoldTests {
 
   @Test("A single lost read-back never leaves managed playback lowered or muted after stop")
   func missedReadBackRecoversAtStop() async throws {
-    for (mode, fallback) in [(OtherAudioWhileDictating.turnDown, false), (.mute, false), (.mute, true)] {
+    for (mode, fallback) in [
+      (OtherAudioWhileDictating.turnDown, false), (.mute, false), (.mute, true),
+    ] {
       let rig = Rig()
       rig.hold.setManagedOutput("out-7")
       rig.volume.layout = .shared
@@ -1051,7 +1109,8 @@ struct OtherAudioHoldTests {
     #expect(rig.volume.writes.isEmpty, "pause music never touches the device")
   }
 
-  @Test("v1.1: the route and adapter failure ride the summary; source changed settles as its own value")
+  @Test(
+    "v1.1: the route and adapter failure ride the summary; source changed settles as its own value")
   func pauseMusicRouteFacts() async {
     let rig = Rig()
     rig.media.pauseOutcome = MediaPauseOutcome(
@@ -1197,7 +1256,9 @@ struct OtherAudioHoldTests {
     #expect(rig.sink.crumbs.contains("other_audio record_rejected"))
   }
 
-  @Test("willTerminate performs zero HAL calls and preserves applied record on disk while clearing unapplied state")
+  @Test(
+    "willTerminate performs zero HAL calls and preserves applied record on disk while clearing unapplied state"
+  )
   func terminationFinishesLive() async {
     let rig = Rig()
     await rig.start(.mute)
@@ -1213,7 +1274,9 @@ struct OtherAudioHoldTests {
     #expect(await unapplied.delayGate.entered.wait())
     unapplied.hold.finishForTermination()
     #expect(unapplied.volume.writes.isEmpty)
-    #expect(unapplied.records().isEmpty, "unapplied .appliedUnconfirmed reverts to .notApplied and retires")
+    #expect(
+      unapplied.records().isEmpty,
+      "unapplied .appliedUnconfirmed reverts to .notApplied and retires")
   }
 
   @Test("Two records never touch each other: retiring A leaves B on disk")
@@ -1243,7 +1306,9 @@ struct OtherAudioHoldTests {
     #expect(rig.hold.isModeAvailable(.pauseMusic) == true)
   }
 
-  @Test("A property that cannot be READ is not 'unsupported': the take is skipped, the mode stays available")
+  @Test(
+    "A property that cannot be READ is not 'unsupported': the take is skipped, the mode stays available"
+  )
   func unreadableIsNotUnsupported() async {
     let rig = Rig()
     rig.volume.muteUnreadable = true
@@ -1266,7 +1331,8 @@ struct OtherAudioHoldTests {
     #expect(rig.records().isEmpty)
   }
 
-  @Test("A write whose read-back fails stays applied_unconfirmed, then unresolved at the end (P4, P5)")
+  @Test(
+    "A write whose read-back fails stays applied_unconfirmed, then unresolved at the end (P4, P5)")
   func writeWithoutReadBack() async {
     let rig = Rig()
     rig.volume.unreadableAfterWrite = true
@@ -1310,7 +1376,8 @@ struct OtherAudioHoldTests {
     rig.stop()
     #expect(rig.volume.muted == false, "the live restore still happens")
     #expect(rig.records().count == 1, "the stale recovery copy survives")
-    #expect(rig.store.read(id: record.id)?.mute == .applied, "disk still says applied; nothing lied")
+    #expect(
+      rig.store.read(id: record.id)?.mute == .applied, "disk still says applied; nothing lied")
     #expect(rig.sink.crumbs.contains("other_audio record_stale"))
   }
 
@@ -1405,7 +1472,9 @@ struct OtherAudioHoldTests {
     #expect(rig.sink.summaries.last?.mute == .notApplied)
   }
 
-  @Test("take-end restore does not block the main queue while an output property read is parked (#4971 repro)")
+  @Test(
+    "take-end restore does not block the main queue while an output property read is parked (#4971 repro)"
+  )
   func stopDoesNotBlockMainQueueWhileOutputReadBlocks() async {
     let rig = Rig()
     rig.volume.offMain = true
@@ -1440,7 +1509,9 @@ struct OtherAudioHoldTests {
     #expect(rig.volume.volume == 0.5)
   }
 
-  @Test("launch orphan adoption does not block the main queue while an output property read is parked (#4971 repro)")
+  @Test(
+    "launch orphan adoption does not block the main queue while an output property read is parked (#4971 repro)"
+  )
   func adoptOrphansDoesNotBlockMainQueueWhileOutputReadBlocks() async {
     let dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-launch-repro-\(UUID().uuidString)", isDirectory: true)
@@ -1488,7 +1559,8 @@ struct OtherAudioHoldTests {
     }
     #expect(await Rig.awaitSemaphore(heartbeatRan, seconds: 1))
     let ranDuringAdopt = lock.withLock { mainRanWhileParked }
-    #expect(ranDuringAdopt, "main queue must remain responsive while adoptOrphans output read is parked")
+    #expect(
+      ranDuringAdopt, "main queue must remain responsive while adoptOrphans output read is parked")
 
     releaseRead.signal()
     await Rig.waitUntilGateIdle(hold)
@@ -1496,7 +1568,9 @@ struct OtherAudioHoldTests {
     #expect(nextStore.read(id: orphanID) == nil)
   }
 
-  @Test("Cross-process .speaker.lock blocks concurrent volume edits and stays held if read-back is unconfirmed")
+  @Test(
+    "Cross-process .speaker.lock blocks concurrent volume edits and stays held if read-back is unconfirmed"
+  )
   func crossProcessSpeakerLeaseAndConfirmationGating() async {
     let dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-lease-\(UUID().uuidString)", isDirectory: true)
@@ -1537,7 +1611,8 @@ struct OtherAudioHoldTests {
     // Process A stops: setter returns true while fake hardware still reads 0.5 -> unconfirmed!
     holdA.handle(.transcribing, backend: .parakeet, mode: .nothing, startDelay: 0)
     await Rig.waitUntilGateIdle(holdA)
-    #expect(storeA.hasSpeakerLease, "lease must remain held when read-back did not confirm original")
+    #expect(
+      storeA.hasSpeakerLease, "lease must remain held when read-back did not confirm original")
 
     // Process B STILL cannot acquire while unconfirmed A stays alive.
     holdB.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "tB2")
@@ -1562,7 +1637,9 @@ struct OtherAudioHoldTests {
     #expect(!storeC.hasSpeakerLease, "confirmed restore releases .speaker.lock once idle")
   }
 
-  @Test("Batch of 120 dead-PID orphans pumps iteratively, keeps gate continuous, and ignores repeated adoptOrphans")
+  @Test(
+    "Batch of 120 dead-PID orphans pumps iteratively, keeps gate continuous, and ignores repeated adoptOrphans"
+  )
   func largeOrphanBatchAndRepeatedAdopt() async {
     let dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-batch-\(UUID().uuidString)", isDirectory: true)
@@ -1595,7 +1672,9 @@ struct OtherAudioHoldTests {
     #expect(!store.hasSpeakerLease)
   }
 
-  @Test("Meeting timeout abandons stalled .reading probe without touching disk record, but refuses active .writing")
+  @Test(
+    "Meeting timeout abandons stalled .reading probe without touching disk record, but refuses active .writing"
+  )
   func meetingAbandonsReadingAndRefusesWriting() async {
     // 1. Stalled .reading -> abandoned at timeout -> returns true, preserves .applied on disk, holds deferredBegin.
     let rig = Rig()
@@ -1649,7 +1728,9 @@ struct OtherAudioHoldTests {
     #expect(writeRig.volume.volume == 0.5)
   }
 
-  @Test("Confirmed quit waits cleanly up to deadline and expired deadline/claim dispatches zero fresh HAL work")
+  @Test(
+    "Confirmed quit waits cleanly up to deadline and expired deadline/claim dispatches zero fresh HAL work"
+  )
   func confirmedQuitWaitAndExpiry() async {
     let rig = Rig()
     rig.volume.offMain = true
@@ -1700,7 +1781,8 @@ struct OtherAudioHoldTests {
     #expect(rig2.records().isEmpty)
   }
 
-  @Test("Orphan media resume keeps meetingRecordingWillStart waiting even after properties finished")
+  @Test(
+    "Orphan media resume keeps meetingRecordingWillStart waiting even after properties finished")
   func orphanMediaResumeHoldsMeeting() async {
     let dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-orphan-media-\(UUID().uuidString)", isDirectory: true)
@@ -1748,7 +1830,9 @@ struct OtherAudioHoldTests {
     #expect(admitted)
   }
 
-  @Test("R1-1/R1-4: unconfirmed post-write restore keeps recovery record on disk; unresolved live hold keeps speaker lease")
+  @Test(
+    "R1-1/R1-4: unconfirmed post-write restore keeps recovery record on disk; unresolved live hold keeps speaker lease"
+  )
   func unconfirmedRestoreKeepsDiskRecordAndUnresolvedKeepsLease() async {
     let dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-r1-1-\(UUID().uuidString)", isDirectory: true)
@@ -1788,10 +1872,13 @@ struct OtherAudioHoldTests {
     await awaitApplyCompletion(holdUnconfirmed.pendingApplyForTesting)
     holdUnconfirmed.handle(.transcribing, backend: .parakeet, mode: .nothing, startDelay: 0)
     await Rig.waitUntilGateIdle(holdUnconfirmed)
-    #expect(storeUnconfirmed.hasSpeakerLease, "unresolved live apply keeps cross-process speaker lease")
+    #expect(
+      storeUnconfirmed.hasSpeakerLease, "unresolved live apply keeps cross-process speaker lease")
   }
 
-  @Test("R1-2/R2-1: unconfirmed restore cancels its own stop cue without cancelling a later healthy take's cue")
+  @Test(
+    "R1-2/R2-1: unconfirmed restore cancels its own stop cue without cancelling a later healthy take's cue"
+  )
   func failedRestoreDoesNotCancelNextTakeStopCue() async throws {
     let rig = Rig()
     rig.volume.offMain = true
@@ -1823,7 +1910,9 @@ struct OtherAudioHoldTests {
     #expect(!stopCueCancelled.withLock { $0 })
   }
 
-  @Test("R1-3/R1-5: contended launch retries orphan adoption on next dictation; unwritable lease blocks edits")
+  @Test(
+    "R1-3/R1-5: contended launch retries orphan adoption on next dictation; unwritable lease blocks edits"
+  )
   func contendedAdoptRetriesOnNextTakeAndMissingLeaseBlocksWrites() async {
     let dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-r1-3-\(UUID().uuidString)", isDirectory: true)
@@ -1953,103 +2042,103 @@ private func awaitApplyCompletion(_ task: Task<Void, Never>?) async {
 }
 
 #if DEBUG
-/// #3972 R10, R28: when these fail, a dictation during a meeting turns down, mutes or pauses
-/// the call the meeting is recording, or a meeting starts while a paused player is still
-/// coming back.
-@MainActor
-@Suite("Other audio hold with EnviousMeet", .tags(.productOutcome), .timeLimit(.minutes(1)))
-struct OtherAudioHoldMeetingTests {
-  @Test("while a meeting captures, a new dictation changes nothing the Mac plays")
-  func meetingSuppressesNewHold() async {
-    let rig = Rig()
-    rig.meeting.capturing = true
-    await rig.start(.turnDown)
-    #expect(rig.volume.writes.isEmpty)
-    #expect(rig.records().isEmpty)
-    #expect(rig.logBox.lines.contains { $0.contains("reason=meeting_recording") })
-    rig.stop()
-    // Ordinary behaviour returns once the meeting ends.
-    rig.meeting.capturing = false
-    await rig.start(.turnDown)
-    #expect(rig.volume.writes == ["volume=0.25"])
-    rig.stop()
-  }
-
-  @Test("a hold still waiting for its start cue never lands once a meeting started")
-  func delayedApplyRechecksMeeting() async {
-    let rig = Rig()
-    rig.delayGate.arm()
-    rig.hold.handle(.recording, backend: .parakeet, mode: .mute, startDelay: 0.5)
-    #expect(await rig.delayGate.entered.wait())
-    rig.meeting.capturing = true
-    rig.delayGate.release()
-    await awaitApplyCompletion(rig.hold.pendingApplyForTesting)
-    #expect(rig.volume.writes.isEmpty)
-    #expect(rig.volume.muted == false)
-    #expect(rig.records().isEmpty)
-  }
-
-  @Test("a meeting start ends an open hold at once, restoring the volume")
-  func meetingStartEndsOpenHold() async {
-    let rig = Rig()
-    await rig.start(.turnDown)
-    #expect(rig.volume.volume == 0.25)
-    let settled = await rig.hold.meetingRecordingWillStart()
-    #expect(settled)
-    #expect(rig.volume.volume == 0.5)
-    #expect(rig.records().isEmpty)
-  }
-
-  @Test("a paused player that resumes in time lets the meeting start")
-  func lateResumeSettles() async {
-    let rig = Rig()
-    rig.media.deliverPauseImmediately = false
-    rig.media.resumeOutcome = .resumed
-    await rig.start(.pauseMusic)
-    let start = Task { await rig.hold.meetingRecordingWillStart(timeout: .seconds(30)) }
-    // The resume queued behind the unanswered pause is what the meeting waits for.
-    await Self.waitForWaiter(rig)
-    rig.media.completeQueuedPause(with: .paused(targets: ["com.apple.Music"]))
-    #expect(await start.value)
-    #expect(rig.hold.mediaSettleWaiterCountForTesting == 0)
-  }
-
-  @Test("a resume that does not settle in time refuses the start, and a retry waits again")
-  func unsettledResumeTimesOut() async {
-    let rig = Rig()
-    rig.media.deliverPauseImmediately = false
-    await rig.start(.pauseMusic)
-    #expect(await rig.hold.meetingRecordingWillStart(timeout: .milliseconds(20)) == false)
-    #expect(rig.hold.mediaSettleWaiterCountForTesting == 0)
-    // A second attempt is its own wait, released by the late settlement.
-    let retry = Task { await rig.hold.meetingRecordingWillStart(timeout: .seconds(30)) }
-    await Self.waitForWaiter(rig)
-    rig.media.completeQueuedPause(with: .paused(targets: ["com.apple.Music"]))
-    #expect(await retry.value)
-  }
-
-  @Test("a cancelled start stops waiting at once and leaves no waiter")
-  func cancelledWaitReturns() async {
-    let rig = Rig()
-    rig.media.deliverPauseImmediately = false
-    await rig.start(.pauseMusic)
-    let start = Task { await rig.hold.meetingRecordingWillStart(timeout: .seconds(30)) }
-    await Self.waitForWaiter(rig)
-    start.cancel()
-    #expect(await start.value == false)
-    #expect(rig.hold.mediaSettleWaiterCountForTesting == 0)
-    rig.media.completeQueuedPause(with: .paused(targets: ["com.apple.Music"]))
-  }
-
-  /// Waits until the meeting's wait is registered. A yield, not a clock: the registration is
-  /// synchronous once the task runs; bounded so a regression fails instead of hanging.
-  private static func waitForWaiter(
-    _ rig: Rig, sourceLocation: SourceLocation = #_sourceLocation
-  ) async {
-    for _ in 0..<1_000 where rig.hold.mediaSettleWaiterCountForTesting == 0 {
-      await Task.yield()
+  /// #3972 R10, R28: when these fail, a dictation during a meeting turns down, mutes or pauses
+  /// the call the meeting is recording, or a meeting starts while a paused player is still
+  /// coming back.
+  @MainActor
+  @Suite("Other audio hold with EnviousMeet", .tags(.productOutcome), .timeLimit(.minutes(1)))
+  struct OtherAudioHoldMeetingTests {
+    @Test("while a meeting captures, a new dictation changes nothing the Mac plays")
+    func meetingSuppressesNewHold() async {
+      let rig = Rig()
+      rig.meeting.capturing = true
+      await rig.start(.turnDown)
+      #expect(rig.volume.writes.isEmpty)
+      #expect(rig.records().isEmpty)
+      #expect(rig.logBox.lines.contains { $0.contains("reason=meeting_recording") })
+      rig.stop()
+      // Ordinary behaviour returns once the meeting ends.
+      rig.meeting.capturing = false
+      await rig.start(.turnDown)
+      #expect(rig.volume.writes == ["volume=0.25"])
+      rig.stop()
     }
-    #expect(rig.hold.mediaSettleWaiterCountForTesting == 1, sourceLocation: sourceLocation)
+
+    @Test("a hold still waiting for its start cue never lands once a meeting started")
+    func delayedApplyRechecksMeeting() async {
+      let rig = Rig()
+      rig.delayGate.arm()
+      rig.hold.handle(.recording, backend: .parakeet, mode: .mute, startDelay: 0.5)
+      #expect(await rig.delayGate.entered.wait())
+      rig.meeting.capturing = true
+      rig.delayGate.release()
+      await awaitApplyCompletion(rig.hold.pendingApplyForTesting)
+      #expect(rig.volume.writes.isEmpty)
+      #expect(rig.volume.muted == false)
+      #expect(rig.records().isEmpty)
+    }
+
+    @Test("a meeting start ends an open hold at once, restoring the volume")
+    func meetingStartEndsOpenHold() async {
+      let rig = Rig()
+      await rig.start(.turnDown)
+      #expect(rig.volume.volume == 0.25)
+      let settled = await rig.hold.meetingRecordingWillStart()
+      #expect(settled)
+      #expect(rig.volume.volume == 0.5)
+      #expect(rig.records().isEmpty)
+    }
+
+    @Test("a paused player that resumes in time lets the meeting start")
+    func lateResumeSettles() async {
+      let rig = Rig()
+      rig.media.deliverPauseImmediately = false
+      rig.media.resumeOutcome = .resumed
+      await rig.start(.pauseMusic)
+      let start = Task { await rig.hold.meetingRecordingWillStart(timeout: .seconds(30)) }
+      // The resume queued behind the unanswered pause is what the meeting waits for.
+      await Self.waitForWaiter(rig)
+      rig.media.completeQueuedPause(with: .paused(targets: ["com.apple.Music"]))
+      #expect(await start.value)
+      #expect(rig.hold.mediaSettleWaiterCountForTesting == 0)
+    }
+
+    @Test("a resume that does not settle in time refuses the start, and a retry waits again")
+    func unsettledResumeTimesOut() async {
+      let rig = Rig()
+      rig.media.deliverPauseImmediately = false
+      await rig.start(.pauseMusic)
+      #expect(await rig.hold.meetingRecordingWillStart(timeout: .milliseconds(20)) == false)
+      #expect(rig.hold.mediaSettleWaiterCountForTesting == 0)
+      // A second attempt is its own wait, released by the late settlement.
+      let retry = Task { await rig.hold.meetingRecordingWillStart(timeout: .seconds(30)) }
+      await Self.waitForWaiter(rig)
+      rig.media.completeQueuedPause(with: .paused(targets: ["com.apple.Music"]))
+      #expect(await retry.value)
+    }
+
+    @Test("a cancelled start stops waiting at once and leaves no waiter")
+    func cancelledWaitReturns() async {
+      let rig = Rig()
+      rig.media.deliverPauseImmediately = false
+      await rig.start(.pauseMusic)
+      let start = Task { await rig.hold.meetingRecordingWillStart(timeout: .seconds(30)) }
+      await Self.waitForWaiter(rig)
+      start.cancel()
+      #expect(await start.value == false)
+      #expect(rig.hold.mediaSettleWaiterCountForTesting == 0)
+      rig.media.completeQueuedPause(with: .paused(targets: ["com.apple.Music"]))
+    }
+
+    /// Waits until the meeting's wait is registered. A yield, not a clock: the registration is
+    /// synchronous once the task runs; bounded so a regression fails instead of hanging.
+    private static func waitForWaiter(
+      _ rig: Rig, sourceLocation: SourceLocation = #_sourceLocation
+    ) async {
+      for _ in 0..<1_000 where rig.hold.mediaSettleWaiterCountForTesting == 0 {
+        await Task.yield()
+      }
+      #expect(rig.hold.mediaSettleWaiterCountForTesting == 1, sourceLocation: sourceLocation)
+    }
   }
-}
 #endif
