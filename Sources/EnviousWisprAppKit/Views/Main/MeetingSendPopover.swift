@@ -191,6 +191,8 @@ struct MeetingSendPopover: View {
         // Without its own element, the name would replace the names of the apps.
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
+        // The folder that is being made belongs to the app that is chosen now.
+        .disabled(working)
       }
       if let app {
         if let start {
@@ -200,7 +202,7 @@ struct MeetingSendPopover: View {
             chosen: $chosen, newName: naming(beside: start.place), problem: $problem,
             working: $working,
             makePlace: { await sender.makePlace(named: $0, beside: $1) },
-            failed: { show($0, making: true) })
+            failed: { show($0, for: app, making: true) })
         } else if list == .loading {
           waitingPlace(app)
         }
@@ -243,7 +245,7 @@ struct MeetingSendPopover: View {
       let found = await sender.places(near: start)
       guard !Task.isCancelled else { return }
       lists[app] = FolderList(found)
-      if case .failure(let reason) = found { show(reason, making: false) }
+      if case .failure(let reason) = found { show(reason, for: app, making: false) }
     }
     .onDisappear { sending?.cancel() }
   }
@@ -301,7 +303,8 @@ struct MeetingSendPopover: View {
 
   private func confirm() {
     guard canSend, let app, let place else { return }
-    let parts = noteApps.setup[app]?.parts
+    let targetApp = app
+    let parts = noteApps.setup[targetApp]?.parts
     let folder = Self.folderToMake(
       named: newName ?? start?.newName, place: place, isNew: isNewFolder)
     let shown = suggestion()
@@ -309,11 +312,11 @@ struct MeetingSendPopover: View {
     working = true
     sending = Task {
       let refusal = await Self.confirm(
-        popUp, app: app, place: place, parts: parts, making: folder, sender: sender,
+        popUp, app: targetApp, place: place, parts: parts, making: folder, sender: sender,
         saveClient: { shown.saveClient(goesByItself: isTicked, place: $0, in: noteApps) })
       guard !Task.isCancelled else { return }
       switch refusal {
-      case .place(let reason): show(reason, making: true)
+      case .place(let reason): show(reason, for: targetApp, making: true)
       case .clientNotSaved: problem = MeetingSendCopy.clientNotSaved
       case nil: return close()
       }
@@ -321,12 +324,12 @@ struct MeetingSendPopover: View {
     }
   }
 
-  private func show(_ reason: NoteSendFailure, making: Bool) {
-    guard let app else { return }
+  private func show(_ reason: NoteSendFailure, for targetApp: NoteApp?, making: Bool) {
+    guard let targetApp else { return }
     problem = MeetingSendCopy.placeWords(
       reason,
       .init(
-        app: app, place: start?.newName ?? place?.displayName ?? "", action: .create,
+        app: targetApp, place: start?.newName ?? place?.displayName ?? "", action: .create,
         canChoosePlace: true),
       making: making)
   }

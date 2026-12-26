@@ -89,9 +89,10 @@ final class ImportedRowSound {
   /// Opens the original of the row on show the way History does. `attempt`: the run that wrote
   /// this document; a row that another run has written since is another document.
   func openOriginal(
-    attempt: UUID?, sources: any ImportedSourceAccessing, transcripts: TranscriptCoordinator,
-    arbiter: PlaybackArbiter?
+    rowID: UUID?, attempt: UUID?, sources: any ImportedSourceAccessing,
+    transcripts: TranscriptCoordinator, arbiter: PlaybackArbiter?
   ) async {
+    show(rowID)
     guard let rowID else { return }
     if let row = transcripts.currentRow(id: rowID), row.importAttemptID != attempt {
       playback.dropPlayerForRewrittenRow()

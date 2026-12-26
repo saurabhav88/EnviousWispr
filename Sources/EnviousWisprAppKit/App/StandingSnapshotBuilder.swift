@@ -16,8 +16,9 @@ import EnviousWisprServices
 /// to `hasApiKeys = false` exactly as before.
 @MainActor
 struct StandingSnapshotBuilder {
+  typealias HasApiKeysReader = @MainActor (@escaping @MainActor (Bool) -> Void) -> Void
+
   private let settings: SettingsManager
-  private let keychainManager: KeychainManager
   private let customWordsCoordinator: CustomWordsCoordinator
   private let permissions: PermissionsService
   /// #2997: the snippet state, as two closures rather than a second coordinator type, so
@@ -31,6 +32,8 @@ struct StandingSnapshotBuilder {
   private let afterSnippetStartup: @MainActor (@escaping @MainActor () -> Void) -> Void
   /// #4353 D6: the cloud model list in use now, read once per snapshot.
   private let cloudModelList: @MainActor () -> CloudModelList?
+  /// Reads `has_api_keys` off the main thread in production via `CredentialIO.perform`.
+  private let readHasApiKeys: HasApiKeysReader
 
   init(
     settings: SettingsManager,
@@ -40,31 +43,40 @@ struct StandingSnapshotBuilder {
     cloudModelList: @escaping @MainActor () -> CloudModelList?,
     snippetsCount: @escaping @MainActor () -> Int,
     snippetsKeywordIsDefault: @escaping @MainActor () -> Bool,
-    afterSnippetStartup: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void
+    afterSnippetStartup: @escaping @MainActor (@escaping @MainActor () -> Void) -> Void,
+    readHasApiKeys: HasApiKeysReader? = nil
   ) {
     self.settings = settings
-    self.keychainManager = keychainManager
     self.customWordsCoordinator = customWordsCoordinator
     self.permissions = permissions
     self.cloudModelList = cloudModelList
     self.snippetsCount = snippetsCount
     self.snippetsKeywordIsDefault = snippetsKeywordIsDefault
     self.afterSnippetStartup = afterSnippetStartup
+    self.readHasApiKeys =
+      readHasApiKeys ?? { done in
+        Task { @MainActor in
+          let hasKeys = await Self.readHasApiKeysOffMain(using: keychainManager)
+          done(hasKeys)
+        }
+      }
   }
 
-  /// Build the current snapshot values and emit `settings.snapshot`, once both snippet startup
-  /// and initial mic/AX permission resolution (+ launch AX dismissal decision) complete within
-  /// the 2-second permission deadline.
+  /// Build the current snapshot values and emit `settings.snapshot`, once snippet startup,
+  /// initial mic/AX permission resolution (+ launch AX dismissal decision) within the 2-second
+  /// permission deadline, and the off-main Keychain presence check all complete.
   func emit() {
     var snippetsDone = false
     var permissionsReady = false
+    var keysReady = false
+    var resolvedHasKeys = false
     var emitted = false
 
     @MainActor
     func tryEmit() {
-      guard !emitted, snippetsDone, permissionsReady else { return }
+      guard !emitted, snippetsDone, permissionsReady, keysReady else { return }
       emitted = true
-      emitNow()
+      emitNow(hasKeys: resolvedHasKeys)
     }
 
     permissions.afterInitialDictationSnapshot(deadline: .now + .seconds(2)) {
@@ -75,14 +87,31 @@ struct StandingSnapshotBuilder {
       snippetsDone = true
       tryEmit()
     }
+    readHasApiKeys { hasKeys in
+      resolvedHasKeys = hasKeys
+      keysReady = true
+      tryEmit()
+    }
   }
 
-  private func emitNow() {
+  private static func readHasApiKeysOffMain(using keychainManager: KeychainManager) async -> Bool {
+    let keyIDs = [
+      KeychainManager.openAIKeyID,
+      KeychainManager.geminiKeyID,
+      KeychainManager.claudeKeyID,
+    ]
+    for keyID in keyIDs {
+      if case .success(let value) = await CredentialIO.perform(.read(keyID), using: keychainManager),
+        value != nil
+      {
+        return true
+      }
+    }
+    return false
+  }
+
+  private func emitNow(hasKeys: Bool) {
     let s = settings
-    let hasKeys =
-      (try? keychainManager.retrieve(key: KeychainManager.openAIKeyID)) != nil
-      || (try? keychainManager.retrieve(key: KeychainManager.geminiKeyID)) != nil
-      || (try? keychainManager.retrieve(key: KeychainManager.claudeKeyID)) != nil
     TelemetryService.shared.settingsSnapshot(
       asrBackend: s.selectedBackend.rawValue,
       llmProvider: s.llmProvider.rawValue,

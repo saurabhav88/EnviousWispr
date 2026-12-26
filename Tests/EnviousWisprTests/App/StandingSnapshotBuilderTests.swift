@@ -37,12 +37,19 @@ import Testing
         accessibilityReader: { true },
         initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
         flagStore: TestDefaults.permissionFlags())
+      let keychain = KeychainManager()
       let builder = StandingSnapshotBuilder(
         settings: settings,
-        keychainManager: KeychainManager(),
+        keychainManager: keychain,
         customWordsCoordinator: customWords,
         permissions: permissions, cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() },
+        readHasApiKeys: { done in
+          done(
+            (try? keychain.retrieve(key: KeychainManager.openAIKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.geminiKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.claudeKeyID)) != nil)
+        }
       )
 
       let box = EventBox()
@@ -108,7 +115,13 @@ import Testing
           initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
           flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() },
+        readHasApiKeys: { done in
+          done(
+            (try? keychain.retrieve(key: KeychainManager.openAIKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.geminiKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.claudeKeyID)) != nil)
+        }
       )
 
       let box = EventBox()
@@ -133,16 +146,23 @@ import Testing
     @Test("The snapshot carries the snippet count and whether the keyword is the default")
     func snapshotCarriesSnippetState() {
       let suite = TestDefaults.suite("StandingSnapshotBuilderTests-\(UUID().uuidString)")!
+      let keychain = KeychainManager()
       let builder = StandingSnapshotBuilder(
         settings: SettingsManager(defaults: suite),
-        keychainManager: KeychainManager(),
+        keychainManager: keychain,
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
           initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
           flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 7 }, snippetsKeywordIsDefault: { false }, afterSnippetStartup: { $0() }
+        snippetsCount: { 7 }, snippetsKeywordIsDefault: { false }, afterSnippetStartup: { $0() },
+        readHasApiKeys: { done in
+          done(
+            (try? keychain.retrieve(key: KeychainManager.openAIKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.geminiKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.claudeKeyID)) != nil)
+        }
       )
 
       let box = EventBox()
@@ -203,6 +223,59 @@ import Testing
 
       let event = try #require(box.value)
       #expect(event.intProps["snippets_count"] == SnippetStarters.all.count)
+    }
+
+    private final class ThreadRecordingKeyStore: LegacyKeyFileStorage, @unchecked Sendable {
+      let key: String
+      let value: String
+      private let lock = NSLock()
+      private var calls: [Bool] = []
+      init(key: String, value: String) {
+        self.key = key
+        self.value = value
+      }
+      var retrievedOnMain: [Bool] { lock.withLock { calls } }
+      func store(key: String, value: String) throws {}
+      func retrieve(key: String) throws -> String {
+        lock.withLock { calls.append(Thread.isMainThread) }
+        guard key == self.key else { throw KeyStoreError.retrieveFailed(errSecItemNotFound) }
+        return value
+      }
+      func delete(key: String) throws {}
+    }
+
+    @MainActor
+    @Test("Default readHasApiKeys checks Keychain off the main thread")
+    func defaultReadHasApiKeysRunsOffMainThread() async throws {
+      let suite = TestDefaults.suite("StandingSnapshotBuilderTests-\(UUID().uuidString)")!
+      let store = ThreadRecordingKeyStore(key: KeychainManager.claudeKeyID, value: "sk-ant-test")
+      let builder = StandingSnapshotBuilder(
+        settings: SettingsManager(defaults: suite),
+        keychainManager: KeychainManager(backend: .legacyFiles, legacyStore: store),
+        customWordsCoordinator: CustomWordsCoordinator(),
+        permissions: PermissionsService(
+          accessibilityReader: { true },
+          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+          flagStore: TestDefaults.permissionFlags()),
+        cloudModelList: { CloudModelListSeed.current },
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
+      let box = EventBox()
+      let emitted = BoundedWait.Signal()
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        if event.name == "settings.snapshot" {
+          box.set(event)
+          emitted.fire()
+        }
+      }
+      defer { TelemetryService.shared.testEventHook = nil }
+
+      builder.emit()
+      try await BoundedWait.until(emitted)
+
+      let event = try #require(box.value)
+      #expect(event.boolProps["has_api_keys"] == true)
+      #expect(!store.retrievedOnMain.isEmpty)
+      #expect(store.retrievedOnMain.allSatisfy { !$0 })
     }
   }
 

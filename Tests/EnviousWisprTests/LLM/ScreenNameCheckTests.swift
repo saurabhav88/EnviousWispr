@@ -96,6 +96,31 @@ struct ScreenNameCheckTests {
     }
   }
 
+  @Test(
+    "release discards an in-flight load, keeps unavailable sticky, and lets a later prepare retry")
+  func releaseLifecycle() async throws {
+    let (gate, open) = AsyncStream<Void>.makeStream()
+    let check = ScreenNameCheck(
+      load: {
+        for await _ in gate {}
+        throw OutputClassifierError.disabled(.modelLoadFailed)
+      }, sound: Self.silent)
+    check.prepare()
+    let loading = try #require(check.loading)
+    #expect(check.release())
+    open.finish()
+    await loading.value
+    await #expect(throws: SmallModelFailure.notReady) { try await check.decide([]) }
+
+    check.prepare()
+    let second = try #require(check.loading)
+    await second.value
+    #expect(!check.release())
+    await #expect(throws: SmallModelFailure.unavailable(.modelLoadFailed)) {
+      try await check.decide([])
+    }
+  }
+
   /// Pieces are the numbers in the text here, so the cut is easy to see. No trial question was
   /// long enough to be cut. The name holds an invisible mark, as names in chat apps can, and an
   /// accent that is a character of its own. With either one left in, its piece would be 9.

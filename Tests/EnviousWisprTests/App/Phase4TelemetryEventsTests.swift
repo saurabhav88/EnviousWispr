@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
@@ -5,7 +6,6 @@ import Testing
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprLLM
-import EnviousWisprAppKitTestSupport
 
 #if DEBUG
 
@@ -115,12 +115,19 @@ import EnviousWisprAppKitTestSupport
         accessibilityReader: { true },
         initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
         flagStore: TestDefaults.permissionFlags())
+      let keychain = KeychainManager()
       let builder = StandingSnapshotBuilder(
         settings: settings,
-        keychainManager: KeychainManager(),
+        keychainManager: keychain,
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: permissions, cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() },
+        readHasApiKeys: { done in
+          done(
+            (try? keychain.retrieve(key: KeychainManager.openAIKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.geminiKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.claudeKeyID)) != nil)
+        })
       let box = capture { builder.emit() }
       let snap = box.named("settings.snapshot").first
       // New comprehensive fields ride alongside the ten legacy fields.
@@ -146,16 +153,23 @@ import EnviousWisprAppKitTestSupport
       // (carried over from a prior Ollama selection, before discovery corrected it).
       settings.llmProvider = .openAI
       settings.llmModel = "acme-private-tuned"
+      let keychain = KeychainManager()
       let builder = StandingSnapshotBuilder(
         settings: settings,
-        keychainManager: KeychainManager(),
+        keychainManager: keychain,
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
           initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
           flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() },
+        readHasApiKeys: { done in
+          done(
+            (try? keychain.retrieve(key: KeychainManager.openAIKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.geminiKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.claudeKeyID)) != nil)
+        })
       let snap = capture { builder.emit() }.named("settings.snapshot").first
       #expect(snap?.stringProps["llm_model"] == "custom")  // deny-by-default, never the raw name
     }
@@ -165,7 +179,8 @@ import EnviousWisprAppKitTestSupport
       let suite = TestDefaults.suite("P4Flush-\(UUID().uuidString)")!
       let settings = SettingsManager(defaults: suite)
       settings.onboardingState = .completed
-      let telemetry = SettingsChangeTelemetry(settings: settings, cloudModelList: { CloudModelListSeed.current }, emitBaseline: {})
+      let telemetry = SettingsChangeTelemetry(
+        settings: settings, cloudModelList: { CloudModelListSeed.current }, emitBaseline: {})
       settings.onChange = { [weak telemetry] key in telemetry?.handle(key) }
       TelemetryService.shared.flushContextProvider = nil
       TelemetryService.shared.onBeforeFlush = { [weak telemetry] in telemetry?.flush() }
@@ -196,7 +211,8 @@ import EnviousWisprAppKitTestSupport
       defer { try? FileManager.default.removeItem(at: dir) }
       let keychain = KeychainManager(
         backend: .legacyFiles, legacyStore: FileLegacyKeyStore(storageDirectory: dir))
-      let coordinator = LLMModelDiscoveryCoordinator(keychainManager: keychain, discoverModels: { _, _ in [] })
+      let coordinator = LLMModelDiscoveryCoordinator(
+        keychainManager: keychain, discoverModels: { _, _ in [] })
       let suite = TestDefaults.suite("P4Guard-\(UUID().uuidString)")!
       let settings = SettingsManager(defaults: suite)
       let box = Box()

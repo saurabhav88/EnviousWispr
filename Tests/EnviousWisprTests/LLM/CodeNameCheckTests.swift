@@ -134,6 +134,44 @@ struct CodeNameCheckTests {
     }
   }
 
+  @Test(
+    "release drops a ready model, discards a cancelled load, keeps unavailable sticky, and allows reload"
+  )
+  func releaseLifecycle() async throws {
+    let readyCheck = await Self.ready()
+    #expect(try await readyCheck.decide([]) == [])
+    #expect(readyCheck.release())
+    #expect(!readyCheck.release())
+    await #expect(throws: SmallModelFailure.notReady) { try await readyCheck.decide([]) }
+    readyCheck.prepare()
+    await readyCheck.loading?.value
+    #expect(try await readyCheck.decide([]) == [])
+
+    let (gate, open) = AsyncStream<Void>.makeStream()
+    let inflight = CodeNameCheck(load: {
+      for await _ in gate {}
+      throw OutputClassifierError.disabled(.modelLoadFailed)
+    })
+    #expect(!inflight.release())
+    inflight.prepare()
+    let loading = try #require(inflight.loading)
+    #expect(inflight.release())
+    open.finish()
+    await loading.value
+    await #expect(throws: SmallModelFailure.notReady) { try await inflight.decide([]) }
+
+    // A normal failed load remains sticky across release and prepare.
+    let failed = CodeNameCheck(resourceURL: nil)
+    failed.prepare()
+    await failed.loading?.value
+    #expect(!failed.release())
+    failed.prepare()
+    #expect(failed.loading == nil)
+    await #expect(throws: SmallModelFailure.unavailable(.missingFile)) {
+      try await failed.decide([])
+    }
+  }
+
   /// Pieces are the numbers in the text here, so the cut is easy to see. The spaces next to the
   /// heard words are left out before the pieces are made.
   @Test(

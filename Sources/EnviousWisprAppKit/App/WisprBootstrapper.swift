@@ -75,6 +75,7 @@ package final class WisprBootstrapper {
   /// #4012: notices calls and asks to record them.
   let callDetection: CallDetectionCoordinator
   let meetingMemoryPressure: MeetingMemoryPressure
+  private var screenChecksMemoryPressureSource: DispatchSourceMemoryPressure?
   /// #3147: recording storage use, and the keep periods and storage warning that act on it.
   let recordingUsage: RecordingUsage?
   let recordingRetention: RecordingRetention?
@@ -1246,6 +1247,11 @@ package final class WisprBootstrapper {
             || historyRepolishForGates?.heldRun != nil
         else { return nil }
         return fileImportRunnerForGates?.frozenLLMProvider
+      },
+      // #5556: drops the screen-check small models when no setting or in-flight take needs them.
+      releaseScreenChecks: { [screenChecks] in
+        _ = screenChecks.names?.release()
+        _ = screenChecks.codeNames?.release()
       }
     )
     settingsSync.localPolishSleepIdle = localPolishSleepIdle
@@ -1688,7 +1694,8 @@ package final class WisprBootstrapper {
       // review P2). Deferring coalesces the pair into one evaluation over the
       // settled state; the second fires and no-ops.
       switch key {
-      case .showBluetoothTips, .fastBluetoothByDeviceUID, .preferredInputDeviceIDOverride, .selectedInputDeviceUID,
+      case .showBluetoothTips, .fastBluetoothByDeviceUID, .preferredInputDeviceIDOverride,
+        .selectedInputDeviceUID,
         .onboardingState:
         DispatchQueue.main.async {
           bluetoothAwarenessPresenterHolder.presenter?.reconcile(trigger: .settingChanged)
@@ -2481,7 +2488,8 @@ package final class WisprBootstrapper {
       audioDeviceList: audioDeviceList
     )
     bluetoothAwarenessPresenterHolder.presenter = bluetoothAwarenessPresenter
-    let fastBluetooth = bluetoothFormat.supportsStandby && otherAudioEffects.openBluetoothLink != nil
+    let fastBluetooth =
+      bluetoothFormat.supportsStandby && otherAudioEffects.openBluetoothLink != nil
       ? FastBluetoothCoordinator(
         mode: .init(settings: settings, devices: audioDeviceList), audio: audioCaptureManager,
         permissions: permissions, format: bluetoothFormat, presenter: bluetoothAwarenessPresenter)
@@ -2978,12 +2986,14 @@ package final class WisprBootstrapper {
             ? ollamaRemoteness(snapshot.llmModel) : false)
         // #3546 §3.7 T1: the frozen engine's serving model, read at the same freeze.
         // #5414: a run on its own copy names that copy's model.
-        configuration.asrModel = plan.copy?.identity ?? FileImportSettingsFreeze.frozenASRModel(
-          backend: configuration.backendType,
-          parakeetServing: drivers.driver(for: .parakeet).servingModelAttribution,
-          whisperServing: drivers.driver(for: .whisper).servingModelAttribution,
-          whisperValidated: drivers.driver(for: .whisper).requestedModelAttribution,
-          cohere: CohereDeliveryWiring.identity(of: plan.choice.model, in: modelDelivery))
+        configuration.asrModel =
+          plan.copy?.identity
+          ?? FileImportSettingsFreeze.frozenASRModel(
+            backend: configuration.backendType,
+            parakeetServing: drivers.driver(for: .parakeet).servingModelAttribution,
+            whisperServing: drivers.driver(for: .whisper).servingModelAttribution,
+            whisperValidated: drivers.driver(for: .whisper).requestedModelAttribution,
+            cohere: CohereDeliveryWiring.identity(of: plan.choice.model, in: modelDelivery))
         // #2772: **the import starts its OWN bundled polisher.**
         //
         // Since the import's polisher is chosen independently of dictation's, EG-1 can be
@@ -4063,6 +4073,14 @@ package final class WisprBootstrapper {
         now: callDetectionNow)
     #endif
     self.meetingMemoryPressure = meetingMemoryPressure
+    let screenChecksPressure = DispatchSource.makeMemoryPressureSource(
+      eventMask: .critical, queue: .main)
+    screenChecksPressure.setEventHandler { [screenChecks] in
+      _ = screenChecks.names?.release()
+      _ = screenChecks.codeNames?.release()
+    }
+    screenChecksPressure.activate()
+    self.screenChecksMemoryPressureSource = screenChecksPressure
     self.recordingUsage = recordingUsage
     self.recordingRetention = recordingRetention
     self.importedSources = importedSources
@@ -4855,6 +4873,8 @@ package final class WisprBootstrapper {
     // #4799: History's Save audio stops without publishing; the quit does not wait for it.
     historyAudioExport.cancelAll()
     meetingMemoryPressure.stop()
+    screenChecksMemoryPressureSource?.cancel()
+    screenChecksMemoryPressureSource = nil
     // #3147: no retention pass starts after this.
     recordingRetention?.stop()
     // #3438, #4321: stop observing before the owners they read are torn down.
