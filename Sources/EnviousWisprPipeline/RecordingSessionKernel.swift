@@ -1212,8 +1212,9 @@ final class RecordingSessionKernel {
   /// language, model-unload policy) for this session (PR-4 plan §3.3a).
   /// `microphoneStartDeadline`: legacy exact-deadline adapter (#4601 §3a / #4934). Nil only for
   /// a start with no press (test drivers); it then gets one budget from now.
-  func start(config: DictationSessionConfig, microphoneStartDeadline: ContinuousClock.Instant? = nil)
-  {
+  func start(
+    config: DictationSessionConfig, microphoneStartDeadline: ContinuousClock.Instant? = nil
+  ) {
     let budget =
       microphoneStartDeadline.map(MicrophoneStartBudget.PressBudget.init(exactDeadline:))
       ?? MicrophoneStartBudget.PressBudget()
@@ -1319,7 +1320,7 @@ final class RecordingSessionKernel {
       armingPermission?.revoke()
       let first = !stopLatched
       stopLatched = true
-      detachedAdapterCancel()
+      detachedAdapterCancel(session: adapterSessionActive ? currentSessionID : nil)
       bump()
       return first
     case .idle, .stopping, .delivering:
@@ -1541,7 +1542,7 @@ final class RecordingSessionKernel {
       armingPermission?.revoke()
       latchCancelOrigin(origin)
       cancelRequested = true
-      detachedAdapterCancel()
+      detachedAdapterCancel(session: adapterSessionActive ? currentSessionID : nil)
       // The forward path's checkpoint consumes `cancelRequested` and concludes
       // `.cancelled` (#1548 D2).
       bump()
@@ -1906,7 +1907,8 @@ final class RecordingSessionKernel {
       return
     }
     let preflightDeadline =
-      coldWarmUpElapsed.map { microphoneStartBudget.deadline + $0 } ?? microphoneStartBudget.deadline
+      coldWarmUpElapsed.map { microphoneStartBudget.deadline + $0 }
+      ?? microphoneStartBudget.deadline
     let preflightDeniedOutcome = await checkMicrophonePermissionDenied(preflightDeadline)
     guard isCurrent(sid) else { return }
     if stopLatched {
@@ -2171,18 +2173,20 @@ final class RecordingSessionKernel {
     // not guarantee re-arming. The one exception is a take that reloaded a
     // model the app had freed and has no text (#5626, `unloadAfterUnusedReload`).
     cancelPendingEngineUnload()
+    // Mark active before suspending so an `.arming` stop/cancel during `beginSession` sends
+    // `cancelSession(sid)` rather than sessionless `cancel()`.
+    adapterSessionActive = true
     do {
       try await adapter.beginSession(
         sid, options: makeTranscriptionOptions(config), streaming: shouldStream)
     } catch {
-      guard isCurrent(sid) else { return }
-      finishTerminal(.failed(.asrFailed), sid: sid)
+      if isCurrent(sid) {
+        adapterSessionActive = false
+        finishTerminal(.failed(.asrFailed), sid: sid)
+      }
       return
     }
     guard isCurrent(sid) else { return }
-    // The adapter now holds an open session — a terminal before `finalize()`
-    // must discard it via `adapter.cancel()` (`finishTerminal` does this).
-    adapterSessionActive = true
     // The adapter ran a session this run — the terminal applies the
     // model-unload policy exactly once (PR-4 plan §3.2).
     adapterDidBeginSession = true
@@ -4879,7 +4883,7 @@ final class RecordingSessionKernel {
     var discard: Task<Void, Never>?
     if adapterSessionActive {
       adapterSessionActive = false
-      discard = detachedAdapterCancel()
+      discard = detachedAdapterCancel(session: sid)
     }
 
     // Apply the model-unload policy once per session that produced a
@@ -5494,10 +5498,14 @@ final class RecordingSessionKernel {
   /// same bump-absorption shape `hasUnconsumedRecordingExit` exists to gate for
   /// the recording-exit hand-off.
   @discardableResult
-  private func detachedAdapterCancel() -> Task<Void, Never> {
+  private func detachedAdapterCancel(session: SessionID? = nil) -> Task<Void, Never> {
     bump()
     return Task { @MainActor [weak self] in
-      await self?.adapter.cancel()
+      if let sid = session {
+        await self?.adapter.cancelSession(sid)
+      } else {
+        await self?.adapter.cancel()
+      }
       self?.bump()
     }
   }

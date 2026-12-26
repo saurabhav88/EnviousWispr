@@ -664,6 +664,7 @@ import Testing
           signature: "func retryDecodeTimeoutSeconds(forSampleCount sampleCount: Int) -> Double"),
         MemberSignature(condition: nil, signature: "func bumpRetryGeneration()"),
         MemberSignature(condition: nil, signature: "func cancel() async"),
+        MemberSignature(condition: nil, signature: "func cancelSession(_ id: SessionID) async"),
         MemberSignature(condition: nil, signature: "func recoverFromWedge() async"),
         MemberSignature(
           condition: nil,
@@ -680,7 +681,8 @@ import Testing
           condition: nil,
           signature:
             "func observeSpeechSegments(_ segments: [SpeechSegment], rawCaptureSamples: [Float])"),
-        MemberSignature(condition: nil, signature: "var shouldForceUnloadAfterFailure: Bool { get }"),
+        MemberSignature(
+          condition: nil, signature: "var shouldForceUnloadAfterFailure: Bool { get }"),
         // Extension defaults (two separate `extension ASREngineAdapter { ... }` blocks).
         MemberSignature(
           condition: nil, signature: "public var lastObservedPhase: String { \"warmup\" }"),

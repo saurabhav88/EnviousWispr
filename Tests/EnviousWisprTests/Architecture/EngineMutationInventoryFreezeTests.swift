@@ -347,6 +347,8 @@ import Testing
     "attemptWedgeRecoveryUnload",
     // #5626: abandons a stuck load and unloads (Parakeet).
     "abandonStuckLoad",
+    // Session-scoped cancel on `ASREngineAdapter`.
+    "cancelSession",
     // #3849: the engine switch's Whisper park and unpark at every layer (bootstrapper,
     // driver, adapter, backend), and the driver's renamed unload.
     "park", "unpark", "parkEngine", "unparkEngine", "unloadEngine",
@@ -1139,6 +1141,10 @@ import Testing
       file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
       matcher: "abandonStuckLoad", text: "await adapter.abandonStuckLoad()",
       classification: .structurallySafe),
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
+      matcher: "cancelSession", text: "await self?.adapter.cancelSession(sid)",
+      classification: .structurallySafe),
     // `recoverFromWedge()`'s release — called only by the kernel's
     // SESSION-scoped load-wedge detector.
     CallSite(
@@ -1223,6 +1229,11 @@ import Testing
       text: "try await adapter.warmUp(modelReceipt: nil)", classification: .gated),
 
     // MARK: WhisperEngineAdapter
+    // `abandonStuckLoad()` delegates to `recoverFromWedge()`, called only by a take's load limit.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/WhisperEngineAdapter.swift",
+      matcher: "recoverFromWedge", text: "await recoverFromWedge()",
+      classification: .transitivelyCoveredByCaller),
     // `recoverFromWedge()`'s deadline-bounded unload — this file's own doc
     // comment marks it "§3.2, structurally-safe row": called only by the
     // kernel's wedge detectors, which fire only within an active session.
@@ -1512,6 +1523,11 @@ import Testing
       text: "await asrManager.cancelStreaming()", classification: .gated),
 
     // MARK: CohereEngineAdapter (#5414) — the same shapes as the Whisper rows above.
+    // `abandonStuckLoad()` delegates to `recoverFromWedge()`, called only by a take's load limit.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/CohereEngineAdapter.swift",
+      matcher: "recoverFromWedge", text: "await recoverFromWedge()",
+      classification: .transitivelyCoveredByCaller),
     // `recoverFromWedge()`'s deadline-bounded unload: called only by the kernel's wedge
     // detectors, inside a live session.
     CallSite(
@@ -1739,7 +1755,8 @@ import Testing
     // `engine.unload()` below is that engine's.
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "transcribe",
-      text: "case .cohere: return try await cohere.transcribe(samples, language, onInferenceEntered)",
+      text:
+        "case .cohere: return try await cohere.transcribe(samples, language, onInferenceEntered)",
       classification: .structurallySafe),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/ImportedFileTranscriber.swift", matcher: "unload",

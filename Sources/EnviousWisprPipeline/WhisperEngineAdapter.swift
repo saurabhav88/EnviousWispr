@@ -147,6 +147,8 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// `cancelPendingUnload()` (the Rung 2B kernel hook called pre-`beginSession`)
   /// and `beginSession` (defense-in-depth) both cancel it.
   private var modelUnloadTask: Task<Void, Never>?
+  private var pendingSessionCancelTask: Task<Void, Never>?
+  private var pendingSessionCancelID: UInt64 = 0
   private var pendingBackendFailureUnload = false
   private var pendingForcedUnloadTask: Task<Void, Never>?
   private var warmUpCancelEpoch = 0
@@ -437,22 +439,30 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     let task = Task<Void, Error> { try await captured.prepare() }
     prepareTask = task
     do {
-      try await task.value
-      prepareTask = nil
+      try await withTaskCancellationHandler {
+        try await task.value
+      } onCancel: {
+        task.cancel()
+      }
+      if prepareTask == task { prepareTask = nil }
+      guard cancelEpoch == warmUpCancelEpoch else { throw CancellationError() }
       // #959: recheck the backend's actual readiness after `prepare()` returns
       // (a `recoverFromWedge()` that cancelled `prepareTask` rethrows above; this
       // guards any "returned but not ready" path) so `ensureEngineWarm()` never
       // reports a false success on an unready engine.
       let ready = await captured.isReady
+      guard cancelEpoch == warmUpCancelEpoch else { throw CancellationError() }
       cachedReadiness = ready ? .ready : .notReady
       cachedWarmupInferenceMs = ready ? await captured.lastWarmupInferenceMs : nil
       modelReceipt?.attribution = warmUpAttribution(loaded: ready)
       guard ready else { throw ASRLoadSupersededError() }
       freedByApp = false
     } catch {
-      prepareTask = nil
-      cachedReadiness = .notReady
-      if !(error is CancellationError) { freedByApp = false }
+      if prepareTask == task { prepareTask = nil }
+      if cancelEpoch == warmUpCancelEpoch {
+        cachedReadiness = .notReady
+        if !(error is CancellationError) { freedByApp = false }
+      }
       modelReceipt?.attribution = warmUpAttribution(loaded: false)
       throw error
     }
@@ -489,7 +499,8 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// reported as `.notReady`.
   func warmUpFromCache() async throws {
     await checkModelIdentity()
-    let ready = await backend.isReady && pendingForcedUnloadTask == nil && !pendingBackendFailureUnload
+    let ready =
+      await backend.isReady && pendingForcedUnloadTask == nil && !pendingBackendFailureUnload
     cachedReadiness = ready ? .ready : .notReady
     cachedWarmupInferenceMs = ready ? await backend.lastWarmupInferenceMs : nil
   }
@@ -564,14 +575,21 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     // streaming session before it fully exits would put two concurrent
     // transcribes on the same Whisper model. `cancel()` returns only
     // after the orphan's loop has exited, bounded by that single decode.
-    if let orphan = streamingSession {
-      streamingSession = nil
+    let orphan = streamingSession
+    streamingSession = nil
+    if let pending = pendingSessionCancelTask {
+      await pending.value
+    }
+    if let orphan {
       await orphan.cancel()
     }
+    guard sessionID == id, !isCancelled else { return }
 
     // Refresh cached readiness — backend may have been unloaded by a prior
     // session's policy timer that fired while idle.
-    cachedReadiness = await backend.isReady ? .ready : .notReady
+    let ready = await backend.isReady
+    guard sessionID == id, !isCancelled else { return }
+    cachedReadiness = ready ? .ready : .notReady
 
     // Streaming ON + locked language → start the authoritative streaming session.
     if streaming, options.language != nil {
@@ -1080,31 +1098,85 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     streamingPCM.removeAll()
   }
 
-  /// Idempotent discard. Cancels held tasks (prepare, model-unload timer) and the
-  /// streaming session; drops streaming feed handles; clears retained audio +
-  /// segments + capture buffer + streaming buffer + LID result.
-  func cancel() async {
+  private func chainSessionCancel(_ body: @escaping @MainActor () async -> Void) async {
+    let prior = pendingSessionCancelTask
+    pendingSessionCancelID &+= 1
+    let myID = pendingSessionCancelID
+    let handle = Task { @MainActor [weak self] in
+      await prior?.value
+      await body()
+      if let self, self.pendingSessionCancelID == myID {
+        self.pendingSessionCancelTask = nil
+      }
+    }
+    pendingSessionCancelTask = handle
+    await handle.value
+  }
+
+  private func cancelInFlightPrepare() {
+    warmUpCancelEpoch &+= 1
+    prepareTask?.cancel()
+    prepareTask = nil
+  }
+
+  private func latchCancelState() -> (any WhisperIncrementalSession)? {
     isCancelled = true
     isTerminal = true
     retryGeneration &+= 1  // #1707 Phase 2: invalidate any pending retry.
     lastResult = nil
     lastLanguageDetection = nil
-    warmUpCancelEpoch &+= 1
+    if !freedByApp {
+      warmUpCancelEpoch &+= 1
+      prepareTask?.cancel()
+      prepareTask = nil
+    }
     // Drop feed-task handles — a `finalize()` after `cancel()` short-circuits to
     // `.cancelled` and never drains; the tasks themselves see `isTerminal` / the
     // session mismatch and skip (mirrors `ParakeetEngineAdapter.discardSession`).
     streamingFeedTasks.removeAll()
     clearSessionBuffers()
-    prepareTask?.cancel()
-    prepareTask = nil
     modelUnloadTask?.cancel()
     modelUnloadTask = nil
-    if let live = streamingSession {
-      streamingSession = nil
-      streamingActive = false
-      await live.cancel()
+    let live = streamingSession
+    streamingSession = nil
+    streamingActive = false
+    return live
+  }
+
+  /// Idempotent discard. Cancels held tasks (prepare, model-unload timer) and the
+  /// streaming session; drops streaming feed handles; clears retained audio +
+  /// segments + capture buffer + streaming buffer + LID result.
+  func cancel() async {
+    let expectedSession = sessionID
+    let live = latchCancelState()
+    let capturedBackend = backend
+    await chainSessionCancel { [weak self] in
+      await live?.cancel()
+      let ready = await capturedBackend.isReady
+      guard let self, self.sessionID == expectedSession else { return }
+      self.cachedReadiness =
+        (ready && self.pendingForcedUnloadTask == nil && !self.pendingBackendFailureUnload)
+        ? .ready : .notReady
     }
-    cachedReadiness = (await backend.isReady && pendingForcedUnloadTask == nil && !pendingBackendFailureUnload) ? .ready : .notReady
+  }
+
+  func cancelSession(_ id: SessionID) async {
+    guard sessionID == id else { return }
+    let live = latchCancelState()
+    let capturedBackend = backend
+    await chainSessionCancel { [weak self] in
+      await live?.cancel()
+      let ready = await capturedBackend.isReady
+      guard let self, self.sessionID == id else { return }
+      self.cachedReadiness =
+        (ready && self.pendingForcedUnloadTask == nil && !self.pendingBackendFailureUnload)
+        ? .ready : .notReady
+    }
+  }
+
+  /// #5626: the take's limit ran out with the load still running.
+  func abandonStuckLoad() async {
+    await recoverFromWedge()
   }
 
   /// #959 fail-open ceiling for the wedge-recovery unload. NOT a measured perf
@@ -1134,6 +1206,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// signal-free for load-wedge detection and exposes no `finalizeProgress`, so
   /// no kernel wedge detector currently fires for it (whisperkit-research.md).
   func recoverFromWedge() async {
+    cancelInFlightPrepare()
     await cancel()
     warmUpCancelEpoch &+= 1
     let captured = backend
@@ -1160,6 +1233,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// until it ends. Deleting under a surviving mapping stays safe (unlink keeps
   /// the inode until the last holder exits; no SIGBUS).
   package func unloadModel() async {
+    cancelInFlightPrepare()
     await cancel()
     cancelPendingModelWork()
     await backend.unload()
@@ -1172,6 +1246,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// the backend parks (no load until `unparkEngine()`) and frees the model physically.
   /// Returns the backend's receipt.
   package func parkEngine() async -> UnloadReceipt {
+    cancelInFlightPrepare()
     await cancel()
     cancelPendingModelWork()
     let receipt = await backend.park()
