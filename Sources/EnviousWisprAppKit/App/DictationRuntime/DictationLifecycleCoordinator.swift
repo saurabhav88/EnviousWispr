@@ -473,6 +473,7 @@ final class DictationLifecycleCoordinator {
       settingsSync.retryDeferredOllamaEviction(settings: settings)
       settingsSync.retryDeferredEGOneDeactivation(settings: settings)
       settingsSync.retryDeferredOutputClassifierRelease(settings: settings)
+      settingsSync.retryDeferredScreenChecksRelease(settings: settings)
     // #1171 — a switch deferred while this recording was active is applied by
     // the EngineCoordinator via `onEngineRelevantStateChange()` (fired above).
     // #1063 PR2: the recovery-spool cleanup is NO LONGER keyed off this
@@ -490,7 +491,9 @@ final class DictationLifecycleCoordinator {
     // The argument assembly lives in `PipelineStateChangeDispatch` so every
     // engine's path runs the same steps (#2087).
     PipelineStateChangeDispatch.run(stateHandler(for: backend), driver: driver, to: newState)
-    if !newState.isActive { transcriptCoordinator.retireFinishedTake(driver.lastHistoryPublication) }
+    if !newState.isActive {
+      transcriptCoordinator.retireFinishedTake(driver.lastHistoryPublication)
+    }
     // #4841: AFTER the dispatch, which draws the recording pill for this state; the tracker
     // binds to that pill.
     updateSilentMicTracker(newState, driver: driver)

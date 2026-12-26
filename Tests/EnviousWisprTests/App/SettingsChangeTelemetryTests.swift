@@ -44,7 +44,8 @@ import Testing
       settings.onboardingState = onboarding
       let spy = BaselineSpy()
       let telemetry = SettingsChangeTelemetry(
-        settings: settings, cloudModelList: { CloudModelListSeed.current }, emitBaseline: { spy.bump() })
+        settings: settings, cloudModelList: { CloudModelListSeed.current },
+        emitBaseline: { spy.bump() })
       settings.onChange = { [weak telemetry] key in telemetry?.handle(key) }
       let box = DeltaBox()
       TelemetryService.shared.testEventHook = { @Sendable event in
@@ -81,9 +82,11 @@ import Testing
         let request =
           provider == "openAI"
           ? #"{"openAIEffort":"omit","temperature":"include"}"#
-          : provider == "gemini" ? #"{"geminiThinking":"none"}"# : #"{"claudeShape":"thinkingDisabled"}"#
+          : provider == "gemini"
+            ? #"{"geminiThinking":"none"}"# : #"{"claudeShape":"thinkingDisabled"}"#
         let chat = provider == "openAI" ? "true" : "false"
-        return #"{"provider":"\#(provider)","id":"\#(id)","recommended":false,"hidden":\#(hidden),"request":\#(request),"supportsChatCompletions":\#(chat),"allowsFileBatch":true}"#
+        return
+          #"{"provider":"\#(provider)","id":"\#(id)","recommended":false,"hidden":\#(hidden),"request":\#(request),"supportsChatCompletions":\#(chat),"allowsFileBatch":true}"#
       }.joined(separator: ",")
       return try? CloudModelList.validated(
         from: Data(#"{"schema":2,"updated":"2026-11-04","models":[\#(rows)]}"#.utf8)
@@ -113,8 +116,11 @@ import Testing
       let settings = SettingsManager(defaults: TestDefaults.suite("SCT-4353-\(UUID().uuidString)")!)
       settings.llmProvider = .openAI
       settings.llmModel = "gpt-listed"
-      #expect(SettingsProjection.value(for: .fileImportLLMModel, settings: settings, list: list) == "follows_dictation")
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: list) == "gpt-listed")
+      #expect(
+        SettingsProjection.value(for: .fileImportLLMModel, settings: settings, list: list)
+          == "follows_dictation")
+      #expect(
+        SettingsProjection.value(for: .llmModel, settings: settings, list: list) == "gpt-listed")
       #expect(
         SettingsProjection.snapshotConfig(settings, list: list)["llm_model"]
           == SettingsProjection.value(for: .llmModel, settings: settings, list: list),
@@ -172,7 +178,9 @@ import Testing
       #expect(d.first?.stringProps["from"] == "on")
       #expect(d.first?.stringProps["to"] == "off")
       #expect(d.first?.stringProps["source"] == "user")
-      #expect(SettingsProjection.value(for: .smartInsertion, settings: settings, list: CloudModelListSeed.current) == "off")
+      #expect(
+        SettingsProjection.value(
+          for: .smartInsertion, settings: settings, list: CloudModelListSeed.current) == "off")
     }
 
     @Test("#4841: the silent-mic warning switch emits one privacy-safe on-to-off delta")
@@ -222,7 +230,9 @@ import Testing
       let unmigrated = SettingsManager(
         defaults: TestDefaults.suite("ew.tests.4287.telemetry.\(UUID().uuidString)")!)
       #expect(
-        SettingsProjection.value(for: .meetingSummaryLLMProvider, settings: unmigrated, list: CloudModelListSeed.current) == "unset")
+        SettingsProjection.value(
+          for: .meetingSummaryLLMProvider, settings: unmigrated, list: CloudModelListSeed.current)
+          == "unset")
 
       settings.meetingSummaryLLMProvider = .claude
       settings.meetingSummaryLLMModel = "claude-private-name"
@@ -232,12 +242,16 @@ import Testing
 
       #expect(SettingsProjection.logicals(for: .meetingSummaryLLMModel) == [])
       #expect(SettingsProjection.logicals(for: .meetingSummaryOllamaModel) == [])
-      #expect(SettingsProjection.value(for: .meetingSummaryLLMProvider, settings: settings, list: CloudModelListSeed.current) == "claude")
+      #expect(
+        SettingsProjection.value(
+          for: .meetingSummaryLLMProvider, settings: settings, list: CloudModelListSeed.current)
+          == "claude")
       let summary = deltas(box, setting: "meeting_summary_llm_provider")
       #expect(summary.count == 1)
       #expect(summary.first?.stringProps["to"] == "claude")
-      #expect(Set(box.all.compactMap { $0.stringProps["setting"] })
-        == ["meeting_summary_llm_provider", "smart_insertion"])
+      #expect(
+        Set(box.all.compactMap { $0.stringProps["setting"] })
+          == ["meeting_summary_llm_provider", "smart_insertion"])
     }
 
     /// #2087. Off-to-on is the direction that matters: the feature ships OFF, so
@@ -260,7 +274,9 @@ import Testing
       #expect(d.first?.stringProps["from"] == "on", "ships on — that is the baseline")
       #expect(d.first?.stringProps["to"] == "off")
       #expect(d.first?.stringProps["source"] == "user")
-      #expect(SettingsProjection.value(for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "off")
+      #expect(
+        SettingsProjection.value(
+          for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "off")
     }
 
     /// The projection must follow the SETTING, not a constant. A value hard-wired
@@ -270,11 +286,17 @@ import Testing
       let (settings, _, _, _) = makeHarness()
       defer { TelemetryService.shared.testEventHook = nil }
 
-      #expect(SettingsProjection.value(for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "on")
+      #expect(
+        SettingsProjection.value(
+          for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "on")
       settings.escapeRecoveryEnabled = false
-      #expect(SettingsProjection.value(for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "off")
+      #expect(
+        SettingsProjection.value(
+          for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "off")
       settings.escapeRecoveryEnabled = true
-      #expect(SettingsProjection.value(for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "on")
+      #expect(
+        SettingsProjection.value(
+          for: .escapeRecovery, settings: settings, list: CloudModelListSeed.current) == "on")
     }
 
     // MARK: - #2450 spoken punctuation start word
@@ -335,20 +357,28 @@ import Testing
 
     /// #4216. `settings.snapshot` is what counts the users who never touch the switch, so a fresh
     /// install must report `on` through the real builder and capture hook, with no seeding.
-    @Test("A fresh install's settings.snapshot reports the period switch on, then off after a change")
+    @Test(
+      "A fresh install's settings.snapshot reports the period switch on, then off after a change")
     func spokenPunctuationPeriodWordSnapshot() {
       let suite = TestDefaults.suite("SCT-Snap-\(UUID().uuidString)")!
       let settings = SettingsManager(defaults: suite)
+      let keychain = KeychainManager()
       let builder = StandingSnapshotBuilder(
         settings: settings,
-        keychainManager: KeychainManager(),
+        keychainManager: keychain,
         customWordsCoordinator: CustomWordsCoordinator(),
         permissions: PermissionsService(
           accessibilityReader: { true },
           initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
           flagStore: TestDefaults.permissionFlags()),
         cloudModelList: { CloudModelListSeed.current },
-        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() })
+        snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() },
+        readHasApiKeys: { done in
+          done(
+            (try? keychain.retrieve(key: KeychainManager.openAIKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.geminiKeyID)) != nil
+              || (try? keychain.retrieve(key: KeychainManager.claudeKeyID)) != nil)
+        })
       let box = DeltaBox()
       TelemetryService.shared.testEventHook = { @Sendable event in
         if event.name == "settings.snapshot" { box.add(event) }
@@ -602,7 +632,8 @@ import Testing
 
       let (settings, telemetry, box, _) = makeHarness()
       defer { TelemetryService.shared.testEventHook = nil }
-      settings.recordTranslatedBinding = .keyboard(keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
+      settings.recordTranslatedBinding = .keyboard(
+        keyCode: ModifierKeyCodes.rightCommand, modifiers: [])
       telemetry.flush()
       settings.recordTranslatedBinding = .keyboard(keyCode: 17, modifiers: [.control, .option])
       telemetry.flush()
@@ -669,16 +700,23 @@ import Testing
         TelemetryService.shared.testEventHook = { @Sendable event in
           if event.name == "settings.snapshot" { box.set(event) }
         }
+        let keychain = KeychainManager()
         StandingSnapshotBuilder(
           settings: settings,
-          keychainManager: KeychainManager(),
+          keychainManager: keychain,
           customWordsCoordinator: CustomWordsCoordinator(),
           permissions: PermissionsService(
-          accessibilityReader: { true },
-          initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
-          flagStore: TestDefaults.permissionFlags()),
-        cloudModelList: { CloudModelListSeed.current },
-          snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() }
+            accessibilityReader: { true },
+            initialSnapshot: PermissionsService.Snapshot(accessibilityGranted: true),
+            flagStore: TestDefaults.permissionFlags()),
+          cloudModelList: { CloudModelListSeed.current },
+          snippetsCount: { 0 }, snippetsKeywordIsDefault: { true }, afterSnippetStartup: { $0() },
+          readHasApiKeys: { done in
+            done(
+              (try? keychain.retrieve(key: KeychainManager.openAIKeyID)) != nil
+                || (try? keychain.retrieve(key: KeychainManager.geminiKeyID)) != nil
+                || (try? keychain.retrieve(key: KeychainManager.claudeKeyID)) != nil)
+          }
         ).emit()
         return box.value
       }
@@ -882,9 +920,11 @@ import Testing
       #expect(pairingDeltas.first?.stringProps["to"] == "velvetTap")
 
       #expect(
-        SettingsProjection.value(for: .playRecordingSounds, settings: settings, list: CloudModelListSeed.current) == "off")
+        SettingsProjection.value(
+          for: .playRecordingSounds, settings: settings, list: CloudModelListSeed.current) == "off")
       #expect(
-        SettingsProjection.value(for: .recordingSoundPairing, settings: settings, list: CloudModelListSeed.current)
+        SettingsProjection.value(
+          for: .recordingSoundPairing, settings: settings, list: CloudModelListSeed.current)
           == "velvetTap")
     }
 
@@ -930,7 +970,8 @@ import Testing
       #expect(modeDeltas.first?.stringProps["from"] == "nothing")
       #expect(modeDeltas.first?.stringProps["to"] == "pauseMusic")
       #expect(
-        SettingsProjection.value(for: .otherAudioWhileDictating, settings: settings, list: CloudModelListSeed.current)
+        SettingsProjection.value(
+          for: .otherAudioWhileDictating, settings: settings, list: CloudModelListSeed.current)
           == "pauseMusic")
     }
 
@@ -1095,7 +1136,9 @@ import Testing
       // Simulate the lag: llmModel still holds a cloud id, ollamaModel is the real one.
       settings.llmModel = "gpt-4o-mini"
       settings.ollamaModel = "llama3.2"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "llama3.2")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "llama3.2")
     }
 
     @Test("EG-1 projection: published verbatim, lookalikes get the fixed variant label (#1269)")
@@ -1105,7 +1148,8 @@ import Testing
         let settings = SettingsManager(defaults: suite)
         settings.llmProvider = .ollama
         settings.ollamaModel = model
-        return SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current)
+        return SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current)
       }
       // Published first-party name: verbatim (canonicalized).
       #expect(project("eg-1") == "eg-1")
@@ -1133,7 +1177,8 @@ import Testing
         let settings = SettingsManager(defaults: suite)
         settings.llmProvider = .gemini
         settings.llmModel = model
-        return SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current)
+        return SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current)
       }
       for id in [
         "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite",
@@ -1252,10 +1297,14 @@ import Testing
       settings.llmProvider = .ollama
       settings.ollamaModel = "llama3.2:latest"  // standard install tag
       // Canonicalizes to the catalog's "llama3.2" — NOT reported as "custom".
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "llama3.2")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "llama3.2")
       // A non-catalog private pull still collapses to custom.
       settings.ollamaModel = "my-private:latest"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
     }
 
     @Test("Cloud projection is deny-by-default: stale/private id → custom, known id passes")
@@ -1266,13 +1315,19 @@ import Testing
       // P1 leak scenario: a private Ollama name carried over before discovery
       // corrects llmModel. It is NOT on the cloud allowlist → custom, never raw.
       settings.llmModel = "acme-internal-finetune"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
       // A recognized public cloud id passes through.
       settings.llmModel = "gpt-4o-mini"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "gpt-4o-mini")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "gpt-4o-mini")
       // A dated snapshot of a known model normalizes to its base id.
       settings.llmModel = "gpt-5-mini-2025-08-07"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "gpt-5-mini")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "gpt-5-mini")
     }
 
     @Test(
@@ -1284,18 +1339,29 @@ import Testing
       settings.llmProvider = .claude
       // A recognized public cloud id passes through verbatim.
       settings.llmModel = "claude-haiku-4-5"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "claude-haiku-4-5")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current)
+          == "claude-haiku-4-5")
       // Anthropic's dated snapshot uses a COMPACT, undashed suffix (-YYYYMMDD),
       // a different shape from OpenAI/Gemini's dashed -YYYY-MM-DD — both forms
       // must normalize to the same allowlisted base id.
       settings.llmModel = "claude-haiku-4-5-20251001"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "claude-haiku-4-5")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current)
+          == "claude-haiku-4-5")
       settings.llmModel = "claude-opus-4-1-20250805"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "claude-opus-4-1")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "claude-opus-4-1"
+      )
       // Negative: an ordinary non-date numeric segment must NOT be truncated —
       // widening the regex to match compact dates must not over-match.
       settings.llmModel = "claude-haiku-4-5-thinking"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
     }
 
     @Test("EG-1's fixed literal never leaks into a cloud provider's model")
@@ -1322,17 +1388,27 @@ import Testing
       for provider in [LLMProvider.openAI, .gemini, .claude] {
         settings.llmProvider = provider
         settings.llmModel = ""
-        #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "none")
-        #expect(SettingsProjection.value(for: .fileImportLLMModel, settings: settings, list: CloudModelListSeed.current) == "follows_dictation")
+        #expect(
+          SettingsProjection.value(
+            for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "none")
+        #expect(
+          SettingsProjection.value(
+            for: .fileImportLLMModel, settings: settings, list: CloudModelListSeed.current)
+            == "follows_dictation")
         settings.fileImportLLMProvider = provider
         settings.fileImportLLMModel = ""
-        #expect(SettingsProjection.value(for: .fileImportLLMModel, settings: settings, list: CloudModelListSeed.current) == "none")
+        #expect(
+          SettingsProjection.value(
+            for: .fileImportLLMModel, settings: settings, list: CloudModelListSeed.current)
+            == "none")
         settings.fileImportLLMProvider = nil
       }
       // A nonempty custom id is still redacted, never sent.
       settings.llmProvider = .openAI
       settings.llmModel = "gpt-private-finetune"
-      #expect(SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
+      #expect(
+        SettingsProjection.value(
+          for: .llmModel, settings: settings, list: CloudModelListSeed.current) == "custom")
     }
 
     @Test("Language lock projects to mode only, never the code")
@@ -1394,7 +1470,9 @@ import Testing
       return (settings, telemetry, box)
     }
 
-    private func doorWrite(_ settings: SettingsManager, _ policy: ModelUnloadPolicy, force: Bool = false) {
+    private func doorWrite(
+      _ settings: SettingsManager, _ policy: ModelUnloadPolicy, force: Bool = false
+    ) {
       let outcome = DevControlSettings.write(
         .modelUnloadPolicy, value: policy.rawValue, force: force, context: Self.noContext,
         to: settings)
@@ -1501,7 +1579,8 @@ import Testing
       settings.llmModel = "gpt-4o-mini"
       telemetry.flush()
       box.clear()
-      let before = SettingsProjection.value(for: .llmModel, settings: settings, list: CloudModelListSeed.current)
+      let before = SettingsProjection.value(
+        for: .llmModel, settings: settings, list: CloudModelListSeed.current)
       #expect(
         DevControlSettings.forceWrite(.llmProvider, value: "none", to: settings)
           == .written(forced: true))

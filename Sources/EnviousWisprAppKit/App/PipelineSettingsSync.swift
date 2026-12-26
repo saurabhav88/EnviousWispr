@@ -101,6 +101,8 @@ final class PipelineSettingsSync {
   private let outputClassifierHolder: OutputClassifierHolder?
   private let loadOutputClassifier: @MainActor () -> Void
   private let importPinnedPolishProvider: @MainActor () -> LLMProvider?
+  /// #5556 — drops the screen-check small models when no setting or in-flight take needs them.
+  private let releaseScreenChecks: @MainActor () -> Void
   /// #3853: crash-recovery replays in progress whose recording froze a provider that uses the
   /// output classifier, counted from `outputClassifierRecoveryStarted` to `…Finished`.
   private var recoveriesNeedingOutputClassifier = 0
@@ -159,12 +161,15 @@ final class PipelineSettingsSync {
     loadOutputClassifier: @escaping @MainActor () -> Void = {},
     /// #3853 — the polish provider a file import froze, while that import holds the engine
     /// (which outlasts Stop until its work exits), or nil.
-    importPinnedPolishProvider: @escaping @MainActor () -> LLMProvider? = { nil }
+    importPinnedPolishProvider: @escaping @MainActor () -> LLMProvider? = { nil },
+    /// #5556 — drops the screen-check small models when no setting or in-flight take needs them.
+    releaseScreenChecks: @escaping @MainActor () -> Void = {}
   ) {
     self.cloudModelList = cloudModelList
     self.outputClassifierHolder = outputClassifierHolder
     self.loadOutputClassifier = loadOutputClassifier
     self.importPinnedPolishProvider = importPinnedPolishProvider
+    self.releaseScreenChecks = releaseScreenChecks
     self.importPinnedLocalModel = importPinnedLocalModel
     self.summaryPinnedLocalModel = summaryPinnedLocalModel
     self.importPinnedOllamaModel = importPinnedOllamaModel
@@ -299,6 +304,7 @@ final class PipelineSettingsSync {
       // #1271: EG-1 server follows the provider selection live.
       reconcileEGOneActivation(settings: settings)
       reconcileOutputClassifierDemand(settings: settings, reason: "provider_switch")
+      reconcileScreenChecksDemand(settings: settings, reason: "provider_switch")
     case .llmModel:
       if Self.shouldMirrorLLMModelToOllama(
         provider: settings.llmProvider, llmModel: settings.llmModel)
@@ -465,6 +471,9 @@ final class PipelineSettingsSync {
       for driver in drivers.all {
         driver.screenAwarenessChanged(
           enabled: settings.screenAwareness, skippedApps: settings.screenAwarenessSkippedApps)
+      }
+      if key == .screenAwareness {
+        reconcileScreenChecksDemand(settings: settings, reason: "setting_changed")
       }
     case .translateKeyTarget:
       // #5005: read once by the Record and translate press (`RecordingStarter.makeSessionConfig`);
@@ -1058,6 +1067,28 @@ final class PipelineSettingsSync {
       await AppLogger.shared.log(
         "output classifier released reason=\(reason)", level: .info, category: "LLM")
     }
+  }
+
+  // MARK: - Screen checks demand (#5556)
+
+  /// Whether either dictation's selection or an in-flight take needs the screen-check models.
+  /// Mirrors `KernelDictationDriver`'s gate (`screenAwareness && llmProvider != .none`).
+  func screenChecksAreNeeded(settings: SettingsManager) -> Bool {
+    if settings.screenAwareness && settings.llmProvider != .none { return true }
+    return drivers.all.contains { driver in
+      guard let cfg = driver.currentSessionConfig else { return false }
+      return cfg.screenAwareness && cfg.llmProvider != .none
+    }
+  }
+
+  func reconcileScreenChecksDemand(settings: SettingsManager, reason: String) {
+    guard !screenChecksAreNeeded(settings: settings) else { return }
+    releaseScreenChecks()
+  }
+
+  func retryDeferredScreenChecksRelease(settings: SettingsManager) {
+    guard !screenChecksAreNeeded(settings: settings) else { return }
+    releaseScreenChecks()
   }
 
   /// Re-register Carbon hotkeys after a config change.

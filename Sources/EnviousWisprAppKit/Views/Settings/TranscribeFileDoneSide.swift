@@ -54,11 +54,10 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
               onResult: { sound.locateAnswer = ($0, $1) })
         }
       }
-      .onChange(of: rowID, initial: true) { sound.show(rowID) }
       .task(id: sourceKey) {
         guard let sources, let transcripts else { return }
         await sound.openOriginal(
-          attempt: attempt, sources: sources, transcripts: transcripts,
+          rowID: rowID, attempt: attempt, sources: sources, transcripts: transcripts,
           arbiter: meetings?.playbackArbiter)
       }
       // As in History: browsing other rows never unloads the row this page shows.

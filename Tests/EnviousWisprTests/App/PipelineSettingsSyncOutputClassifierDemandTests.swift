@@ -13,7 +13,8 @@ import Testing
 /// a crash-recovery replay). Each test switches the selection away and checks whether the shared
 /// holder kept or dropped the classifier.
 @MainActor
-@Suite("PipelineSettingsSync output classifier demand (#3853)", .tags(.productOutcome, .localParallel))
+@Suite(
+  "PipelineSettingsSync output classifier demand (#3853)", .tags(.productOutcome, .localParallel))
 struct PipelineSettingsSyncOutputClassifierDemandTests {
 
   private struct StubClassifier: OutputClassifierProtocol {
@@ -27,6 +28,7 @@ struct PipelineSettingsSyncOutputClassifierDemandTests {
     let holder: OutputClassifierHolder
     let dictationDriver: KernelDictationDriver
     var loadRequests = 0
+    var screenChecksReleases = 0
     var importProvider: LLMProvider?
 
     init() {
@@ -42,19 +44,23 @@ struct PipelineSettingsSyncOutputClassifierDemandTests {
       holder = OutputClassifierHolder(classifier: StubClassifier())
       dictationDriver = pipeline
       var loadHook: () -> Void = {}
+      var releaseScreenChecksHook: () -> Void = {}
       var importHook: () -> LLMProvider? = { nil }
       sync = PipelineSettingsSync(
         drivers: DictationDriverRoster(parakeet: pipeline, whisper: whisperDriver),
         audioCapture: audio,
         asrManager: asr,
-        hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()), cloudModelList: { nil },
+        hotkeyService: HotkeyService(effects: RecordingDesktopHotkeyEffects()),
+        cloudModelList: { nil },
         ollamaRemotenessLookup: { _ in nil },
         outputClassifierHolder: holder,
         loadOutputClassifier: { loadHook() },
-        importPinnedPolishProvider: { importHook() }
+        importPinnedPolishProvider: { importHook() },
+        releaseScreenChecks: { releaseScreenChecksHook() }
       )
       sync.evictionScheduler = { _ in }
       loadHook = { [unowned self] in loadRequests += 1 }
+      releaseScreenChecksHook = { [unowned self] in screenChecksReleases += 1 }
       importHook = { [unowned self] in importProvider }
       settings.llmProvider = .appleIntelligence
       settings.fileImportLLMProvider = nil
@@ -151,6 +157,42 @@ struct PipelineSettingsSyncOutputClassifierDemandTests {
       f.sync.outputClassifierRecoveryStarted(provider: .gemini, settings: f.settings)
       f.switchDictation(to: .openAI)
       #expect(f.holder.classifier == nil)
+    }
+
+    @Test("screen checks release on either trigger and defer while an active take needs them")
+    func screenChecksDualTriggerAndDeferredRelease() {
+      let f = Fixture()
+      f.settings.screenAwareness = true
+      f.settings.llmProvider = .openAI
+
+      // In-flight take with screen awareness + polish blocks release on both triggers.
+      f.dictationDriver.contextForTesting.config = .testDefault(
+        screenAwareness: true, llmProvider: .openAI)
+      f.settings.screenAwareness = false
+      f.sync.handleSettingChanged(.screenAwareness, settings: f.settings)
+      #expect(f.screenChecksReleases == 0)
+
+      f.settings.screenAwareness = true
+      f.settings.llmProvider = .none
+      f.sync.handleSettingChanged(.llmProvider, settings: f.settings)
+      #expect(f.screenChecksReleases == 0)
+
+      // Ending the take allows deferred release.
+      f.dictationDriver.contextForTesting.config = nil
+      f.sync.retryDeferredScreenChecksRelease(settings: f.settings)
+      #expect(f.screenChecksReleases == 1)
+
+      // Trigger 1: .screenAwareness off releases immediately when idle.
+      f.settings.llmProvider = .openAI
+      f.settings.screenAwareness = false
+      f.sync.handleSettingChanged(.screenAwareness, settings: f.settings)
+      #expect(f.screenChecksReleases == 2)
+
+      // Trigger 2: .llmProvider .none releases immediately when idle.
+      f.settings.screenAwareness = true
+      f.settings.llmProvider = .none
+      f.sync.handleSettingChanged(.llmProvider, settings: f.settings)
+      #expect(f.screenChecksReleases == 3)
     }
   #endif
 }

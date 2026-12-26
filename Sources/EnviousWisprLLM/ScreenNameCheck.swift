@@ -44,6 +44,12 @@ package final class ScreenNameCheck: LearnedWordChecking {
     model.prepare()
   }
 
+  /// Drops the loaded model or cancels an in-flight load. A failed load stays unavailable.
+  @discardableResult
+  package func release() -> Bool {
+    model.release()
+  }
+
   /// The load that runs now. Tests wait for its end; `decide` never does.
   var loading: Task<Void, Never>? {
     model.loading

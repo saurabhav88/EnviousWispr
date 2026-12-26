@@ -16,7 +16,7 @@ package enum SmallModelFailure: Error, Equatable, Sendable {
 final class BackgroundModel<Model: Sendable>: Sendable {
   private enum State: Sendable {
     case idle
-    case loading(Task<Void, Never>)
+    case loading(id: UUID, task: Task<Void, Never>)
     case ready(Model)
     /// For this run of the app: a second try would fail the same way.
     case unavailable(OutputClassifierDisabledReason)
@@ -36,15 +36,41 @@ final class BackgroundModel<Model: Sendable>: Sendable {
   func prepare() {
     state.withLock { state in
       guard case .idle = state else { return }
+      let id = UUID()
       // Utility, because the app records while this runs.
-      state = .loading(Task(priority: .utility) { await self.finishLoading() })
+      state = .loading(id: id, task: Task(priority: .utility) { await self.finishLoading(id: id) })
+    }
+  }
+
+  /// Drops the loaded model or cancels an in-flight load, returning to `.idle` so a later
+  /// `prepare()` loads again. A failed load stays unavailable.
+  @discardableResult
+  package func release() -> Bool {
+    let old = state.withLock { state -> State in
+      switch state {
+      case .ready, .loading:
+        let previous = state
+        state = .idle
+        return previous
+      case .idle, .unavailable:
+        return .idle
+      }
+    }
+    switch old {
+    case .loading(_, let task):
+      task.cancel()
+      return true
+    case .ready:
+      return true
+    case .idle, .unavailable:
+      return false
     }
   }
 
   /// The load that runs now. Tests wait for its end; a question never does.
   var loading: Task<Void, Never>? {
     state.withLock { state in
-      guard case .loading(let task) = state else { return nil }
+      guard case .loading(_, let task) = state else { return nil }
       return task
     }
   }
@@ -62,7 +88,7 @@ final class BackgroundModel<Model: Sendable>: Sendable {
     }
   }
 
-  private func finishLoading() async {
+  private func finishLoading(id: UUID) async {
     let start = ContinuousClock.now
     let result: State
     let outcome: String
@@ -74,7 +100,12 @@ final class BackgroundModel<Model: Sendable>: Sendable {
       result = .unavailable(reason)
       outcome = "unavailable reason=\(reason.rawValue)"
     }
-    state.withLock { $0 = result }
+    let applied = state.withLock { state -> Bool in
+      guard case .loading(let currentID, _) = state, currentID == id else { return false }
+      state = result
+      return true
+    }
+    guard applied else { return }
     let milliseconds = (ContinuousClock.now - start) / .milliseconds(1)
     await AppLogger.shared.log(
       "[\(name)] \(outcome) load_ms=\(Int(milliseconds))", level: .info, category: "LLM")
@@ -110,6 +141,9 @@ actor SmallModel {
   static func load(
     name: String, resourceURL: URL, pieces: SmallModelPieces, length: Int, numbers: Int
   ) async throws -> SmallModel {
+    guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion > 14 else {
+      throw OutputClassifierError.disabled(.unsupportedFamily)
+    }
     let configuration = MLModelConfiguration()
     // Processor only. On macOS 14 a processor-only Core ML model can corrupt memory (#4376),
     // and on the graphics chip the run can stop the whole app, so macOS 14 gets no small

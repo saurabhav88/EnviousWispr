@@ -211,7 +211,8 @@ struct ImportedRowPlaybackTests {
 
   private func open(_ row: Transcript, on sound: ImportedRowSound, attempt: UUID?) async {
     await sound.openOriginal(
-      attempt: attempt, sources: originals, transcripts: transcripts, arbiter: arbiter)
+      rowID: row.id, attempt: attempt, sources: originals, transcripts: transcripts,
+      arbiter: arbiter)
   }
 
   /// Done showing the picture of `row`, whose original is a real small video.
@@ -221,11 +222,33 @@ struct ImportedRowPlaybackTests {
     let file = try await FileVideoFixture.write("call.mp4")
     place(row, at: file.path)
     let sound = ImportedRowSound(playback: playback)
-    sound.show(row.id)
     await open(row, on: sound, attempt: row.importAttemptID)
     let video = try #require(sound.video)
     await MeetingCoordinatorTests.eventually("the first frame") { video.status == .showing }
     return (sound, video, file)
+  }
+
+  @Test("opening nil or a mismatched attempt on a fresh Done sound sets the row without opening")
+  func openOriginalNilAndMismatchedAttemptOnFreshSound() async throws {
+    let row = try await savedRow()
+    let fresh = ImportedRowSound(playback: playback)
+    await fresh.openOriginal(
+      rowID: nil, attempt: row.importAttemptID, sources: originals, transcripts: transcripts,
+      arbiter: arbiter)
+    #expect(fresh.rowID == nil && fresh.player == nil && fresh.video == nil)
+
+    await open(row, on: fresh, attempt: UUID())
+    #expect(fresh.rowID == row.id)
+    #expect(fresh.player == nil && fresh.video == nil)
+    #expect(fresh.sourceLine == .removed)
+
+    let (shown, video, _) = try await doneWithPicture(row)
+    let player = try #require(shown.player)
+    player.play()
+    await shown.openOriginal(
+      rowID: nil, attempt: nil, sources: originals, transcripts: transcripts, arbiter: arbiter)
+    #expect(shown.rowID == nil && shown.player == nil && shown.video == nil)
+    #expect(player.state == .idle && video.status == .none)
   }
 
   @Test("a transcript that another run has rewritten in History loses its player on Done")
