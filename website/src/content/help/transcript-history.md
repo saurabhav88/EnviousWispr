@@ -6,7 +6,7 @@ section: "History"
 order: 1
 keywords: ["history", "past dictations", "transcripts", "speaker labels", "previous", "find an old dictation", "where did my text go", "recover", "lost text", "copy again", "log", "paste again", "paste last dictation", "copy last dictation", "history is empty", "paste last dictation greyed out", "cancelled dictation saved", "delete history", "meetings", "find a meeting", "search by invited person", "keep audio", "how long to keep recordings", "dictation audio retention"]
 related: ["transcribe-a-file", "transcribe-a-file-speaker-labels", "clipboard-preservation", "escape-recovery"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 History shows your saved dictations, file transcripts and meetings, so you can come back to them later. Click the EnviousWispr icon in your menu bar and choose **Open EnviousWispr**. The window opens on **History**.
@@ -30,7 +30,7 @@ Each tab keeps its own search and filters.
 Each dictation card shows your text, with **Show more** for longer entries.
 
 - **Play it back.** If the card includes a recording, press play, or drag along the wave to jump to a spot. See [Play back your dictations](#play-back-your-dictations) below.
-- **See what polishing changed.** Click **Show edits**, then switch between **Polished**, **Marked up** and **Original**. In **Marked up**, click any marked word to compare the text before and after AI Polish. (**Show edits** only appears when AI Polish changed the text.)
+- **See what polishing changed.** Click **Show edits**, then switch between **Polished**, **Marked up**, and **Original**. In **Marked up**, the old word appears in red with a strikethrough, and the new word appears in bold on green. Click any marked word to compare the text before and after AI Polish. (**Show edits** only appears when AI Polish changed the text.)
 - **Copy it.** Click the copy button. To paste it back into the app you came from, share it or save it as a file, click **···** and choose **Paste**, **Share…** or **Save as…**.
 - **Polish it again.** Click **···**, choose **Polish again with** and pick a model you have set up. You will need to keep a cancelled dictation first. A **Compare versions** window shows the current and new text; click **Keep new** or **Keep current**.
 - **Restore the text before AI Polish.** When polishing changed the text, click **···** and choose **Restore original text**. To switch back, choose **Use polished text**.
@@ -49,6 +49,8 @@ When **Save new dictation audio** is on, EnviousWispr saves a recording of each 
 Click **Open** on a transcript card to view the full transcript. To rename it, click the pencil beside the title.
 
 - **Listen along.** When the original file can be played, a player lets you listen at speeds from 0.75× to 2× and jump back or forward 15 seconds. If the transcript has saved times, **Transcript settings** offers **Timestamps**, and **Follow playback** keeps the playing line in view while audio plays.
+- **Watch the video.** For a video file, the video plays alongside the audio. In a wide window, it sits beside the transcript with **Who is talking** underneath. In a narrower window, it appears above the transcript, where you can click **Hide** to hide it and **Show video** to bring it back. Very small windows do not have room for the video. Click the video to play or pause.
+- **Compare the words.** When cleanup changed the text, switch between the cleaned or polished text, **Marked up**, and **Original**. In **Marked up**, the old word appears in red with a strikethrough and the new word appears in bold on green.
 - **Transcribe it again.** Click **···**, choose **Transcribe again with**, pick a ready speech engine and confirm. The new text replaces the existing transcript, including speaker names and cleanup, without changing your original file. This only works while the original file can be played.
 - **Find the original file.** When the original file can be played, click **···** and choose **Show in Finder** to see it in Finder.
 - **Find a moved file.** If the original is unavailable and **Locate original…** appears, choose it and select the original file.

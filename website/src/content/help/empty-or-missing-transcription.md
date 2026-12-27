@@ -6,7 +6,7 @@ section: "Transcription Issues"
 order: 3
 keywords: ["nothing happens", "no text", "empty", "microphone not working", "mic not working", "not hearing me", "no output", "blank", "nothing appears", "not transcribing", "not working at all", "silent", "no sound", "meter is flat", "cant hear me", "not hearing anything", "isn't sending sound", "microphone silent"]
 related: ["choosing-your-microphone", "granting-permissions-microphone-accessibility-and-automation"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
 A brief press without speech can end quietly with nothing pasted. If you spoke and no text appeared, open **History** first. If your dictation is there, use [Paste Not Working?](/help/paste-not-working/) to get it back. If no transcript was created, work through the microphone and model checks below.
@@ -53,6 +53,8 @@ If you record through an audio interface with more than one input, such as a Foc
 ### Wait for the speech model to finish downloading
 
 The app downloads its speech model on first launch. Until that download finishes, there is nothing to transcribe your voice with. Progress is shown on screen. If you press your keybind before the model is installed or ready, EnviousWispr shows a notice and does not start recording. Wait for it to be ready, then press the keybind again and speak.
+
+The exception is a model that EnviousWispr unloaded to save memory. Pressing your keybind starts recording right away while the model reloads, so go ahead and speak.
 
 ### Recording was too short
 

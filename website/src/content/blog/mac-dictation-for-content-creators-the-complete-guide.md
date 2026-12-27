@@ -3,7 +3,7 @@ title: "Mac Dictation for Content Creators: Complete Guide"
 description: "A practical hub for writers, podcasters, and video creators using free local dictation, file transcription, and subtitle export on Mac."
 topic: writing-productivity
 pubDate: 2026-05-15
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["writing", "podcasting", "content-creation", "workflow", "creators"]
 draft: false
 author: "Saurabh Vaish"
@@ -39,9 +39,9 @@ Say you're scripting a six-minute tutorial video, exporting captions for the cut
 
 Under **AI Polish**, EnviousWispr's own free on-device models (**EG-1**, **EG-1 Mini**, and **EG-1 Micro**, under the EG-1 Community Model License) scored **96.8%**, **95.6%**, and **92.4%** on our 1,462-case English [public cleanup benchmarks](/benchmarks/) while keeping your drafts on your Mac. You can also pick **S1-mini** with **Tone**, **Structure**, and **Context** controls ([S1-mini guide](/help/s1-mini-by-superwhisper-and-writing-style/)), **Apple Intelligence** on macOS 26+ when turned on (earlier macOS runs automatic fixes), or a downloaded **Ollama** model, or switch **Enable AI Polish** off for automatic filler-word removal and custom-word fixes alone. If you prefer cloud polish, pick a hosted Ollama model (requires Ollama sign-in and may need a paid plan), sign in with your ChatGPT Plus or Pro plan ([ChatGPT plan guide](/help/using-your-chatgpt-plan-for-ai-polish/)), or add your own OpenAI, Gemini, or Claude API key.
 
-When the recording is done, bring audio or video straight into **Transcribe a File** (or right-click in Finder, Voice Memos, or QuickTime and choose **Share > Transcribe with EnviousWispr**). Everything transcribes on your Mac across Parakeet Ultra (word timing), Cohere Large and Cohere Small (phrase timing and word timing where they can), and Whisper (phrase timing). On the **Polish** step, files inherit your dictation polish setting unless you pick a separate model (and clicking **Use dictation's polish settings** returns to following dictation). When multiple voices can be separated with usable timing, you get editable **Speaker 1** and **Speaker 2** labels, a **Times** toggle, and **Cleaned**, **Marked up**, and **Original** views ([Transcribe a File](/help/transcribe-a-file/), [Speaker Labels](/help/transcribe-a-file-speaker-labels/)).
+When the recording is done, bring your audio or video straight into **Transcribe a File**, or right-click in Finder, Voice Memos, or QuickTime and choose **Share > Transcribe with EnviousWispr**. Everything transcribes on your Mac: Parakeet Ultra captures word timing, Cohere Large and Cohere Small capture phrase timing and word timing where they can, and Whisper captures phrase timing. On **Set up**, under **AI polish**, files use your dictation polish setting unless you pick a separate model, and clicking **Use dictation's polish settings** switches back. When multiple voices can be separated with usable timing, you get editable **Speaker 1** and **Speaker 2** labels, a **Timestamps** toggle, and **Cleaned**, **Marked up**, and **Original** views. See [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels](/help/transcribe-a-file-speaker-labels/).
 
-Export **Plain text (.txt)…**, **SRT (.srt)…**, or **WebVTT (.vtt)…** subtitles from the Done screen's **Save as…** (or **Save cleaned as…**) menu, or later in **History** via **More > Export subtitles**, ticking **Include speaker names** when multiple speakers are detected.
+You can export **Plain text (.txt)**, **Subtitles (.srt)**, or **Web subtitles (.vtt)** right from the Done screen (in a narrow window or beside a video, open the **Save as…** menu). To export later in **History**, choose **More > Export subtitles** for either subtitle format, or **Save as…** for plain text. Check **Include speaker names** when multiple speakers are detected.
 
 ## Three setup tips for creators
 

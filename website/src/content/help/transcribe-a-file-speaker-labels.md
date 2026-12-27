@@ -6,12 +6,12 @@ section: "Transcribe a File"
 order: 9
 keywords: ["speaker labels", "speakers", "who said what", "Speaker 1", "Speaker 2", "rename speaker", "Both", "Not fully polished", "transcribe a file", "diarization", "two people", "interview", "meeting recording", "podcast", "no speaker labels", "couldn't add speaker labels", "speaker detection didn't finish"]
 related: ["transcribe-a-file", "transcript-history", "choosing-a-speech-engine-parakeet-vs-whisperkit", "ai-polish-and-cloud-data"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
 When a recording has more than one voice, [Transcribe a File](/help/transcribe-a-file/) labels each turn with the person who said it, if the app can tell the voices apart and match the words to them. The labels start as **Speaker 1**, **Speaker 2** and so on, in the order the voices first appear. A recording with one voice comes back as plain text with no labels.
 
-A turn also shows the time in the recording where it starts, when the app has a time for it and **Times** is on.
+Each turn also shows its start time in the recording when **Timestamps** is on and the app has a time for it.
 
 The speakers are found on your Mac, by the same app, before the cleanup runs. Nothing about the recording is sent anywhere to work out who is talking.
 
@@ -19,8 +19,10 @@ The speakers are found on your Mac, by the same app, before the cleanup runs. No
 
 The numbers are placeholders. Give each one a real name and the whole transcript updates.
 
-1. **Click the name.** On the Done step, click **Speaker 1** on any turn. A small box opens where you can type.
+1. **Find the speaker.** On **Done**, use the **Who is talking** list beside the transcript, or click **Speaker 1** on any turn.
 2. **Type the new name and press Return.** Every turn by that speaker now shows the name you typed. Press Escape to leave the name as it was.
+
+To hear a speaker before renaming them, click the play button beside them in **Who is talking**. It plays only what that person says. In a narrow window, use the speakers menu instead.
 
 The names are saved with the transcript, so the same names show when you open it later in [History](/help/transcript-history/). You can rename there too.
 
@@ -42,8 +44,8 @@ After **Stop** during the first cleanup, the label sits on every turn and each s
 
 Running the cleanup again does not read the recording again, and it keeps the speaker labels and any names you gave them.
 
-1. **Click Change next to the polisher's name.** It is in the row of chips above the transcript, for example "Polished by EG-1 · Change". You land on the polisher step.
-2. **Keep or change the polisher, complete any setup it asks for, then click Continue.** You land on the Review step.
+1. **Click Change the polish.** You will find it at the bottom of **Done**. The AI polish choices open.
+2. **Keep or change the polisher, complete any setup it asks for, then click its Use button.** This takes you back to **Set up**.
 3. **Click Clean it again.** Only the cleanup runs.
 
 ### What does Stop keep?

@@ -6,7 +6,7 @@ section: "Paste System"
 order: 2
 keywords: ["clipboard", "copied text", "lost what i copied", "overwrites clipboard", "restore clipboard", "cmd v", "pasteboard", "dictation replaced my clipboard", "clipboard history", "auto-copy"]
 related: ["how-text-gets-pasted-into-your-app", "adding-a-word-from-your-selection"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 Dictating does not overwrite what you already copied in the normal case. Direct text insertion leaves your clipboard untouched. When EnviousWispr uses clipboard-based pasting, **Restore clipboard after paste** (on by default) saves what is on your clipboard right before pasting, then puts it back after pasting unless you copied something newer during delivery.
@@ -34,7 +34,7 @@ To control whether EnviousWispr pastes automatically or leaves dictations on you
 
 When both **Restore clipboard after paste** and **Hide dictations from clipboard manager apps** are on, even a dictation placed on the clipboard because **Paste dictations automatically** is off carries the hide marker for clipboard manager apps that respect it. A dictation left on the clipboard because a paste failed is not marked.
 
-**Dictation Settings** > **Clipboard** also contains **Remote desktop paste** and **Smart insertion**, which matches spacing and capitals around your cursor. See [How Text Gets Pasted Into Your App](/help/how-text-gets-pasted-into-your-app/).
+**Dictation Settings** > **Clipboard** also includes **Remote desktop paste**, **Smart insertion** (which matches spacing and capitals around your cursor), and **Use what's on screen** (which lays out emails and spells names as your screen shows them). See [How Text Gets Pasted Into Your App](/help/how-text-gets-pasted-into-your-app/).
 
 ### Will my clipboard history app save my dictation?
 

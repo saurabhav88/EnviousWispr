@@ -3,7 +3,7 @@ title: "Meeting Notes and Summaries on Mac Without a Bot"
 description: "Capture quick post-meeting voice recaps right after a call, or record full calls locally with EnviousMeet on your Mac."
 topic: writing-productivity
 pubDate: 2026-03-13
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["meetings", "enviousmeet", "dictation", "productivity"]
 draft: false
 author: "Saurabh Vaish"
@@ -30,6 +30,7 @@ For a 45-minute vendor call where exact wording and speaker attribution matter, 
 - **Capture and calendar naming:** Records your mic and, on macOS 14.2 or later, call sound across Zoom, Microsoft Teams, Google Meet, supported browser calling apps, and in-person rooms, with optional read-only **Calendar** naming.
 - **Mute-following:** **Leave my voice out when I'm muted** (on by default, needs Accessibility) keeps your microphone out of the recording, live words, transcript, and summary in the **Zoom app**, **Microsoft Teams app**, and **Google Meet in Chrome or Safari** once mute is confirmed.
 - **Live words, notes, and M4A export:** Watch live words via **Apple** (macOS 26+) or **Universal** (99 languages, excluding Cantonese), add a timed **Mark moment** or toggle **Action item** on **Your notes**, read speaker labels (**You** and callers/numbers, or **Call** whenever callers' voices can't be separated), and keep playback or export an M4A via **Save audio…** governed by **Keep audio** in **App Settings > Recordings**.
+- **Your notes app:** Send a meeting to **Obsidian**, **Notion**, or **Apple Notes** once you set it up under **EnviousMeet > Note Apps**. The note goes straight from your Mac and never through Envious Labs. Notion stores it on its servers, and synced vaults or iCloud Notes sync as usual ([setup and automatic sending](/help/enviousmeet-record-a-meeting/#send-notes-to-obsidian-notion-or-apple-notes)).
 
 See [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/) for full permissions, language rules, and edge cases.
 

@@ -6,7 +6,7 @@ section: "Transcription"
 order: 3
 keywords: ["download model", "model download", "stuck downloading", "download failed", "try again", "resume download", "how big", "disk space", "gb", "storage", "redownload", "model files", "where are the models", "unload model", "free memory", "remove model", "remove a model", "cohere", "cohere large", "cohere small", "download & use"]
 related: ["uninstalling-enviouswispr"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 EnviousWispr keeps its speech models on your own Mac rather than on a server, which is what lets your audio stay on the device. The trade is a download the first time and some disk space to manage afterwards.
@@ -43,7 +43,7 @@ The download continues only while EnviousWispr is open. If you quit before it fi
 
 ### Other downloads
 
-Once setup is complete and your speech model is ready, the [Self-Learning Dictionary](/help/self-learning-dictionary/) can download a model that spots your corrections. It can also download a separate word check when dictionary corrections and learned fixes are on and the AI Polish choice for dictation or **Transcribe a File** has no word check of its own, including when AI Polish is **Off**. That article lists their sizes. **Dictionary** > **Self-Learning** shows whether each is downloading, ready or needs a retry.
+The [Self-Learning Dictionary](/help/self-learning-dictionary/) needs no download. Its small model is built into the app and works with every AI Polish option, including **Off**. If an earlier version downloaded dictionary models, EnviousWispr deletes those files after you update.
 
 [EnviousMeet](/help/enviousmeet-record-a-meeting/) downloads **Speaker labels** in two parts of about 199 MB each: one for live speaker labels and one for finished calls. Finishing EnviousMeet setup starts the download. Its **Download**, **Cancel** and **Remove** buttons are on the **Transcription** tab of the **EnviousMeet** page.
 
@@ -55,7 +55,9 @@ The speech model stays in your Mac's memory between dictations, so there is noth
 
 It is set to **Never** by default, so the model stays loaded. The other choices unload it after 2, 5, 10 or 15 minutes or 1 hour of not being used, or **Immediately** after every recording. Each one costs a short wait the next time you dictate.
 
-The on-Mac AI polish models, EG-1 and S1-mini, have their own choice: **Unload polish model after** in **AI Polish**. It is also **Never** by default. Your next dictation loads the model again, so the first one may take a moment longer.
+After EnviousWispr unloads a speech model to save memory, your next recording starts right away while the model reloads. If you stop before it finishes loading, the pill shows **Transcribing in a moment…** and your text arrives when the model is ready. EnviousWispr waits up to 5 minutes; after that, it shows an error and discards the recording. The first load after you install or open EnviousWispr is different: wait for it to finish before you record.
+
+The on-Mac AI polish models, EG-1 and S1-mini, have their own setting: **Unload polish model after** in **AI Polish**. It is also set to **Never** by default. Once unloaded, the model reloads on your next dictation, so that dictation may take a moment longer. EG-1 loads after you stop speaking, not while you are speaking.
 
 ### Free up disk space
 

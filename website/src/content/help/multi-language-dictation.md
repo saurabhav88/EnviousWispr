@@ -6,7 +6,7 @@ section: "Transcription"
 order: 2
 keywords: ["language", "languages", "spanish", "french", "german", "hindi", "not english", "foreign language", "bilingual", "multilingual", "change language", "accent", "british english", "british spelling", "uk english", "english uk", "colour", "organise", "american spelling", "wrong language", "greek letters", "cyrillic", "lock language", "greek", "final sigma", "translate", "translation", "record and translate", "translate into", "dictate in one language", "japanese", "chinese", "korean", "arabic", "vietnamese", "cohere", "needs another model", "spoken language", "automatic"]
 related: ["choosing-a-speech-engine-parakeet-vs-whisperkit", "filler-word-removal", "live-preview-words-on-screen"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 Which languages you can dictate in depends on your speech model. **Parakeet Ultra** knows 25 European languages. **Cohere Large** and **Cohere Small** know 14: Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese. **Whisper** knows 99+. [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) compares them.
@@ -17,14 +17,16 @@ Under **Dictation Settings** > **Engine**, the **Spoken language** row sets the 
 
 - **On Parakeet Ultra**, setting a language narrows the text to your own alphabet. A German dictation stops coming back with stray Greek or Cyrillic characters. It cannot tell apart two languages that share an alphabet, so it will not separate German from Dutch.
 - **On Whisper**, set your language if **Automatic** guesses it wrong. A set language skips the guessing step.
-- **On Cohere Large and Cohere Small**, setting a language tells the model which of its 14 languages to write. On **Automatic**, no language is set and the model decides. Speech outside its 14 languages often comes out as wrong text.
+- **On Cohere Large and Cohere Small**, setting a language tells the model which of its 14 languages to write. On **Automatic**, no language is set and the model decides. Speech outside its 14 languages often comes out as wrong text. The row reminds you: **Cohere supports 14 languages. Check yours here.**
 - **Dictating in Greek?** Use Cohere Large, Cohere Small or Whisper. Parakeet Ultra leaves the final ς off Greek words, such as "κύριο" for "κύριος".
 
-To set a language, click the button on the **Spoken language** row and pick your language in the **Dictation language** window. To go back, pick the first row, **Auto-detect language**.
+To set a language, click the button on the **Spoken language** row and choose your language in the **Dictation language** window. To switch back to automatic detection, pick the first row, **Auto-detect language**. With a Cohere model, that row is called **Automatic** and reads **Cohere supports 14 languages. Others may be transcribed incorrectly.**
 
 ### Dictate in a language my model does not know
 
 The **Dictation language** window lists the languages your model knows under **WORKS WITH** and the model's name. Languages it does not know are under **NEEDS ANOTHER MODEL**. With Whisper, the list is under **ALL LANGUAGES**.
+
+To see which languages a model supports before choosing it, open the model list and click its number of languages or the **?** beside it. Checking the list does not select or download the model.
 
 1. **Open the language list.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, go to **Dictation Settings** > **Engine**, and click the button on the **Spoken language** row.
 2. **Pick your language.** Choose it under **NEEDS ANOTHER MODEL**. A box opens. If a model that knows it is on your Mac, the box names that model. If none is, it names the models that know it.
@@ -34,7 +36,7 @@ Your next dictation should come back in the language you spoke.
 
 ### Write English with British spelling
 
-The speech models usually write English with American spelling, so "organisation" comes out as "organization". Choose **English (UK)** to get British spelling instead: colour, centre, organise, travelled, favourite. It works with AI Polish on or off. Transcribe a File has its own setting: in its Transcription step, choose **English (UK)** under **Language of this file**.
+The speech models usually write English with American spelling, so "organisation" comes out as "organization". Choose **English (UK)** to get British spelling instead: colour, centre, organise, travelled, favourite. It works with AI Polish on or off. Transcribe a File has its own setting: on its **Set up** step, click **Change** beside **Language** and choose **English (UK)**.
 
 1. **Open the language list.** Go to **Dictation Settings** > **Engine** and click the button on the **Spoken language** row.
 2. **Choose English (UK).** Pick **English (UK)**, directly under **English**. Its line reads "British spelling: colour, organise, centre".

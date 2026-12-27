@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 3
 keywords: ["import", "export", "backup my words", "csv", "move to a new mac", "transfer", "share my word list", "switch from another dictation app", "bring my words over", "delete several words", "remove many words"]
 related: ["adding-custom-words", "using-snippets"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 Your custom words are the names and specialised words you have taught EnviousWispr. You can back them up, move them to another Mac, or bring them in from another dictation app. Every control on this page is under **Dictionary** > **Your Words**.
@@ -56,7 +56,7 @@ To use the file on another Mac, install EnviousWispr there, open **Dictionary** 
 
 Export with **Spreadsheet to edit (.csv)**, add rows in Numbers or Excel, save the file as CSV in UTF-8 (in Excel, choose the CSV UTF-8 format), then import it with **Import** > **Open a file**. Words you already have are left as they are, so import adds only the new rows. To change a word you already have, edit it on **Your Words**.
 
-Each row is one word. These are the columns:
+Each row is one word. If two rows list the same word, their spellings are combined, and spellings that differ only in capitalization are both kept. These are the columns:
 
 | Column | What it holds |
 | --- | --- |

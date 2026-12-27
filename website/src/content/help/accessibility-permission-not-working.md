@@ -6,7 +6,7 @@ section: "Permissions"
 order: 1
 keywords: ["accessibility not working", "permission wont stick", "toggle keeps turning off", "already allowed but still broken", "granted but not working", "reset permission", "auto-paste needs accessibility", "accessibility warning", "switch is on but nothing pastes", "fix now", "shortcut not responding", "choose apps", "override system protections", "macos 27.3", "dictation key is blocked", "system & app protection override"]
 related: ["granting-permissions-microphone-accessibility-and-automation", "paste-not-working"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
 EnviousWispr uses the Accessibility permission to recognize a modifier key used on its own as a keybind, such as Right Option or Globe, and to put your finished text into whatever app you are working in. Without it, such a keybind does not respond, and with any other keybind your words are transcribed but nothing is pasted.
@@ -81,7 +81,9 @@ When **Uh oh! Let's fix your permission.** appears under **Accessibility**, foll
 3. **Add it again.** Click **+** and add EnviousWispr again.
 4. **Click Override System Protections.** Review what macOS allows and click **Allow System & App Protection Override** to finish.
 
-After step 4, EnviousWispr refreshes its keyboard listener when it detects full access, or restarts once if it still detects limited access. If the shortcut still does not respond, quit and reopen EnviousWispr.
+These steps stay on screen until access works, so removing EnviousWispr from the list does not make them disappear.
+
+After step 4, EnviousWispr may need to restart to finish. When a restart is needed, the box shows **Almost done** and **EnviousWispr will restart by itself to finish.** You do not need to do anything. If the box shows **If nothing changes, quit and reopen EnviousWispr.**, or if the shortcut still does not respond, quit and reopen the app.
 
 From macOS 27.3, the row may say **Checking permissions…** for a moment while EnviousWispr checks which kind of access macOS gave it. EnviousWispr may also restart once by itself right after you first allow Accessibility.
 

@@ -6,7 +6,7 @@ section: "Polish"
 order: 1
 keywords: ["polish", "ai polish", "cleanup", "clean up my text", "grammar", "punctuation", "tidy", "what does ai do", "editing", "email", "dictate an email", "email formatting", "paragraphs", "paragraph breaks", "bullet list", "make a list", "polish not working", "turn off polish"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 AI Polish is the cleanup step EnviousWispr runs after transcribing your speech. It fixes grammar and punctuation, cuts filler words, shapes paragraphs and lists, and is told to keep your meaning and your language. On a new install, Setup recommends **EG-1**, Envious Labs' own family of free on-device cleanup models (**EG-1**, **EG-1 Mini**, and **EG-1 Micro**, offered under the EG-1 Community Model License).
@@ -36,6 +36,12 @@ AI can still make mistakes. EnviousWispr checks the result and rejects the obvio
 ### What do I get if AI Polish fails?
 
 If polish is unavailable, runs too slowly, or returns something unusable, EnviousWispr pastes the version of your dictation from immediately before the AI step. That version is not raw. Your custom words, filler-word removal, and number and date formatting have already been applied. You do not lose your dictation. How long the app waits before giving up depends on the polish option you chose.
+
+### What happens if my Mac runs low on memory?
+
+For **EG-1** and **S1-mini**, EnviousWispr stops the polish model when your Mac is very low on memory. If a dictation misses polish for this reason, EnviousWispr pastes it without polish and can show a card letting you know. Closing some apps or picking a lighter option can help, and clicking **Choose engine** on the card opens **AI Polish**.
+
+You do not need to restart anything. Once memory is back to normal, a later dictation starts the model again, at most once every 10 minutes.
 
 ### Which AI Polish options are there?
 

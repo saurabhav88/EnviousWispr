@@ -6,7 +6,7 @@ section: "Input Configuration"
 order: 1
 keywords: ["microphone", "mic", "input device", "which microphone", "headset", "usb mic", "external mic", "built in mic", "change microphone", "wrong microphone", "music", "spotify", "pause music", "lower the volume", "duck", "mute music while dictating", "other audio", "youtube", "audio interface", "focusrite", "scarlett", "virtual microphone", "wrong input", "records silence", "microphone not responding", "can't reach your microphone", "audio driver", "stuck driver", "zoom", "teams", "krisp", "how to fix"]
 related: ["bluetooth-and-airpods", "empty-or-missing-transcription"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 EnviousWispr follows whichever microphone your Mac is set to, or uses a specific device you choose. Both choices live under **Dictation Settings** > **Microphone**.
@@ -67,7 +67,7 @@ If the notice still appears after restarting, [send feedback from the app](/help
 
 ### I use AirPods or a Bluetooth headset
 
-If your AirPods are your Mac's input, EnviousWispr records from them, and the headset drops out of music mode while the microphone is active. Read [Bluetooth and AirPods](/help/bluetooth-and-airpods/) for how to reduce startup delay and control when music mode returns.
+If your AirPods are your Mac's input, EnviousWispr records from them, and the headset drops out of music mode while the microphone is active. See [Bluetooth and AirPods](/help/bluetooth-and-airpods/) to learn how to shorten the startup delay (including **Fast Bluetooth Mode**) and control when music mode returns.
 
 ### Music keeps playing while I dictate
 

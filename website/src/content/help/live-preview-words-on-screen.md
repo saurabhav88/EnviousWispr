@@ -5,7 +5,7 @@ category: "features"
 section: "Recording"
 order: 6
 keywords: ["live preview", "preview", "see words as i speak", "see my words", "words on screen", "on screen preview", "while i speak", "recording pill", "watch it type", "is it hearing me", "nothing appears", "no words showing", "install new languages", "preview language", "preview engine"]
-updated: 2026-12-20
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 Live Preview shows a rough draft of your words in the recording pill while you are still speaking, so you can see that EnviousWispr is hearing you. It is on unless you switch it off.
@@ -53,12 +53,12 @@ If you are on macOS 26 and Apple supports your language, use Apple. Choose Unive
 
 ### The preview shows the wrong language
 
-Which language the preview uses depends on the engine. It only matters if your dictation language is set to **Auto-detect language**.
+How the preview picks a language depends on your preview engine. This only matters when no dictation language is set, which appears as **Auto-detect language** (or **Automatic** with a Cohere speech model).
 
-- **On Apple**, the preview follows the language you picked for dictation on the **Engine** tab. On Auto-detect it has nothing to follow, because it must commit to one language before you say your first word. It goes by your Mac's language instead. Dictation still understands whatever you speak. Only the preview may be empty or in the wrong language until you pick one.
-- **On Universal**, if you picked a language for dictation, the preview uses it. If your dictation language is Auto-detect, this engine works out the language itself as you speak.
+- **On Apple**, the preview follows the dictation language you chose on the **Engine** tab. When no language is set, it must pick one language before you start speaking, so it falls back to your Mac's language. Until you choose a language, the preview may stay empty or show the wrong language. Your dictation is separate: a Cohere model on **Automatic** still writes only its [14 languages](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/), and speech in another language often comes out as wrong text.
+- **On Universal**, the preview uses your chosen dictation language. If no dictation language is set, it detects the language on its own as you speak.
 
-To change it, click the language at the top of the **Live Preview** page. This sets your dictation language everywhere, not only the preview. The list starts with **Auto-detect**, so you can hand the choice back to the app.
+To change the language, click the language at the top of the **Live Preview** page. This changes your dictation language everywhere in the app, not only for the preview. Pick the first row, **Auto-detect language** (**Automatic** with a Cohere model), to let the app choose for you.
 
 ### Add a language for the Apple engine
 

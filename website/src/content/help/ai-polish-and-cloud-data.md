@@ -7,7 +7,7 @@ order: 3
 keywords: ["cloud", "does it send my text anywhere", "sent to openai", "sent to google", "leaves my mac", "third party", "who sees my text", "confidential", "work data", "hipaa", "turn off ai polish", "keep my text private", "meeting summary", "enviousmeet summary", "what does a meeting summary send"]
 related: ["privacy-overview", "using-your-chatgpt-plan-for-ai-polish", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
 seeAlso: "cloud-ai-polish-not-stored"
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
 Whether your text leaves your Mac for polishing depends on which AI Polish option you picked. Your audio never leaves your Mac on any option. To check your choice, open **AI Polish**.
@@ -43,6 +43,7 @@ With OpenAI and Gemini, EnviousWispr also asks them not to keep a copy of the re
 
 - Your audio. That holds on every option.
 - Your other dictations and transcripts, or your History.
+- The screen text that **Use what's on screen** reads. Screen spellings are applied after polish when your text pastes, so they are never added to the request. If a name is saved to your Dictionary, later dictations can put that name into your text on your Mac before polish, and that text is sent. See [Use what's on screen](/help/how-text-gets-pasted-into-your-app/#use-whats-on-screen-emails-names-file-names-and-code-names).
 
 ### How do I stop my text from being sent?
 
