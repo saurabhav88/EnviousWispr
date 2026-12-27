@@ -87,6 +87,9 @@ APP_BIN = os.path.join(APP, "Contents", "MacOS", "EnviousWispr")
 LOG = os.path.expanduser("~/Library/Logs/EnviousWispr/app.log")
 SUPPORT = os.path.expanduser("~/Library/Application Support/EnviousWispr")
 WORDS = os.path.join(SUPPORT, "custom-words.json")
+# The pairs the user refused. A case that presses Undo writes here, so each case starts from the
+# saved copy and the run puts it back.
+MEMORY = os.path.join(SUPPORT, "learn-memory.json")
 # The retired ask-first ledger. Read for the receipt only; never written.
 LEGACY_LEDGER = os.path.join(SUPPORT, "correction-proposals.json")
 DOMAIN = "com.enviouswispr.app"
@@ -120,14 +123,14 @@ class Pair:
 MANUAL_WORD = "Manual Control"
 
 PAIRS = {
-    "new-word-undo": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
+    "new-word-undo": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
     "existing-word": Pair("Check the pixii dashboard tonight", "dashboard", "the", "dashboard", "pixii"),
     "expiry-under-hover": Pair("Send the report to Vaish today", "report", "to", "today", "Vaish"),
-    "admission-refused": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "negative": Pair("Send the invoices to the team today", "team", "Send", "to", "the invoices",
                      negative=("the invoices", "a coffee")),
     "toggle-off": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "next-dictation": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
+    "next-dictation-learns": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
     "deletion-only": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
     "punctuated-join": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
     "learned-check": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
@@ -802,6 +805,7 @@ def relaunch_for_case(snaps, toggle_on, words=None):
     originals come back in `finally`. The retired ledger is not touched."""
     stop_app()
     file_restore(WORDS, words or empty_words_like(snaps["words"]))
+    file_restore(MEMORY, snaps["memory"])
     defaults_write_bool(toggle_on)
     start_app()
 
@@ -1240,31 +1244,6 @@ def case_persists_then_your_words(path):
                  f"pressed={bool(pressed)} learned_row_visible_under_filter={still is not None} manual_row_hidden={bool(hidden)}")
 
 
-def case_admission_refused(path):
-    """The control for `learn_added` WITHOUT `learn_undo_shown`: the fix is
-    flushed by the next recording (#3090: a live watch is finished, not
-    cancelled, and an unflushed fix is judged), and the pill asks for the slot
-    while the recording holds it. The word is saved; no Undo is offered."""
-    pair = PAIRS["admission-refused"]
-    mark, _, heard = dictate(path, "admission-refused", pair)
-    apply_fix(path, "admission-refused", heard, pair.correct)
-    w.connect()
-    started = w.tap("Start Recording")
-    ended = wait_for("observation ended by the next dictation", lambda: re.search(r"learn_observation_ended reason=next_dictation_started settled_bursts=\d+", log_since(mark)), deadline=10.0)
-    judged = wait_judged(mark, deadline=10.0)
-    state = wait_added(mark, "admission-refused", expect_pill=False) if judged else None
-    recording = wait_for("the recording to start", lambda: has(mark, "Recording started"), deadline=10.0)
-    time.sleep(1.5)  # settle: the pill's admission is decided while the recording holds the slot
-    shown = has(mark, "learn_undo_shown")
-    w.tap("Stop Recording")
-    wait_for("the take's terminal", lambda: has(mark, "dictation_terminal") or has(mark, "Pipeline timing TOTAL"), deadline=45.0)
-    saved = learned_alias(pair, heard)
-    # "no pill" is an absence: it counts only while a recording was really holding the slot.
-    ok = bool(started) and bool(ended) and bool(recording) and state is not None and not shown and saved
-    return check("admission-refused", ok,
-                 f"started={bool(started)} ended={bool(ended)} recording_started={bool(recording)} state={state} undo_shown={shown} saved={saved}")
-
-
 def case_negative(path):
     pair = PAIRS["negative"]
     mark, _, _ = dictate(path, "negative", pair, need_heard=False)
@@ -1307,6 +1286,55 @@ def case_next_dictation(path):
     lines = "\n".join(learn_lines(mark))
     return check("next-dictation-ends-watch", bool(started) and bool(ended) and "learn_judged" not in lines and "learn_added" not in lines,
                  f"started={bool(started)} ended={bool(ended)} judged={'learn_judged' in lines}")
+
+
+def case_next_dictation_learns(path):
+    """#5708: the fix, then the next recording at once. The fix is judged and saved while that
+    recording holds the pill's place (#3090), so the learned pill must stay away, show after the
+    dictation, and offer an Undo that works. "Stayed away" counts only while the take was really
+    recording: it gets speech, it must still run when the absence is read, and Stop must end it."""
+    label = "next-dictation-learns"
+    pair = PAIRS[label]
+    mark, _, heard = dictate(path, label, pair)
+    clip = w.tts(pair.sentence)
+    w.connect()
+    apply_fix(path, label, heard, pair.correct)
+    second = log_mark()
+    if not w.tap("Start Recording"):
+        raise Aborted(f"{label}: the second recording did not start")
+    speech = None
+    try:
+        if not wait_for("the recording to start", lambda: has(second, "Recording started"), deadline=10.0):
+            raise Aborted(f"{label}: no 'Recording started' for the second take")
+        speech = subprocess.Popen(["afplay", clip])
+        state = wait_added(mark, label, expect_pill=False)
+        time.sleep(2.5)  # the waiting pill looks for its place each second: it must stay away meanwhile
+        during = log_since(second)
+        still_recording = "dictation_terminal" not in during
+    finally:
+        if speech is not None:
+            speech.wait(timeout=20)
+        stopped = w.tap("Stop Recording")
+    if state is None or "reason=next_dictation_started" not in during:
+        raise Aborted(f"{label}: no word was saved by the start of the next recording, so nothing had to wait")
+    if not still_recording or not stopped:
+        raise Aborted(f"{label}: the second take was not under our control (still_recording={still_recording} stopped={bool(stopped)})")
+    if not wait_for("the second take's terminal", lambda: has(second, "dictation_terminal"), deadline=45.0):
+        raise Aborted(f"{label}: the second take never ended")
+    saved = learned_alias(pair, heard)
+    # Read as (before, after) that take's own terminal: a pill during its processing is a FAIL too.
+    parts = lambda: log_since(second).partition("dictation_terminal")
+    waited = "learn_undo_shown" not in parts()[0]
+    if not waited:
+        return check(label, False, "the pill showed before the second dictation was done")
+    if not wait_for("learn_undo_shown", lambda: "learn_undo_shown" in parts()[2], deadline=15.0):
+        return check(label, False, f"waited={waited} saved={bool(saved)}: the pill never showed after the dictation")
+    screenshot("next-dictation-learns.png")
+    press_undo(label)
+    undone = wait_for("learn_undone", lambda: re.search(r"learn_undone kind=(\w+) outcome=(\w+)", log_since(mark)), deadline=6.0)
+    removed = wait_for("the word to leave custom-words.json", lambda: word_named(pair.correct) is None, deadline=5.0)
+    return check(label, waited and bool(saved) and bool(undone) and undone.group(2) == "undone" and bool(removed),
+                 f"waited={waited} state={state} saved={bool(saved)} undone={undone.group(0) if undone else None} removed={bool(removed)}")
 
 
 CHECK_LINE = re.compile(
@@ -1439,10 +1467,13 @@ class LeasedRoute:
 # Every arm, in run order. `--only` is checked against this before the app is touched.
 ARM_NAMES = [
     "new-word-undo", "existing-word", "expiry-unhovered", "persists-in-your-words",
-    "admission-refused", "negative", "toggle-off", "next-dictation", "deletion-only",
+    "negative", "toggle-off", "next-dictation",
+    "next-dictation-learns", "deletion-only",
     "punctuated-join", "learned-check",
 ]
 RETIRED_ARMS = {
+    "admission-refused": "it was replaced by `next-dictation-learns`: the pill now waits for the "
+                         "next dictation and is no longer lost (#5708)",
     "expiry-under-hover": "it was replaced by `expiry-unhovered`; hover pause is checked by hand "
                           "with a real mouse (founder 2026-11-18, #4675)",
     "hover-guided": "the hover arm was removed; hover pause is checked by hand with a real mouse "
@@ -1500,7 +1531,7 @@ def _main():
     initially_running = app_pid() is not None
 
     head = subprocess.run(["git", "-C", WORKTREE, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    snaps = {"words": file_snapshot(WORDS), "defaults": defaults_snapshot()}
+    snaps = {"words": file_snapshot(WORDS), "memory": file_snapshot(MEMORY), "defaults": defaults_snapshot()}
     save("before-custom-words.json", {k: v for k, v in snaps["words"].items() if k != "bytes"})
     save("before-legacy-ledger.json", {"present": legacy_ledger_present(), "path": LEGACY_LEDGER, "note": "read only; the app deletes it at launch; this script never writes it"})
     save("before-defaults.json", {"defaults": snaps["defaults"]})
@@ -1533,10 +1564,10 @@ def _main():
             ("expiry-unhovered", True, "manual", True, case_expiry_unhovered),
             # Same launch as the case before it: the word it learned must persist.
             ("persists-in-your-words", True, None, False, case_persists_then_your_words),
-            ("admission-refused", True, None, True, case_admission_refused),
             ("negative", True, None, True, case_negative),
             ("toggle-off", False, None, True, case_toggle_off),
             ("next-dictation", True, None, True, case_next_dictation),
+            ("next-dictation-learns", True, None, True, case_next_dictation_learns),
             ("deletion-only", True, None, True, case_deletion_only),
             ("punctuated-join", True, None, True, case_punctuated_join),
             ("learned-check", True, "learned", True, case_learned_check),
@@ -1605,21 +1636,25 @@ def _main():
         if app_stopped:
             try:
                 file_restore(WORDS, snaps["words"])
+                file_restore(MEMORY, snaps["memory"])
                 defaults_restore(snaps["defaults"])
             except Exception as error:
                 record("file-restore", "FAIL", str(error))
             ok_w, why_w = verify_restore(WORDS, snaps["words"], "words")
+            ok_m, why_m = verify_restore(MEMORY, snaps["memory"], "memory")
         else:
             ok_w, why_w = False, "not restored: the app did not stop"
+            ok_m, why_m = ok_w, why_w
         after_defaults = defaults_snapshot()
         ok_d = after_defaults == snaps["defaults"]
         save("restore-verification.json", {"audio": audio_restored, "app_stopped": app_stopped,
                                            "words": [ok_w, why_w],
+                                           "memory": [ok_m, why_m],
                                            "legacy_ledger_present_after": legacy_ledger_present(),
                                            "defaults": [ok_d, after_defaults]})
-        restored = audio_restored and app_stopped and ok_w and ok_d
+        restored = audio_restored and app_stopped and ok_w and ok_m and ok_d
         record("restore", "PASS" if restored else "FAIL",
-               f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; legacy_ledger_present={legacy_ledger_present()}; defaults={ok_d}")
+               f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; memory={why_m}; legacy_ledger_present={legacy_ledger_present()}; defaults={ok_d}")
         save("app-log.txt", log_since(log_start))
         statuses = [r["status"] for r in results]
         if not restored:

@@ -1587,6 +1587,8 @@ extension OverlayDirector: OverlayPresenting {
 
   var featureSlotIsAvailable: Bool { reducer.state.featureSlotIsAvailable }
 
+  var learnedPillMayShow: Bool { reducer.state.learnedPillMayShow }
+
   /// #5582: where the current pill is on screen, for the confetti around the star card.
   var placedFrame: CGRect? { host.placedFrame }
 

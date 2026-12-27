@@ -459,6 +459,14 @@ final class LearnedCorrectionCoordinator {
     telemetry.learnUndoShown()
   }
 
+  /// Is this offer still true: its record is the live one, and the word is still as the learn
+  /// left it? An offer can wait for a recording to end (#5708), and the user can edit or delete
+  /// the word meanwhile.
+  func offerIsCurrent(pillID: UUID) -> Bool {
+    guard let record = undoRecord, record.pillID == pillID else { return false }
+    return vocabulary.userWords().first { $0.id == record.wordID } == record.postSave
+  }
+
   /// The pill left the overlay without Undo (expired, declined, preempted,
   /// replaced): the Undo window is over. Stale ids are no-ops.
   func pillEnded(pillID: UUID) {

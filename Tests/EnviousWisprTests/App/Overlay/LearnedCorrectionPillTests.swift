@@ -55,6 +55,27 @@ final class LearnedPillClock {
   }
 }
 
+/// The waits of an offer that found its place taken (#5708), released one at a time by the test.
+@MainActor
+final class LearnedOfferWaits {
+  private var held: [CheckedContinuation<Void, Never>] = []
+
+  func wait(_: Duration) async { await withCheckedContinuation { held.append($0) } }
+
+  /// Ends every wait that is held now and lets the offers look at the place.
+  func tick() async {
+    let ending = held
+    held = []
+    for wait in ending { wait.resume() }
+    await settle()
+  }
+
+  /// Lets a started offer reach its wait.
+  func settle() async { for _ in 0..<20 { await Task.yield() } }
+
+  var isWaiting: Bool { !held.isEmpty }
+}
+
 /// Stands in for the director on the adapter's side.
 @MainActor
 final class LearnedOverlayHostFake: LearnedCorrectionOverlayHosting {
@@ -68,6 +89,8 @@ final class LearnedOverlayHostFake: LearnedCorrectionOverlayHosting {
   private(set) var closes: [UUID] = []
   /// nil = refuse admission synchronously.
   var admitAs: PresentationID? = PresentationID()
+  /// false = something else holds the place, so every offer is refused.
+  var learnedPillMayShow = true
   /// true = hold `onResult` for the test to answer (a deferred first render).
   var deferResult = false
 
@@ -88,7 +111,7 @@ final class LearnedOverlayHostFake: LearnedCorrectionOverlayHosting {
       Issue.record("the adapter presented something other than a learned pill")
       return nil
     }
-    guard let id = admitAs else {
+    guard learnedPillMayShow, let id = admitAs else {
       onResult(.notPresented)
       return nil
     }
@@ -1649,6 +1672,7 @@ struct LearnedCorrectionOverlayPresenterTests {
     let telemetry: LearnedTelemetrySpy
     let coordinator: LearnedCorrectionCoordinator
     let presenter: LearnedCorrectionOverlayPresenter
+    let waits: LearnedOfferWaits
   }
 
   private func fixture(host: LearnedOverlayHostFake = LearnedOverlayHostFake()) -> Fixture {
@@ -1656,11 +1680,51 @@ struct LearnedCorrectionOverlayPresenterTests {
     let telemetry = LearnedTelemetrySpy()
     let coordinator = LearnedCorrectionCoordinator(
       vocabulary: library.access, memory: .forTests(), telemetry: telemetry)
-    let presenter = LearnedCorrectionOverlayPresenter(host: host, coordinator: coordinator)
+    let waits = LearnedOfferWaits()
+    let presenter = LearnedCorrectionOverlayPresenter(
+      host: host, coordinator: coordinator, wait: waits.wait)
     coordinator.attach(presenter: presenter)
     return Fixture(
       host: host, library: library, telemetry: telemetry, coordinator: coordinator,
-      presenter: presenter)
+      presenter: presenter, waits: waits)
+  }
+
+  @Test(
+    "while another pill holds the place only the newest learned word waits, it needs two free looks in a row, and it is offered once (#5708)"
+  )
+  func waitsForItsPlace() async throws {
+    let f = fixture()
+    f.host.learnedPillMayShow = false
+    await f.coordinator.learn(original: "twist", corrected: "Tuist", expectedTarget: .newWord)
+    await f.waits.settle()
+    await f.coordinator.learn(original: "sara", corrected: "Saira", expectedTarget: .newWord)
+    await f.waits.settle()
+    #expect(f.host.requests.map(\.canonical) == ["Tuist", "Saira"])
+
+    f.host.learnedPillMayShow = true
+    await f.waits.tick()
+    f.host.learnedPillMayShow = false  // a warning about the same dictation
+    await f.waits.tick()
+    f.host.learnedPillMayShow = true
+    await f.waits.tick()
+    #expect(f.host.requests.count == 2 && !f.telemetry.events.contains(.undoShown))
+
+    await f.waits.tick()
+    #expect(f.host.requests.map(\.canonical) == ["Tuist", "Saira", "Saira"])
+    #expect(f.telemetry.events.filter { $0 == .undoShown }.count == 1)
+    #expect(!f.waits.isWaiting)
+  }
+
+  @Test("a word that the user changed while its offer waited is not offered (#5708)")
+  func changedWordIsNotOffered() async throws {
+    let f = fixture()
+    f.host.learnedPillMayShow = false
+    await f.coordinator.learn(original: "twist", corrected: "Tuist", expectedTarget: .newWord)
+    await f.waits.settle()
+    f.library.userWords = []
+    f.host.learnedPillMayShow = true
+    await f.waits.tick()
+    #expect(f.host.requests.count == 1 && f.coordinator.undoRecord == nil && !f.waits.isWaiting)
   }
 
   @Test(
