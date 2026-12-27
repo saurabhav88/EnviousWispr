@@ -123,7 +123,6 @@ PAIRS = {
     "new-word-undo": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "existing-word": Pair("Check the pixii dashboard tonight", "dashboard", "the", "dashboard", "pixii"),
     "expiry-under-hover": Pair("Send the report to Vaish today", "report", "to", "today", "Vaish"),
-    "admission-refused": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "negative": Pair("Send the invoices to the team today", "team", "Send", "to", "the invoices",
                      negative=("the invoices", "a coffee")),
     "toggle-off": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
@@ -1241,31 +1240,6 @@ def case_persists_then_your_words(path):
                  f"pressed={bool(pressed)} learned_row_visible_under_filter={still is not None} manual_row_hidden={bool(hidden)}")
 
 
-def case_admission_refused(path):
-    """The control for `learn_added` WITHOUT `learn_undo_shown`: the fix is
-    flushed by the next recording (#3090: a live watch is finished, not
-    cancelled, and an unflushed fix is judged), and the pill asks for the slot
-    while the recording holds it. The word is saved; no Undo is offered."""
-    pair = PAIRS["admission-refused"]
-    mark, _, heard = dictate(path, "admission-refused", pair)
-    apply_fix(path, "admission-refused", heard, pair.correct)
-    w.connect()
-    started = w.tap("Start Recording")
-    ended = wait_for("observation ended by the next dictation", lambda: re.search(r"learn_observation_ended reason=next_dictation_started settled_bursts=\d+", log_since(mark)), deadline=10.0)
-    judged = wait_judged(mark, deadline=10.0)
-    state = wait_added(mark, "admission-refused", expect_pill=False) if judged else None
-    recording = wait_for("the recording to start", lambda: has(mark, "Recording started"), deadline=10.0)
-    time.sleep(1.5)  # settle: the pill's admission is decided while the recording holds the slot
-    shown = has(mark, "learn_undo_shown")
-    w.tap("Stop Recording")
-    wait_for("the take's terminal", lambda: has(mark, "dictation_terminal") or has(mark, "Pipeline timing TOTAL"), deadline=45.0)
-    saved = learned_alias(pair, heard)
-    # "no pill" is an absence: it counts only while a recording was really holding the slot.
-    ok = bool(started) and bool(ended) and bool(recording) and state is not None and not shown and saved
-    return check("admission-refused", ok,
-                 f"started={bool(started)} ended={bool(ended)} recording_started={bool(recording)} state={state} undo_shown={shown} saved={saved}")
-
-
 def case_negative(path):
     pair = PAIRS["negative"]
     mark, _, _ = dictate(path, "negative", pair, need_heard=False)
@@ -1311,33 +1285,47 @@ def case_next_dictation(path):
 
 
 def case_next_dictation_learns(path):
-    """#5708: the fix, then the next recording at once. The word is saved while the recording pill
-    is up; its own pill must wait, show after that dictation, and its Undo must work."""
+    """#5708: the fix, then the next recording at once. The fix is judged and saved while that
+    recording holds the pill's place (#3090), so the learned pill must stay away, show after the
+    dictation, and offer an Undo that works. "Stayed away" counts only while the take was really
+    recording: it gets speech, it must still run when the absence is read, and Stop must end it."""
     label = "next-dictation-learns"
     pair = PAIRS[label]
     mark, _, heard = dictate(path, label, pair)
+    clip = w.tts(pair.sentence)
     w.connect()
     apply_fix(path, label, heard, pair.correct)
     second = log_mark()
-    started = w.tap("Start Recording")
+    if not w.tap("Start Recording"):
+        raise Aborted(f"{label}: the second recording did not start")
+    speech = None
     try:
+        if not wait_for("the recording to start", lambda: has(second, "Recording started"), deadline=10.0):
+            raise Aborted(f"{label}: no 'Recording started' for the second take")
+        speech = subprocess.Popen(["afplay", clip])
         state = wait_added(mark, label, expect_pill=False)
-        time.sleep(3.0)  # the pill looks for its place each second: it must stay away meanwhile
+        time.sleep(2.5)  # the waiting pill looks for its place each second: it must stay away meanwhile
         during = log_since(second)
-        waited = "next_dictation_started" in during and "learn_undo_shown" not in during
+        still_recording = "dictation_terminal" not in during
     finally:
-        w.tap("Stop Recording")
-    if state is None:
-        raise Aborted(f"{label}: no word was saved while the next recording ran, so nothing had to wait")
-    shown = wait_for("learn_undo_shown", lambda: has(mark, "learn_undo_shown"), deadline=45.0)
-    if not shown:
-        return check(label, False, f"started={bool(started)} waited={waited}: the pill never showed")
+        if speech is not None:
+            speech.wait(timeout=20)
+        stopped = w.tap("Stop Recording")
+    if state is None or "reason=next_dictation_started" not in during:
+        raise Aborted(f"{label}: no word was saved by the start of the next recording, so nothing had to wait")
+    if not still_recording or not stopped:
+        raise Aborted(f"{label}: the second take was not under our control (still_recording={still_recording} stopped={bool(stopped)})")
+    if not wait_for("the second take's terminal", lambda: has(second, "dictation_terminal"), deadline=45.0):
+        raise Aborted(f"{label}: the second take never ended")
+    waited, saved = "learn_undo_shown" not in during, learned_alias(pair, heard)
+    if not wait_for("learn_undo_shown", lambda: has(mark, "learn_undo_shown"), deadline=15.0):
+        return check(label, False, f"waited={waited} saved={bool(saved)}: the pill never showed after the dictation")
     screenshot("next-dictation-learns.png")
     press_undo(label)
     undone = wait_for("learn_undone", lambda: re.search(r"learn_undone kind=(\w+) outcome=(\w+)", log_since(mark)), deadline=6.0)
     removed = wait_for("the word to leave custom-words.json", lambda: word_named(pair.correct) is None, deadline=5.0)
-    return check(label, bool(started) and waited and bool(undone) and undone.group(2) == "undone" and bool(removed),
-                 f"started={bool(started)} waited={waited} state={state} undone={undone.group(0) if undone else None} removed={bool(removed)}")
+    return check(label, waited and bool(saved) and bool(undone) and undone.group(2) == "undone" and bool(removed),
+                 f"waited={waited} state={state} saved={bool(saved)} undone={undone.group(0) if undone else None} removed={bool(removed)}")
 
 
 CHECK_LINE = re.compile(
@@ -1470,11 +1458,13 @@ class LeasedRoute:
 # Every arm, in run order. `--only` is checked against this before the app is touched.
 ARM_NAMES = [
     "new-word-undo", "existing-word", "expiry-unhovered", "persists-in-your-words",
-    "admission-refused", "negative", "toggle-off", "next-dictation",
+    "negative", "toggle-off", "next-dictation",
     "next-dictation-learns", "deletion-only",
     "punctuated-join", "learned-check",
 ]
 RETIRED_ARMS = {
+    "admission-refused": "it was replaced by `next-dictation-learns`: the pill now waits for the "
+                         "next dictation and is no longer lost (#5708)",
     "expiry-under-hover": "it was replaced by `expiry-unhovered`; hover pause is checked by hand "
                           "with a real mouse (founder 2026-11-18, #4675)",
     "hover-guided": "the hover arm was removed; hover pause is checked by hand with a real mouse "
@@ -1565,7 +1555,6 @@ def _main():
             ("expiry-unhovered", True, "manual", True, case_expiry_unhovered),
             # Same launch as the case before it: the word it learned must persist.
             ("persists-in-your-words", True, None, False, case_persists_then_your_words),
-            ("admission-refused", True, None, True, case_admission_refused),
             ("negative", True, None, True, case_negative),
             ("toggle-off", False, None, True, case_toggle_off),
             ("next-dictation", True, None, True, case_next_dictation),

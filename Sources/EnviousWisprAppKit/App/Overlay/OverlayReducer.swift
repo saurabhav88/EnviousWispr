@@ -892,7 +892,6 @@ struct OverlayReducer {
         with: model,
         effects: [.correctionLearnedEnded(pillID: shown.id, presentation: current.id)])
     }
-    guard state.featureSlotIsAvailable else { return .noChange }
     return admitEntry(PillCatalog.entry(for: .correctionLearned(model), id: makeID()))
   }
 
@@ -956,21 +955,19 @@ struct OverlayReducer {
   private mutating func reduceCorrectionLearnedSaveError(_ error: LearnedCorrectionSaveError)
     -> OverlayPlan
   {
-    guard state.pipelineIntent == .hidden else { return .noChange }
+    guard state.learnedPillMayShow else { return .noChange }
     let entry = PillCatalog.entry(for: .correctionLearnedSaveError(error), id: makeID())
     guard let definition = entry.definition else {
       assertionFailure("the save-error notice resolved to no definition")
       return .noChange
     }
     if let current = state.current {
-      guard case .correctionLearned = current.content else { return .noChange }
       let preempted = Self.learnedPillPreempted(by: definition, replacing: current)
       state.set(current: definition, isHovered: false)
       return OverlayPlan(
         presentation: definition, didChange: true, expiryCommand: Self.command(for: definition),
         effects: preempted, announcement: entry.announcement)
     }
-    guard state.featureSlotIsAvailable else { return .noChange }
     return admit(definition, announcement: entry.announcement)
   }
 
