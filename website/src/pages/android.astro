@@ -34,7 +34,7 @@ const steps = [
 const polishOptions = [
   { name: 'Off', title: 'Cleanup only.', copy: 'Deterministic cleanup rules fix filler words and spacing on your phone with no AI rewrite step.' },
   { name: 'This phone', title: 'EG-1 Micro or S1-mini, on device.', copy: `Run our own EG-1 Micro model (92.4% on our public Mac cleanup test; ${androidPaired.englishPct}% English and ${androidPaired.otherLangsPct}% across ${androidPaired.otherLangsCount} other languages in our paired test of the Android models) or S1-mini (${androidPaired.s1Speed} short dictations on phones), completely offline.`, featured: true },
-  { name: 'Cloud', title: 'Your own key.', copy: 'Connect OpenAI, Claude or Gemini with your own key. Selected text and your saved custom words go straight to that provider.' },
+  { name: 'Cloud', title: 'Your own key.', copy: 'Connect OpenAI, Claude or Gemini with your own key. Your dictated text and up to 50 saved custom words, along with any aliases for those words (including any names imported from Contacts), go straight to that provider.' },
 ];
 const styleSettings = [
   { name: 'Tone', options: ['Casual', 'Semi-casual', 'Semi-formal', 'Formal'], shown: 'Semi-formal', hint: 'Semi-formal keeps capitals and full stops. Casual and semi-casual write the way you would text.' },

@@ -6,7 +6,7 @@ section: "Using EnviousWispr on Android"
 order: 9
 keywords: ["android privacy", "does my voice leave my phone", "audio uploaded android", "android usage reports", "android crash reports", "cloud polish privacy android", "feedback android", "detailed log", "contacts import privacy"]
 related: ["android-ai-polish", "android-accessibility-access"]
-updated: 2026-12-25
+updated: 2026-12-26
 deflection: "never_intervene"
 ---
 Your voice stays on your phone. EnviousWispr for Android transcribes speech on the device, and audio never leaves it. You can read the same disclosures inside the app from the navigation drawer under **Privacy**.
@@ -21,7 +21,7 @@ Your voice stays on your phone. EnviousWispr for Android transcribes speech on t
 
 ### What goes to a cloud provider
 
-If you choose **Cloud** polish under **AI Polish** with your own API key, your dictated text and top saved custom words (including any names imported from Contacts) go directly to that provider (**OpenAI**, **Gemini**, or **Claude**) as spelling hints. They do not pass through Envious Labs, and your audio still stays on your phone.
+If you choose **Cloud** polish under **AI Polish** with your own API key, your dictated text and up to 50 saved custom words, along with any aliases for those words (including any names imported from Contacts), go directly to that provider (**OpenAI**, **Gemini**, or **Claude**) as spelling hints. If you still use a self-hosted server configured in an earlier version, the same text and spelling hints go directly to that server. They do not pass through Envious Labs, and your audio still stays on your phone.
 
 ### What usage and crash reports contain
 

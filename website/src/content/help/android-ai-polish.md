@@ -6,7 +6,7 @@ section: "Using EnviousWispr on Android"
 order: 6
 keywords: ["android ai polish", "s1-mini", "eg-1 micro", "polish on this phone", "cloud polish android", "openai key android", "gemini key android", "claude key android", "tone structure context", "writing style android"]
 related: ["android-phone-requirements", "android-privacy", "android-model-downloads"]
-updated: 2026-12-25
+updated: 2026-12-26
 deflection: "never_intervene"
 ---
 AI polish turns raw speech recognition output into clear writing. On Android, open the **AI Polish** tab and choose where polish runs under **1 · WHERE POLISH RUNS**.
@@ -50,7 +50,7 @@ When **S1-mini** is selected, three settings under **WRITING STYLE** shape its o
 2. **Add and verify your key.** Paste your API key and tap **Check**. The screen links to the provider page where you can create a key. EnviousWispr encrypts your API key using Android Keystore and never writes it to logs.
 3. **Pick a model.** Under **4 · MODEL**, choose a model from the list.
 
-With **Cloud** selected, your dictated text and top saved custom words go directly to that provider under your key. Your audio stays on your phone. The provider's charges and terms apply.
+With **Cloud** selected, your dictated text and up to 50 saved custom words, along with any aliases for those words, go directly to that provider under your key. If you still use a self-hosted server configured in an earlier version, the same text and spelling hints go directly to that server. Your audio stays on your phone. The provider's charges and terms apply.
 
 ### How you know it worked
 
