@@ -14,7 +14,7 @@ extension ScreenNames.WordKnowledge {
     let ordinary = Set(
       """
       about am and are ask at be can free gale hi i is lunch me my new on page run shoes so spoke \
-      strong table the today was with you
+      strong table the today was will with you
       """.split(whereSeparator: \.isWhitespace).map(String.init))
     return Self(
       isOrdinary: { ordinary.contains($0.lowercased()) },
@@ -276,6 +276,15 @@ struct ScreenSpellingTests {
     }
   }
 
+  @Test("A greeting is no piece of a name")
+  func greetingStays() {
+    let spelling = Self.spelling(Self.mail("Peter Hyosung"))
+    for said in ["Hi Yosung, thank you.", "Hi Yosung,\n\nthank you."] {
+      let draft = spelling.draft(said, saved: [])
+      #expect(!draft.questions.contains { said[$0.range].hasPrefix("Hi") }, "\(said)")
+    }
+  }
+
   @Test("One half was said right, but the other half stays without a yes")
   func otherHalfStays() {
     let datta = Self.text("Rohan Datta")
@@ -283,6 +292,9 @@ struct ScreenSpellingTests {
       // Two visible people fit, a saved name, and two entries of a list.
       (Self.text("Rohan Datta", "Rohan Dhata"), "I spoke with Rohan Dada today.", []),
       (datta, "I spoke with Rohan Dada today.", ["Rohan Dadda"]), (datta, "Rohan\nDada", []),
+      // The verb opens a sentence or a line.
+      (Self.text("Will Datta"), "Will Dada come?", []),
+      (Self.text("Will Datta"), "Hi Angela,\n\nWill Dada come?", []),
     ] {
       let spelling = Self.spelling(items)
       #expect(spelling.finish(spelling.draft(said, saved: saved), []).isEmpty, "\(said) \(saved)")

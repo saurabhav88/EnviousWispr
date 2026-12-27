@@ -443,7 +443,9 @@ package struct ScreenNames: Sendable {
     let plain = tokens.map { ScreenNameSound.plain($0.bare) }
     var all: [Likeness] = []
     for start in tokens.indices {
-      for count in 1...3 where start + count <= tokens.count {
+      // "Hi Yosung" for Hyosung: the greeting is no piece of the name.
+      let longest = Self.greetings.contains(tokens[start].text.lowercased()) ? 1 : 3
+      for count in 1...longest where start + count <= tokens.count {
         let place = start..<(start + count)
         // "Page 90, so": a yes for "Paige" replaces all these words, so a number is never one of them.
         if tokens[place].dropLast().contains(where: \.endsPhrase) || plain[place].contains("") {
@@ -565,20 +567,25 @@ package struct ScreenNames: Sendable {
         !Self.greetings.contains(first.text.lowercased()),
         // This very name is visible.
         !fullNames.contains(where: { $0.first.plain == said[0] && $0.last.plain == said[1] }),
-        !words.isFamous(first.bare, last.bare), !saved.isSaid(by: tokens[i...(i + 1)])
+        !words.isFamous(first.bare, last.bare), !saved.isSaid(by: tokens[i...(i + 1)]),
+        // "Can Reyes come?", "Will Dada come?": the capital that opens a sentence says nothing.
+        !words.isOrdinary(first.bare.lowercased()) || !opensSentence(i, tokens, in: text)
       else { continue }
-      // "Can Reyes come?": this capital says nothing.
-      let opensSentence = i == 0 || tokens[i - 1].endsSentence
-      if !opensSentence || !words.isOrdinary(first.bare.lowercased()) {
-        let halves = fullNames.filter { $0.last.plain == said[1] }.map(\.first)
-        found += otherHalf(first, halves, in: text, saved: saved, kept: kept)
-      }
-      let halves = fullNames.filter { $0.first.plain == said[0] }.map(\.last)
-      found += otherHalf(last, halves, in: text, saved: saved, kept: kept)
+      let firsts = fullNames.filter { $0.last.plain == said[1] }.map(\.first)
+      found += otherHalf(first, firsts, in: text, saved: saved, kept: kept)
+      let lasts = fullNames.filter { $0.first.plain == said[0] }.map(\.last)
+      found += otherHalf(last, lasts, in: text, saved: saved, kept: kept)
     }
     return Dictionary(grouping: found, by: \.range).values.compactMap { fits in
       fits.allSatisfy { $0.shown == fits[0].shown } ? fits[0] : nil
     }
+  }
+
+  /// A new line opens a sentence too: "Hi Angela," and then "Will Dada come?".
+  private func opensSentence(_ i: Int, _ tokens: [Piece], in text: String) -> Bool {
+    i == 0 || tokens[i - 1].endsSentence
+      || text[tokens[i - 1].core.upperBound..<tokens[i].core.lowerBound].contains(
+        where: \.isNewline)
   }
 
   /// The visible `halves` that `word` sounds like.
