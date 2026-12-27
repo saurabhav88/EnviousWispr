@@ -15,7 +15,7 @@ final class FastBluetoothLink: Sendable {
   typealias Sample = BluetoothHeadsetSnapshot.Reading
   typealias Handle = (valid: @Sendable () -> Bool, stop: @Sendable () -> Bool)
   /// unsettled: the connection is open, but Core Audio could not give one clear answer yet.
-  /// playing: another app plays on an ordinary headset. This is not a failure.
+  /// playing: another app plays while the headset has low call sound. This is not a failure.
   /// dropped: the headset closed its voice connection itself, but still shows call mode.
   enum Status: Equatable { case ready, unsettled, playing, dropped, unavailable, lost, unsafe }
   let target: BluetoothHeadsetSnapshot
@@ -30,7 +30,10 @@ final class FastBluetoothLink: Sendable {
   private let authorityLost = OSAllocatedUnfairLock(initialState: false)
   private let recording = OSAllocatedUnfairLock(initialState: false)
   private let closed = DispatchGroup()
+  private let live = OSAllocatedUnfairLock(initialState: false)
 
+  /// The last ready answer had good sound. The target can be older than the change to it.
+  var high: Bool { live.withLock { $0 } }
   var lost: Bool { authorityLost.withLock { $0 } }
 
   func allowRecording(_ active: Bool) {
@@ -70,11 +73,12 @@ final class FastBluetoothLink: Sendable {
     return true
   }
 
-  /// The call mode of an ordinary headset makes music sound worse. Give the sound back.
+  /// The low call sound makes music sound worse. Give the sound back. Only the live rate
+  /// can decide this: a two-way headset can also be held at the lower one.
   /// macOS does not open a voice connection again while a microphone stays open, so a
   /// connection that the headset closed gives only silence to the next dictation.
   private func mustYield(_ sample: Sample) -> Status? {
-    guard target.kind == .ordinary else { return nil }
+    guard sample.pair.mode == .call, !sample.pair.goodSound else { return nil }
     if observer.voiceChanged { return .dropped }
     return sample.clients.playingElsewhere ? .playing : nil
   }
@@ -110,20 +114,19 @@ final class FastBluetoothLink: Sendable {
       if sample.pair.mode == .music || !matches(sample) { break }
       if let yielded = mustYield(sample) { return yielded }
       guard registered else { continue }
-      if matches(sample), sample.pair.linkable, sample.pair.activity == .own,
+      if matches(sample), sample.pair.activity == .own,
         let local = sample.clients.local, sample.clients.running,
         let p = sample.clients.processes[local], p.running, p.inputs == [target.input],
         !p.recording || capturing || recording.withLock({ $0 })
       {
         guard active else { return .unavailable }
         observer.setVerifiedStandby(local)
+        live.withLock { $0 = sample.pair.high }
         return .ready
       }
     }
     guard active else { return .unavailable }
-    guard let last else { return registered ? .unsettled : .lost }
-    // Ours, but no longer 48 kHz. Close it. The way back to music keeps its own check.
-    if matches(last), last.pair.mode == .call, !last.pair.linkable { return .unavailable }
+    guard last != nil else { return registered ? .unsettled : .lost }
     // When only our own registration ended, nobody took the mic. Close it. The switch
     // back to music still needs its own strict check.
     if registered { authorityLost.withLock { $0 = true } }
@@ -165,7 +168,7 @@ final class FastBluetoothLink: Sendable {
           Task { @MainActor in completion(yielded) }
           return
         }
-        guard snapshot.pair.linkable, snapshot.pair.activity == .idle,
+        guard snapshot.pair.mode == .call, snapshot.pair.activity == .idle,
           !observer.pendingActivity, permitted
         else {
           Task { @MainActor in completion(.unavailable) }

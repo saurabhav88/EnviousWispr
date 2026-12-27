@@ -154,14 +154,14 @@ struct BluetoothHeadsetSnapshotTests {
     hw.level = { _, index in index == 0 ? 0.6 : nil }  // Its maker decides the controls.
     let music = try #require(Snapshot.read(input: 10, using: hw)).pair
     #expect(music.kind == .ordinary && music.musicHz == 44_100)
-    #expect(!music.eligible && !music.resumable && !music.linkable)
+    #expect(!music.eligible && !music.resumable)
     hw.word = { $1 == 0x6176_6370 ? 0x7473_636F : word($0, $1) }
     hw.liveRate = { _, _, count in count == 1 ? hz : nil }
     let call = try #require(Snapshot.read(input: 10, using: hw)).pair
-    #expect(call.resumable && call.linkable && !call.high)
+    #expect(call.resumable && !call.high && !call.goodSound)
     // An unreadable answer must never turn AirPods into this kind.
     hw.stereo = { _ in .connected }
-    #expect(Snapshot.read(input: 10, using: hw)?.pair.linkable != true)
+    #expect(Snapshot.read(input: 10, using: hw)?.pair.kind != .ordinary)
   }
 
   @Test("Our own sounds are not music that needs its quality back")

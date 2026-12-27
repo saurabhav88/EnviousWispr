@@ -64,9 +64,8 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
 
   var high: Bool { mode == .call && inputHz == 48_000 && outputHz == 48_000 && stereo }
 
-  /// The silent connection can hold this call mode. It carries no sound, so the rate of an
-  /// ordinary headset does not matter.
-  var linkable: Bool { kind == .ordinary ? mode == .call : high }
+  /// Music has its good sound next to this connection. Only a two-way headset can do that.
+  var goodSound: Bool { kind == .twoWay && high }
 
   var eligible: Bool { mode == .music && entry && activity == .idle && coherentControls }
 

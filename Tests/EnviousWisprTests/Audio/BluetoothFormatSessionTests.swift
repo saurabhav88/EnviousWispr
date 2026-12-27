@@ -48,6 +48,10 @@
         var callDuringReturn = false
         /// Core Audio can still show our mic for a moment after it closed.
         var lateReads = 0
+        /// The change arrives, but another client keeps the observer from proving it.
+        var unclearEntry = false
+        /// macOS accepts the change and the headset answers much later.
+        var lateEntry = false
       }
       let state = OSAllocatedUnfairLock(initialState: State())
       let log = Log()
@@ -78,6 +82,8 @@
           self.device = device
           device.state.withLock {
             $0.invalid = false
+            // A new observer reads the mode itself. It cannot miss an older notice.
+            if $0.events > 0 { $0.loseReadAt = nil }
             $0.changed = { [stopped] in if !stopped.withLock({ $0 }) { changed() } }
           }
         }
@@ -140,6 +146,8 @@
             $0.activity = .foreign
             return
           }
+          if entering && $0.lateEntry { return }
+          if entering && $0.unclearEntry { $0.invalid = true }
           $0.events += 1
           $0.sawNotice = true
           if $0.loseReadAt == $0.events { $0.invalid = true }
@@ -584,7 +592,7 @@
     }
 
     @Test(
-      "One lost notification read cannot strand the next dictation or grant a reset",
+      "One lost notification read cannot strand the next dictation or repeat a command",
       arguments: [1, 2])
     func lostProfileRead(_ step: Int) async throws {
       let rig = Rig()
@@ -597,12 +605,12 @@
       claim.allocated(42)
       rig.session.speakerHandedOff("test")
       claim.retired(42, safe: true)
-      try #require(await rig.log.waitFor("unsettled"))
+      try #require(await rig.log.waitFor(step == 1 ? "return confirmed" : "unsettled"))
       let next = try #require(rig.session.register(nil))
       #expect(
         await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2)) == .ready)
       #expect(rig.log.count("write-format-1") == 1)
-      #expect(rig.log.count("write-format-0") == step - 1)
+      #expect(rig.log.count("write-format-0") == 1)
       #expect(rig.release == nil)
     }
 
@@ -1036,7 +1044,7 @@
       let permission = RevocableStartPermission()
       session.speakerStarted(take, permission: permission)
       let claim = try #require(session.register(permission))
-      #expect(claim.offers.isEmpty && claim.conflict == nil)
+      #expect(claim.conflict == nil)
       let result = await session.admit(claim, target: target, deadline: .now + .seconds(5))
       try #require(result == .ready)
       let held = log.count("native start") > log.count("native stop")
@@ -1193,6 +1201,83 @@
     }
 
     @Test(
+      "A two-way press without an early connection: the next press uses the one it opened",
+      arguments: ["good sound", "call sound"])
+    func twoWayRepeats(_ sound: String) async throws {
+      let rig = Rig()
+      let low = sound == "call sound"
+      // The early connection failed, so the background waits a minute before a new try.
+      rig.device.state.withLock { $0.reject = true }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("reservation ended"))
+      rig.device.state.withLock {
+        $0.reject = false
+        $0.entry = false
+        $0.low = low
+      }
+      try await rig.dictate("first")
+      try #require(await rig.log.waitFor(low ? "standby prepared at call sound" : "available"))
+      try await rig.dictate("second")
+      try await rig.dictate("third")
+      #expect(rig.log.count("native start") == 1 && rig.log.count("native stop") == 0)
+      #expect(rig.log.count("available") == (low ? 0 : 1))
+      #expect(rig.log.count("write-format-0") == 0)
+      if low {
+        let notify = rig.device.state.withLock { state in
+          state.playing = true
+          return state.changed
+        }
+        notify?()
+        try #require(await rig.log.waitFor("return left to macOS"))
+        #expect(rig.log.count("write-format-0") == 0)
+      } else {
+        rig.session.updateStandby(for: nil, mayStart: false)
+        try #require(await rig.log.waitFor("return confirmed"))
+        #expect(rig.log.count("write-format-0") == 1)
+      }
+      #expect(rig.log.count("native stop") == 1)
+    }
+
+    @Test(
+      "A press records before the change is proven, and the music still comes back once",
+      arguments: ["unclear", "late", "late, then off"])
+    func pressBeforeProof(_ why: String) async throws {
+      let rig = Rig()
+      let late = why != "unclear"
+      rig.device.state.withLock {
+        $0.unclearEntry = !late
+        $0.lateEntry = late
+      }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("take", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      try #require(result == .ready)
+      #expect(rig.log.count("unsettled") == 0)
+      claim.allocated(42)
+      rig.session.speakerHandedOff("take")
+      if late {
+        // The volume must stay guarded until the headset answers.
+        #expect(rig.release != nil && rig.log.count("managed") == 0)
+        rig.device.state.withLock {
+          $0.events = 1
+          $0.activity = .own
+          $0.recording = true
+        }
+      }
+      try #require(await rig.log.waitFor("observation renewed"))
+      #expect(rig.release == nil && rig.log.count("managed") == 1)
+      if why == "late, then off" { rig.session.enrolled = [] }
+      rig.device.state.withLock {
+        $0.activity = .idle
+        $0.recording = false
+      }
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test(
       "Two-way quarantine times out and unwedges the next dictation",
       arguments: [true, false])
     func twoWayQuarantineTimeoutUnwedgesSession(entering: Bool) async throws {
@@ -1204,6 +1289,7 @@
       if entering {
         rig.device.state.withLock {
           $0.loseReadAt = 1
+          $0.changeDespiteFailure = true
           $0.afterEntry = gate
         }
         let permission = RevocableStartPermission()
@@ -1240,6 +1326,7 @@
       defer { gate.open() }
       rig.device.state.withLock {
         $0.loseReadAt = 1
+        $0.changeDespiteFailure = true
         $0.afterEntry = gate
       }
       let permission = RevocableStartPermission()
@@ -1270,6 +1357,7 @@
       defer { gate.open() }
       rig.device.state.withLock {
         $0.loseReadAt = 1
+        $0.changeDespiteFailure = true
         $0.afterEntry = gate
       }
       let permission = RevocableStartPermission()
