@@ -3,7 +3,7 @@ title: "EnviousMeet: Free, Private Meeting Notes With No Bot"
 description: "Record calls and in-person meetings on your Mac with no bot joining. Audio stays on your Mac and transcripts are written locally; optional cloud summaries send meeting text and details to your chosen provider."
 topic: getting-started
 pubDate: 2026-12-19
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["enviousmeet", "meeting notes", "privacy", "macos", "open source"]
 draft: false
 author: "Saurabh Vaish"
@@ -28,7 +28,7 @@ faqs:
 
 Waiting for a recording bot to sit in the meeting lobby gets old fast, and paying monthly per-seat fees to keep notes from your own calls is worse.
 
-That's why **EnviousMeet** (tagged **Beta** in the sidebar) lives right inside EnviousWispr for Mac: free, open-source (GPLv3) meeting notes built into the dictation app you already use, with no bot joining your call, audio kept on your Mac, and transcripts written locally. Summaries stay on your Mac too unless you pick a cloud summary engine. (For phone dictation, there's a separate free [Android app](/android/) with **EG-1 Micro**, **Cohere Small**, **Self-Learning Dictionary**, and **Snippets** right beside your existing keyboard, while EnviousMeet runs on Mac only.)
+That's why **EnviousMeet** (tagged **Beta** in the sidebar) lives right inside EnviousWispr for Mac. It brings free, open-source (GPLv3) meeting notes to the dictation app you already use: no bot joins your call, audio stays on your Mac, and transcripts are written locally. Summaries are written on your Mac too unless you pick a cloud summary engine. EnviousMeet runs on Mac only, though there's a separate free [Android app](/android/) for phone dictation with **EG-1 Micro**, **Cohere Small**, **Self-Learning Dictionary**, and **Snippets** right beside your existing keyboard.
 
 | At a glance | Details |
 |---|---|
@@ -42,7 +42,7 @@ That's why **EnviousMeet** (tagged **Beta** in the sidebar) lives right inside E
 Because EnviousMeet captures sound directly on your Mac instead of dialing in, nobody sees an extra guest enter a Zoom or Google Voice sync:
 
 - **Microphone and call sound:** On macOS 14.2 or later, EnviousMeet records your mic and your Mac's call sound together, including over AirPods, without recording your screen. For in-person meetings, open the menu bar and choose **Start Meeting Recording**, or click **History > Meetings > Record a meeting**.
-- **Optional call offers:** Under **EnviousMeet > General > When a call starts**, choose **Ask**, **Start by itself**, or **Off**. Detecting calls needs macOS 14.2+, completed EnviousMeet setup, and Accessibility permission. It recognizes Zoom, Teams, FaceTime, Webex, Slack, browser meetings like Google Meet (keep the meeting in the active tab of the front window when it starts), and in **v2.6.4**, 22 browser calling services like Google Voice in **Ask**-only mode. Start listen-only webinars manually from the menu bar ([When a Call Starts](/help/enviousmeet-when-a-call-starts/)).
+- **Optional call offers:** Under **EnviousMeet > General > When a call starts**, choose **Ask**, **Start by itself**, or **Off**. Call detection needs macOS 14.2+, completed EnviousMeet setup, and Accessibility permission. It recognizes Zoom, Teams, FaceTime, Webex, Slack, browser meetings like Google Meet (keep the meeting in the active tab of the front window when it starts), and 22 browser calling services like Google Voice. Those browser calling services always ask before recording, even if you pick **Start by itself**. Start listen-only webinars manually from the menu bar ([When a Call Starts](/help/enviousmeet-when-a-call-starts/)).
 
 ## Who said what, even when you hit mute
 
@@ -58,6 +58,10 @@ Say you're in a weekly product sync on a 16 GB+ Mac with **Leave my voice out wh
 Open any finished call under **History > Meetings** to read the transcript beside **Your notes**. During the call, **Mark moment** drops a timed marker and **Action item** flags a note as a task.
 
 EnviousWispr keeps a smaller local audio copy for the retention period you pick under **App Settings > Recordings**. While that recording stays on your Mac, open the `···` menu to choose **Save audio…** (export one M4A file), **Transcribe again with** (re-run another local speech model), or **Delete recording, keep text**.
+
+## Send notes to Obsidian, Notion or Apple Notes
+
+Set up an app under **EnviousMeet > Note Apps**, then open a meeting's **···** menu, choose **Send to** your app, and click **Send**. Pick what to send: the AI summary, your notes, and the full transcript. With calendar access and your approval for each client, new client meetings can send automatically when EnviousMeet can confirm who was on the call. An **Everyone else** switch covers other meetings, including client meetings it cannot confirm, while interviews always wait for your click. The note goes straight from your Mac and Envious Labs never receives it, though Notion stores it on its servers and synced vaults or iCloud Notes sync as usual ([setup steps](/help/enviousmeet-record-a-meeting/#send-notes-to-obsidian-notion-or-apple-notes)).
 
 ## Local summaries with EG-M, or your own cloud key
 

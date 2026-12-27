@@ -6,7 +6,7 @@ section: "Transcription Issues"
 order: 2
 keywords: ["inaccurate", "wrong words", "typos", "bad accuracy", "not accurate", "gets my words wrong", "misheard", "poor quality", "garbled", "names spelled wrong", "improve accuracy", "wrong language", "words changed", "rewrote my text"]
 related: ["adding-custom-words", "choosing-your-microphone"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
 Dictation gets less accurate when the audio is weak, the wrong microphone is in use, the language setting does not match your speech, or the speech engine meets an unfamiliar word. Start with the fix that matches what you see.
@@ -17,6 +17,7 @@ First find out which half went wrong. Open **History** and click **Show edits** 
 
 - **The words themselves are wrong.** That points at the audio, the language setting or the speech engine. Check the microphone, your language setting and your custom words.
 - **The words in Original are right, but the phrasing changed in Polished.** AI Polish rewrote your text. Go to **AI Polish**, switch **Enable AI Polish** off, and dictate again to confirm.
+- **A name in your pasted text differs from what History shows.** **Use what’s on screen** can spell names the way your window shows them, and it can sometimes pick a similar name by mistake. History keeps the text from before the paste, without that change from your screen. To stop this, switch **Use what’s on screen** off under **Dictation Settings** > **Clipboard**.
 
 ### Get closer to the microphone
 

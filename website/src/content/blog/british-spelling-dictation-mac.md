@@ -3,7 +3,7 @@ title: "How to Get British Spelling When You Dictate on a Mac"
 description: "Colour, not color. How to make dictation on your Mac write British spelling, what it changes, and the few words it leaves alone."
 topic: tips-troubleshooting
 pubDate: 2026-09-28
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["dictation", "macos", "languages", "writing"]
 draft: false
 author: "Saurabh Vaish"
@@ -19,7 +19,7 @@ faqs:
   - question: "Why does my speech-to-text app spell colour as color?"
     answer: "Speech models train mainly on American English, so they recognise the word and transcribe it with American spelling regardless of your accent. Setting Spoken language to English (UK) converts the text after transcription."
   - question: "Does British spelling still work with AI polish on?"
-    answer: "Yes. EnviousWispr converts spelling before AI polish runs and checks it again after, catching any American spelling a polish model puts back. Transcribe a File has its own setting: choose English (UK) under Language of this file."
+    answer: "Yes. EnviousWispr converts spelling before AI polish runs and checks it again after, catching any American spelling a polish model puts back. Transcribe a File has its own setting: choose English (UK) under Language on Set up."
   - question: "Which words does it leave alone?"
     answer: "Meaning-dependent words such as program, check, practice, license, meter, story, and tire stay as transcribed rather than guessed. Mid-sentence proper names and words in your custom dictionary are also kept as written."
 ---
@@ -40,7 +40,7 @@ Your accent doesn't change that. A speaker from Leeds and a speaker from Boston 
 2. **Choose English (UK).** Select **English (UK)** right under English. Its subtitle reads "British spelling: colour, organise, centre".
 3. **Dictate a test sentence.** Say "the colour of the organisation's centre", and it comes back with British spelling straight away.
 
-That handles live dictation whether AI polish is on or off. [Transcribe a File](/features/file-transcription/) has its own picker: in the **Transcription** step, choose **English (UK)** under **Language of this file**.
+That handles live dictation whether AI polish is on or off. [Transcribe a File](/features/file-transcription/) has its own picker: on **Set up**, click **Change** beside **Language** and choose **English (UK)**.
 
 ## What changes and what stays untouched
 

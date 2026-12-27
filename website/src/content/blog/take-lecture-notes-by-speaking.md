@@ -3,7 +3,7 @@ title: "Turn Lecture Recordings and Recaps Into Clean Notes"
 description: "Transcribe permitted lecture recordings locally on your Mac with Transcribe a File, then dictate a three-minute recap after class."
 topic: writing-productivity
 pubDate: 2026-03-17
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["students", "lecture-notes", "transcribe-a-file", "dictation"]
 keywords: ["lecture notes mac", "transcribe lecture recording mac", "voice notes for students", "speech to text lecture", "transcribe a file mac"]
 draft: false
@@ -16,11 +16,11 @@ Pairing local file transcription of permitted class recordings with a three-minu
 
 ## Turn permitted recordings into searchable transcripts
 
-Follow your course syllabus and school rules before recording any class. When your instructor shares lecture videos, seminar audio, or allows personal study recordings, bring the file into EnviousWispr's six-step **Transcribe a File** workflow:
+Follow your course syllabus and school rules before recording any class. When your instructor shares lecture videos or seminar audio, or allows personal study recordings, bring the file into EnviousWispr's four-step **Transcribe a File** workflow:
 
 1. **Open the file.** Open **Transcribe a File** in the sidebar and drop an M4A, MP3, WAV, AIFF, CAF, MP4, MOV, or FLAC file onto **Choose a file**. You can also send files straight from Finder, Voice Memos, or QuickTime using **Share > Transcribe with EnviousWispr** after turning it on once under **Share > Edit Extensions**.
-2. **Pick a local speech model.** Choose **Parakeet Ultra**, **Cohere Large**, **Cohere Small**, or **Whisper**. All four run locally on your Mac, and the **Review** step shows a time estimate before you start.
-3. **Label speakers and check timestamps.** Separable voices appear as **Speaker 1**, **Speaker 2**, and **Both** for words that weren't assigned to a single speaker. Click any numbered label on the Done screen or in **History**, type your professor's name, and press Return to rename every turn. Toggle **Times** for start timestamps, and switch between **Cleaned**, **Marked up**, and **Original** views once at least one turn has been through cleanup.
+2. **Pick a local speech model.** Choose **Parakeet Ultra**, **Cohere Large**, **Cohere Small**, or **Whisper**. All four run locally on your Mac, and **Set up** shows a time estimate before you start.
+3. **Label speakers and check timestamps.** Voices that can be separated appear as **Speaker 1** and **Speaker 2**, with **Both** for words that weren't assigned to a single speaker. Click any numbered label on the Done screen or in **History**, type your professor's name, and press Return to rename every turn. Toggle **Timestamps** for start times, and switch between **Cleaned**, **Marked up**, and **Original** views once at least one turn has been through cleanup.
 
 See [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/) for language coverage and timing details.
 
@@ -48,6 +48,6 @@ Lectures pack specialized terms like *carbocation*, *nucleophilic*, or theorists
 
 ## Free for students, with clear privacy choices
 
-Speech recognition always runs locally on your Mac, and your audio never leaves it. For live dictation, turning **Enable AI Polish** off or choosing an on-Mac model (**EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) keeps your text local too; **Transcribe a File** follows your dictation polish setting by default until you choose a separate file polisher on the **Polish** step (and **Use dictation's polish settings** returns it to following dictation), so make sure the file polisher isn't set to a separate cloud provider when you want file cleanup to stay on your Mac. If you opt into a cloud polisher (**OpenAI** via an eligible ChatGPT Plus or Pro plan or API key, **Gemini**, **Claude**, or a hosted **Ollama** model), **Transcribe a File** sends only the transcript text and cleanup instructions straight to that provider (never custom words or an app name), while live dictation polish sends dictated text, cleanup instructions, applicable custom words, and the destination app name. See [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Privacy Overview](/help/privacy-overview/).
+Speech recognition always runs locally on your Mac, and your audio never leaves it. For live dictation, turning **Enable AI Polish** off or picking an on-Mac model (**EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) keeps your text local too. By default, **Transcribe a File** follows your dictation polish setting until you pick a separate file polisher with **Change** beside **AI polish** on **Set up**, and **Use dictation's polish settings** switches it back. To keep file cleanup on your Mac, check that **AI polish** on **Set up** shows an on-Mac model or **No AI polish**. If you opt into a cloud polisher (**OpenAI** via an eligible ChatGPT Plus or Pro plan or API key, **Gemini**, **Claude**, or a hosted **Ollama** model), **Transcribe a File** sends only the transcript text and cleanup instructions straight to that provider (never custom words or an app name), while live dictation polish sends dictated text, cleanup instructions, applicable custom words, and the destination app name. See [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Privacy Overview](/help/privacy-overview/).
 
 When it's time to turn class notes into a paper, read [Build an Essay Outline by Talking It Out on Mac](/blog/essay-outline-by-talking-it-out/), or [download EnviousWispr free](/#download) before your next seminar.

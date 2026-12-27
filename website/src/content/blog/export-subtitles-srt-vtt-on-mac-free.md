@@ -3,7 +3,7 @@ title: "Export Free SRT and WebVTT Subtitles on Mac"
 description: "Turn timed audio files, video tracks, and finished EnviousMeet calls into SRT (.srt) and WebVTT (.vtt) subtitles with optional speaker names on your Mac."
 topic: tips-troubleshooting
 pubDate: 2026-12-19
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["subtitles", "srt", "webvtt", "transcribe a file", "enviousmeet"]
 draft: false
 author: "Saurabh Vaish"
@@ -30,15 +30,15 @@ With EnviousWispr, a free Mac dictation app (Apple Silicon, macOS 14 or newer, G
 
 ## Export subtitles from audio and video files
 
-**Transcribe a File** runs speech recognition and speaker detection right on your Mac. It reads `m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, and `flac` files; for video files, it reads only the audio track and leaves your original file untouched.
+**Transcribe a File** runs speech recognition and speaker detection right on your Mac. It reads `m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, and `flac` files. For video files, it pulls the words from the audio track and leaves your original file untouched.
 
 Start from **Transcribe a File** in the sidebar, or choose **Transcribe a File...** from the menu bar. You can also share a file directly from Finder, Voice Memos, or QuickTime using **Share** > **Transcribe with EnviousWispr** (turn it on once under **Share** > **Edit Extensions**).
 
 Once transcription finishes:
 
 1. **Rename speakers if needed.** If EnviousWispr found more than one speaker, click a placeholder like **Speaker 1**, type the person's name, and press Return to update every turn.
-2. **Open Save.** On the **Done** step, click **Save as…**, or **Save cleaned as…** when viewing **Marked up** text.
-3. **Pick a subtitle format.** Choose **SRT (.srt)…** for video editors or **WebVTT (.vtt)…** for web players (if those items are disabled, see the timing rules below).
+2. **Find the file types.** On the **Done** step, look under **Take it with you**. In a narrow window or beside a video, click **Save as…** (or **Save cleaned as…** if you're viewing **Marked up** text).
+3. **Pick a subtitle format.** Choose **Subtitles (.srt)** for video editors or **Web subtitles (.vtt)** for web players. The **Save as…** menu calls them **SRT (.srt)…** and **WebVTT (.vtt)…**. If they are disabled, see the timing rules below.
 
 Your finished transcript is saved under **History** > **Transcripts** as well.
 

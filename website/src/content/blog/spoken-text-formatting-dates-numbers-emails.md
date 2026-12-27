@@ -3,7 +3,7 @@ title: "How Spoken Dates, Numbers, and Emails Turn Into Typed Text"
 description: "Turn spoken dates, numbers, and addresses into readable text."
 topic: behind-enviouswispr
 pubDate: 2026-06-08
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["dictation", "macos", "productivity", "ai-polish"]
 draft: false
 author: "Saurabh Vaish"
@@ -17,7 +17,7 @@ faqs:
   - question: "Does EnviousWispr turn spoken numbers into digits?"
     answer: "Yes. Say 'seventy eight thousand five hundred forty seven' and you get '78,547', with the comma placed for you. Decimals, ordinals like '73rd', percentages, and currency such as '$50.30' work the same way. Small numbers one through nine stay as words in ordinary prose under standard style."
   - question: "Can I dictate an email address or a website?"
-    answer: "Yes. Say 'casey at proton dot me' and you get 'casey@proton.me'. Say 'stackoverflow dot io slash blog' and you get 'stackoverflow.io/blog'. EnviousWispr looks for spoken 'at', 'dot', and 'slash' markers with common or supported domain endings so regular sentences stay untouched."
+    answer: "Yes. Say 'casey at proton dot me' and you get 'casey@proton.me'. Say 'stackoverflow dot io slash blog' and you get 'stackoverflow.io/blog'. A first and last name can combine into one address, so 'John Smith at gmail dot com' becomes 'johnsmith@gmail.com'. EnviousWispr tries to tell an address apart from a sentence about a website, and it can't hear a dot or an initial you don't say."
   - question: "Do I need AI polish turned on for this?"
     answer: "No. Numbers, dates, and addresses format locally on your Mac before AI polish runs, and they're on by default in English. If polish is off or hits an error, that formatted text is what pastes. When AI polish runs, it can still reword the result."
   - question: "What if a phrase is ambiguous?"
@@ -71,12 +71,14 @@ Idiomatic times like "quarter past five" and "half past three" stay as words on 
 | "eight two four six one nine six one seven five" | 824-619-6175 |
 | "call me at 212 five five five zero one four seven" | call me at 212-555-0147 |
 | "casey at proton dot me" | casey@proton.me |
+| "hello at northwind dot com" | hello@northwind.com |
+| "John Smith at gmail dot com" | johnsmith@gmail.com |
 | "riley at gmail dot com" | riley@gmail.com |
 | "github dot io" | github.io |
 | "stackoverflow dot io slash blog" | stackoverflow.io/blog |
 | "w w w dot example dot com" | www.example.com |
 
-Spoken "oh" reads as zero in phone numbers, and mixed digits and spoken words in the same number still format cleanly. Email and web matching looks for common endings (such as `.com`, `.org`, `.net`, `.io`, and supported country codes) rather than every two-letter word, so a sentence like "meet me at noon" never turns into an address.
+Spoken "oh" reads as zero in phone numbers, and mixing digits with spoken words in the same number still formats cleanly. Email and web formatting looks for common endings (like `.com`, `.org`, `.net`, `.io`, and supported country codes) instead of every two-letter word, so a sentence like "meet me at noon" never turns into an address. For email addresses, the app also checks the name and the words around it, so a sentence like "Watch Harry Potter at northwind dot com" keeps its "at". This works with AI polish on or off. EnviousWispr can't hear a dot or an initial you don't say, so check addresses before you send.
 
 ## Addresses, slash commands, and spoken punctuation
 

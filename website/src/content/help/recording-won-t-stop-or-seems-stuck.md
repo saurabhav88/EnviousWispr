@@ -7,7 +7,7 @@ order: 7
 keywords: ["wont stop", "stuck", "keeps recording", "frozen", "hung", "still recording", "cant stop", "spinning", "transcribing", "previous take still running", "restart", "a take is stuck", "restart the app", "stuck on transcribing", "recording bar wont go away"]
 related: ["canceling-a-recording", "app-crashes-or-asr-engine-crashes"]
 seeAlso: "mac-dictation-keeps-stopping"
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
 If a recording will not stop, press **Escape**. This ends any recording in progress, in every recording mode. The recording bar disappears, which confirms it worked.
@@ -36,6 +36,8 @@ A pause shorter than your chosen length is ignored. At the half-second setting, 
 ### Nothing seems to happen after I stop talking
 
 If the bar still shows it is recording, the recording has not ended: finish it with your recording keybind, click **Stop**, or turn on **Stop recording on silence**. If the bar shows **Transcribing...**, the recording has ended and EnviousWispr is turning your speech into text. When AI polish runs next, the bar shows **Polishing...** while it rewrites the text. That takes a moment, especially on the first dictation after opening the app. Give it a few seconds before you start a new one.
+
+If the pill says **Transcribing in a moment…**, your recording is finished, and the speech model is still loading after EnviousWispr unloaded it to save memory. Your text appears when the model is ready. The app waits up to 5 minutes before showing an error and dropping the recording. To stop waiting sooner, press **Escape**.
 
 ### The bar stays on Transcribing...
 

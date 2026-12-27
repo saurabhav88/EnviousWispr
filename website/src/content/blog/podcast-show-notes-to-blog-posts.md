@@ -3,7 +3,7 @@ title: "Turn Recorded Episodes Into Show Notes and Blog Posts"
 description: "Transcribe podcast audio locally with speaker labels via the Mac Share menu, then dictate your episode wrap-up."
 topic: writing-productivity
 pubDate: 2026-03-22
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["podcasting", "workflow", "transcribe-a-file", "content-creation"]
 draft: false
 author: "Saurabh Vaish"
@@ -15,11 +15,11 @@ Using EnviousWispr on an Apple Silicon Mac (free and open source, macOS 14 or la
 
 ## Drop the finished episode into Transcribe a File
 
-Export your finished audio or video (`m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac`) and send it straight into EnviousWispr's six-step **Transcribe a File** flow without digging through menus:
+Export your finished audio or video (`m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac`) and send it straight into EnviousWispr's four-step **Transcribe a File** flow without digging through menus:
 
 1. **Enable the Share action once.** In Finder, open **Share > Edit Extensions** and switch on **Transcribe with EnviousWispr**.
 2. **Send the file from Finder, Voice Memos, or QuickTime.** Select your episode, click **Share > Transcribe with EnviousWispr**, pick one of the four local speech models (**Parakeet Ultra**, **Cohere Large**, **Cohere Small**, or **Whisper**), choose your cleanup option, and click **Start transcription**.
-3. **Name speakers and export chapters or captions.** Separable voices appear locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. Click any numbered label on the Done screen or in **History**, type the host's or guest's name, and press Return to update every turn. Toggle **Times** for chapter timestamps, compare **Cleaned**, **Marked up**, and **Original** views once at least one turn has been through cleanup, and, when the transcript has usable timing, export **SRT (.srt)** or **WebVTT (.vtt)** captions from **Save as…** (or **Save cleaned as…** in **Marked up** view) on the Done screen, or later in **History** > **Transcripts** via **More > Export subtitles** (with **Include speaker names** when multiple speakers exist).
+3. **Name speakers and export chapters or captions.** Voices that can be separated appear locally as **Speaker 1** and **Speaker 2**, with **Both** for unassigned stretches. Click any numbered label on the Done screen or in **History**, type the host's or guest's name, and press Return to update every turn. Toggle **Timestamps** for chapter times, and compare **Cleaned**, **Marked up**, and **Original** views once at least one turn has been through cleanup. When the transcript has usable timing, export captions from the Done screen with **Subtitles (.srt)** or **Web subtitles (.vtt)** (or from **Save as…** in a narrow window or beside a video). You can also export them later in **History** > **Transcripts** via **More > Export subtitles**, with **Include speaker names** when multiple speakers exist.
 
 See [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/) for language lists and timing details.
 
@@ -52,6 +52,6 @@ For scripting episodes before you hit record, read [Dictate Podcast and Video Sc
 
 ## Keeping embargoed interviews on your Mac
 
-Your original media file stays untouched on your Mac, and all speech transcription and speaker labels run locally on your machine. **Transcribe a File** follows your dictation polish setting by default until you choose a separate file polisher on the **Polish** step (and **Use dictation's polish settings** returns it to following dictation), so check whether it's still matching a local dictation setup (**Enable AI Polish** off, **EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) or overridden to its own provider before assuming file cleanup stays local. If you opt into a cloud polisher (**OpenAI**, **Gemini**, **Claude**, or a hosted **Ollama** model), **Transcribe a File** sends only the transcript text and cleanup instructions straight to that provider (never audio, custom words, or an app name), while live dictation polish includes applicable custom words and the destination app name. See [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Privacy Overview](/help/privacy-overview/).
+Your original media file stays untouched on your Mac, and all speech transcription and speaker labels run locally. By default, **Transcribe a File** follows your dictation polish setting until you pick a separate file polisher with **Change** beside **AI polish** on **Set up**, and **Use dictation's polish settings** switches it back. Before assuming file cleanup stays local, check whether it still matches a local dictation setup (**Enable AI Polish** off, **EG-1**, **S1-mini**, **Apple Intelligence** on macOS 26+, or a downloaded **Ollama** model) or is overridden to its own provider. If you choose a cloud polisher (**OpenAI**, **Gemini**, **Claude**, or a hosted **Ollama** model), **Transcribe a File** sends only the transcript text and cleanup instructions straight to that provider (never audio, custom words, or an app name), while live dictation polish includes applicable custom words and the destination app name. See [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Privacy Overview](/help/privacy-overview/).
 
 [Download EnviousWispr free](/#download) and turn your next finished episode into show notes before the mic cools down.

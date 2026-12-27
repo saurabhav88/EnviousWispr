@@ -3,7 +3,7 @@ title: "Dictate Podcast and Video Scripts Without Losing Flow"
 description: "Speak episode intros and talking points out loud so your script sounds natural on mic, then export clean transcripts and subtitles."
 topic: writing-productivity
 pubDate: 2026-03-21
-updatedDate: 2026-12-25
+updatedDate: 2026-12-27
 tags: ["podcasting", "video", "dictation", "workflow", "subtitles"]
 draft: false
 author: "Saurabh Vaish"
@@ -44,6 +44,6 @@ Your voice audio stays on your Mac across every option. Under **AI Polish**, you
 
 ## From final cut to transcript and captions
 
-Once the episode is edited, drop the finished audio or video file into **Transcribe a File** in the sidebar (or turn on **Share > Transcribe with EnviousWispr** once in Finder under **Share > Edit Extensions** to send files straight from Finder, Voice Memos, or QuickTime). Transcription and speaker turns (**Speaker 1**, **Speaker 2**, and **Both**) run locally on your Mac, and you can export timed **SRT (.srt)** or **WebVTT (.vtt)** subtitles from **Save as…** on the Done screen or via **More > Export subtitles** in **History**. See [Transcribe a File](/help/transcribe-a-file/), [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/), [Export Free SRT and WebVTT Subtitles on Mac](/blog/export-subtitles-srt-vtt-on-mac-free/), and [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
+Once the episode is edited, drop the finished audio or video file into **Transcribe a File** in the sidebar. You can also turn on **Share > Transcribe with EnviousWispr** once in Finder under **Share > Edit Extensions** to send files straight from Finder, Voice Memos, or QuickTime. Transcription and speaker turns (**Speaker 1**, **Speaker 2**, and **Both**) run locally on your Mac, and you can export timed **SRT (.srt)** or **WebVTT (.vtt)** subtitles on the Done screen or from **More > Export subtitles** in **History**. See [Transcribe a File](/help/transcribe-a-file/), [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/), [Export Free SRT and WebVTT Subtitles on Mac](/blog/export-subtitles-srt-vtt-on-mac-free/), and [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
 
 [Download EnviousWispr free](/#download) and draft your next episode script in your own speaking voice.

@@ -4,9 +4,9 @@ description: "Record a call or an in-person meeting on your Mac and get a transc
 category: "features"
 section: "EnviousMeet"
 order: 10
-keywords: ["enviousmeet", "record a meeting", "meeting recorder", "record a call", "zoom transcript", "Zoom webinar", "town hall", "google meet transcript", "teams transcript", "meeting notes", "who said what", "speaker labels", "speaker names", "meeting summary", "summary engine", "call sound", "system audio", "record without a bot", "consent", "calendar meeting names", "invited people", "meeting audio", "probable echo", "echo", "mute", "leave my voice out when muted", "turn off dictation during meetings", "live preview", "live words", "transcript engine", "transcription model", "cohere", "speech model", "transcription tab", "transcript language", "long meeting summary", "meeting audio retention"]
+keywords: ["enviousmeet", "record a meeting", "meeting recorder", "record a call", "zoom transcript", "Zoom webinar", "town hall", "google meet transcript", "teams transcript", "meeting notes", "who said what", "speaker labels", "speaker names", "meeting summary", "summary engine", "call sound", "system audio", "record without a bot", "consent", "calendar meeting names", "invited people", "meeting audio", "probable echo", "echo", "mute", "leave my voice out when muted", "turn off dictation during meetings", "live preview", "live words", "transcript engine", "transcription model", "cohere", "speech model", "transcription tab", "transcript language", "long meeting summary", "meeting audio retention", "note apps", "send meeting notes", "obsidian", "notion", "apple notes", "client folder", "send automatically", "speech model languages"]
 related: ["enviousmeet-when-a-call-starts", "transcript-history", "transcribe-a-file-speaker-labels", "ai-polish-and-cloud-data", "privacy-overview"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
 EnviousMeet records a call or a meeting on your Mac and writes a transcript that shows who said what. No bot joins your call. The audio stays on your Mac, and the transcript is written on your Mac.
@@ -36,7 +36,7 @@ This is the text on the consent screen. The same text is on the EnviousMeet page
 | --- | --- |
 | **Microphone** | To hear your voice. EnviousMeet cannot record without it. |
 | **Call sound** | To hear the other people on a call, also with AirPods. Only the sound your Mac plays is recorded, never your screen. Needs macOS 14.2 or later. |
-| **Calendar** | To name each meeting after its calendar event and save who was invited. If you say no, meetings are named from the summary, or by the call app and the date. |
+| **Calendar** | To name each meeting after its calendar event and save who was invited. If you [send notes to a notes app](#send-notes-to-obsidian-notion-or-apple-notes), it also helps find the client. If you say no, meetings are named from the summary, or by the call app and the date. |
 
 ### Turn a permission on later
 
@@ -97,6 +97,8 @@ On the **Transcription** tab of the EnviousMeet page, **During the call** has tw
 
 On the **Transcription** tab, **After the call** has two rows. **Transcription model** is the speech model that writes the full transcript after a meeting: Parakeet Ultra, Cohere Large, Cohere Small or Whisper. It is separate from the model you dictate with.
 
+When you choose a model, the table shows a **Languages** count for each one. Click the number or the **?** beside it to see which languages that model knows. Checking the list does not select or download anything.
+
 To choose a transcription model, click **Change** on that row (or **Choose** if it says **No model in use**), then click **Use** beside a model on your Mac, or **Download & use** beside one that is not. Download setup and **Remove** are available after an active meeting finishes. The models are shared with dictation, and dictation goes first. If you dictate during a meeting while dictation and EnviousMeet use different models, both models load and your Mac can slow down.
 
 If the chosen model is not on your Mac, the meeting is transcribed with another model that is, and the meeting in History says which model it used and why. EnviousMeet needs a speech model on your Mac to start a recording. For a recording that already exists, if no model on your Mac can run, the audio is kept without a transcript. [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) compares the four.
@@ -156,6 +158,32 @@ If there is a matching calendar invite, it can also use the event title, schedul
 
 Summaries with Ollama need Ollama 0.12.6 or later. Turning summaries off does not stop a summary that has already started.
 
+### Send notes to Obsidian, Notion or Apple Notes
+
+EnviousMeet can save meeting notes to Obsidian, Notion, or Apple Notes. Each app stays off until you set it up. Your notes go straight from your Mac to that app, and Envious Labs never receives them. Notion stores its pages on its own servers, and a synced Obsidian vault or Apple Notes in iCloud still syncs as it usually does.
+
+**Set up an app.** On the EnviousMeet page, open the **Note Apps** tab and click **Set up** next to the app you want to use.
+
+- **Obsidian:** Choose your vault if EnviousWispr did not find the right one, then click **Turn on Obsidian**. Notes are saved as files in a **Meetings** folder inside your vault.
+- **Notion:** Click **Sign in** and allow EnviousWispr in your browser. Then click **Choose a page…**, pick a page you can add notes to, and click **Turn on Notion**.
+- **Apple Notes:** Allow EnviousWispr to use Notes when macOS asks. Choose a folder under **Put meeting notes in**, then click **Turn on Apple Notes**.
+
+Under **What to send**, choose which parts to include: **AI summary**, **Your notes**, and **Full transcript**. The first two are selected by default. Each note also includes the meeting's title and date, along with the names of the people in the call or on the invite when EnviousMeet has them.
+
+**Send a meeting.** Open the meeting in History, click **···**, and choose **Send to Obsidian…**, **Send to Notion…**, or **Send to Apple Notes…**. If the meeting can go to two or more apps, the menu shows **Send to notes app…** instead. Check the app and the folder or page, then click **Send**. If Notion is offline or unavailable, EnviousMeet tries again a few times. If the note still does not go through, the meeting page lets you know.
+
+**After you send.** A sent note never updates on its own. If you change the meeting, click the **Update in** button for that app. If you changed the note in the other app, or if EnviousWispr cannot tell, it asks before replacing it. You can also open or remove the note from the **···** menu.
+
+#### Send a client's meetings by themselves
+
+Sending a client's meetings automatically requires calendar access. Turn on **Use my calendar** in an app's setup window. When EnviousMeet can identify the client from the invite, the send window shows **Send future meetings with** that client **here**. Select it and click **Send**. The client then appears under **Clients** on the **Note Apps** tab, with its own folder or page and a **Send automatically** switch.
+
+A meeting goes to a client's folder automatically only when EnviousMeet can confirm who was in the call: the call must show the name of someone invited from that client. In-person meetings and calls that show no names cannot be confirmed. A meeting also will not go to the client's folder automatically if you declined the event, two events were at the same time, or more than one company was invited. A note waits if the summary you chose to send is out of date or includes only excerpts. When that happens, the meeting page tells you what happened, and you can send it yourself.
+
+**Everyone else** is a separate switch that sends other meetings to your **Meetings** folder automatically and does not need calendar access. When it is on, a client meeting can also go to **Meetings** instead of the client's folder, for example when the call does not confirm who was there. Meetings for clients whose switch is off still wait for you to send them.
+
+A meeting with **Interview** in its title always waits for you to send it yourself. Only meetings that start after you turn a switch on can be sent automatically, and only while they are less than 7 days old.
+
 ### What stays on your Mac
 
-Meeting audio, transcripts, notes, and calendar details are stored on your Mac. Only a cloud summary engine you chose receives the transcript, notes, and meeting details, as the summary table shows. Envious Labs never receives your audio, words, people's names, or calendar events. For details on usage metrics and how to turn them off, see [What Data Is Collected](/help/what-data-is-collected/#enviousmeet) and [Privacy Overview](/help/privacy-overview/).
+Meeting audio, transcripts, notes, and calendar details are stored on your Mac. If you choose a cloud summary engine, it receives the transcript, notes, and meeting details, as shown in the summary table. A [notes app you turned on](#send-notes-to-obsidian-notion-or-apple-notes) receives the notes you send to it, as well as notes sent automatically after you turn that on. Envious Labs never receives your audio, words, people's names, or calendar events. For details on usage metrics and how to turn them off, see [What Data Is Collected](/help/what-data-is-collected/#enviousmeet) and [Privacy Overview](/help/privacy-overview/).

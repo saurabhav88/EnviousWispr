@@ -5,7 +5,7 @@ category: "getting-started"
 section: "Basics"
 order: 2
 keywords: ["requirements", "supported macs", "will it run", "intel", "apple silicon", "m1", "m2", "m3", "m4", "macos version", "sonoma", "sequoia", "compatible", "does it work on my mac", "old mac", "disk space", "how much space", "download size", "storage", "8 GB", "memory"]
-updated: 2026-12-25
+updated: 2026-12-27
 deflection: "can_resolve"
 ---
 EnviousWispr is a free dictation app for macOS. It runs on any Mac with Apple Silicon (M1 or later) running macOS 14 Sonoma or later. Intel Macs are not supported. The separate [Android app](/android/) needs Android 13 or later on a 64-bit phone with at least 6 GB of memory.
@@ -20,7 +20,7 @@ You need three things:
 
 ### How much disk space does EnviousWispr need?
 
-The application file is small. During setup it downloads the speech model you choose, and Setup recommends one for your language and your Mac.
+The app download is about 350 MB. Setup recommends a speech model for your language and your Mac, and downloads the one you choose.
 
 | Speech model | Download size | Languages | Notes |
 |---|---|---|---|
@@ -31,10 +31,7 @@ The application file is small. During setup it downloads the speech model you ch
 
 You can add or remove speech models later under **Dictation Settings** > **Engine**. See [Model Downloads and Management](/help/model-downloads-and-management/).
 
-After setup, EnviousWispr can download two more small models for the [Self-Learning Dictionary](/help/self-learning-dictionary/):
-
-- **A model that spots your corrections**, about 320 MB. EnviousWispr normally downloads it once first-run setup and your speech model have finished.
-- **Envious Word Check**, about 500 MB. EnviousWispr downloads it only while **Enable Dictionary** and **Fix words it learned** are on and a polish choice you use has no word check of its own. That applies to Apple Intelligence, a cloud provider, Ollama, or no polish, for dictation or for **Transcribe a File**. EG-1 and S1-mini bring their own word checks.
+The [Self-Learning Dictionary](/help/self-learning-dictionary/) does not need an extra download. Its small model is already included in the app.
 
 Downloaded AI polish models use extra disk space. To free up space by removing models you no longer need, see [Model Downloads and Management](/help/model-downloads-and-management/).
 
