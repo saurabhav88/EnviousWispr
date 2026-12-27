@@ -26,6 +26,7 @@ struct FastBluetoothCoordinatorTests {
     var allowed = true
     var pausePermission = false
     let recheck: Duration
+    let settle: Duration
     let answer = OSAllocatedUnfairLock(
       initialState: FastBluetoothCapability(support: .ready, model: "2027"))
     lazy var coordinator = makeCoordinator()
@@ -33,7 +34,7 @@ struct FastBluetoothCoordinatorTests {
     private func makeCoordinator() -> FastBluetoothCoordinator {
       FastBluetoothCoordinator(
         mode: .init(settings: settings, devices: inventory.list), audio: audio,
-        check: { [answer] _ in answer.withLock { $0 } }, recheck: recheck,
+        check: { [answer] _ in answer.withLock { $0 } }, recheck: recheck, settle: settle,
         authorized: { [unowned self] in
           events.send("permission")
           if pausePermission { return await events.next("answer") }
@@ -45,8 +46,9 @@ struct FastBluetoothCoordinatorTests {
         refreshCard: { [unowned self] in events.send("card") })
     }
 
-    init(enrolled: Bool = true, complete: Bool = true, recheck: Duration = .seconds(10)) {
+    init(enrolled: Bool = true, complete: Bool = true, recheck: Duration = .seconds(10), settle: Duration? = nil) {
       self.recheck = recheck
+      self.settle = settle ?? recheck
       audio.lane = AudioUnitLane(label: "test.fast-bt")
       let mic = AudioDeviceSnapshot.Device(
         id: 7, name: "Air", uid: "pair", inputChannelCount: 1,
@@ -106,6 +108,17 @@ struct FastBluetoothCoordinatorTests {
     rig.coordinator.devicesChanged()
     try #require(await rig.events.next("card", occurrence: 2))
     #expect(!mode.isShown && rig.coordinator.facts(.init()) == nil)
+  }
+
+  @Test("A headset that is not ready when it connects is asked again at once")
+  func slowConnect() async throws {
+    let rig = Rig(recheck: .seconds(600), settle: .milliseconds(10))
+    defer { rig.finish() }
+    rig.answer.withLock { $0.support = .connected }
+    try await rig.start()
+    try #require(await rig.events.next("card"))
+    rig.answer.withLock { $0.support = .ready }
+    #expect(await rig.events.next("prepare"))
   }
 
   @Test("A block gives the headset back to normal use. The mode comes back when the block ends")

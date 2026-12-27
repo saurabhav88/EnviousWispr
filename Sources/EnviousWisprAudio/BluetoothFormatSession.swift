@@ -64,6 +64,8 @@ package final class BluetoothFormatSession {
     let request: @Sendable (UInt32, Bool) -> Int32
     /// The way back to music for an ordinary headset: the output and its music rate.
     let restore: @Sendable (UInt32, Double) -> Int32
+    /// macOS says that this device left. An unreadable device is not gone.
+    let gone: @Sendable (AudioDeviceID) -> Bool
 
     func read(_ input: AudioDeviceID) -> Snapshot? { sample(input)?.pair }
   }
@@ -215,6 +217,13 @@ package final class BluetoothFormatSession {
     /// An ordinary headset gets one silent connection for each dictation. After that, this
     /// interval can only give the music back.
     var mayLink = true
+    /// We asked for call mode and got no exclusive proof in time. This gives no right to
+    /// write. Only a renewal, which reads every client again, can give it.
+    var unproven = false
+    /// Until then a headset still in music mode can be on its way. Later it did not change.
+    var pendingUntil: ContinuousClock.Instant?
+    /// A dictation just used this connection. The next press can come at once.
+    var afterTake = false
   }
 
   private let queue = DispatchQueue(label: "com.enviouswispr.bluetooth-format", qos: .userInitiated)
@@ -229,6 +238,7 @@ package final class BluetoothFormatSession {
   private var owned: Interval?
   private var ticket: Ticket?
   private var reserved: UUID?
+  private var reservedUntil = ContinuousClock.now
   private var uncertain: Interval?
   /// A Bose needed up to 1.9 seconds for the return. After this extra time it is over.
   var lateReturn: Duration = .seconds(2)
@@ -242,7 +252,10 @@ package final class BluetoothFormatSession {
   private var checkingLink = false
   private var recheckLink = false
   private var standbyBlocked = false
+  // A verified open link that a press can use, at any call rate.
   private var standbyReady = false
+  // What Settings shows: the link also has the good sound of a two-way headset.
+  private var shownReady = false
   private var nextPreparation = ContinuousClock.now
   private var preparationFailed = false
   // The current choice of the coordinator. It outlives one short preparation, so a
@@ -286,7 +299,7 @@ package final class BluetoothFormatSession {
   private var quietOnly: Set<String> = []
   /// Enrolled headsets without a two-way mode. The coordinator publishes the driver's answer.
   package var ordinary: Set<String> = []
-  // A dictation just closed its microphone on this ordinary headset. macOS keeps the call
+  // A dictation just closed its microphone on this headset. macOS keeps the call
   // connection for about two seconds, and nobody has taken it over yet.
   private var justClosed: Target?
   // Dictations that ended with exact silence and still have an open microphone.
@@ -331,7 +344,8 @@ package final class BluetoothFormatSession {
       hardware: Hardware(
         sample: { BluetoothHeadsetSnapshot.read(input: $0) },
         observe: { BluetoothHeadsetObservation(initial: $0, changed: $1) },
-        request: request, restore: restore))
+        request: request, restore: restore,
+        gone: { CoreAudioDeviceLiveness.classify(deviceID: $0, requireBoolean: true) == .removed }))
   }
 
   func install(speakers: Speakers, hardware: Hardware) {
@@ -366,12 +380,13 @@ package final class BluetoothFormatSession {
     considerReturn()
   }
 
-  /// The microphone gave exact silence until the end of the dictation. An ordinary headset
-  /// does that after it closed its voice connection, so there is nothing good to hold.
+  /// The microphone gave exact silence until the end of the dictation. A headset does that
+  /// after it closed its voice connection, so there is nothing good to take over.
   func dictationEndedSilent() {
-    guard let fastTarget, ordinary.contains(fastTarget.uid) else { return }
+    guard let fastTarget else { return }
     endedSilent.formUnion(claims.filter { $0.value == fastTarget.input }.keys)
     log("dictation ended silent")
+    guard ordinary.contains(fastTarget.uid) else { return }
     endStandby()
   }
 
@@ -385,13 +400,18 @@ package final class BluetoothFormatSession {
     guard let selected = claims.removeValue(forKey: id) else { return }
     let device = input ?? selected
     let silent = endedSilent.remove(id) != nil
-    if safe, dictated, !silent, let fastTarget, fastTarget.input == device,
-      ordinary.contains(fastTarget.uid)
-    {
+    if safe, dictated, !silent, let fastTarget, fastTarget.input == device {
       if owned == nil { justClosed = fastTarget }
       if let owned, owned.baseline.input == device, !owned.observer.voiceChanged {
         self.owned?.mayLink = true
+        self.owned?.afterTake = true
       }
+    }
+    if owned?.unproven == true, owned?.baseline.input == device {
+      // The slow rechecks during the take are over. Look before the connection drops.
+      settling?.cancel()
+      settling = nil
+      settleAttempts = 0
     }
     if let link {
       link.allowRecording(otherUsers(link.target.input))
@@ -532,6 +552,30 @@ package final class BluetoothFormatSession {
     settleAttempts = 0
     prior?.observer.stop()
     speakers?.manage(nil)
+    endReservation()
+  }
+
+  /// The press can record, but the headset has not answered yet. Keep the speaker controls
+  /// reserved until a renewal sees the new mode, or until the usual limit.
+  private func releasePending(_ command: Ticket) {
+    guard ticket === command else { return }
+    quarantineTimeoutTask?.cancel()
+    ticket = nil
+    let until = reservedUntil
+    owned?.pendingUntil = until
+    quarantineTimeoutTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(until: until, clock: .continuous)
+      guard !Task.isCancelled, let self, reserved == command.id else { return }
+      endReservation()
+    }
+    wake(.ready)
+  }
+
+  /// Ends only a reservation that outlived its ticket.
+  private func endReservation() {
+    guard ticket == nil, let id = reserved else { return }
+    reserved = nil
+    speakers?.finish(id)
   }
 
   private func withdrawProposed() {
@@ -671,6 +715,7 @@ package final class BluetoothFormatSession {
     quarantineTimeoutTask?.cancel()
     let epoch = formatEpoch
     let maxHold = reservationMaxHold
+    reservedUntil = .now + maxHold
     quarantineTimeoutTask = Task { @MainActor [weak self] in
       try? await Task.sleep(for: maxHold)
       guard !Task.isCancelled, let self, self.formatEpoch == epoch, self.ticket === command else {
@@ -714,7 +759,10 @@ package final class BluetoothFormatSession {
       interval?.observer.stop()
       return
     }
-    if let miss { note(target.uid) { $0.start = miss } }
+    if let miss {
+      note(target.uid) { $0.start = miss }
+      log("no entry: \(miss.rawValue)")
+    }
     if let interval, interval.baseline.mode == .call {
       // #5416. The headset is already in the better call mode and nobody uses its mic.
       // This happens after an interrupted interval. There is nothing to write.
@@ -745,17 +793,24 @@ package final class BluetoothFormatSession {
     }
     noteEntry(result, interval)
     switch result {
-    case .settled(let live):
+    case .settled, .released:
       guard command.ownsEntry else {
         interval.observer.stop()
         finish(command, .ready)
         return
       }
+      let proven: Snapshot? = if case .settled(let live) = result { live } else { nil }
+      let landed = if case .released(landed: false) = result { false } else { true }
       owned = interval
-      speakers?.manage(interval.baseline.outputUID)
-      log(live.high ? "entry confirmed" : "entry degraded")
+      owned?.unproven = proven == nil
+      if landed { speakers?.manage(interval.baseline.outputUID) }
+      if let proven {
+        log(proven.high ? "entry confirmed" : "entry degraded")
+      } else {
+        log(landed ? "entry unproven" : "entry pending")
+      }
       #if DEBUG
-        if claim?.trial == true, live.high, let id = command.origin,
+        if claim?.trial == true, landed, proven?.high != false, let id = command.origin,
           let waiter = suspended.removeValue(forKey: id)
         {
           // The next real stop cancels this waiter. Neither an unexpected
@@ -767,7 +822,7 @@ package final class BluetoothFormatSession {
           return
         }
       #endif
-      finish(command, .ready)
+      if landed { finish(command, .ready) } else { releasePending(command) }
       considerReturn()
     case .bypassed, .refused:
       if claim == nil, case .refused = result { nextPreparation = .now + .seconds(60) }
@@ -801,6 +856,11 @@ package final class BluetoothFormatSession {
         if accepted { $0.switches += 1 }
         $0.start = .unsettled
       }
+    case .released:
+      note(headset) {
+        $0.switches += 1
+        $0.start = .unsettled
+      }
     case .refused: note(headset) { $0.start = .refused }
     case .bypassed: break
     }
@@ -820,10 +880,18 @@ package final class BluetoothFormatSession {
   /// Start a new observer on a headset that is already in call mode. It reads every
   /// client again, before and after it subscribes to them.
   private nonisolated static func resume(
-    _ origin: Snapshot, _ hardware: Hardware, _ changed: @escaping @Sendable () -> Void
+    _ origin: Snapshot, _ hardware: Hardware, pending: Bool = false,
+    _ changed: @escaping @Sendable () -> Void
   ) -> Renewal {
-    guard let first = hardware.sample(origin.input) else { return .unsettled }
-    guard samePair(origin, first.pair), first.pair.resumable else { return .lost }
+    guard let first = hardware.sample(origin.input) else {
+      // The headset went into its case. It comes back with the same number, so an old
+      // interval would block the new connection until its last attempt, about a minute.
+      return hardware.gone(origin.input) ? .lost : .unsettled
+    }
+    guard samePair(origin, first.pair) else { return .lost }
+    guard first.pair.resumable else {
+      return pending && first.pair.mode == .music ? .unsettled : .lost
+    }
     guard let observer = hardware.observe(first, changed) else { return .unsettled }
     guard let live = hardware.read(origin.input), samePair(origin, live), live.resumable,
       !observer.invalidated
@@ -852,7 +920,10 @@ package final class BluetoothFormatSession {
       Task { @MainActor in self?.changed() }
     }
     Task {
-      let result = await onQueue { Self.resume(interval.baseline, hardware, notify) }
+      let pending = interval.pendingUntil.map { .now < $0 } ?? false
+      let result = await onQueue {
+        Self.resume(interval.baseline, hardware, pending: pending, notify)
+      }
       guard epoch == formatEpoch, renewID == currentRenew else {
         if case .renewed(let observer) = result { observer.stop() }
         return
@@ -869,6 +940,13 @@ package final class BluetoothFormatSession {
         if interval.observer.voiceChanged { endStandby() }
         interval.observer.stop()
         owned?.observer = observer
+        owned?.unproven = false
+        owned?.pendingUntil = nil
+        if reserved != nil, ticket == nil {
+          // The late change arrived. Guard the volume before anything can write to it.
+          speakers?.manage(interval.baseline.outputUID)
+          endReservation()
+        }
         link?.adopt(observer)
         log("observation renewed")
         if link != nil { verifyLink() }
@@ -877,7 +955,12 @@ package final class BluetoothFormatSession {
         settleSoon()
       case .lost:
         endStandby()
-        loseReturn()
+        if interval.unproven {
+          forgetInterval()
+          log("entry not kept")
+        } else {
+          loseReturn()
+        }
       }
     }
   }
@@ -891,7 +974,10 @@ package final class BluetoothFormatSession {
       return
     }
     let delay = min(2_000, 50 << min(settleAttempts, 6))
-    settleAttempts += 1
+    // Our own long dictation says nothing about the headset, so it uses up no attempts.
+    if settleAttempts < 6 || !(owned.map { otherUsers($0.baseline.input) } ?? false) {
+      settleAttempts += 1
+    }
     settling = Task { [weak self] in
       try? await Task.sleep(for: .milliseconds(delay))
       guard !Task.isCancelled, let self else { return }
@@ -915,7 +1001,7 @@ package final class BluetoothFormatSession {
       return
     }
     let watch = interval.observer
-    if watch.invalidated || watch.profileEvents != 1 {
+    if interval.unproven || watch.invalidated || watch.profileEvents != 1 {
       renew(interval)
       return
     }
@@ -961,14 +1047,20 @@ package final class BluetoothFormatSession {
         } else {
           settleSoon()
         }
+      case .released:
+        log("return left to macOS")
+        forgetInterval()
+        finish(command, .ready)
       case .unknown:
         quarantine(command, interval)
       }
     }
   }
 
-  /// #5416. Nothing enters the call mode of an ordinary headset early. macOS opened it for our
-  /// own dictation, so it is ours only after that microphone closed and nobody else uses it.
+  /// #5416. macOS opened this call connection for our own dictation, so it is ours only after
+  /// that microphone closed and nobody else uses it. An ordinary headset always gets its
+  /// connection here. A two-way headset gets it here when the press came before the early one,
+  /// or the next press would have to wait for a new wireless connection.
   private func takeOverConnection() {
     guard let target = justClosed, takeOver == nil, canTakeOver(target), let hardware else {
       return
@@ -989,13 +1081,11 @@ package final class BluetoothFormatSession {
         guard epoch == formatEpoch, takeOver == id, canTakeOver(target) else { break }
         let (interval, again) = await onQueue { () -> (Interval?, Bool) in
           guard let first = hardware.sample(target.input) else { return (nil, true) }
-          guard first.pair.inputUID == target.uid, first.pair.kind == .ordinary else {
-            return (nil, false)
-          }
+          guard first.pair.inputUID == target.uid else { return (nil, false) }
           if first.pair.activity == .own { return (nil, true) }
           switch Self.resume(first.pair, hardware, notify) {
           case .renewed(let observer):
-            return (Interval(baseline: first.pair, observer: observer), false)
+            return (Interval(baseline: first.pair, observer: observer, afterTake: true), false)
           case .unsettled: return (nil, true)
           case .lost: return (nil, false)
           }
@@ -1009,9 +1099,10 @@ package final class BluetoothFormatSession {
       }
       if let found {
         if epoch == formatEpoch, takeOver == id, canTakeOver(target) {
-          // The volume rules for two-way controls do not apply here. The other-audio hold keeps
-          // its usual way with an ordinary headset.
           owned = found
+          // The volume rules for two-way controls do not apply to an ordinary headset. The
+          // other-audio hold keeps its usual way there.
+          if found.baseline.kind == .twoWay { speakers?.manage(found.baseline.outputUID) }
           log("connection taken over")
         } else {
           found.observer.stop()
@@ -1032,6 +1123,9 @@ package final class BluetoothFormatSession {
   private enum Result: Sendable {
     case settled(Snapshot)
     case bypassed, refused
+    /// The way in: the press can record, but the change has no exclusive proof yet.
+    /// The way back: macOS opened this connection and closes it itself. We wrote nothing.
+    case released(landed: Bool)
     case unknown(accepted: Bool)
   }
 
@@ -1049,6 +1143,9 @@ package final class BluetoothFormatSession {
       let ordinary = initial.kind == .ordinary
       // Without a listed music rate there is no safe command. macOS brings the music back.
       if ordinary && (entering || pair.musicHz == nil) { return .refused }
+      if !entering, !ordinary, initial.mode == .call, !initial.high, !pair.high {
+        return .released(landed: true)
+      }
       guard pair.activity == .idle, !entering || pair == initial,
         command.commit(watch, before: deadline, permission: permission)
       else { return .bypassed }
@@ -1081,6 +1178,27 @@ package final class BluetoothFormatSession {
       let patience = until - .milliseconds(entering && command.origin == nil ? 500 : 1_000)
       var prior: Snapshot?
       repeat {
+        if entering {
+          // The proof gives the right to send the headset back. A recording does not need
+          // that right, so an unclear observer does not hold it. Two equal readings do.
+          if let sample = hardware.read(initial.input), Self.samePair(initial, sample),
+            sample.mode == .call
+          {
+            if sample == prior {
+              if sample.high || .now >= patience, sample.activity == .idle,
+                !watch.pendingActivity, watch.confirmChange(profileEvents: goal)
+              {
+                return .settled(sample)
+              }
+              if sample.high { return .released(landed: true) }
+            }
+            prior = sample
+          } else {
+            prior = nil
+          }
+          Thread.sleep(forTimeInterval: 0.01)
+          continue
+        }
         guard !watch.invalidated, watch.profileEvents <= goal else {
           return .unknown(accepted: true)
         }
@@ -1088,13 +1206,11 @@ package final class BluetoothFormatSession {
           let sample = hardware.read(initial.input), Self.samePair(initial, sample),
           !watch.invalidated, !watch.pendingActivity, watch.profileEvents == goal
         {
-          guard sample.activity == .idle, sample.mode == (entering ? .call : .music) else {
+          guard sample.activity == .idle, sample.mode == .music else {
             command.disown()
             return .unknown(accepted: true)
           }
-          if sample == prior, sample.high || .now >= patience,
-            watch.confirmChange(profileEvents: goal)
-          {
+          if sample == prior, watch.confirmChange(profileEvents: goal) {
             return .settled(sample)
           }
           prior = sample
@@ -1104,7 +1220,7 @@ package final class BluetoothFormatSession {
         // Only the private queue waits for the second corroborating sample.
         Thread.sleep(forTimeInterval: 0.01)
       } while .now < until
-      return .unknown(accepted: true)
+      return entering ? .released(landed: false) : .unknown(accepted: true)
     }
   }
 
@@ -1214,6 +1330,7 @@ extension BluetoothFormatSession {
       return
     }
     let target = Target(input: device.id, uid: device.uid, followsDefault: true)
+    if fastTarget == nil { log("headset can be prepared") }
     fastTarget = target
     if let prior = standbyTarget, prior.uid != device.uid || prior.input != device.id {
       endStandby()
@@ -1286,7 +1403,10 @@ extension BluetoothFormatSession {
   private func startLinkIfRequested(_ interval: Interval, _ hardware: Hardware) -> Bool {
     guard interval.mayLink else { return false }
     if standbyTarget == nil, let fastTarget, openLink != nil, !standbyBlocked,
-      .now >= nextPreparation, fastTarget.uid == interval.baseline.inputUID,
+      // Holding what a dictation just used never interrupts the music, so an earlier failed
+      // preparation does not delay it.
+      interval.afterTake || .now >= nextPreparation,
+      fastTarget.uid == interval.baseline.inputUID,
       fastTarget.input == interval.baseline.input
     {
       #if DEBUG
@@ -1295,6 +1415,7 @@ extension BluetoothFormatSession {
       // A press just ended and Fast Bluetooth is still on. Going back to music now
       // would make the next press wait for a new wireless connection.
       arm(fastTarget)
+      owned?.afterTake = false
     }
     guard let standbyTarget, let standbyDeadline, .now < standbyDeadline,
       let openLink, !standbyBlocked,
@@ -1353,8 +1474,14 @@ extension BluetoothFormatSession {
         standbyDeadline = nil
         standbyReady = true
         note(candidate.target.inputUID) { $0.start = .ready }
-        log("standby prepared")
-        onStandbyChanged?(true)
+        log(
+          candidate.target.kind == .ordinary || candidate.high
+            ? "standby prepared" : "standby prepared at call sound")
+      }
+      let shown = candidate.target.kind == .ordinary || candidate.high
+      if shown != shownReady {
+        shownReady = shown
+        onStandbyChanged?(shown)
       }
     case .unsettled:
       settleSoon()
@@ -1362,13 +1489,17 @@ extension BluetoothFormatSession {
       // Not a failure, so the next dictation does not wait for a new try.
       note(candidate.target.inputUID) { $0.start = result == .playing ? .playing : .dropped }
       log(result == .playing ? "standby yields to playback" : "headset closed its connection")
+      // Our own switch gave the lower sound. The next try must not interrupt the music again.
+      if result == .playing, candidate.target.kind == .twoWay, candidate.target.mode == .music {
+        quietOnly.insert(candidate.target.inputUID)
+      }
+      // Only the next dictation can hold the connection again. Now the music comes back.
+      owned?.mayLink = false
       endStandby()
     case .lost, .unsafe, .unavailable:
       // A partial start never entitles us to reset a device we no longer own.
       delayPreparation()
       if result == .unsafe { standbyBlocked = true }
-      // It was ready and then lost 48 kHz. The next try must not interrupt the music again.
-      if standbyReady, result == .unavailable { quietOnly.insert(candidate.target.inputUID) }
       note(candidate.target.inputUID) {
         guard $0.start != .lowRate else { return }
         $0.start = result == .unsafe ? .linkUnsafe : result == .lost ? .linkLost : .linkUnavailable
@@ -1386,6 +1517,7 @@ extension BluetoothFormatSession {
     if let ticket, ticket.entering, ticket.origin == nil { withdrawProposed() }
     guard let candidate = link, !candidate.stopping else { return }
     standbyReady = false
+    shownReady = false
     onStandbyChanged?(false)
     candidate.stop { [weak self] safe in
       guard let self, link === candidate else { return }
