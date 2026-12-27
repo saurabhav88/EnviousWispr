@@ -18,20 +18,25 @@ package struct ScreenSpelling: Sendable {
 
   package struct Draft: Sendable {
     /// The text after the first two steps. The questions point into it.
-    package let text: String
+    package var text: String { applied.text }
     package let questions: [LearnedWordCheckQuestion]
     /// For each question, how sure the word check must be.
     let sureEnough: [Double]
+    let applied: Applied
+    let saved: ScreenNames.Saved
+  }
+
+  /// A text with edits in it.
+  struct Applied: Sendable {
     /// The text that was given.
     let given: String
+    let text: String
     /// The places that are decided, from left to right.
     let places: [Place]
-    /// Words of `text` that depend on the word next to them.
-    let otherHalves: [ScreenNames.OtherHalf]
 
-    /// Where a place of `text` stands in the given text. It holds no decided place, so its letters are the
-    /// same in both, and it stands as far behind the last decided place.
-    func placeInGiven(_ range: Range<String.Index>) -> Range<String.Index> {
+    /// The edit that writes `shown` at a place of `text`. It holds no decided place, so its letters are the
+    /// same in the given text, and it stands as far behind the last decided place.
+    func edit(_ range: Range<String.Index>, to shown: String) -> Edit {
       let last = places.last { $0.drafted.upperBound <= range.lowerBound }
       let (from, to) =
         last.map { ($0.drafted.upperBound, $0.given.upperBound) }
@@ -39,7 +44,9 @@ package struct ScreenSpelling: Sendable {
       let lower = given.utf8.index(
         to, offsetBy: text.utf8.distance(from: from, to: range.lowerBound))
       let length = text.utf8.distance(from: range.lowerBound, to: range.upperBound)
-      return lower..<given.utf8.index(lower, offsetBy: length)
+      return Edit(
+        range: lower..<given.utf8.index(lower, offsetBy: length), heard: String(text[range]),
+        shown: shown)
     }
   }
 
@@ -86,24 +93,22 @@ package struct ScreenSpelling: Sendable {
       in: text, saved: saved, kept: kept + edits.map(\.range),
       onlySameSound: receiver.onlyWhenGreeted
     ).map { Edit(range: $0.range, heard: String(text[$0.range]), shown: $0.shown) }
-    let (drafted, places) = Self.apply(edits, to: text, kept: kept)
-    let alike = names.alike(in: drafted, saved: saved, kept: places.map(\.drafted))
+    let applied = Self.apply(edits, to: text, kept: kept)
+    let drafted = applied.text
+    let alike = names.alike(in: drafted, saved: saved, kept: applied.places.map(\.drafted))
     return Draft(
-      text: drafted,
       questions: alike.enumerated().map { id, like in
         LearnedWordCheckQuestion(
           id: id, sentence: drafted, range: like.range,
           contextRange: LearnedWordCandidates.contextRange(in: drafted, around: like.range),
           word: like.shown)
-      }, sureEnough: alike.map(\.sureEnough), given: text, places: places,
-      otherHalves: names.otherHalves(
-        in: drafted, saved: saved, kept: places.map(\.drafted), questions: alike))
+      }, sureEnough: alike.map(\.sureEnough), applied: applied, saved: saved)
   }
 
   /// The text with the edits, and where the edits and the kept places stand in it.
   private static func apply(
     _ edits: [Edit], to text: String, kept: [Range<String.Index>]
-  ) -> (text: String, places: [Place]) {
+  ) -> Applied {
     var out = ""
     var end = text.startIndex
     var places: [(given: Range<String.Index>, drafted: Range<Int>, edit: Edit?)] = []
@@ -120,9 +125,9 @@ package struct ScreenSpelling: Sendable {
     }
     out += text[end...]
     func index(_ offset: Int) -> String.Index { out.utf8.index(out.startIndex, offsetBy: offset) }
-    return (
-      out,
-      places.map {
+    return Applied(
+      given: text, text: out,
+      places: places.map {
         Place(
           given: $0.given,
           drafted: index($0.drafted.lowerBound)..<index($0.drafted.upperBound), edit: $0.edit)
@@ -141,15 +146,12 @@ package struct ScreenSpelling: Sendable {
 
   /// The changes from left to right, never overlapping. Without decisions: the sure ones only.
   package func finish(_ draft: Draft, _ decisions: [LearnedWordCheckDecision]) -> [Edit] {
-    var edits = draft.places.compactMap(\.edit)
-    var taken = draft.places.map(\.drafted)
-    var written: [Range<String.Index>: String] = [:]
+    var edits = draft.applied.places.compactMap(\.edit)
+    var taken = draft.applied.places.map(\.drafted)
     func change(_ range: Range<String.Index>, to shown: String) {
       guard !taken.contains(where: { $0.overlaps(range) }) else { return }
       taken.append(range)
-      written[range] = shown
-      edits.append(
-        Edit(range: draft.placeInGiven(range), heard: String(draft.text[range]), shown: shown))
+      edits.append(draft.applied.edit(range, to: shown))
     }
     // The surest answer wins where two questions share a word.
     let scores = Dictionary(
@@ -177,16 +179,13 @@ package struct ScreenSpelling: Sendable {
         if let shown = spellings[String(draft.text[range])] { change(range, to: shown) }
       }
     }
-    // "Sean Hervey" for the visible Shaun Hervey. When two visible people fit, the word stays.
-    let halves = draft.otherHalves.filter { half in
-      if let shown = written[half.beside] { return ScreenNameSound.plain(shown) == half.other }
-      return ScreenNameSound.plain(String(draft.text[half.beside])) == half.other
-        && !written.keys.contains { $0.overlaps(half.beside) }
-    }
-    for (range, fits) in Dictionary(grouping: halves, by: \.range)
-    where fits.allSatisfy({ $0.shown == fits[0].shown }) {
-      change(range, to: fits[0].shown)
-    }
+    // Last, because a step before may have written the half that tells the other one.
+    let final = Self.apply(
+      edits, to: draft.applied.given,
+      kept: draft.applied.places.filter { $0.edit == nil }.map(\.given))
+    edits += names.otherHalves(
+      in: final.text, saved: draft.saved, kept: final.places.map(\.drafted)
+    ).map { final.edit($0.range, to: $0.shown) }
     return edits.sorted { $0.range.lowerBound < $1.range.lowerBound }
   }
 }

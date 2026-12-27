@@ -547,68 +547,61 @@ package struct ScreenNames: Sendable {
 
   // MARK: - The other half was said right
 
-  /// A word that takes the visible spelling when `other` stands at `beside` in the end: "Sean" in "Sean
-  /// Hervey" for the visible "Shaun Hervey".
-  struct OtherHalf: Sendable {
-    let range: Range<String.Index>
-    let shown: String
-    let beside: Range<String.Index>
-    /// `ScreenNameSound.plain`.
-    let other: String
-  }
-
   /// One half of a full name was said right. The other half sounds at least this much like the visible one.
   private static let alikeBesideOtherHalf = 0.8
 
-  /// Every word that stands next to the right half of a visible full name, or next to a word that a yes to
-  /// one of the `questions` makes the right half.
-  func otherHalves(
-    in text: String, saved: Saved, kept: [Range<String.Index>], questions: [Likeness]
-  ) -> [OtherHalf] {
+  /// Every word that stands next to the right half of a visible full name and sounds like the other half:
+  /// "Sean" in "Sean Hervey" for the visible "Shaun Hervey". When two visible people fit, the word stays.
+  func otherHalves(in text: String, saved: Saved, kept: [Range<String.Index>]) -> [Change] {
     guard !fullNames.isEmpty else { return [] }
     let tokens = Self.pieces(text)
-    var found: [OtherHalf] = []
+    var found: [Change] = []
     for i in tokens.indices.dropLast() {
       let (first, last) = (tokens[i], tokens[i + 1])
       let said = [first, last].map { ScreenNameSound.plain($0.bare) }
-      guard !first.endsPhrase, !first.isPossessive, said.allSatisfy({ $0.count >= 2 }),
+      guard text[first.core.upperBound..<last.core.lowerBound] == " ", !first.isPossessive,
+        said.allSatisfy({ $0.count >= 2 }),
         [first, last].allSatisfy({ $0.bare.first?.isUppercase == true }),
         !Self.greetings.contains(first.text.lowercased()),
         // This very name is visible.
         !fullNames.contains(where: { $0.first.plain == said[0] && $0.last.plain == said[1] }),
-        !words.isFamous(first.bare, last.bare)
+        !words.isFamous(first.bare, last.bare), !saved.isSaid(by: tokens[i...(i + 1)])
       else { continue }
-      let ranges = [first, last].map { Self.span([$0], in: text) }
-      func add(_ half: Int, _ name: Name, beside other: String) {
-        let heard = half == 0 ? first.bare : last.bare
-        let beside = ranges[1 - half]
-        guard name.plain != said[half],
-          // The heard spelling is itself on screen: the user may mean exactly that.
-          !visible.contains(heard.lowercased()),
-          said[1 - half] == other
-            || questions.contains(where: {
-              $0.range == beside && ScreenNameSound.plain($0.shown) == other
-            }),
-          !kept.contains(where: { $0.overlaps(ranges[half]) }),
-          !ScreenGivenNames.isAnother(heard, than: name.shown),
-          !Self.differsByS(said[half], name.plain),
-          ScreenNameSound.similarity(
-            ScreenNameSound.readings(heard), name.readings(for: said[half]),
-            atLeast: Self.alikeBesideOtherHalf) >= Self.alikeBesideOtherHalf,
-          !saved.sounds(like: heard)
-        else { return }
-        found.append(
-          OtherHalf(range: ranges[half], shown: name.shown, beside: beside, other: other))
-      }
       // "Can Reyes come?": this capital says nothing.
       let opensSentence = i == 0 || tokens[i - 1].endsSentence
-      let isFirstName = !opensSentence || !words.isOrdinary(first.bare.lowercased())
-      for name in fullNames {
-        if isFirstName { add(0, name.first, beside: name.last.plain) }
-        add(1, name.last, beside: name.first.plain)
+      if !opensSentence || !words.isOrdinary(first.bare.lowercased()) {
+        let halves = fullNames.filter { $0.last.plain == said[1] }.map(\.first)
+        found += otherHalf(first, halves, in: text, saved: saved, kept: kept)
       }
+      let halves = fullNames.filter { $0.first.plain == said[0] }.map(\.last)
+      found += otherHalf(last, halves, in: text, saved: saved, kept: kept)
     }
-    return found
+    return Dictionary(grouping: found, by: \.range).values.compactMap { fits in
+      fits.allSatisfy { $0.shown == fits[0].shown } ? fits[0] : nil
+    }
+  }
+
+  /// The visible `halves` that `word` sounds like.
+  private func otherHalf(
+    _ word: Piece, _ halves: [Name], in text: String, saved: Saved, kept: [Range<String.Index>]
+  ) -> [Change] {
+    let range = Self.span([word], in: text)
+    // The heard spelling is itself on screen: the user may mean exactly that.
+    guard !halves.isEmpty, !visible.contains(word.bare.lowercased()),
+      !kept.contains(where: { $0.overlaps(range) }), !saved.sounds(like: word.bare)
+    else { return [] }
+    let said = ScreenNameSound.plain(word.bare)
+    let heard = ScreenNameSound.readings(word.bare)
+    let isRealName = ScreenGivenNames.contains(word.bare)
+    return halves.filter {
+      // "Shane Keller" is not Shawn Keller.
+      !(isRealName && ScreenGivenNames.contains($0.shown)
+        && !ScreenGivenNames.soundTheSame(word.bare, $0.shown))
+        && !Self.differsByS(said, $0.plain)
+        && ScreenNameSound.similarity(
+          heard, $0.readings(for: said), atLeast: Self.alikeBesideOtherHalf)
+          >= Self.alikeBesideOtherHalf
+    }.map { Change(range: range, shown: $0.shown) }
   }
 
   // MARK: - First and last name together

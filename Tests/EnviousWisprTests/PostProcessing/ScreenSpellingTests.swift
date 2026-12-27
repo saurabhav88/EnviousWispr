@@ -9,7 +9,7 @@ extension ScreenNames.WordKnowledge {
   static let sample: Self = {
     let names: Set = [
       "Agnes", "Brian", "Cheng", "Dada", "Daniela", "Danielle", "Don", "Gale", "Golan", "Keller",
-      "Lee", "Naomi", "Neve", "Reyes",
+      "Lee", "Naomi", "Shane", "Neve", "Reyes",
     ]
     let ordinary = Set(
       """
@@ -166,6 +166,7 @@ struct ScreenSpellingTests {
       (Self.text("Rohan Datta"), "I spoke with Rohan Dada today.", ["Dada"]),
       (Self.text("Rohan Datta", "Rowan Dada"), "I spoke with Rohan Dada today.", []),
       (Self.text("Daniela Reyes"), "I spoke with Danielle Reyes today.", []),
+      (Self.text("Shawn Keller"), "I spoke with Shane Keller today.", []),
     ]
     for item in cases {
       let spelling = Self.spelling(item.items)
@@ -258,22 +259,32 @@ struct ScreenSpellingTests {
     }
   }
 
-  @Test("One half was said right, and the other one fits two visible people")
-  func otherHalfOfTwoPeople() {
-    let spelling = Self.spelling(Self.text("Rohan Datta", "Rohan Dhata"))
-    let draft = spelling.draft("I spoke with Rohan Dada today.", saved: [])
-    #expect(spelling.finish(draft, []).isEmpty)
+  @Test("One half was said right, but the other half stays without a yes")
+  func otherHalfStays() {
+    let datta = Self.text("Rohan Datta")
+    for (items, said, saved) in [
+      // Two visible people fit, a saved name, and two entries of a list.
+      (Self.text("Rohan Datta", "Rohan Dhata"), "I spoke with Rohan Dada today.", []),
+      (datta, "I spoke with Rohan Dada today.", ["Rohan Dadda"]), (datta, "Rohan\nDada", []),
+    ] {
+      let spelling = Self.spelling(items)
+      #expect(spelling.finish(spelling.draft(said, saved: saved), []).isEmpty, "\(said) \(saved)")
+    }
   }
 
   @Test("A yes about one half also decides the other half")
-  func otherHalfAfterYes() throws {
-    let spelling = Self.spelling(Self.mail("Dawn Golon"))
-    let said = "I spoke with Don Golan today."
-    let draft = spelling.draft(said, saved: [])
-    #expect(spelling.finish(draft, []).isEmpty)
-    let golon = try #require(draft.questions.firstIndex { $0.word == "Golon" })
-    let edits = spelling.finish(draft, [Self.yes(draft, golon, 0.99)])
-    #expect(Self.written(said, edits) == "I spoke with Dawn Golon today.")
+  func otherHalfAfterYes() {
+    for (receiver, said) in [
+      ("Dawn Golon", "I spoke with Don Golan today."),
+      ("Dawn Hendricks", "I spoke with Don Hen Drix today."),
+    ] {
+      let spelling = Self.spelling(Self.mail(receiver))
+      let draft = spelling.draft(said, saved: [])
+      let answers = draft.questions.indices.filter { draft.questions[$0].word != "Dawn" }
+        .map { Self.yes(draft, $0, 0.99) }
+      let edits = spelling.finish(draft, answers)
+      #expect(Self.written(said, edits) == "I spoke with \(receiver) today.")
+    }
   }
 
   @Test("A real first name was not misread")
