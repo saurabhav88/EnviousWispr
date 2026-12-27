@@ -140,6 +140,23 @@ package enum ScreenNameSound {
     return out.map { Reading($0) }
   }
 
+  /// `word` as somebody says it who does not know the name: a hard "c" and a hard "g" before e, i and y
+  /// ("Kipolina" for Cipollina). Nil when it has neither. It is no part of `readings`, because the word
+  /// checks learned with those.
+  static func misread(_ word: String) -> Reading? {
+    let letters = Array(plain(word).unicodeScalars)
+    func isSoft(_ i: Int) -> Bool {
+      (letters[i] == "c" || letters[i] == "g") && i + 1 < letters.count
+        && ["e", "i", "y"].contains(letters[i + 1])
+    }
+    guard letters.indices.contains(where: isSoft) else { return nil }
+    return Reading(
+      regular(
+        letters.indices.flatMap { i -> [Letter] in
+          isSoft(i) ? (letters[i] == "c" ? ["k"] : ["g", "h"]) : [letters[i]]
+        }))
+  }
+
   /// Lower case ASCII letters only: `Renée` and `Renee` are one spelling here.
   package static func plain(_ word: String) -> String {
     let folded = word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)

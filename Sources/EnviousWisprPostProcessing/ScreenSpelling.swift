@@ -6,7 +6,8 @@ import Foundation
 ///
 /// Three steps, the surest first: the greeted receiver, the sure changes of `ScreenNames`, then one yes/no
 /// question to the word check for each place that sounds a little like a visible name. Without a checker, or
-/// with a late or missing answer, the first two steps stand alone.
+/// with a late or missing answer, the first two steps stand alone. At the end, a word beside the right half
+/// of a visible full name becomes the other half when it sounds like it.
 package struct ScreenSpelling: Sendable {
   /// One change, in the text that was given to `draft`.
   package struct Edit: Sendable, Equatable {
@@ -25,6 +26,8 @@ package struct ScreenSpelling: Sendable {
     let given: String
     /// The places that are decided, from left to right.
     let places: [Place]
+    /// Words of `text` that depend on the word next to them.
+    let otherHalves: [ScreenNames.OtherHalf]
 
     /// Where a place of `text` stands in the given text. It holds no decided place, so its letters are the
     /// same in both, and it stands as far behind the last decided place.
@@ -51,8 +54,10 @@ package struct ScreenSpelling: Sendable {
   private let receiver: ScreenReceiver
 
   package init(items: [ScreenItem], codingApp: Bool, words: ScreenNames.WordKnowledge) {
-    names = ScreenNames(texts: items.map(\.text), codingApp: codingApp, words: words)
     receiver = ScreenReceiver(items: items, words: words)
+    names = ScreenNames(
+      texts: items.map(\.text), codingApp: codingApp, words: words, receivers: receiver.names,
+      isMail: receiver.isMail)
   }
 
   /// True when nothing in the window can change a text or raise a question.
@@ -64,7 +69,8 @@ package struct ScreenSpelling: Sendable {
     _ text: String, saved: [String], protected: [Range<String.Index>] = []
   ) -> Draft {
     let saved = ScreenNames.Saved(saved)
-    var kept = protected + saved.places(in: text)
+    let titles = ScreenNames.pieces(text).filter { ScreenNames.isTitle($0.text) }.map(\.core)
+    var kept = protected + saved.places(in: text) + titles
     var edits: [Edit] = []
     if let greeted = receiver.greeted(in: text),
       !kept.contains(where: { $0.overlaps(greeted.range) })
@@ -89,7 +95,9 @@ package struct ScreenSpelling: Sendable {
           id: id, sentence: drafted, range: like.range,
           contextRange: LearnedWordCandidates.contextRange(in: drafted, around: like.range),
           word: like.shown)
-      }, sureEnough: alike.map(\.sureEnough), given: text, places: places)
+      }, sureEnough: alike.map(\.sureEnough), given: text, places: places,
+      otherHalves: names.otherHalves(
+        in: drafted, saved: saved, kept: places.map(\.drafted), questions: alike))
   }
 
   /// The text with the edits, and where the edits and the kept places stand in it.
@@ -135,9 +143,11 @@ package struct ScreenSpelling: Sendable {
   package func finish(_ draft: Draft, _ decisions: [LearnedWordCheckDecision]) -> [Edit] {
     var edits = draft.places.compactMap(\.edit)
     var taken = draft.places.map(\.drafted)
+    var written: [Range<String.Index>: String] = [:]
     func change(_ range: Range<String.Index>, to shown: String) {
       guard !taken.contains(where: { $0.overlaps(range) }) else { return }
       taken.append(range)
+      written[range] = shown
       edits.append(
         Edit(range: draft.placeInGiven(range), heard: String(draft.text[range]), shown: shown))
     }
@@ -166,6 +176,16 @@ package struct ScreenSpelling: Sendable {
         let range = ScreenNames.span(tokens[start..<(start + count)], in: draft.text)
         if let shown = spellings[String(draft.text[range])] { change(range, to: shown) }
       }
+    }
+    // "Sean Hervey" for the visible Shaun Hervey. When two visible people fit, the word stays.
+    let halves = draft.otherHalves.filter { half in
+      if let shown = written[half.beside] { return ScreenNameSound.plain(shown) == half.other }
+      return ScreenNameSound.plain(String(draft.text[half.beside])) == half.other
+        && !written.keys.contains { $0.overlaps(half.beside) }
+    }
+    for (range, fits) in Dictionary(grouping: halves, by: \.range)
+    where fits.allSatisfy({ $0.shown == fits[0].shown }) {
+      change(range, to: fits[0].shown)
     }
     return edits.sorted { $0.range.lowerBound < $1.range.lowerBound }
   }
