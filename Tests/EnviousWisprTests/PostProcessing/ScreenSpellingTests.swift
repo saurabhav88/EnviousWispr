@@ -305,6 +305,7 @@ struct ScreenSpellingTests {
       (Self.text("Will Datta"), "Will Dada come?", []),
       (Self.text("Will Datta"), "Hi Angela,\n\nWill Dada come?", []),
       (Self.text("Will Datta"), "Hi Angela, Will Dada come?", []),
+      (Self.text("Will Datta"), "Hi Angela - Will Dada come?", []),
       (Self.text("Rohan Sear"), "I spoke with Rohan Sir today.", []),
     ] {
       let spelling = Self.spelling(items)

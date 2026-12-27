@@ -580,11 +580,11 @@ package struct ScreenNames: Sendable {
     }
   }
 
-  /// A comma or a new line can come before a sentence too: "Hi Angela, will Dada come?".
+  /// A comma, a dash or a new line can come before a sentence too: "Hi Angela, will Dada come?".
   private func mayOpenSentence(_ i: Int, _ tokens: [Piece], in text: String) -> Bool {
     guard i > 0 else { return true }
     let gap = text[tokens[i - 1].core.upperBound..<tokens[i].core.lowerBound]
-    return tokens[i - 1].endsPhrase || gap.contains(where: \.isNewline)
+    return tokens[i - 1].endsPhrase || gap.contains { $0.isNewline || $0.isPunctuation }
   }
 
   /// The visible `halves` that `word` sounds like.
