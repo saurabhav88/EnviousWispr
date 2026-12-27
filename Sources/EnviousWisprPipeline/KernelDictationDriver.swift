@@ -2072,12 +2072,19 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     context.chordModifierClear?.gate?.bind(stopToken)
   }
 
+  /// #5556: how a take reads the pairs the user blocked.
+  package var readBlockedScreenPairs: @MainActor () -> Set<String> {
+    get { context.readBlockedScreenPairs }
+    set { context.readBlockedScreenPairs = newValue }
+  }
+
   /// #5556: starts looking at the screen for a take with this setup. The task is the reader's.
   @discardableResult
   func beginScreenRead(
     of target: ScreenReader.Target?, for config: DictationSessionConfig
   ) -> Task<Void, Never>? {
-    context.screenReader?.begin(
+    context.blockedScreenPairs = context.readBlockedScreenPairs()
+    return context.screenReader?.begin(
       target,
       // What it finds is part of AI polish: without it the app does not look at all.
       enabled: config.screenAwareness && config.llmProvider != .none,

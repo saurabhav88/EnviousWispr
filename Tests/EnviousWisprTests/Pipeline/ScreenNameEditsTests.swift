@@ -52,6 +52,54 @@ struct ScreenNameEditsTests {
         .text(in: "compare it with `package.JSON`. ") == "compare it with package.json. ")
   }
 
+  @Test("#5556: only a name change that the payload really takes gives a pair to learn")
+  func learnablePairs() async throws {
+    let edits = try #require(await Self.make(.says(0.99)))
+    let pairs = [
+      ScreenPair(heard: "Brian", shown: "Bryan"), ScreenPair(heard: "Joakim", shown: "Joaquin"),
+    ]
+    // "Brian notes dot swift" is a file name: it is changed and never learned.
+    #expect(edits.count == 1 && edits.learnable(in: Self.said) == pairs)
+    #expect(edits.learnable(in: "Another text. ").isEmpty)
+    // The field already ends with the first word, so the name in it is not pasted, also when the
+    // shown spelling stands elsewhere.
+    let said = "Brian met Joakim."
+    let names = [("Brian", "Bryan"), ("Joakim", "Joaquin")].compactMap { heard, shown in
+      said.range(of: heard).map { ScreenSpelling.Edit(range: $0, heard: heard, shown: shown) }
+    }
+    let two = ScreenNameEdits(
+      said: said, edits: names.map { ($0.range, $0.shown) }, names: names)
+    #expect(two.learnable(in: "met Joakim.") == [ScreenPair(heard: "Joakim", shown: "Joaquin")])
+    #expect(two.text(in: "met Joakim.") == "met Joaquin.")
+  }
+
+  @Test("#5556: a pair the user blocked is left as heard")
+  func blockedPairStays() async throws {
+    let blocked: Set = [CorrectionPairKey.make(original: "Brian", corrected: "Bryan")]
+    let edits = try #require(await Self.make(.says(0.99), file: nil, blocked: blocked))
+    #expect(edits.text(in: Self.said) == "Ask Brian and Joaquin about Brian notes dot swift.")
+    #expect(edits.learnable(in: Self.said) == [ScreenPair(heard: "Joakim", shown: "Joaquin")])
+    #expect(edits.nameCount == 1)
+  }
+
+  @Test(
+    "#5556: only a broken spelling is worth saving",
+    arguments: [
+      ("Kerov", "Kairav", true), ("Zorvick Shawn", "Zorvik Shaun", false), ("Zorvick", "Zorvik", true),
+      ("Brian", "Bryan", false), ("care of", "Kairav", false), ("Miss Yuna", "Miss Juna", false),
+      ("kerov", "Kerov", false), ("Xq", "Xue", false), ("Run", "Ryn", false),
+    ])
+  func worthSaving(heard: String, shown: String, isWorth: Bool) {
+    let pair = ScreenPair(heard: heard, shown: shown)
+    let known = ScreenNames.WordKnowledge.sample
+    let words = ScreenNames.WordKnowledge(
+      isOrdinary: { known.isOrdinary($0) || ["care", "miss", "of"].contains($0.lowercased()) },
+      isKnownSpelling: known.isKnownSpelling, nameWords: known.nameWords, isFamous: known.isFamous,
+      isOrdinaryPhrase: known.isOrdinaryPhrase)
+    #expect(ScreenNameLearning.isWorthSaving(pair, words: words) == isWorth)
+    #expect(ScreenNameLearning.isWorthSaving(pair, words: nil) == false, "nothing to ask")
+  }
+
   @Test("Rules that are not done in time never hold the paste")
   func neverWaits() async {
     // Opened only after the answer: a wait for the stuck rules would never end.
@@ -96,7 +144,8 @@ struct ScreenNameEditsTests {
 
   private static func make(
     _ checker: Checker?, within limit: Duration = .seconds(60),
-    words: ScreenNames.WordKnowledge = .sample, file: String? = "BryanNotes.swift"
+    words: ScreenNames.WordKnowledge = .sample, file: String? = "BryanNotes.swift",
+    blocked: Set<String> = []
   ) async -> ScreenNameEdits? {
     let window = ["Bryan Keller", "Joaquin Reyes"] + (file.map { [$0] } ?? [])
     let files = ScreenFileNames(texts: window)
@@ -104,7 +153,7 @@ struct ScreenNameEditsTests {
       items: window.map { ScreenItem(.text, $0) }, codingApp: false, words: words)
     let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = { files.edits(in: said) }
     return await ScreenNameEdits.make(
-      for: said, within: limit, spelling: names, checker: checker,
+      for: said, within: limit, spelling: names, checker: checker, blocked: blocked,
       fileRules: file == nil ? nil : fileRules)
   }
 

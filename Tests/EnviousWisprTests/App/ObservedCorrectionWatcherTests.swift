@@ -84,6 +84,9 @@ final class EditCaptureFake: PasteEditCapturing {
   }
 
   var isParked: Bool { parked != nil }
+  /// #5556: whether this paste is proven to be in the field.
+  var proven = false
+  func arrivalProven() async -> Bool { proven }
   private(set) var cancels = 0
   func cancelEditWatchCapture() { cancels += 1 }
 
@@ -279,6 +282,7 @@ struct ObservedCorrectionWatcherTests {
 
   final class Knobs {
     var toggle = true
+    var screenAwareness = true
     var judgeAvailable = true
     /// Production's limit. A test that holds the judge shortens it so a wedged
     /// judge is proven bounded fast.
@@ -332,29 +336,63 @@ struct ObservedCorrectionWatcherTests {
       userWords: { library.userWords },
       packTerms: { library.packTerms },
       coordinator: coordinator,
+      isScreenAwarenessOn: { knobs.screenAwareness },
       memory: memory,
       telemetry: telemetry)
+    deps.screenWords = { .sample }
     deps.judgeDeadlineSeconds = knobs.judgeDeadlineSeconds
     return ObservedCorrectionWatcher(dependencies: deps)
   }
 
   func paste(
     _ text: String = "Ask sarah today", bundle: String? = "com.apple.Notes",
-    takeID: String? = nil, screenNames: Bool = false
+    takeID: String? = nil, screenNames: Bool = false, screenPairs: [ScreenPair] = []
   )
     -> PasteCompletionEvent
   {
     PasteCompletionEvent(
       pastedText: text, destinationBundleID: bundle, editCapture: edits,
-      takeID: takeID, screenNamesApplied: screenNames)
+      takeID: takeID, screenNamesApplied: screenNames, screenPairs: screenPairs)
   }
 
-  @Test("#5556: nothing is learned from a paste that holds a name as the window spells it")
-  func learnsNothingFromAScreenName() async {
+  private static let kerov = ScreenPair(heard: "Kerov", shown: "Kairav")
+
+  @Test("#5556: a name the screen fixed is saved once the paste is proven, and no edit is watched")
+  func learnsAProvenScreenName() async throws {
+    edits.proven = true
     let watcher = makeWatcher()
-    watcher.pasteCompleted(paste(screenNames: true))
+    watcher.pasteCompleted(
+      paste("Hi Kairav", screenNames: true, screenPairs: [Self.kerov]))
+    #expect(await waitUntil { telemetry.events.contains(.added(.newWord, .screen)) })
+    let word = try #require(library.userWords.first { $0.canonical == "Kairav" })
+    #expect(word.aliases == ["Kerov"] && word.learnedAliases == ["Kerov"])
+    #expect(presenter.offers.map(\.canonical) == ["Kairav"])
+    #expect(telemetry.events.contains(.skipped(.screenSpelling)) == false)
+    #expect(edits.requests.isEmpty && watcher.isWatching == false)
+  }
+
+  enum NotLearned: CaseIterable {
+    case noPair, notProven, screenOff, learnOff, aRealName
+  }
+
+  @Test(
+    "#5556: without a pair worth saving, both switches and a proven paste, nothing is saved",
+    arguments: NotLearned.allCases)
+  func keepsTheSkipRow(why: NotLearned) async {
+    edits.proven = why != .notProven
+    knobs.screenAwareness = why != .screenOff
+    knobs.toggle = why != .learnOff
+    let pairs: [ScreenPair] =
+      switch why {
+      case .noPair: []
+      case .aRealName: [ScreenPair(heard: "Brian", shown: "Bryan")]
+      default: [Self.kerov]
+      }
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(paste("Hi Kairav", screenNames: true, screenPairs: pairs))
     #expect(await waitForEvents(telemetry, count: 1))
-    #expect(telemetry.events == [.skipped(.screenSpelling)])
+    #expect(telemetry.events == [.skipped(why == .learnOff ? .toggleOff : .screenSpelling)])
+    #expect(library.userWords.map(\.canonical) == ["Saira"] && presenter.calls.isEmpty)
     #expect(edits.requests.isEmpty && watcher.isWatching == false)
   }
 

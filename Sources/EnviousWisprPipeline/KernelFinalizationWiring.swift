@@ -286,6 +286,10 @@ final class KernelSessionContext {
   var screenReader: ScreenReader?
   /// #5556: the words the user added, frozen with the take. A name on screen never replaces one.
   var savedWords: [String] = []
+  /// #5556: reads the pairs the user blocked (`CorrectionPairKey`); set once at composition.
+  var readBlockedScreenPairs: @MainActor () -> Set<String> = { [] }
+  /// This take's copy, frozen at its start. The window does not fix a blocked pair.
+  var blockedScreenPairs: Set<String> = []
   /// The names on screen may hold the paste this long, all steps together. A test may set it.
   var screenNameDeadline: Duration = .milliseconds(800)
   /// #5556: process-lifetime, one for all engines. It answers whether a name that only sounds like a
@@ -1364,7 +1368,8 @@ struct KernelFinalizationWiring {
               editCapture: result.arrivalCapture,
               // #3105: the join key from the learn events to this take's rows.
               takeID: deliveryTakeID,
-              screenNamesApplied: submittedNames))
+              screenNamesApplied: submittedNames,
+              screenPairs: submittedNames ? nameEdits?.learnable(in: plainText) ?? [] : []))
           deliveryOutcome = .pasted
         } else if case .notDelivered = result.outcome {
           // #5331 Phase B: wrote nowhere on purpose. No paste tier reaches the metrics (so no
@@ -1754,7 +1759,8 @@ struct KernelFinalizationWiring {
     let edits = await ScreenNameEdits.make(
       for: text, before: before, within: context.screenNameDeadline, codeNames: reader.codeNames,
       codeChecker: rememberedCode ?? context.codeNameCheck, spelling: reader.spelling, saved: saved,
-      checker: remembered ?? context.screenNameCheck, fileRules: fileNames == nil ? nil : fileRules)
+      checker: remembered ?? context.screenNameCheck, blocked: context.blockedScreenPairs,
+      fileRules: fileNames == nil ? nil : fileRules)
     let ms = Int((ContinuousClock.now - started) / .milliseconds(1))
     let files = edits.map { String($0.count ?? 0) } ?? "late"
     let (names, questions) = (edits?.nameCount ?? 0, edits?.questionCount ?? 0)

@@ -8,6 +8,17 @@ import Foundation
 // coordinator uses its normalisation to match a mishearing against a word's
 // aliases. Nothing here writes vocabulary or decides anything.
 
+/// A name that a window fixed (#5556): what was heard, and how the window shows it.
+package struct ScreenPair: Sendable, Equatable {
+  package let heard: String
+  package let shown: String
+
+  package init(heard: String, shown: String) {
+    self.heard = heard
+    self.shown = shown
+  }
+}
+
 /// The ordered pair a correction is about, as ONE string that is safe to compare
 /// and to persist. `v1:` plus the UTF-8 JSON encoding of the two-element array
 /// `[NFC-casefolded original, NFC-casefolded corrected]` (§4): a JSON array

@@ -139,6 +139,9 @@ struct ObservedCorrectionWatcherDependencies {
   let packTerms: () -> [CustomWord]
   /// Saves an accepted correction at once and offers Undo (2026-09-21 plan).
   let coordinator: LearnedCorrectionCoordinator
+  /// #5556: the "Use what's on screen" switch, and what says whether a heard word exists.
+  let isScreenAwarenessOn: () -> Bool
+  var screenWords: @Sendable () -> ScreenNames.WordKnowledge? = { ScreenWordKnowledge.english() }
   /// Per-pair learning memory (#3975): judge refusals, repeats, blocks.
   let memory: LearnMemory
   /// Bound on ONE judge call, the load of the model at the first question included: a
@@ -329,11 +332,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       Task { @MainActor [deps] in deps.telemetry.learnSkipped(reason: .toggleOff, takeID: event.takeID) }
       return
     }
-    // #5556: a change here can be the user putting back their own spelling of a name on screen.
+    // #5556: a change here can be the user putting back their own spelling of a name on screen, so
+    // no edit is watched. A name the window fixed is saved instead.
     guard !event.screenNamesApplied else {
-      Task { @MainActor [deps] in
-        deps.telemetry.learnSkipped(reason: .screenSpelling, takeID: event.takeID)
-      }
+      Task { @MainActor [weak self] in await self?.learnScreenNames(from: event) }
       return
     }
     guard !isWatching else {
@@ -350,6 +352,25 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     Task { @MainActor [weak self] in
       await self?.begin(generation: gen)
     }
+  }
+
+  /// #5556: saves one name the screen fixed, once the paste is proven to be in the field. Everything
+  /// else is counted as `screen_spelling`.
+  private func learnScreenNames(from event: PasteCompletionEvent) async {
+    let isWanted: @MainActor () -> Bool = { [deps] in
+      deps.isLearnFromEditsOn() && deps.isScreenAwarenessOn()
+    }
+    if isWanted(), !event.screenPairs.isEmpty, await event.editCapture?.arrivalProven() == true {
+      let pairs = await ScreenNameLearning.worthSaving(event.screenPairs, words: deps.screenWords)
+      if !pairs.isEmpty {
+        switch await deps.coordinator.learnScreenNames(pairs, stillWanted: isWanted) {
+        // Each sends its own row.
+        case .learned, .refused: return
+        case .alreadyCovered, .blocked, .noLongerWanted: break
+        }
+      }
+    }
+    deps.telemetry.learnSkipped(reason: .screenSpelling, takeID: event.takeID)
   }
 
   /// A new dictation started. A LIVE observation finishes through the
@@ -1065,7 +1086,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
             !afterEnd || endReleaseSnapshot(generation: gen) != nil
           else { return false }
           switch via {
-          case .judge: return true
+          case .judge, .screen: return true
           case .repeat:
             return deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
           case .repeatLookAlike: return deps.memory.isVerified

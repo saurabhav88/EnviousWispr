@@ -81,6 +81,17 @@ struct LearnMemoryTests {
 
   // MARK: User no
 
+  @Test("#5556: a pair learned from the screen is blocked by its first no")
+  func blocksAtOnce() async {
+    let dir = Self.tempDir()
+    defer { Self.cleanup(dir) }
+    let memory = Self.memory(dir)
+    let noted = memory.admitUndo(Self.cenit, blocksAtOnce: true)
+    #expect(await memory.wait(for: noted) == .committed(.blocked))
+    #expect(memory.blockedKeys == [Self.cenit])
+    #expect(await Self.relaunched(dir).isBlocked(Self.cenit))
+  }
+
   @Test("first no watches, second no blocks, a blocked pair is no longer a repeat")
   func secondNoBlocks() async {
     let dir = Self.tempDir()

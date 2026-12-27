@@ -2064,6 +2064,10 @@ import os
     #expect(request.legacyText == spoken + " ", "every copy that stays keeps the spoken spelling")
     #expect(request.allowedLayouts == nil, "names open no new way to paste")
     #expect(learned.events.map(\.pastedText) == [pasted] && learned.events.allSatisfy(\.screenNamesApplied))
+    #expect(
+      learned.events.first?.screenPairs == [
+        ScreenPair(heard: "Brian", shown: "Bryan"), ScreenPair(heard: "Joakim", shown: "Joaquin"),
+      ])
     #expect(saved.transcript?.displayText == spoken)
     let prompts = sent.withLock { $0 }
     #expect(!prompts.isEmpty && prompts.allSatisfy { $0.contains(spoken) })
@@ -2078,6 +2082,32 @@ import os
     #expect(metrics?.screenCodeNameCheck == (file == nil ? nil : "none"))
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(request.allowedScreenTexts.isEmpty, "a paste that still waits goes back to plain text")
+  }
+
+  /// #5556: when this fails, a name the user took back with Undo is written from the screen again.
+  @Test("A pair the user blocked is pasted as heard")
+  func blockedScreenPairStaysAsHeard() async throws {
+    let captured = DeliveryRequestBox()
+    let context = KernelSessionContext()
+    context.config = .testDefault(autoPasteToActiveApp: true, languageMode: .locked("en"))
+    let box = Self.stubCaretElement()
+    context.targetElement = box
+    context.screenReader = await Self.editorScreen(box: box)
+    context.screenNameCheck = SureChecker()
+    context.screenNameDeadline = .seconds(60)
+    context.blockedScreenPairs = [CorrectionPairKey.make(original: "Brian", corrected: "Bryan")]
+    let wiring = makeWiring(
+      context: context,
+      deliverPaste: { request in
+        captured.requests.append(request)
+        return Self.deliveredResult
+      })
+
+    _ = await wiring.deliver(
+      try await wiring.processText("Ask Brian and Joakim to add a test.") {}, .ordinary)
+
+    let pasted = try #require(captured.requests.first?.allowedScreenTexts[.legacy])
+    #expect(pasted == "Ask Brian and Joaquin to add a test. ")
   }
 
   /// #5556: when this fails, the app works on names for a text that can take none.

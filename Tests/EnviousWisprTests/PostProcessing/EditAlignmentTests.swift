@@ -94,6 +94,16 @@ import Testing
     #expect(changed.runs.map { "\($0.original)→\($0.replacement)" } == ["tomorow→tomorrow"])
   }
 
+  @Test("a quote that the app curled is no edit and never joins the fix beside it (#5556)")
+  func curledQuotes() {
+    let curled = "I\u{2019}ll ask \u{201C}Kerov\u{201D} today"
+    #expect(
+      EditAlignment.align(pasted: "I'll ask \"Kerov\" today", edited: curled).steps.allSatisfy {
+        $0.label == .match
+      })
+    #expect(runs("I'll Kerov today", "I\u{2019}ll Kairav today") == ["Kerov→Kairav"])
+  }
+
   @Test("unchanged text, repeated tokens and Unicode whitespace behave deterministically")
   func unchangedRepeatedAndWhitespace() {
     #expect(EditAlignment.align(pasted: "same same same", edited: "same same same").runs.isEmpty)

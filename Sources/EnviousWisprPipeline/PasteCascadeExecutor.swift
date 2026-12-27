@@ -1385,7 +1385,7 @@ internal final class PasteCascadeExecutor {
         {
           committedArrivalCapture = PasteArrivalCapture.editOnly(
             pid: pid, bundleID: request.targetApp?.bundleIdentifier, payload: submitted,
-            ax: landingAX, scheduler: landingScheduler)
+            writeVerified: insert.outcome == .verified, ax: landingAX, scheduler: landingScheduler)
         }
       case .continueCascade, .stopUnverified:
         // `tierFailureReason` stays the single authority for these strings, so
