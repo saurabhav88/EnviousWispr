@@ -88381,6 +88381,426 @@
         }
       }
     },
+    "whatsNew.use-whats-on-screen.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry use-whats-on-screen).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"Screen Awareness\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „Bildschirmkontext“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « Contexte de l’écran »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “Contexto de pantalla”"
+          }
+        }
+      }
+    },
+    "whatsNew.use-whats-on-screen.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry use-whats-on-screen).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We can now match the spelling of multiple names, file names and code visible in supported applications. It’s powered by a new set of small local classifiers + screen reading. Built with a very small memory footprint (under 60 MB) and processing usually adds less than 30 ms. This reduces the need to teach EnviousWispr custom words."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir können jetzt mehrere Namen, Dateinamen und Code so schreiben, wie sie in unterstützten Apps auf dem Bildschirm stehen. Dahinter stecken neue kleine Klassifikatoren, die lokal laufen, und das Auslesen des Bildschirminhalts. Der Speicherbedarf ist sehr gering (unter 60 MB), und die Verarbeitung dauert meist weniger als 30 ms länger. So musst du EnviousWispr seltener eigene Wörter beibringen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous pouvons désormais reproduire l’orthographe de plusieurs noms, noms de fichiers et éléments de code affichés dans les applications prises en charge. Cette fonction repose sur de nouveaux petits classificateurs locaux et sur la lecture du contenu de l’écran. Son empreinte mémoire est très faible (moins de 60 Mo) et le traitement ajoute généralement moins de 30 ms. Vous avez ainsi moins souvent besoin d’apprendre de nouveaux mots à EnviousWispr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora podemos escribir varios nombres, nombres de archivo y código tal como aparecen en las apps compatibles. Funciona con un nuevo conjunto de pequeños clasificadores locales y la lectura del contenido de la pantalla. Ocupa muy poca memoria (menos de 60 MB) y el procesamiento suele añadir menos de 30 ms. Así tendrás que enseñarle menos palabras personalizadas a EnviousWispr."
+          }
+        }
+      }
+    },
+    "whatsNew.note-apps.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry note-apps).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integrations with Obsidian/Notion/Apple Notes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anbindung an Obsidian, Notion und Apple Notizen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intégrations avec Obsidian/Notion/Apple Notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integraciones con Obsidian/Notion/Notas de Apple"
+          }
+        }
+      }
+    },
+    "whatsNew.note-apps.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry note-apps).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send EnviousMeet notes straight to Obsidian, Notion, or Apple Notes. Set it up in EnviousMeet > Note Apps. Turn on automatic sending with calendar access if you want client meeting information included. Envious Labs never receives your notes."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sende EnviousMeet-Notizen direkt an Obsidian, Notion oder Apple Notizen. Richte das unter EnviousMeet > Notiz-Apps ein. Schalte das automatische Senden mit Kalenderzugriff ein, wenn auch Informationen aus Kundenmeetings dabei sein sollen. Envious Labs erhält deine Notizen nie."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyez vos notes EnviousMeet directement vers Obsidian, Notion ou Apple Notes. Configurez l’envoi dans EnviousMeet > Apps de notes. Activez l’envoi automatique avec l’accès au calendrier si vous voulez inclure les informations des réunions client. Envious Labs ne reçoit jamais vos notes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía las notas de EnviousMeet directamente a Obsidian, Notion o Notas de Apple. Configúralo en EnviousMeet > Apps de notas. Activa el envío automático con acceso al calendario si quieres incluir la información de las reuniones con clientes. Envious Labs nunca recibe tus notas."
+          }
+        }
+      }
+    },
+    "whatsNew.fast-bluetooth-mode.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry fast-bluetooth-mode).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"Fast Bluetooth Mode\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „Schneller Bluetooth-Modus“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « Mode Bluetooth rapide »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “Modo Bluetooth rápido”"
+          }
+        }
+      }
+    },
+    "whatsNew.fast-bluetooth-mode.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry fast-bluetooth-mode).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When using Bluetooth, voice capture feels as good as speaking into your mic. Addressed the lag, music playback and more. Still experimental but so far results look strong. Under microphone settings (macOS 26 and later)."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Bluetooth fühlt sich die Sprachaufnahme so gut an, wie wenn du direkt in dein Mikrofon sprichst. Wir haben uns um die Verzögerung, die Musikwiedergabe und mehr gekümmert. Noch experimentell, aber die bisherigen Ergebnisse sehen sehr gut aus. Zu finden in den Mikrofoneinstellungen (macOS 26 und neuer)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Bluetooth, la capture vocale est aussi bonne que si vous parliez directement dans votre micro. Nous avons notamment traité la latence et la lecture de musique. C’est encore expérimental, mais les résultats semblent très bons jusqu’ici. À retrouver dans les réglages du micro (macOS 26 et versions ultérieures)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Bluetooth, la captura de voz es tan buena como cuando hablas directamente al micrófono. Resolvimos problemas con el retraso, la reproducción de música y más. Todavía es experimental, pero hasta ahora los resultados parecen muy buenos. Está en los ajustes del micrófono (macOS 26 y versiones posteriores)."
+          }
+        }
+      }
+    },
+    "whatsNew.transcribe-a-file-video.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry transcribe-a-file-video).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video Playback available in Transcribe a File"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videowiedergabe in „Datei transkribieren“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture vidéo dans Transcrire un fichier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducción de vídeo en Transcribir un archivo"
+          }
+        }
+      }
+    },
+    "whatsNew.transcribe-a-file-video.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry transcribe-a-file-video).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can now see the video itself alongside the transcription. We’ve synced the video and transcription so you can jump around. Video file needs to be locally on your Mac for this to work."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du siehst jetzt das Video selbst neben dem Transkript. Video und Transkript sind synchronisiert, sodass du hin und her springen kannst. Dafür muss die Videodatei lokal auf deinem Mac liegen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez désormais voir la vidéo à côté de la transcription. La vidéo et la transcription sont synchronisées, ce qui vous permet d’aller directement au passage de votre choix. Le fichier vidéo doit être stocké localement sur votre Mac pour que cela fonctionne."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora puedes ver el propio vídeo junto a la transcripción. El vídeo y la transcripción están sincronizados, así que puedes saltar de un punto a otro. El archivo de vídeo debe estar guardado localmente en tu Mac para que funcione."
+          }
+        }
+      }
+    },
+    "whatsNew.self-learning-no-download.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry self-learning-no-download).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Self Learning Engine"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Technik fürs Selbstlernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau moteur d’autoapprentissage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo motor de autoaprendizaje"
+          }
+        }
+      }
+    },
+    "whatsNew.self-learning-no-download.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry self-learning-no-download).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One small model inside the app now handles your learned words for every polish choice. After you update, EnviousWispr removes the older dictionary downloads to free space on your Mac. This is up to about 800 MB in storage savings."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleines Modell in der App kümmert sich jetzt bei jeder Option der KI-Nachbearbeitung um die Wörter, die EnviousWispr gelernt hat. Nach dem Update entfernt EnviousWispr die älteren Wörterbuch-Downloads, um Platz auf deinem Mac zu schaffen. Das spart bis zu etwa 800 MB Speicherplatz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un seul petit modèle intégré à l’app gère désormais les mots qu’EnviousWispr a appris, quelle que soit l’option de retouche choisie. Après la mise à jour, EnviousWispr supprime les anciens fichiers de dictionnaire téléchargés pour libérer de l’espace sur votre Mac. Vous récupérez ainsi jusqu’à environ 800 Mo d’espace de stockage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un único modelo pequeño dentro de la app gestiona ahora las palabras que EnviousWispr ha aprendido, sea cual sea la opción de pulido que elijas. Después de actualizar, EnviousWispr elimina las descargas antiguas del diccionario para liberar espacio en tu Mac. Esto supone un ahorro de hasta unos 800 MB de almacenamiento."
+          }
+        }
+      }
+    },
+    "whatsNew.spoken-email-addresses.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry spoken-email-addresses).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed bug with email addresses"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehler bei E-Mail-Adressen behoben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction d’un bug avec les adresses e-mail"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corregido un error con las direcciones de correo"
+          }
+        }
+      }
+    },
+    "whatsNew.spoken-email-addresses.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry spoken-email-addresses).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictating emails works again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Diktieren von E-Mail-Adressen funktioniert wieder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée des adresses e-mail fonctionne à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dictar direcciones de correo vuelve a funcionar."
+          }
+        }
+      }
+    },
+    "whatsNew.casual-mode-full-stop.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry casual-mode-full-stop).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casual Mode Improvements"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbesserungen für „Lockerer Modus“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Améliorations du « Mode décontracté »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mejoras en “Modo informal”"
+          }
+        }
+      }
+    },
+    "whatsNew.casual-mode-full-stop.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry casual-mode-full-stop).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can dictate back to back messages in casual mode and the punctuation is added automatically to the previous sentence."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn „Lockerer Modus“ eingeschaltet ist, kannst du mehrere Nachrichten direkt nacheinander diktieren, und das Satzzeichen wird automatisch am Ende des vorherigen Satzes eingefügt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez dicter plusieurs messages à la suite en « Mode décontracté », et la ponctuation est ajoutée automatiquement à la phrase précédente."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes dictar mensajes seguidos en “Modo informal” y la puntuación se añade automáticamente a la frase anterior."
+          }
+        }
+      }
+    },
     "whatsNew.record-and-translate.title" : {
       "comment" : "Settings > What's New: the title of one feature announcement (entry record-and-translate).",
       "extractionState" : "manual",
