@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// Phase 0 (#640) — broadcasts paste-completion events from the dictation
@@ -28,6 +29,8 @@ package protocol PasteEditCapturing: AnyObject, Sendable {
   /// `captureUnsupported`) and read nothing more for it. Touches nothing else the owner does
   /// (a key paste's landing decision, shadow and report go on). Idempotent.
   func cancelEditWatchCapture()
+  /// #5556: true only when this paste is proven to be in the field. Waits for the landing verdict.
+  func arrivalProven() async -> Bool
 }
 
 public struct PasteCompletionEvent: Sendable {
@@ -43,8 +46,10 @@ public struct PasteCompletionEvent: Sendable {
   /// `dictation.completed` names the destination app). Nil for a paste built without
   /// a take (tests, and any delivery the kernel did not number).
   public let takeID: String?
-  /// #5556: the text holds a name as a window spelled it. Nothing is learned from such a paste.
+  /// #5556: the text holds a name as a window spelled it. No edit of such a paste is watched.
   package let screenNamesApplied: Bool
+  /// #5556: the names among them that can be learned, from left to right.
+  package let screenPairs: [ScreenPair]
 
   public init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
@@ -58,7 +63,7 @@ public struct PasteCompletionEvent: Sendable {
   package init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
     editCapture: (any PasteEditCapturing)?, takeID: String? = nil,
-    screenNamesApplied: Bool = false
+    screenNamesApplied: Bool = false, screenPairs: [ScreenPair] = []
   ) {
     self.pastedText = pastedText
     self.destinationBundleID = destinationBundleID
@@ -66,6 +71,7 @@ public struct PasteCompletionEvent: Sendable {
     self.editCapture = editCapture
     self.takeID = takeID
     self.screenNamesApplied = screenNamesApplied
+    self.screenPairs = screenPairs
   }
 }
 

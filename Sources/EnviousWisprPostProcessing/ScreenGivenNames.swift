@@ -8,6 +8,9 @@ import Foundation
 enum ScreenGivenNames {
   static func contains(_ word: String) -> Bool { marks[ScreenNameSound.plain(word)] != nil }
 
+  /// False when the list cannot be read: then no name is known.
+  static var isAvailable: Bool { !marks.isEmpty }
+
   /// Does the speech engine write this name right by itself? No for a name that is not on the list.
   static func isWritable(_ word: String) -> Bool { marks[ScreenNameSound.plain(word)] == true }
 

@@ -662,6 +662,46 @@ struct LearnedCorrectionCoordinatorTests {
     #expect(f.library.removes.isEmpty && f.library.userWords.count == 1)
   }
 
+  // MARK: Names from the screen (#5556)
+
+  @Test(
+    "#5556: a screen fix takes the first pair that is new, and none while an earlier Undo waits; a hand fix still replaces it"
+  )
+  func screenLearnKeepsTheEarlierUndo() async throws {
+    let f = fixture()
+    f.library.userWords = [
+      CustomWord(canonical: "Saira", aliases: ["sarra"]),
+      CustomWord(canonical: "Tuist", aliases: ["twist"]),
+    ]
+    let zek = ScreenPair(heard: "Zorvick", shown: "Zorvik")
+    // Already covered, owned by another word, then a new one, and only the first new one.
+    await f.coordinator.learnScreenNames([
+      ScreenPair(heard: "sarra", shown: "Saira"), ScreenPair(heard: "twist", shown: "Twyst"),
+      ScreenPair(heard: "Kerov", shown: "Kairav"), zek,
+    ]) { true }
+    #expect(f.library.userWords.map(\.canonical) == ["Saira", "Tuist", "Kairav"])
+    #expect(f.telemetry.events.contains(.added(.newWord, .screen)))
+    let first = try #require(shown(f))
+
+    await #expect(await f.coordinator.learnScreenNames([zek]) { true } == .noLongerWanted)
+    #expect(f.coordinator.undoRecord?.pillID == first.id && f.library.userWords.count == 3)
+
+    await f.coordinator.learn(original: "kumala", corrected: "Kwmala", expectedTarget: .newWord)
+    #expect(f.coordinator.undoRecord?.pillID != first.id && f.library.userWords.count == 4)
+  }
+
+  @Test("#5556: one Undo of a screen pair blocks it, and it is not saved again")
+  func oneUndoBlocksAScreenPair() async throws {
+    let f = fixture()
+    let pair = ScreenPair(heard: "Kerov", shown: "Kairav")
+    await f.coordinator.learnScreenNames([pair]) { true }
+    let pill = try #require(shown(f))
+    await #expect(await f.coordinator.undoThroughClaim(pillID: pill.id) == .undone)
+    #expect(f.memory.isBlocked(CorrectionPairKey.make(original: "Kerov", corrected: "Kairav")))
+    await f.coordinator.learnScreenNames([pair]) { true }
+    #expect(f.library.userWords.isEmpty)
+  }
+
   // MARK: Learning memory (#3975)
 
   @Test(

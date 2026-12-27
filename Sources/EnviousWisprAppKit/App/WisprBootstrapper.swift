@@ -4238,6 +4238,12 @@ package final class WisprBootstrapper {
       cloudModelList.snapshot?.list
     }
     for driver in drivers.all { driver.captureCloudModelList = captureCloudModelList }
+    // #5556: each take reads the pairs the user blocked once, at its start.
+    for driver in drivers.all {
+      driver.readBlockedScreenPairs = { [weak customWordsCoordinator] in
+        customWordsCoordinator?.learnMemory.blockedKeys ?? []
+      }
+    }
     self.polishSetup = PolishSetupWiring(
       savedKeyPresence: savedKeyPresence, monitor: polishSetupMonitor, card: polishSetupCard,
       summary: SummarySetupMonitorHolder(monitor: summarySetupMonitor),

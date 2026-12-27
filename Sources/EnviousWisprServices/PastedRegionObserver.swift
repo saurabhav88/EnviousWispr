@@ -897,13 +897,14 @@ package enum PastedRegionLocator {
   /// Where `pasted` occurs in `value`, as UTF-16 offsets. Empty pasted text is
   /// `absent`: nothing to observe.
   ///
-  /// Three host habits are folded away before matching. Two were measured on
+  /// Host habits are folded away before matching: curled quotes (`foldUnit`), collapsed empty
+  /// lines (`matchWrapTolerant`) and three of spacing. Two were measured on
   /// the 2026-09-20 app matrix (#996): a contenteditable (Gmail in Chrome,
   /// Slack) stores a pasted trailing space as NO-BREAK SPACE, and some
   /// composers drop the trailing space altogether. Fixed-width space variants
   /// are folded to U+0020 on both sides (a 1:1 fold, so the offsets stay the
   /// value's own), and when the text is absent the needle is retried without
-  /// its trailing whitespace. The third is the terminal (Ghostty, measured
+  /// its trailing whitespace. The last is the terminal (Ghostty, measured
   /// 2026-09-21): its `AXTextArea` value is the screen, one row per line, so a
   /// paste longer than the window wraps into `word\n  word` with a gutter,
   /// and the one-line "Saoirse" sentence located while the four-sentence
@@ -918,8 +919,8 @@ package enum PastedRegionLocator {
   /// rendered wrap, and the located slice still carries its own rendering.
   package static func locate(pasted: String, in value: String) -> Location {
     guard !pasted.isEmpty else { return .absent }
-    let haystack = value.utf16.map(foldSpace)
-    let full = pasted.utf16.map(foldSpace)
+    let haystack = value.utf16.map(foldUnit)
+    let full = pasted.utf16.map(foldUnit)
     var hits = wrapTolerantOccurrences(of: full, in: haystack, limit: 2)
     if hits.isEmpty {
       let trimmed = Array(full.reversed().drop(while: isSpaceUnit).reversed())
@@ -958,7 +959,7 @@ package enum PastedRegionLocator {
   /// real cost before this number is relied on.)
   package static let occurrenceWorkBudget = 2_000_000
 
-  /// `locate`'s matching, counted instead of classified. Same folding (`foldSpace`), same
+  /// `locate`'s matching, counted instead of classified. Same folding (`foldUnit`), same
   /// wrap-tolerant matcher, same leading-space anchoring. At each start the full text is tried
   /// first and the trailing-whitespace-omitted form only if the full text does not match there,
   /// so one occurrence rendered either way counts ONCE. Unlike `locate`, the omitted form is tried
@@ -973,8 +974,8 @@ package enum PastedRegionLocator {
       pasted.utf16.prefix(limit + 1).count <= limit
     else { return .incomplete(.tooLong) }
     guard !pasted.isEmpty else { return .complete([]) }
-    let haystack = value.utf16.map(foldSpace)
-    let full = pasted.utf16.map(foldSpace)
+    let haystack = value.utf16.map(foldUnit)
+    let full = pasted.utf16.map(foldUnit)
     let trimmedForm = Array(full.reversed().drop(while: isSpaceUnit).reversed())
     let trimmed: [UInt16]? =
       trimmedForm.isEmpty || trimmedForm.count == full.count ? nil : trimmedForm
@@ -985,15 +986,13 @@ package enum PastedRegionLocator {
     while i < haystack.count {
       // Leading-space anchoring, as in `wrapTolerantOccurrences`: once per host whitespace run.
       // Both forms share the first unit, so one check serves both.
-      if full[0] == 0x0020, i > 0, isSpaceUnit(haystack[i - 1]) {
+      if isSpaceUnit(full[0]), i > 0, isSpaceUnit(haystack[i - 1]) {
         i += 1
         continue
       }
-      var match =
-        full.count <= haystack.count - i
-        ? matchWrapTolerant(full, in: haystack, at: i, work: &work) : nil
+      var match = matchWrapTolerant(full, in: haystack, at: i, work: &work)
       if work < 0 { return .incomplete(.workBudget) }
-      if match == nil, let trimmed, trimmed.count <= haystack.count - i {
+      if match == nil, let trimmed {
         match = matchWrapTolerant(trimmed, in: haystack, at: i, work: &work)
         if work < 0 { return .incomplete(.workBudget) }
       }
@@ -1017,11 +1016,11 @@ package enum PastedRegionLocator {
   static func wrapTolerantOccurrences(
     of needle: [UInt16], in haystack: [UInt16], limit: Int
   ) -> [(start: Int, end: Int)] {
-    guard !needle.isEmpty, needle.count <= haystack.count else { return [] }
+    guard !needle.isEmpty else { return [] }
     var hits: [(start: Int, end: Int)] = []
     var i = 0
     while i < haystack.count, hits.count < limit {
-      if needle[0] == 0x0020, i > 0, isSpaceUnit(haystack[i - 1]) {
+      if isSpaceUnit(needle[0]), i > 0, isSpaceUnit(haystack[i - 1]) {
         i += 1
         continue
       }
@@ -1036,7 +1035,9 @@ package enum PastedRegionLocator {
   /// The end offset of a match of `needle` starting at `haystack[start]`, or
   /// nil. A needle space run of length k must meet a haystack whitespace run
   /// of length >= k and then takes the whole run; a needle non-space must
-  /// equal the unit.
+  /// equal the unit. A needle run that breaks the line must meet a run that
+  /// breaks the line, of any length: Slack reports a pasted empty line as one
+  /// break (#5556, measured 2026-12-27), so the value can be the shorter text.
   ///
   /// `end` is what the match consumed. `reported` is what the REGION ends at,
   /// and it never crosses the line break that closes the region's own row.
@@ -1068,11 +1069,13 @@ package enum PastedRegionLocator {
     // Where the run that ends the needle first broke a line, if it did.
     var finalRunBreak: Int?
     while n < needle.count {
-      if needle[n] == 0x0020 {
+      if isSpaceUnit(needle[n]) {
         let needleRunStart = n
-        while n < needle.count, needle[n] == 0x0020 {
+        var needleBreaks = false
+        while n < needle.count, isSpaceUnit(needle[n]) {
           work -= 1
           guard work >= 0 else { return nil }
+          if isLineBreakUnit(needle[n]) { needleBreaks = true }
           n += 1
         }
         work -= 1
@@ -1085,7 +1088,8 @@ package enum PastedRegionLocator {
           if firstBreak == nil, isLineBreakUnit(haystack[h]) { firstBreak = h }
           h += 1
         }
-        guard h - haystackRunStart >= n - needleRunStart else { return nil }
+        guard needleBreaks ? firstBreak != nil : h - haystackRunStart >= n - needleRunStart
+        else { return nil }
         finalRunBreak = n == needle.count ? firstBreak : nil
       } else {
         work -= 1
@@ -1107,10 +1111,14 @@ package enum PastedRegionLocator {
   }
 
   /// NO-BREAK SPACE, NARROW NO-BREAK SPACE and FIGURE SPACE read as U+0020.
+  /// A curly quote reads as the straight one: Slack curls the quotes of a pasted text (#5556,
+  /// measured 2026-12-27: "I'll" came back as "I’ll", so the paste was not found).
   /// Same width in UTF-16, so a folded index is a real index into the value.
-  static func foldSpace(_ unit: UInt16) -> UInt16 {
+  static func foldUnit(_ unit: UInt16) -> UInt16 {
     switch unit {
     case 0x00A0, 0x202F, 0x2007: return 0x0020
+    case 0x2018, 0x2019: return 0x0027
+    case 0x201C, 0x201D: return 0x0022
     default: return unit
     }
   }
@@ -1392,8 +1400,8 @@ package enum PastedRegionLocator {
 
   /// The report for an `.ambiguous` answer from `locate(pasted:in:)`.
   package static func ambiguityReport(pasted: String, in value: String) -> AmbiguityReport? {
-    let haystack = value.utf16.map(foldSpace)
-    let full = pasted.utf16.map(foldSpace)
+    let haystack = value.utf16.map(foldUnit)
+    let full = pasted.utf16.map(foldUnit)
     var hits = wrapTolerantOccurrences(of: full, in: haystack, limit: hitCeiling)
     var needle = full
     if hits.isEmpty {
