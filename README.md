@@ -119,9 +119,12 @@ Press keybind --> Record --> Transcribe --> Clean up --> AI Polish --> Paste
 
 - **Live Preview:** live words in the recording pill as you speak, without altering the final transcript.
 - **Self-Learning Dictionary & Quick Add:** learns post-paste edits, imports Contacts or rival dictionaries (plus CSV), and saves highlighted words via shortcut.
+- **Names from your screen:** matches the spelling of people, companies, file names and code names visible in supported apps (English, with AI polish on).
 - **Snippets:** speak a trigger phrase to paste saved text verbatim with date, time, or clipboard fill-ins.
 - **Record and Translate:** speak in one language and paste in another across 100 languages (with Claude, OpenAI, Gemini, or an Ollama cloud model).
-- **Transcribe a File & Subtitles:** transcribe local audio/video files (or via macOS Share menu) with speaker turns and SRT/WebVTT export.
+- **Transcribe a File & Subtitles:** transcribe local audio/video files (or via macOS Share menu) with speaker turns, video playback beside the text, and SRT/WebVTT export.
+- **Meeting notes in your notes app:** send EnviousMeet notes to Obsidian, Notion, or Apple Notes.
+- **Fast Bluetooth Mode:** a shorter wait to start dictating with a supported Bluetooth headset (macOS 26+, off by default).
 - **Escape Recovery & Paste Last:** recover accidental keybind cancels for 24 hours (text only) and re-paste (`⌃⌘V`) or re-copy (`⌃⌘C`) your last dictation.
 - **Smart formatting & emoji:** formats English numbers, dates, currency, and `"thumbs up emoji"` phrases (with optional British spelling), plus spoken links, emails, and punctuation commands across supported languages.
 - **Searchable History:** browse dictations, transcripts, and meetings with audio playback and export.
@@ -131,16 +134,15 @@ Press keybind --> Record --> Transcribe --> Clean up --> AI Polish --> Paste
 ## Recent improvements
 
 <details>
-<summary>What's new in v2.6.4 (8 highlights)</summary>
+<summary>What's new in v2.6.5 (7 highlights)</summary>
 
-- **Introducing "Sign in with ChatGPT".** Use your ChatGPT Plus or Pro plan for AI polish, with no API key. In Settings > AI Polish, choose OpenAI, then ChatGPT plan. One sign-in also works for Transcribe a File and EnviousMeet summaries. Polish counts toward your ChatGPT usage. (v2.6.4)
-- **Introducing "Cohere Large" and "Cohere Small".** Two new speech models that run on your Mac, for 14 languages. Pick one in Settings > Dictation Settings > Engine, in Transcribe a File, or for EnviousMeet transcripts. (v2.6.4)
-- **Introducing "Faster polish".** An optional switch for OpenAI and Claude that asks for faster replies, at a higher price. It works with your own API key. Find it in Settings > AI Polish, under Model. (v2.6.4)
-- **Introducing "Install updates automatically".** Turn it on in Settings > App Settings > Appearance, and updates can install quietly while your Mac is idle and no EnviousWispr window is open. With it off, an ordinary update shows in the menu bar, and a pop-up can come when you are 2 or more versions behind. (v2.6.4)
-- **A brighter light mode.** In light mode, EnviousWispr now has a soft lavender background with warm sunlight and frosted cards. Small text is easier to read in light and dark mode. (v2.6.4)
-- **A redesigned overlay for our smallest lip design.** The Capsule recording pill is smaller and shows the rainbow lips and a timer. The Capsule lips and the Level Rail and Reading Well meters keep moving with your voice, even while the app is busy. (v2.6.4)
-- **EnviousMeet offers to record more calls.** On macOS 14.2 and later, EnviousMeet can now offer to record calls on 22 calling services in supported browsers, such as Google Voice, HubSpot and Aircall. On a Google Voice call, it can name the call and the other speaker. (v2.6.4)
-- **Smoother paste, a crash fix and cleaner names.** Smaller fixes in this release. (v2.6.4)
+- **Introducing "Screen Awareness".** We can now match the spelling of multiple names, file names and code visible in supported applications. It’s powered by a new set of small local classifiers + screen reading. Built with a very small memory footprint (under 60 MB) and processing usually adds less than 30 ms. This reduces the need to teach EnviousWispr custom words. (v2.6.5)
+- **Integrations with Obsidian/Notion/Apple Notes.** Send EnviousMeet notes straight to Obsidian, Notion, or Apple Notes. Set it up in EnviousMeet > Note Apps. Turn on automatic sending with calendar access if you want client meeting information included. Envious Labs never receives your notes. (v2.6.5)
+- **Introducing "Fast Bluetooth Mode".** When using Bluetooth, voice capture feels as good as speaking into your mic. Addressed the lag, music playback and more. Still experimental but so far results look strong. Under microphone settings (macOS 26 and later). (v2.6.5)
+- **Video Playback available in Transcribe a File.** You can now see the video itself alongside the transcription. We’ve synced the video and transcription so you can jump around. Video file needs to be locally on your Mac for this to work. (v2.6.5)
+- **New Self Learning Engine.** One small model inside the app now handles your learned words for every polish choice. After you update, EnviousWispr removes the older dictionary downloads to free space on your Mac. This is up to about 800 MB in storage savings. (v2.6.5)
+- **Fixed bug with email addresses.** Dictating emails works again. (v2.6.5)
+- **Casual Mode Improvements.** You can dictate back to back messages in casual mode and the punctuation is added automatically to the previous sentence. (v2.6.5)
 
 </details>
 

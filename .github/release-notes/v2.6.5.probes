@@ -1,0 +1,19 @@
+# release-probes for v2.6.5: one exact on-screen string per new feature, copied from the source literal.
+# Use what's on screen: DictationSettingsCopy.swift
+Lays out emails. Spells names as shown on screen.
+# Note Apps, Obsidian: NoteAppsTab.swift
+Choose the vault for your notes.
+# Note Apps, Notion: NotionSetupSheet.swift
+Choose a Notion page
+# Note Apps, Apple Notes: AppleNotesSetupSheet.swift
+Turn on Apple Notes
+# Fast Bluetooth Mode: BluetoothAwarenessCardView.swift
+Enable Fast Bluetooth Mode
+# Transcribe a File: TranscribeFileStartPage.swift
+or drop an audio or video file here
+# Low memory card: PolishSetupSurfaceCopy.swift
+AI polish paused because your Mac was low on memory
+# Accessibility repair box: ChooseAppsRepairBox.swift
+EnviousWispr will restart by itself to finish.
+# GitHub star card: StarPartyCardView.swift
+Enjoying it? A star helps others find us.

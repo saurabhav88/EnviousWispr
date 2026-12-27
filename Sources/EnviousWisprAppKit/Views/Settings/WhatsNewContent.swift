@@ -54,6 +54,67 @@ enum WhatsNewContent {
   }
 
   static let entries: [Entry] = [
+    // MARK: - v2.6.5
+
+    // v2.6.5: written by the founder 2026-12-27 from drafts that Codex checked against
+    // v2.6.4..9695e5680. The size and speed in the first entry: PRs #5665, #5668 and #5686 (M1).
+    Entry(
+      id: "use-whats-on-screen",
+      icon: "text.viewfinder",
+      title: "Introducing \"Screen Awareness\"",
+      description:
+        "We can now match the spelling of multiple names, file names and code visible in supported applications. It’s powered by a new set of small local classifiers + screen reading. Built with a very small memory footprint (under 60 MB) and processing usually adds less than 30 ms. This reduces the need to teach EnviousWispr custom words.",
+      version: "2.6.5"
+    ),
+    Entry(
+      id: "note-apps",
+      icon: "square.and.arrow.up",
+      title: "Integrations with Obsidian/Notion/Apple Notes",
+      description:
+        "Send EnviousMeet notes straight to Obsidian, Notion, or Apple Notes. Set it up in EnviousMeet > Note Apps. Turn on automatic sending with calendar access if you want client meeting information included. Envious Labs never receives your notes.",
+      version: "2.6.5"
+    ),
+    Entry(
+      id: "fast-bluetooth-mode",
+      icon: "headphones",
+      title: "Introducing \"Fast Bluetooth Mode\"",
+      description:
+        "When using Bluetooth, voice capture feels as good as speaking into your mic. Addressed the lag, music playback and more. Still experimental but so far results look strong. Under microphone settings (macOS 26 and later).",
+      version: "2.6.5"
+    ),
+    Entry(
+      id: "transcribe-a-file-video",
+      icon: "play.rectangle",
+      title: "Video Playback available in Transcribe a File",
+      description:
+        "You can now see the video itself alongside the transcription. We’ve synced the video and transcription so you can jump around. Video file needs to be locally on your Mac for this to work.",
+      version: "2.6.5"
+    ),
+    Entry(
+      id: "self-learning-no-download",
+      icon: "brain",
+      title: "New Self Learning Engine",
+      description:
+        "One small model inside the app now handles your learned words for every polish choice. After you update, EnviousWispr removes the older dictionary downloads to free space on your Mac. This is up to about 800 MB in storage savings.",
+      version: "2.6.5"
+    ),
+    Entry(
+      id: "spoken-email-addresses",
+      icon: "at",
+      title: "Fixed bug with email addresses",
+      description:
+        "Dictating emails works again.",
+      version: "2.6.5"
+    ),
+    Entry(
+      id: "casual-mode-full-stop",
+      icon: "text.bubble",
+      title: "Casual Mode Improvements",
+      description:
+        "You can dictate back to back messages in casual mode and the punctuation is added automatically to the previous sentence.",
+      version: "2.6.5"
+    ),
+
     // MARK: - v2.6.4
 
     // v2.6.4: Claude drafts 2026-12-19 (fact sheet run 20261219-214047-release-v2-6-4-notes-9f72),
