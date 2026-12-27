@@ -260,11 +260,19 @@ struct WordCorrectorTests {
 
   @Test("n-gram already correct casing not replaced")
   func ngramAlreadyCorrect() {
-    // When raw concat matches canonical nospace (case-sensitive), no replacement
+    // The words already spell the canonical (case included, no extra space), no replacement
     let words = [CustomWord(canonical: "ChatGPT")]
     let (result, replacements) = corrector.correct("I used ChatGPT today", against: words)
     #expect(result == "I used ChatGPT today")
     #expect(replacements.count == 0)
+  }
+
+  @Test("n-gram: right letters and casing with an extra space are still joined (#5706)")
+  func ngramJoinsCapitalisedWords() {
+    let words = [CustomWord(canonical: "SuperWhisper")]
+    let (result, replacements) = corrector.correct("I use Super Whisper.", against: words)
+    #expect(result == "I use SuperWhisper.")
+    #expect(replacements.count == 1)
   }
 
   @Test("n-gram compound preserves surrounding punctuation")
