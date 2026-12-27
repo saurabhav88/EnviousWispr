@@ -27,6 +27,8 @@ package struct ScreenNames: Sendable {
     let shown: String
     let plain: String
     let readings: [ScreenNameSound.Reading]
+    /// How somebody says it who does not know the name.
+    private var misread: ScreenNameSound.Reading?
     /// It has a capital inside: "QuickBooks".
     var isBrand = false
     /// It is a dictionary word with a capital: "Kestrel".
@@ -36,6 +38,7 @@ package struct ScreenNames: Sendable {
       self.shown = shown
       plain = ScreenNameSound.plain(shown)
       readings = ScreenNameSound.readings(shown)
+      misread = ScreenNameSound.misread(shown)
       self.isBrand = isBrand
       self.isLabel = isLabel
     }
@@ -44,6 +47,12 @@ package struct ScreenNames: Sendable {
       shown = first.shown + " " + last.shown
       plain = first.plain + last.plain
       readings = first.readings.prefix(3).flatMap { a in last.readings.prefix(3).map { a + $0 } }
+    }
+
+    /// The ways to say it, against the word `said`. A real first name was not misread: "Kemal" is not Cemal.
+    func readings(for said: String) -> [ScreenNameSound.Reading] {
+      guard let misread, !ScreenGivenNames.contains(said) else { return readings }
+      return readings + [misread]
     }
 
     /// Are the two about as long?
@@ -72,18 +81,32 @@ package struct ScreenNames: Sendable {
   /// Which words stand next to a word in a visible full name, and which stand right after it.
   private var neighbours: [String: Set<String>] = [:]
   private var followers: [String: Set<String>] = [:]
+  /// The two words of each visible full name.
+  private var fullNames: [(first: Name, last: Name)] = []
   /// Every visible word in small letters. A spoken spelling that is itself visible stays.
   private var visible: Set<String> = []
   private let words: WordKnowledge
+  /// The words of the receivers of a mail, `ScreenNameSound.plain`. Empty in any other window.
+  private let receivers: Set<String>
 
-  var isEmpty: Bool { names.isEmpty && labels.isEmpty && digitNames.isEmpty }
+  var isEmpty: Bool {
+    names.isEmpty && labels.isEmpty && digitNames.isEmpty && fullNames.isEmpty
+  }
 
   // MARK: - Reading the window
 
-  init(texts: [String], codingApp: Bool, words: WordKnowledge) {
+  init(texts: [String], codingApp: Bool, words: WordKnowledge, receivers: [String], isMail: Bool) {
     self.words = words
+    // "Dr. Leigh Anne Roby" is Leigh Roby.
+    let people = receivers.map { name in
+      Self.pieces(name).map(\.bare).filter { !Self.titles.contains($0.lowercased()) }
+    }
+    self.receivers = isMail ? Set(people.joined().map(ScreenNameSound.plain)) : []
     for line in texts.flatMap({ $0.split(whereSeparator: \.isNewline) }) {
       read(String(line), codingApp: codingApp)
+    }
+    for person in people where person.count > 1 {
+      addFullName(Name(person[0]), Name(person[person.count - 1]))
     }
   }
 
@@ -180,7 +203,15 @@ package struct ScreenNames: Sendable {
       neighbours[first.plain, default: []].insert(last.plain)
       neighbours[last.plain, default: []].insert(first.plain)
       followers[first.plain, default: []].insert(last.plain)
+      addFullName(first, last)
       addPair(first, last)
+    }
+  }
+
+  private mutating func addFullName(_ first: Name, _ last: Name) {
+    if !fullNames.contains(where: { ($0.first.shown, $0.last.shown) == (first.shown, last.shown) })
+    {
+      fullNames.append((first, last))
     }
   }
 
@@ -393,6 +424,12 @@ package struct ScreenNames: Sendable {
   /// How sure it must be when a second sign says yes: the other half of the full name was said ("North
   /// Mutual" for "Northe Mutual"), or several words together sound like the name ("Zed if I" for "Zedify").
   private static let sureWithSecondSign = 0.5453
+  /// How sure it must be about a receiver of the mail that was heard in pieces ("Zek Shaw" for Zeqja).
+  private static let sureForReceiverInPieces = 0.95
+  private static let alikeForReceiverInPieces = 0.8
+  /// How sure it must be about a receiver of the mail when a title stands before an unknown word: "Miss
+  /// Zexua".
+  private static let sureForReceiverAfterTitle = 0.8
 
   /// Every place that sounds a little like a visible name, the best sound first. Saved words and the `kept`
   /// places are never asked about.
@@ -406,7 +443,9 @@ package struct ScreenNames: Sendable {
     let plain = tokens.map { ScreenNameSound.plain($0.bare) }
     var all: [Likeness] = []
     for start in tokens.indices {
-      for count in 1...3 where start + count <= tokens.count {
+      // "Hi Yosung" for Hyosung: the greeting is no piece of the name.
+      let longest = Self.greetings.contains(tokens[start].text.lowercased()) ? 1 : 3
+      for count in 1...longest where start + count <= tokens.count {
         let place = start..<(start + count)
         // "Page 90, so": a yes for "Paige" replaces all these words, so a number is never one of them.
         if tokens[place].dropLast().contains(where: \.endsPhrase) || plain[place].contains("") {
@@ -452,7 +491,8 @@ package struct ScreenNames: Sendable {
     return near.compactMap { name in
       let score =
         name.plain == said
-        ? 1 : ScreenNameSound.similarity(heard, name.readings, atLeast: Self.worthAsking)
+        ? 1
+        : ScreenNameSound.similarity(heard, name.readings(for: said), atLeast: Self.worthAsking)
       let isSame = score >= Self.sameSound
       // A real first name with another sound is somebody else: "Daniela" is not "Danielle".
       guard score >= Self.worthAsking, isSame || !isGivenName else { return nil }
@@ -464,12 +504,34 @@ package struct ScreenNames: Sendable {
           tokens[place.lowerBound].text.first?.isUppercase == true
         else { return nil }
       }
-      let hasSecondSign = place.count > 1 && isSame || isBeside(name, tokens, place)
       return Likeness(
         range: range, shown: name.shown, score: score,
-        sureEnough: hasSecondSign
-          ? Self.sureWithSecondSign : isSame ? Self.sureForSameSound : Self.sureForOtherSound)
+        sureEnough: sureEnough(about: name, score, tokens, place, plain: said))
     }
+  }
+
+  /// How sure the word check must be that the words at `place`, which sound `score` like `name`, are it.
+  private func sureEnough(
+    about name: Name, _ score: Double, _ tokens: [Piece], _ place: Range<Int>, plain said: String
+  ) -> Double {
+    let isSame = score >= Self.sameSound
+    if place.count > 1 && isSame || isBeside(name, tokens, place) { return Self.sureWithSecondSign }
+    let limit = isSame ? Self.sureForSameSound : Self.sureForOtherSound
+    guard receivers.contains(name.plain) else { return limit }
+    if score >= Self.alikeForUnknownWord, !words.isKnownSpelling(said.capitalized),
+      onlyTitleAllows(name, tokens, place),
+      // "I miss Zexua" has no title.
+      tokens[place.lowerBound - 1].text.first?.isUppercase == true
+    {
+      return min(limit, Self.sureForReceiverAfterTitle)
+    }
+    if place.count > 1, score >= Self.alikeForReceiverInPieces,
+      // "to Kipolina": the first word is no piece of the name.
+      !isOrdinarySpeech([tokens[place.lowerBound]])
+    {
+      return min(limit, Self.sureForReceiverInPieces)
+    }
+    return limit
   }
 
   /// Can this one word be a name that was heard wrong? Not when the window shows this very word, and not
@@ -481,6 +543,71 @@ package struct ScreenNames: Sendable {
   /// Normal words in small letters.
   private func isOrdinarySpeech(_ said: ArraySlice<Piece>) -> Bool {
     said.allSatisfy { $0.text.first?.isLowercase == true && words.isOrdinary($0.bare.lowercased()) }
+  }
+
+  // MARK: - The other half was said right
+
+  /// One half of a full name was said right. The other half sounds at least this much like the visible one.
+  private static let alikeBesideOtherHalf = 0.8
+
+  /// Every word that stands next to the right half of a visible full name and sounds like the other half:
+  /// "Sean" in "Sean Hervey" for the visible "Shaun Hervey". When two visible people fit, the word stays.
+  func otherHalves(in text: String, saved: Saved, kept: [Range<String.Index>]) -> [Change] {
+    guard !fullNames.isEmpty else { return [] }
+    let tokens = Self.pieces(text)
+    var found: [Change] = []
+    for i in tokens.indices.dropLast() {
+      let (first, last) = (tokens[i], tokens[i + 1])
+      let said = [first, last].map { ScreenNameSound.plain($0.bare) }
+      guard text[first.core.upperBound..<last.core.lowerBound] == " ", !first.isPossessive,
+        said.allSatisfy({ $0.count >= 2 }),
+        [first, last].allSatisfy({ $0.bare.first?.isUppercase == true }),
+        !Self.greetings.contains(first.text.lowercased()),
+        !Self.titles.contains(last.text.lowercased()),
+        // This very name is visible.
+        !fullNames.contains(where: { $0.first.plain == said[0] && $0.last.plain == said[1] }),
+        !words.isFamous(first.bare, last.bare), !saved.isSaid(by: tokens[i...(i + 1)]),
+        // "Can Reyes come?", "Will Dada come?": the capital that opens a sentence says nothing.
+        !words.isOrdinary(first.bare.lowercased()) || !mayOpenSentence(i, tokens, in: text)
+      else { continue }
+      let firsts = fullNames.filter { $0.last.plain == said[1] }.map(\.first)
+      found += otherHalf(first, firsts, in: text, saved: saved, kept: kept)
+      let lasts = fullNames.filter { $0.first.plain == said[0] }.map(\.last)
+      found += otherHalf(last, lasts, in: text, saved: saved, kept: kept)
+    }
+    return Dictionary(grouping: found, by: \.range).values.compactMap { fits in
+      fits.allSatisfy { $0.shown == fits[0].shown } ? fits[0] : nil
+    }
+  }
+
+  /// A comma, a dash or a new line can come before a sentence too: "Hi Angela, will Dada come?".
+  private func mayOpenSentence(_ i: Int, _ tokens: [Piece], in text: String) -> Bool {
+    guard i > 0 else { return true }
+    let gap = text[tokens[i - 1].core.upperBound..<tokens[i].core.lowerBound]
+    return tokens[i - 1].endsPhrase || gap.contains { $0.isNewline || $0.isPunctuation }
+  }
+
+  /// The visible `halves` that `word` sounds like.
+  private func otherHalf(
+    _ word: Piece, _ halves: [Name], in text: String, saved: Saved, kept: [Range<String.Index>]
+  ) -> [Change] {
+    let range = Self.span([word], in: text)
+    // The heard spelling is itself on screen: the user may mean exactly that.
+    guard !halves.isEmpty, !visible.contains(word.bare.lowercased()),
+      !kept.contains(where: { $0.overlaps(range) }), !saved.sounds(like: word.bare)
+    else { return [] }
+    let said = ScreenNameSound.plain(word.bare)
+    let heard = ScreenNameSound.readings(word.bare)
+    let isRealName = ScreenGivenNames.contains(word.bare)
+    return halves.filter {
+      // "Shane Keller" is not Shawn Keller.
+      !(isRealName && ScreenGivenNames.contains($0.shown)
+        && !ScreenGivenNames.soundTheSame(word.bare, $0.shown))
+        && !Self.differsByS(said, $0.plain)
+        && ScreenNameSound.similarity(
+          heard, $0.readings(for: said), atLeast: Self.alikeBesideOtherHalf)
+          >= Self.alikeBesideOtherHalf
+    }.map { Change(range: range, shown: $0.shown) }
   }
 
   // MARK: - First and last name together
@@ -516,7 +643,8 @@ package struct ScreenNames: Sendable {
 
   /// "Isabel McLeod" for the visible "Isobel MacLeod". Both halves must fit.
   private func fullName(_ first: Piece, _ last: Piece) -> (first: String, last: String)? {
-    guard !first.endsPhrase, !first.isPossessive,
+    // "Anirudh Sir" is not Anirudh Sear.
+    guard !first.endsPhrase, !first.isPossessive, !Self.titles.contains(last.text.lowercased()),
       [first.bare, last.bare].allSatisfy({
         $0.first?.isUppercase == true && $0.contains(where: \.isLowercase)
       }), !words.isFamous(first.bare, last.bare)
@@ -598,17 +726,20 @@ package struct ScreenNames: Sendable {
     let fits = names.compactMap { name -> (score: Double, name: Name)? in
       guard name.isNear(joined), !Self.differsByS(joined, name.plain) else { return nil }
       if isKnown, !isBeside(name, tokens, place),
-        !ScreenNameSound.sameConsonants(heard, name.readings)
+        !ScreenNameSound.sameConsonants(heard, name.readings(for: joined))
       {
         return nil
       }
       return (
         ScreenNameSound.similarity(
-          heard, name.readings, atLeast: Self.alikeForUnknownWordInFullName - Self.marginForName),
+          heard, name.readings(for: joined),
+          atLeast: Self.alikeForUnknownWordInFullName - Self.marginForName),
         name
       )
     }.sorted { $0.score > $1.score }
     guard let best = fits.first,
+      // "Mister Zaina" beside a visible Jinho: a title says that a name follows, not whose.
+      best.score >= Self.sameSound || !onlyTitleAllows(best.name, tokens, place),
       let least = leastLikeness(isKnown: isKnown, best.name, tokens, place), best.score >= least,
       // Two visible names fit.
       !fits.contains(where: {
@@ -715,6 +846,13 @@ package struct ScreenNames: Sendable {
     return name.plain.count <= Self.shortName ? Self.alikeForShortName : Self.alikeForUnknownWord
   }
 
+  /// Does only the title before these words say that they are a name? "Mr." ends a phrase, as ever.
+  private func onlyTitleAllows(_ name: Name, _ tokens: [Piece], _ place: Range<Int>) -> Bool {
+    guard place.lowerBound > 0, !tokens[place.lowerBound - 1].endsPhrase else { return false }
+    return Self.titles.contains(tokens[place.lowerBound - 1].text.lowercased())
+      && !isBeside(name, tokens, place)
+  }
+
   private func isFamous(_ tokens: [Piece], _ place: Range<Int>) -> Bool {
     let around = max(0, place.lowerBound - 1)..<min(tokens.count, place.upperBound + 1)
     return around.dropLast().contains { i in
@@ -735,6 +873,8 @@ package struct ScreenNames: Sendable {
     }
     guard place.lowerBound > 0, !tokens[place.lowerBound - 1].endsPhrase else { return false }
     let before = tokens[place.lowerBound - 1].text
+    // "Miss Zeqja": a title is nobody's first name.
+    if Self.titles.contains(before.lowercased()) { return false }
     guard before.first?.isUppercase == true, before.contains(where: \.isLowercase) else {
       return false
     }
@@ -972,5 +1112,14 @@ package struct ScreenNames: Sendable {
   private static let beforePlaces: Set<String> = [
     "in", "near", "at", "the", "a", "an", "this", "last", "next",
   ]
-  static let titles: Set<String> = ["mr", "mrs", "ms", "miss", "dr", "prof", "professor", "sir"]
+  static let titles: Set<String> = [
+    "mr", "mister", "mrs", "missus", "misses", "ms", "miss", "madam", "dr", "doctor", "prof",
+    "professor", "sir",
+  ]
+  /// A title that stays as it was said. "Sir" is none: "Sir Dar" may be Serdar.
+  static func isTitle(_ word: String) -> Bool {
+    let word = word.lowercased()
+    return word != "sir" && titles.contains(word)
+  }
+  private static let greetings: Set<String> = ["hi", "hey", "hello", "dear", "hiya", "thanks"]
 }

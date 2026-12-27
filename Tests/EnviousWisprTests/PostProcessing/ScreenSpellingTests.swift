@@ -8,12 +8,13 @@ extension ScreenNames.WordKnowledge {
   /// A small dictionary, so these tests say the same on every Mac.
   static let sample: Self = {
     let names: Set = [
-      "Agnes", "Brian", "Daniela", "Danielle", "Gale", "Keller", "Naomi", "Neve", "Reyes",
+      "Agnes", "Brian", "Cheng", "Dada", "Daniela", "Danielle", "Don", "Gale", "Golan", "Keller",
+      "Lee", "Naomi", "Shane", "Neve", "Reyes",
     ]
     let ordinary = Set(
       """
-      about am and are ask at be can free gale hi i is lunch me my new on page run shoes so spoke \
-      strong table the today was with you
+      about am and are ask at be can free gale hi i is lunch me my new on page run shoes sir so spoke \
+      strong table the today was will with you
       """.split(whereSeparator: \.isWhitespace).map(String.init))
     return Self(
       isOrdinary: { ordinary.contains($0.lowercased()) },
@@ -32,6 +33,8 @@ struct ScreenSpellingTests {
   private static func spelling(_ items: [ScreenItem]) -> ScreenSpelling {
     ScreenSpelling(items: items, codingApp: false, words: .sample)
   }
+
+  private static func mail(_ names: String) -> [ScreenItem] { [.init(.to, names)] }
 
   private static func text(_ names: String...) -> [ScreenItem] { names.map { .init(.text, $0) } }
 
@@ -87,6 +90,32 @@ struct ScreenSpellingTests {
         [.init(.to, "Sean Keller, Shaun Reyes")], "Hi Shawn Reyes, are you free?",
         "Hi Shaun Reyes, are you free?"
       ),
+      // The last name of a receiver, with and without a title. The title stays.
+      (
+        Self.mail("Vincenzo Cipollina"), "Dear Mr. Kipolina, are you free?",
+        "Dear Mr. Cipollina, are you free?"
+      ),
+      (
+        Self.mail("Vincenzo Cipollina"), "Hi Miss Kipolina, are you free?",
+        "Hi Miss Cipollina, are you free?"
+      ),
+      (
+        Self.mail("Vincenzo Cipollina"), "Hi Kipolina, are you free?",
+        "Hi Cipollina, are you free?"
+      ),
+      (
+        Self.mail("Vincenzo Cipollina"), "I spoke with Mister Kipolina today.",
+        "I spoke with Mister Cipollina today."
+      ),
+      // One half of the full name was said right.
+      (
+        Self.text("Rohan Datta"), "I spoke with Rohan Dada today.",
+        "I spoke with Rohan Datta today."
+      ),
+      (
+        Self.mail("Leigh Anne Reyes"), "I spoke with Lee Reyes today.",
+        "I spoke with Leigh Reyes today."
+      ),
     ]
     for item in cases {
       let spelling = Self.spelling(item.items)
@@ -129,6 +158,15 @@ struct ScreenSpellingTests {
       // A normal word in small letters, and more than one of a visible thing.
       (Self.text("Gayle Keller"), "The gale was strong today.", []),
       (Self.text("The new HOKA shoes"), "My new Hokas.", []),
+      // Somebody else, with a title.
+      (Self.mail("James Price"), "Hi Miss Brown, are you free?", []),
+      (Self.mail("Maria Keller"), "Dear Mr. Rogers, are you free?", []),
+      // One half was said right, but the other one is another person, a saved word, or fits two people.
+      (Self.text("Rohan Datta"), "I spoke with Rohan Keller today.", []),
+      (Self.text("Rohan Datta"), "I spoke with Rohan Dada today.", ["Dada"]),
+      (Self.text("Rohan Datta", "Rowan Dada"), "I spoke with Rohan Dada today.", []),
+      (Self.text("Daniela Reyes"), "I spoke with Danielle Reyes today.", []),
+      (Self.text("Shawn Keller"), "I spoke with Shane Keller today.", []),
     ]
     for item in cases {
       let spelling = Self.spelling(item.items)
@@ -192,6 +230,109 @@ struct ScreenSpellingTests {
       let edits = spelling.finish(draft, [Self.yes(draft, 0, item.score)])
       #expect(edits.map(\.heard) == (item.changes ? [item.heard] : []), "\(item.heard)")
     }
+  }
+
+  @Test("A receiver of the mail needs a less sure yes")
+  func receiverOfTheMail() throws {
+    let zeqja = Self.mail("Angela Zeqja")
+    let cases: [(items: [ScreenItem], said: String, heard: String, sure: Double)] = [
+      // Heard in pieces, but only for a receiver.
+      (zeqja, "I spoke with Zek Shaw today.", "Zek Shaw", 0.95),
+      (Self.text("Angela Zeqja"), "I spoke with Zek Shaw today.", "Zek Shaw", 0.9734),
+      // After a title a word that nobody knows is a name. The title alone changes nothing.
+      (zeqja, "I spoke with Miss Zexua today.", "Zexua", 0.8),
+      (zeqja, "Hi, Miss Zek Shaw. Are you free?", "Zek Shaw", 0.8),
+      (Self.text("Angela Zeqja"), "I spoke with Miss Zexua today.", "Zexua", 0.9734),
+      // "Sir" can also be the first piece of a name.
+      (Self.chat("Serdar Keller"), "Hi Sir Dar, are you free?", "Sir Dar", 0.9734),
+    ]
+    for item in cases {
+      let spelling = Self.spelling(item.items)
+      let draft = spelling.draft(item.said, saved: [])
+      #expect(draft.text == item.said)
+      let question = try #require(
+        draft.questions.firstIndex { draft.text[$0.range] == item.heard }, "\(item.said)")
+      for (score, heard) in [(item.sure, [item.heard]), (item.sure - 0.001, [])] {
+        let edits = spelling.finish(draft, [Self.yes(draft, question, score)])
+        #expect(edits.map(\.heard) == heard, "\(item.said) \(score)")
+      }
+    }
+  }
+
+  @Test("The check reads on after the comma of a greeting, and stops at the end of a sentence")
+  func greetingOnItsOwnLine() throws {
+    let spelling = Self.spelling(Self.mail("Angela Zeqja"))
+    for (said, context) in [
+      (
+        "Hi Miss Zek Shaw,\n\nthank you for your help. See you soon.",
+        "Hi Miss Zek Shaw,\n\nthank you for your help."
+      ),
+      ("Hi, Miss Zek Shaw.\n\nThank you for your help.", "Hi, Miss Zek Shaw."),
+      ("Hi Miss Zek Shaw,", "Hi Miss Zek Shaw,"),
+      ("Thanks to Miss Zek Shaw\nand her team.", "Thanks to Miss Zek Shaw"),
+    ] {
+      let question = try #require(spelling.draft(said, saved: []).questions.first, "\(said)")
+      #expect(question.contextText == context)
+    }
+  }
+
+  @Test("Only a title makes the check of a receiver easier, not the verb")
+  func missIsAVerbToo() throws {
+    let spelling = Self.spelling(Self.mail("Angela Zeqja"))
+    func limit(_ said: String) throws -> Double {
+      try #require(spelling.draft(said, saved: []).sureEnough.first)
+    }
+    #expect(try limit("I spoke with Miss Zexua today.") < limit("I miss Zexua today."))
+  }
+
+  @Test("A greeting is no piece of a name")
+  func greetingStays() {
+    let spelling = Self.spelling(Self.mail("Peter Hyosung"))
+    for said in ["Hi Yosung, thank you.", "Hi Yosung,\n\nthank you."] {
+      let draft = spelling.draft(said, saved: [])
+      #expect(!draft.questions.contains { said[$0.range].hasPrefix("Hi") }, "\(said)")
+    }
+  }
+
+  @Test("One half was said right, but the other half stays without a yes")
+  func otherHalfStays() {
+    let datta = Self.text("Rohan Datta")
+    for (items, said, saved) in [
+      // Two visible people fit, a saved name, and two entries of a list.
+      (Self.text("Rohan Datta", "Rohan Dhata"), "I spoke with Rohan Dada today.", []),
+      (datta, "I spoke with Rohan Dada today.", ["Rohan Dadda"]), (datta, "Rohan\nDada", []),
+      // The verb opens a sentence or a line.
+      (Self.text("Will Datta"), "Will Dada come?", []),
+      (Self.text("Will Datta"), "Hi Angela,\n\nWill Dada come?", []),
+      (Self.text("Will Datta"), "Hi Angela, Will Dada come?", []),
+      (Self.text("Will Datta"), "Hi Angela - Will Dada come?", []),
+      (Self.text("Rohan Sear"), "I spoke with Rohan Sir today.", []),
+    ] {
+      let spelling = Self.spelling(items)
+      #expect(spelling.finish(spelling.draft(said, saved: saved), []).isEmpty, "\(said) \(saved)")
+    }
+  }
+
+  @Test("A yes about one half also decides the other half")
+  func otherHalfAfterYes() {
+    for (receiver, said) in [
+      ("Dawn Golon", "I spoke with Don Golan today."),
+      ("Dawn Hendricks", "I spoke with Don Hen Drix today."),
+    ] {
+      let spelling = Self.spelling(Self.mail(receiver))
+      let draft = spelling.draft(said, saved: [])
+      let answers = draft.questions.indices.filter { draft.questions[$0].word != "Dawn" }
+        .map { Self.yes(draft, $0, 0.99) }
+      let edits = spelling.finish(draft, answers)
+      #expect(Self.written(said, edits) == "I spoke with \(receiver) today.")
+    }
+  }
+
+  @Test("A real first name was not misread")
+  func realNameIsNotMisread() {
+    let spelling = Self.spelling(Self.text("Cemal Reyes"))
+    let draft = spelling.draft("Ask Kemal about lunch.", saved: [])
+    #expect(draft.text == "Ask Kemal about lunch.")
   }
 
   @Test("The same misspelling twice gets one spelling")

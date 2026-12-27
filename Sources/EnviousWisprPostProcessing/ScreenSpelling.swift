@@ -6,7 +6,8 @@ import Foundation
 ///
 /// Three steps, the surest first: the greeted receiver, the sure changes of `ScreenNames`, then one yes/no
 /// question to the word check for each place that sounds a little like a visible name. Without a checker, or
-/// with a late or missing answer, the first two steps stand alone.
+/// with a late or missing answer, the first two steps stand alone. At the end, a word beside the right half
+/// of a visible full name becomes the other half when it sounds like it.
 package struct ScreenSpelling: Sendable {
   /// One change, in the text that was given to `draft`.
   package struct Edit: Sendable, Equatable {
@@ -17,18 +18,25 @@ package struct ScreenSpelling: Sendable {
 
   package struct Draft: Sendable {
     /// The text after the first two steps. The questions point into it.
-    package let text: String
+    package var text: String { applied.text }
     package let questions: [LearnedWordCheckQuestion]
     /// For each question, how sure the word check must be.
     let sureEnough: [Double]
+    let applied: Applied
+    let saved: ScreenNames.Saved
+  }
+
+  /// A text with edits in it.
+  struct Applied: Sendable {
     /// The text that was given.
     let given: String
+    let text: String
     /// The places that are decided, from left to right.
     let places: [Place]
 
-    /// Where a place of `text` stands in the given text. It holds no decided place, so its letters are the
-    /// same in both, and it stands as far behind the last decided place.
-    func placeInGiven(_ range: Range<String.Index>) -> Range<String.Index> {
+    /// The edit that writes `shown` at a place of `text`. It holds no decided place, so its letters are the
+    /// same in the given text, and it stands as far behind the last decided place.
+    func edit(_ range: Range<String.Index>, to shown: String) -> Edit {
       let last = places.last { $0.drafted.upperBound <= range.lowerBound }
       let (from, to) =
         last.map { ($0.drafted.upperBound, $0.given.upperBound) }
@@ -36,7 +44,9 @@ package struct ScreenSpelling: Sendable {
       let lower = given.utf8.index(
         to, offsetBy: text.utf8.distance(from: from, to: range.lowerBound))
       let length = text.utf8.distance(from: range.lowerBound, to: range.upperBound)
-      return lower..<given.utf8.index(lower, offsetBy: length)
+      return Edit(
+        range: lower..<given.utf8.index(lower, offsetBy: length), heard: String(text[range]),
+        shown: shown)
     }
   }
 
@@ -51,8 +61,10 @@ package struct ScreenSpelling: Sendable {
   private let receiver: ScreenReceiver
 
   package init(items: [ScreenItem], codingApp: Bool, words: ScreenNames.WordKnowledge) {
-    names = ScreenNames(texts: items.map(\.text), codingApp: codingApp, words: words)
     receiver = ScreenReceiver(items: items, words: words)
+    names = ScreenNames(
+      texts: items.map(\.text), codingApp: codingApp, words: words, receivers: receiver.names,
+      isMail: receiver.isMail)
   }
 
   /// True when nothing in the window can change a text or raise a question.
@@ -64,7 +76,8 @@ package struct ScreenSpelling: Sendable {
     _ text: String, saved: [String], protected: [Range<String.Index>] = []
   ) -> Draft {
     let saved = ScreenNames.Saved(saved)
-    var kept = protected + saved.places(in: text)
+    let titles = ScreenNames.pieces(text).filter { ScreenNames.isTitle($0.text) }.map(\.core)
+    var kept = protected + saved.places(in: text) + titles
     var edits: [Edit] = []
     if let greeted = receiver.greeted(in: text),
       !kept.contains(where: { $0.overlaps(greeted.range) })
@@ -80,22 +93,36 @@ package struct ScreenSpelling: Sendable {
       in: text, saved: saved, kept: kept + edits.map(\.range),
       onlySameSound: receiver.onlyWhenGreeted
     ).map { Edit(range: $0.range, heard: String(text[$0.range]), shown: $0.shown) }
-    let (drafted, places) = Self.apply(edits, to: text, kept: kept)
-    let alike = names.alike(in: drafted, saved: saved, kept: places.map(\.drafted))
+    let applied = Self.apply(edits, to: text, kept: kept)
+    let drafted = applied.text
+    let alike = names.alike(in: drafted, saved: saved, kept: applied.places.map(\.drafted))
     return Draft(
-      text: drafted,
       questions: alike.enumerated().map { id, like in
         LearnedWordCheckQuestion(
           id: id, sentence: drafted, range: like.range,
-          contextRange: LearnedWordCandidates.contextRange(in: drafted, around: like.range),
+          contextRange: Self.sentence(in: drafted, around: like.range),
           word: like.shown)
-      }, sureEnough: alike.map(\.sureEnough), given: text, places: places)
+      }, sureEnough: alike.map(\.sureEnough), applied: applied, saved: saved)
+  }
+
+  /// The sentence around a place. The greeting of a mail stands on a line of its own, but its comma does not
+  /// end the sentence, and the word check is much less sure about "Hi Miss Zek Shaw," alone.
+  private static func sentence(
+    in text: String, around spot: Range<String.Index>
+  ) -> Range<String.Index> {
+    let line = LearnedWordCandidates.contextRange(in: text, around: spot)
+    let rest = text[line.upperBound...]
+    guard text[line].last == ",", rest.prefix(while: \.isWhitespace).contains(where: \.isNewline),
+      let next = rest.firstIndex(where: { !$0.isWhitespace })
+    else { return line }
+    let following = LearnedWordCandidates.contextRange(in: text, around: next..<next)
+    return line.lowerBound..<following.upperBound
   }
 
   /// The text with the edits, and where the edits and the kept places stand in it.
   private static func apply(
     _ edits: [Edit], to text: String, kept: [Range<String.Index>]
-  ) -> (text: String, places: [Place]) {
+  ) -> Applied {
     var out = ""
     var end = text.startIndex
     var places: [(given: Range<String.Index>, drafted: Range<Int>, edit: Edit?)] = []
@@ -112,9 +139,9 @@ package struct ScreenSpelling: Sendable {
     }
     out += text[end...]
     func index(_ offset: Int) -> String.Index { out.utf8.index(out.startIndex, offsetBy: offset) }
-    return (
-      out,
-      places.map {
+    return Applied(
+      given: text, text: out,
+      places: places.map {
         Place(
           given: $0.given,
           drafted: index($0.drafted.lowerBound)..<index($0.drafted.upperBound), edit: $0.edit)
@@ -133,13 +160,12 @@ package struct ScreenSpelling: Sendable {
 
   /// The changes from left to right, never overlapping. Without decisions: the sure ones only.
   package func finish(_ draft: Draft, _ decisions: [LearnedWordCheckDecision]) -> [Edit] {
-    var edits = draft.places.compactMap(\.edit)
-    var taken = draft.places.map(\.drafted)
+    var edits = draft.applied.places.compactMap(\.edit)
+    var taken = draft.applied.places.map(\.drafted)
     func change(_ range: Range<String.Index>, to shown: String) {
       guard !taken.contains(where: { $0.overlaps(range) }) else { return }
       taken.append(range)
-      edits.append(
-        Edit(range: draft.placeInGiven(range), heard: String(draft.text[range]), shown: shown))
+      edits.append(draft.applied.edit(range, to: shown))
     }
     // The surest answer wins where two questions share a word.
     let scores = Dictionary(
@@ -167,6 +193,13 @@ package struct ScreenSpelling: Sendable {
         if let shown = spellings[String(draft.text[range])] { change(range, to: shown) }
       }
     }
+    // Last, because a step before may have written the half that tells the other one.
+    let final = Self.apply(
+      edits, to: draft.applied.given,
+      kept: draft.applied.places.filter { $0.edit == nil }.map(\.given))
+    edits += names.otherHalves(
+      in: final.text, saved: draft.saved, kept: final.places.map(\.drafted)
+    ).map { final.edit($0.range, to: $0.shown) }
     return edits.sorted { $0.range.lowerBound < $1.range.lowerBound }
   }
 }

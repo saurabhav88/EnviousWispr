@@ -3,6 +3,7 @@ import Foundation
 import Testing
 
 @testable import EnviousWisprLLM
+@testable import EnviousWisprPostProcessing
 
 /// The names step asks this model before it writes a name from the screen (#5556). When the app
 /// reads a question another way than the trial did, the user gets wrong names and no error.
@@ -60,6 +61,39 @@ struct ScreenNameCheckTests {
           heard: row.heard, shown: row.word, likeness: row.num[0], sameConsonants: row.num[1] == 1)
           == row.num, "\(row.heard) for \(row.word)")
     }
+  }
+
+  @Test(
+    "a receiver of a mail who was heard in two words",
+    arguments: [
+      ("Angela Zeqja", "Hi, Miss Zek Shaw. Thank you.", "Hi, Miss Zeqja. Thank you."),
+      ("Angela Zeqja", "I talked to Zek Shaw today.", "I talked to Zeqja today."),
+      // Somebody else, with the highest score that was seen.
+      (
+        "Peter Qingqing", "I talked to Cheng Cheng about the plan yesterday.",
+        "I talked to Cheng Cheng about the plan yesterday."
+      ),
+      // A mail puts the greeting on its own line.
+      (
+        "Angela Zeqja", "Hi Miss Zek Shaw,\n\nthank you for your help yesterday.",
+        "Hi Miss Zeqja,\n\nthank you for your help yesterday."
+      ),
+    ])
+  func receiverInTwoWords(receiver: String, said: String, shown: String) async throws {
+    let check = ScreenNameCheck(resourceURL: Self.resources) {
+      let sound = ScreenNameSound.compare(heard: $0, shown: $1)
+      return (sound.likeness, sound.heard, sound.shown, sound.sameConsonants)
+    }
+    check.prepare()
+    await check.loading?.value
+    let spelling = ScreenSpelling(
+      items: [ScreenItem(.to, receiver)], codingApp: false, words: .sample)
+    let draft = spelling.draft(said, saved: [])
+    let edits = spelling.finish(draft, try await check.decide(draft.questions))
+    let written = edits.reversed().reduce(into: said) {
+      $0.replaceSubrange($1.range, with: $1.shown)
+    }
+    #expect(written == shown)
   }
 
   @Test("a question never waits for the load, and a failed load is not tried again")

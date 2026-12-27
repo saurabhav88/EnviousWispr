@@ -59,7 +59,7 @@ struct ScreenReceiver: Sendable {
   private static let marginForWeakMatch = 0.1
 
   /// Full names. Empty when the window does not say who the message goes to.
-  private let names: [String]
+  let names: [String]
   private let receivers: [Person]
   /// The people who wrote in a chat that has no person in its title.
   private let writers: [Person]
@@ -72,10 +72,11 @@ struct ScreenReceiver: Sendable {
   /// First names that replace a word with another sound only in a greeting. A mail can go to several people,
   /// and its text speaks about them too, so it has none.
   let onlyWhenGreeted: Set<String>
+  let isMail: Bool
 
   init(items: [ScreenItem], words: ScreenNames.WordKnowledge) {
     self.words = words
-    let isMail = items.contains { $0.part == .to }
+    isMail = items.contains { $0.part == .to }
     let found = Self.names(in: items)
     names = isMail ? found : found.filter { !Self.isGroupName($0, words) }
     let isChat = items.contains {
@@ -203,6 +204,8 @@ struct ScreenReceiver: Sendable {
     guard let place = Self.addressed(text, tokens) ?? Self.cutInPieces(tokens, people) else {
       return nil
     }
+    // "Hi Miss Brown" to James Price: the name step decides about the name, and the title stays.
+    if tokens[place].contains(where: { ScreenNames.isTitle($0.text) }) { return nil }
     return receivers.isEmpty
       ? greetedWriter(in: text, tokens[place]) : greetedReceiver(in: text, tokens[place])
   }
@@ -237,6 +240,7 @@ struct ScreenReceiver: Sendable {
       }
       if !lastNames.isEmpty, !isKnown { return nil }
     }
+    if best.score < ScreenNames.sameSound, isLastName(said, better: best.score) { return nil }
     let range = ScreenNames.span(best.words, in: text)
     let heard = String(text[range])
     let asSaid = ScreenNames.Change(range: range, shown: heard)
@@ -256,6 +260,16 @@ struct ScreenReceiver: Sendable {
       if fitsSomebodyElse(heard, better: best.score) { return nil }
     }
     return ScreenNames.Change(range: range, shown: shown)
+  }
+
+  /// "Hi Carmelli" in a mail to Karin Carmeli: the last name was said, so the name step decides.
+  private func isLastName(_ said: ArraySlice<ScreenNames.Piece>, better score: Double) -> Bool {
+    guard isMail else { return false }
+    let heard = ScreenNameSound.readings(said.map(\.bare).joined())
+    return names.flatMap { $0.split(separator: " ").dropFirst() }.contains {
+      let last = ScreenNameSound.similarity(heard, ScreenNameSound.readings(String($0)))
+      return last > score && last >= Self.alikeForWriter
+    }
   }
 
   /// Better than every sound: the same letters.
