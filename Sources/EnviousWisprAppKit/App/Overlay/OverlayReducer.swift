@@ -246,6 +246,16 @@ struct OverlayState: Equatable {
     }
   }
 
+  /// Whether the learned-word pill may show now: an idle pipeline and a place that is empty or
+  /// already holds a learned pill. Narrower than `featureSlotIsAvailable`: this pill never
+  /// displaces a notice. The reducer admits by this rule and a waiting offer asks it (#5708).
+  var learnedPillMayShow: Bool {
+    guard pipelineIntent == .hidden else { return false }
+    guard let current else { return true }
+    if case .correctionLearned = current.content { return true }
+    return false
+  }
+
   /// #5073: the remote desktop discovery card may take an idle feature slot OR replace the
   /// completing take's `.processing` pill in a single reducer transition, preserving the user's
   /// dragged pill placement without bypassing slot protection for other occupants.
@@ -842,10 +852,10 @@ struct OverlayReducer {
   //
   //   slot holds                 | event                              | result
   //   ---------------------------|------------------------------------|------------------------------------------
-  //   pipeline busy              | learned                            | refused (noChange): the word is saved, no Undo
+  //   pipeline busy              | learned                            | refused (noChange): the presenter keeps the offer and asks again (#5708)
   //   empty, idle                | learned (.learned phase)           | admitted: 12 s dwell, hover pauses and resumes it
   //   empty, idle                | learned (result phase)             | refused: a result cannot create a pill
-  //   another feature/notice     | learned                            | refused: never displace anything else
+  //   another feature/notice     | learned                            | refused, as above: never displace anything else
   //   this pill, .learned        | learned, same model                | noChange: identity, binding and dwell kept
   //   ANOTHER learned pill       | learned                            | replaced: new id, fresh 12 s, one end effect for the outgoing .learned
   //   this pill, .undoPending    | result(pillID, presentation)       | morph: fresh 1.5 s (undone) or 3 s (undoError), announced
@@ -866,7 +876,7 @@ struct OverlayReducer {
 
   /// Admit the Undo pill, or replace the learned pill already showing.
   private mutating func reduceCorrectionLearned(_ model: LearnedCorrectionPillModel) -> OverlayPlan {
-    guard state.pipelineIntent == .hidden, case .learned = model.phase else { return .noChange }
+    guard state.learnedPillMayShow, case .learned = model.phase else { return .noChange }
     if let current = state.current {
       guard case .correctionLearned(let shown) = current.content else { return .noChange }
       if shown.id == model.id {

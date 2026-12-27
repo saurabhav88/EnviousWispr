@@ -2401,6 +2401,7 @@ struct OverlayDirectorTests {
     let host = RefusingWindowlessHost()
     let library = LearnedLibraryFake()
     let telemetry = LearnedTelemetrySpy()
+    let waits = LearnedOfferWaits()
     var announcements: [OverlayAnnouncement] = []
     private(set) var director: OverlayDirector!
     private(set) var coordinator: LearnedCorrectionCoordinator!
@@ -2417,7 +2418,8 @@ struct OverlayDirectorTests {
         uptime: { [unowned self] in self.clock.uptime })
       coordinator = LearnedCorrectionCoordinator(
         vocabulary: library.access, memory: .forTests(), telemetry: telemetry)
-      presenter = LearnedCorrectionOverlayPresenter(host: director, coordinator: coordinator)
+      presenter = LearnedCorrectionOverlayPresenter(
+        host: director, coordinator: coordinator, wait: waits.wait)
       coordinator.attach(presenter: presenter)
     }
 
@@ -2436,6 +2438,36 @@ struct OverlayDirectorTests {
       else { return nil }
       return model.phase
     }
+  }
+
+  @Test(
+    "a word learned as the next recording starts keeps the recording pill, and its own pill comes after the dictation, with 12 s and a working Undo (#5708)"
+  )
+  func learnedDuringARecordingShowsAfterIt() async throws {
+    let rig = UndoRig()
+    rig.director.present(
+      .recording(
+        RecordingPillInput(
+          audioLevel: 0.2, levelSampleProvider: { .none }, recordingElapsedProvider: { nil },
+          isLocked: false)))
+    await rig.coordinator.learn(original: "twist", corrected: "Tuist", expectedTarget: .newWord)
+    await rig.waits.settle()
+    await rig.waits.tick()
+    await rig.waits.tick()
+    guard case .recording? = rig.director.renderModel.state.presentation?.content else {
+      Issue.record("the learned pill took the place of the recording pill")
+      return
+    }
+
+    rig.director.dismissCurrent(.silent)
+    await rig.waits.tick()
+    #expect(rig.phase == nil)
+    await rig.waits.tick()
+    #expect(rig.phase == .learned && rig.clock.armedSeconds.last == 12)
+    let pill = try #require(rig.coordinator.undoRecord?.pillID)
+    let undo = try #require(rig.coordinator.claimUndo(pillID: pill))
+    #expect(await rig.coordinator.performUndo(record: undo, pillID: pill) == .undone)
+    #expect(rig.library.userWords.isEmpty)
   }
 
   private struct UndoRigError: Error {

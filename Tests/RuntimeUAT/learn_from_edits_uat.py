@@ -128,6 +128,7 @@ PAIRS = {
                      negative=("the invoices", "a coffee")),
     "toggle-off": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "next-dictation": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
+    "next-dictation-learns": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "deletion-only": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
     "punctuated-join": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
     "learned-check": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
@@ -1309,6 +1310,36 @@ def case_next_dictation(path):
                  f"started={bool(started)} ended={bool(ended)} judged={'learn_judged' in lines}")
 
 
+def case_next_dictation_learns(path):
+    """#5708: the fix, then the next recording at once. The word is saved while the recording pill
+    is up; its own pill must wait, show after that dictation, and its Undo must work."""
+    label = "next-dictation-learns"
+    pair = PAIRS[label]
+    mark, _, heard = dictate(path, label, pair)
+    w.connect()
+    apply_fix(path, label, heard, pair.correct)
+    second = log_mark()
+    started = w.tap("Start Recording")
+    try:
+        state = wait_added(mark, label, expect_pill=False)
+        time.sleep(3.0)  # the pill looks for its place each second: it must stay away meanwhile
+        during = log_since(second)
+        waited = "next_dictation_started" in during and "learn_undo_shown" not in during
+    finally:
+        w.tap("Stop Recording")
+    if state is None:
+        raise Aborted(f"{label}: no word was saved while the next recording ran, so nothing had to wait")
+    shown = wait_for("learn_undo_shown", lambda: has(mark, "learn_undo_shown"), deadline=45.0)
+    if not shown:
+        return check(label, False, f"started={bool(started)} waited={waited}: the pill never showed")
+    screenshot("next-dictation-learns.png")
+    press_undo(label)
+    undone = wait_for("learn_undone", lambda: re.search(r"learn_undone kind=(\w+) outcome=(\w+)", log_since(mark)), deadline=6.0)
+    removed = wait_for("the word to leave custom-words.json", lambda: word_named(pair.correct) is None, deadline=5.0)
+    return check(label, bool(started) and waited and bool(undone) and undone.group(2) == "undone" and bool(removed),
+                 f"started={bool(started)} waited={waited} state={state} undone={undone.group(0) if undone else None} removed={bool(removed)}")
+
+
 CHECK_LINE = re.compile(
     r"LearnedWordCheck: flagged=(\d+) approved=(\d+) applied=(\d+) contested=(\d+) latency_ms=(\d+) arm=(\S+) reason=(\S+)")
 
@@ -1439,7 +1470,8 @@ class LeasedRoute:
 # Every arm, in run order. `--only` is checked against this before the app is touched.
 ARM_NAMES = [
     "new-word-undo", "existing-word", "expiry-unhovered", "persists-in-your-words",
-    "admission-refused", "negative", "toggle-off", "next-dictation", "deletion-only",
+    "admission-refused", "negative", "toggle-off", "next-dictation",
+    "next-dictation-learns", "deletion-only",
     "punctuated-join", "learned-check",
 ]
 RETIRED_ARMS = {
@@ -1537,6 +1569,7 @@ def _main():
             ("negative", True, None, True, case_negative),
             ("toggle-off", False, None, True, case_toggle_off),
             ("next-dictation", True, None, True, case_next_dictation),
+            ("next-dictation-learns", True, None, True, case_next_dictation_learns),
             ("deletion-only", True, None, True, case_deletion_only),
             ("punctuated-join", True, None, True, case_punctuated_join),
             ("learned-check", True, "learned", True, case_learned_check),

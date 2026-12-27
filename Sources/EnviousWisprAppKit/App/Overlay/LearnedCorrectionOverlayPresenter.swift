@@ -15,7 +15,9 @@ import Foundation
 //   │  isStillWanted()                  read by the director immediately before the
 //   │                                   pill is committed: a newer learn that replaced
 //   │                                   the record rolls this offer back unrendered
-//   ├─ .notPresented                    coordinator.pillEnded(pillID)
+//   ├─ .notPresented, place taken       the offer waits and is made again when the place is
+//   │                                   free (#5708); a newer learn replaces a waiting offer
+//   ├─ .notPresented otherwise          coordinator.pillEnded(pillID)
 //   └─ .presented(receipt)              coordinator.pillAdmitted(pillID) (learn_undo_shown)
 //   deliver(.undoLearnedCorrection)     → coordinator.claimUndo(pillID:), then performUndo(record:pillID:)
 //   effect correctionLearnedEnded       → coordinator.pillEnded(pillID)
@@ -26,6 +28,8 @@ import Foundation
 /// supply a fake that records requests and answers `onResult` on demand.
 @MainActor
 protocol LearnedCorrectionOverlayHosting: AnyObject {
+  /// False while a recording, its processing or any other pill holds the place.
+  var learnedPillMayShow: Bool { get }
   @discardableResult
   func present(
     _ request: PillRequest, onResult: @escaping (PillPresentationResult) -> Void
@@ -48,6 +52,14 @@ final class LearnedCorrectionOverlayPresenter: LearnedCorrectionPresenting {
   /// by pill id, so a result morph names the right `PresentationID` and a
   /// stale result (for a pill that was replaced) names nothing current.
   private var presentations: [UUID: PresentationID] = [:]
+  /// An offer that waits for its place (#5708). A fix is often accepted only when the next
+  /// recording starts, so the recording pill is already there.
+  private var waiting: Task<Void, Never>?
+  private let wait: @MainActor (Duration) async -> Void
+  /// How often a waiting offer looks. The place must be free two times in a row: a warning about
+  /// the same dictation can take it 0.4 s after the dictation completes.
+  static let retryTime = Duration.seconds(1)
+
   /// The last Undo the pill started, kept so a test can wait for it.
   private var undoInFlight: Task<Void, Never>?
 
@@ -56,18 +68,45 @@ final class LearnedCorrectionOverlayPresenter: LearnedCorrectionPresenting {
     await undoInFlight?.value
   }
 
-  init(host: any LearnedCorrectionOverlayHosting, coordinator: LearnedCorrectionCoordinator) {
+  init(
+    host: any LearnedCorrectionOverlayHosting, coordinator: LearnedCorrectionCoordinator,
+    wait: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+  ) {
     self.host = host
     self.coordinator = coordinator
+    self.wait = wait
   }
 
   func show(pill: LearnedCorrectionPillModel) {
+    waiting?.cancel()
+    waiting = nil
+    offer(pill)
+  }
+
+  private func offerWhenFree(_ pill: LearnedCorrectionPillModel) {
+    waiting = Task { [weak self, wait] in
+      var wasFree = false
+      while true {
+        await wait(Self.retryTime)
+        guard !Task.isCancelled, let self else { return }
+        guard self.coordinator.offerIsCurrent(pillID: pill.id) else {
+          self.coordinator.pillEnded(pillID: pill.id)
+          return
+        }
+        let isFree = self.host.learnedPillMayShow
+        if isFree, wasFree { return self.offer(pill) }
+        wasFree = isFree
+      }
+    }
+  }
+
+  private func offer(_ pill: LearnedCorrectionPillModel) {
     let coordinator = self.coordinator
     let request = PillRequest.correctionLearned(
       model: pill,
       // Read by the director at the last moment before the pill is drawn: a
       // record a newer learn replaced is not offered.
-      isStillWanted: { coordinator.undoRecord?.pillID == pill.id },
+      isStillWanted: { coordinator.offerIsCurrent(pillID: pill.id) },
       // The Undo claims its record SYNCHRONOUSLY at the click (the director delivers this action
       // before it renders the Pending morph), then a retained task runs the write as one
       // dictionary command that may finish after the pill is gone. No record to claim: the
@@ -83,7 +122,12 @@ final class LearnedCorrectionOverlayPresenter: LearnedCorrectionPresenting {
       })
     host.present(request) { [weak self] result in
       guard case .presented(let receipt) = result else {
-        coordinator.pillEnded(pillID: pill.id)
+        // A free place means that the overlay could not draw the pill: asking again would not help.
+        if let self, !self.host.learnedPillMayShow, coordinator.offerIsCurrent(pillID: pill.id) {
+          self.offerWhenFree(pill)
+        } else {
+          coordinator.pillEnded(pillID: pill.id)
+        }
         return
       }
       self?.presentations[pill.id] = receipt.presentationID
