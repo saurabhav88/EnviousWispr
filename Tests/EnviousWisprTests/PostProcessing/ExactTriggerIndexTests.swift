@@ -162,6 +162,7 @@ struct ExactTriggerIndexTests {
     #expect(intercepts("openai", "open. AI", "OpenAI") == false)
     #expect(intercepts("api", "a PI", "API") == false)
     #expect(intercepts("openai", "open AI", "OpenAI"), "a bare space still joins")
+    #expect(intercepts("openai", "Open AI", "OpenAI"), "the space is still wrong")
 
     // The ordinary namespaces have no such gate: holding is intercepting.
     #expect(

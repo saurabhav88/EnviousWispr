@@ -492,8 +492,8 @@ public struct WordCorrector: Sendable {
   /// Whether an owner would actually INTERCEPT this surface, as opposed to
   /// merely holding the key.
   ///
-  /// Pass 0 declines to substitute when the spoken text already concatenates to
-  /// the owner's own canonical (`rawConcat == canonicalNospace`), so the text
+  /// Pass 0 declines to substitute when the spoken text already spells the
+  /// owner's own canonical (`alreadySpells`), so the text
   /// falls through to the ordinary passes and a DIFFERENT word corrects it. A
   /// consumer asking "who beats me here" has to know that, or it names a word
   /// that never touches the text: existing `Annie` and existing `Anika`/alias
@@ -541,8 +541,17 @@ public struct WordCorrector: Sendable {
 
     // The "already correct" short-circuit, case-sensitive exactly as Pass 0
     // compares it.
-    let rawConcat = stripped.joined()
-    return rawConcat != owner.canonical.replacingOccurrences(of: " ", with: "")
+    return !alreadySpells(stripped, canonical: owner.canonical)
+  }
+
+  /// Whether these words already read as the canonical: the same letters in the same case, and
+  /// no extra word break. "Super Whisper" does not spell `SuperWhisper` (#5706). A missing break
+  /// still counts as spelled ("ClaudeCode" for `Claude Code`), so another word's alias may
+  /// claim that form. Tokens that are empty once punctuation is stripped are not words.
+  private static func alreadySpells(_ words: [String], canonical: String) -> Bool {
+    let canonicalWords = canonical.split(separator: " ")
+    return words.joined() == canonicalWords.joined()
+      && words.count(where: { !$0.isEmpty }) <= canonicalWords.count
   }
 
   /// Keys an ALIAS claims. Ordinary surface first, then its no-space form when
@@ -2745,7 +2754,7 @@ public struct WordCorrector: Sendable {
         !sliceCrossesPunctuation(slice), !joinsThroughStopword(slice, canonical: owner.canonical)
       else { continue }
       let source = raw.joined()
-      if source == owner.canonical.replacingOccurrences(of: " ", with: "") { return nil }
+      if alreadySpells(raw, canonical: owner.canonical) { return nil }
       return CompoundMatch(range: range, owner: owner, source: source)
     }
     return nil
