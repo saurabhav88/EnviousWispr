@@ -1317,8 +1317,13 @@ def case_next_dictation_learns(path):
         raise Aborted(f"{label}: the second take was not under our control (still_recording={still_recording} stopped={bool(stopped)})")
     if not wait_for("the second take's terminal", lambda: has(second, "dictation_terminal"), deadline=45.0):
         raise Aborted(f"{label}: the second take never ended")
-    waited, saved = "learn_undo_shown" not in during, learned_alias(pair, heard)
-    if not wait_for("learn_undo_shown", lambda: has(mark, "learn_undo_shown"), deadline=15.0):
+    saved = learned_alias(pair, heard)
+    # Read as (before, after) that take's own terminal: a pill during its processing is a FAIL too.
+    parts = lambda: log_since(second).partition("dictation_terminal")
+    waited = "learn_undo_shown" not in parts()[0]
+    if not waited:
+        return check(label, False, "the pill showed before the second dictation was done")
+    if not wait_for("learn_undo_shown", lambda: "learn_undo_shown" in parts()[2], deadline=15.0):
         return check(label, False, f"waited={waited} saved={bool(saved)}: the pill never showed after the dictation")
     screenshot("next-dictation-learns.png")
     press_undo(label)
