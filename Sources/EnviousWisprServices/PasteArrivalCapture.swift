@@ -485,6 +485,8 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// #996's request: one per session, on its own timer.
   private var editRequest: EditRequest?
   private var wasCommitted = false
+  /// Edit-only session: the Accessibility write was read back and holds the text.
+  private var writeVerified = false
   /// Test signals from the subject itself: a waiter joined, and #996's request made one read.
   package var onLandingWaiter: (@MainActor () -> Void)?
   package var onEditAttempt: (@MainActor () -> Void)?
@@ -600,8 +602,8 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   /// the SAME owner for its edit-watch capture as after a key paste (a fresh read, its own 1.5 s),
   /// with `payload` the text that route actually submitted. Created only after a delivered write.
   package static func editOnly(
-    pid: pid_t, bundleID: String?, payload: String, ax: any PastedRegionAXOperations,
-    scheduler: any PastedRegionScheduling
+    pid: pid_t, bundleID: String?, payload: String, writeVerified: Bool = false,
+    ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling
   ) -> PasteArrivalCapture {
     let session = PasteArrivalCapture(
       context: .init(tier: .axDirect, pid: pid, takeID: nil, bundleID: bundleID, payload: payload),
@@ -610,6 +612,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       manualAX: nil, hostExposedFocus: false, targetWindow: .unknown, ax: ax, scheduler: scheduler,
       patience: nil, reporter: { _ in }, log: { _ in })
     session.wasCommitted = true
+    session.writeVerified = writeVerified
     session.phase = .finished
     return session
   }
@@ -737,6 +740,14 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       retentionWaiters.append(continuation)
       onLandingWaiter?()
     }
+  }
+
+  /// #5556: proof that THIS paste is in the field: a direct write that was read back, or a new
+  /// occurrence against the read before the write. #996's capture is not proof: without a comparable
+  /// read it accepts a single occurrence that may be older.
+  package func arrivalProven() async -> Bool {
+    if writeVerified { return true }
+    return await retentionVerdict() == .found(.sameField)
   }
 
   /// The manual-accessibility opt-in, before a read. Asked behind the reader's own guards and

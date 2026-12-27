@@ -782,6 +782,39 @@ struct PasteArrivalCaptureTests {
     #expect(changedReader.landing == .inconclusive(.readerChanged))
   }
 
+  @Test("#5556: only a read-back direct write or a new occurrence proves that the paste arrived")
+  func arrivalProof() async throws {
+    let arrived = try prepare()
+    ax.reads = [.text("Hi Sarah ")]
+    arrived.commit()
+    scheduler.advance(ms: 300)
+    #expect(await arrived.arrivalProven())
+
+    ax.reads = [.text("Hi ")]
+    let missed = try prepare()
+    missed.commit()
+    scheduler.advance(ms: 3_000)
+    #expect(await missed.arrivalProven() == false)
+
+    // The same text already stood in the box and the field is now read another way: #996 would
+    // watch that one occurrence, and nothing shows that this paste added it.
+    ax.reads = [.text("Sarah ")]
+    let old = try prepare()
+    ax.reads = [.absent]
+    ax.counts = [.count(6)]
+    ax.rangeReads = [.text("Sarah ")]
+    old.commit()
+    scheduler.advance(ms: 3_000)
+    #expect(await old.arrivalProven() == false)
+
+    for verified in [true, false] {
+      let direct = PasteArrivalCapture.editOnly(
+        pid: pid, bundleID: "com.apple.TextEdit", payload: "Sarah ", writeVerified: verified,
+        ax: ax, scheduler: scheduler)
+      #expect(await direct.arrivalProven() == verified)
+    }
+  }
+
   @Test("an unrelated edit with the phrase still absent is inconclusive, not absent")
   func unrelatedEditIsNotAbsent() throws {
     let session = try prepare()

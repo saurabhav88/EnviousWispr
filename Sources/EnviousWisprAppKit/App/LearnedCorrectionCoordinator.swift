@@ -273,22 +273,78 @@ final class LearnedCorrectionCoordinator {
     original: String, corrected: String, expectedTarget: LearnTargetState,
     via: T.LearnVia = .judge, stillWanted: @escaping @MainActor () -> Bool = { true }
   ) async -> LearnOutcome {
-    let result = ActionResult<LearnOutcome>(.noLongerWanted)
-    await vocabulary.perform { [self] in
-      guard stillWanted() else {
-        result.value = .noLongerWanted
-        return
-      }
-      guard await memory.wait(for: memory.admitRefresh()) == true, memory.isVerified,
-        stillWanted()
-      else {
-        result.value = .noLongerWanted
-        return
-      }
-      result.value = await learnInsideAction(
+    await inLearnCommand(stillWanted: stillWanted) { [self] in
+      await learnInsideAction(
         original: original, corrected: corrected, expectedTarget: expectedTarget, via: via)
     }
+  }
+
+  /// #5556: the names the window fixed in one dictation. At most one is learned: the first that is
+  /// not blocked, owned by another word or known already. None while an earlier Undo waits or shows,
+  /// so each saved name keeps its own Undo; a later fix of the name tries again.
+  @discardableResult
+  func learnScreenNames(
+    _ pairs: [ScreenPair], stillWanted: @escaping @MainActor () -> Bool
+  ) async -> LearnOutcome {
+    await inLearnCommand(stillWanted: stillWanted) { [self] in
+      guard undoRecord == nil, let pair = pairs.first(where: isUnknown) else {
+        return .noLongerWanted
+      }
+      return await learnInsideAction(
+        original: pair.heard, corrected: pair.shown, expectedTarget: .newWord, via: .screen)
+    }
+  }
+
+  /// One learn as one dictionary command, after a verified read of the learning memory.
+  private func inLearnCommand(
+    stillWanted: @escaping @MainActor () -> Bool,
+    _ learn: @escaping @MainActor () async -> LearnOutcome
+  ) async -> LearnOutcome {
+    let result = ActionResult<LearnOutcome>(.noLongerWanted)
+    await vocabulary.perform { [self] in
+      guard stillWanted(),
+        await memory.wait(for: memory.admitRefresh()) == true, memory.isVerified,
+        stillWanted()
+      else { return }
+      result.value = await learn()
+    }
     return result.value
+  }
+
+  private func isUnknown(_ pair: ScreenPair) -> Bool {
+    guard !memory.isBlocked(CorrectionPairKey.make(original: pair.heard, corrected: pair.shown))
+    else { return false }
+    let standing = standing(original: pair.heard, corrected: pair.shown)
+    return !standing.isOwnedElsewhere && !standing.isCovered
+  }
+
+  /// Where a pair stands in the dictionary now: the word it would be saved on, whether another word
+  /// claims either spelling, and whether the target already has the heard one.
+  private func standing(original: String, corrected: String) -> (
+    target: CustomWordSaveHelper.ProposalTarget, isOwnedElsewhere: Bool, isCovered: Bool
+  ) {
+    let userWords = vocabulary.userWords()
+    let packTerms = vocabulary.packTerms()
+    let target = CustomWordSaveHelper.proposalTarget(
+      for: corrected, in: userWords, packTerms: packTerms)
+    let targetID: UUID?
+    let isCovered: Bool
+    switch target {
+    case .existing(let word), .packOverride(let word):
+      targetID = word.id
+      isCovered = Self.covers(word, original: original)
+    case .new:
+      targetID = nil
+      isCovered = false
+    }
+    let index = WordCorrector.buildExactTriggerIndex(words: userWords + packTerms)
+    let isOwnedElsewhere = [original, corrected].contains {
+      if case .blocked = index.resolveAliasOwnership(for: $0, excludingOwnerID: targetID) {
+        return true
+      }
+      return false
+    }
+    return (target, isOwnedElsewhere, isCovered)
   }
 
   /// The learn itself, inside one dictionary command: the block check below sees every
@@ -307,10 +363,7 @@ final class LearnedCorrectionCoordinator {
     if memory.isBlocked(pairKey) { return .blocked }
 
     // 1. Resolve the target against fresh values, user words before pack terms.
-    let userWords = vocabulary.userWords()
-    let packTerms = vocabulary.packTerms()
-    let target = CustomWordSaveHelper.proposalTarget(
-      for: corrected, in: userWords, packTerms: packTerms)
+    let (target, isOwnedElsewhere, isCovered) = standing(original: original, corrected: corrected)
     // The word the judge was asked about as an EXISTING target must still be
     // THAT word (plan §3.1 failure table, `target_gone`): gone entirely, or
     // replaced by another word with the same canonical while the judge ran,
@@ -328,25 +381,10 @@ final class LearnedCorrectionCoordinator {
     // 2. Both surfaces (the original as a trigger, the corrected phrase) must
     //    be free of another word's claim, the same check the candidate filter
     //    made; a claim that appeared since refuses.
-    let targetID: UUID?
-    switch target {
-    case .existing(let word), .packOverride(let word): targetID = word.id
-    case .new: targetID = nil
-    }
-    let index = WordCorrector.buildExactTriggerIndex(words: userWords + packTerms)
-    for surface in [original, corrected] {
-      if case .blocked = index.resolveAliasOwnership(for: surface, excludingOwnerID: targetID) {
-        return refuse(canonical: corrected, reason: .aliasOwnedElsewhere)
-      }
-    }
+    if isOwnedElsewhere { return refuse(canonical: corrected, reason: .aliasOwnedElsewhere) }
 
     // 3. Already covered: the filter skips these; this is the race window.
-    if case .existing(let word) = target, Self.covers(word, original: original) {
-      return .alreadyCovered
-    }
-    if case .packOverride(let word) = target, Self.covers(word, original: original) {
-      return .alreadyCovered
-    }
+    if isCovered { return .alreadyCovered }
 
     // 4. The one write.
     let wordID: UUID
@@ -561,7 +599,8 @@ final class LearnedCorrectionCoordinator {
     // refusal row ride only when the memory write committed; a wait Quit's deadline
     // released counts nothing (#4930 phase 6).
     let memoryResult: T.UndoMemory?
-    let noted = memory.admitUndo(record.pairKey, display: (record.heard, record.fixed))
+    let noted = memory.admitUndo(
+      record.pairKey, display: (record.heard, record.fixed), blocksAtOnce: record.via == .screen)
     switch await memory.wait(for: noted) {
     case .committed(.watching)?: memoryResult = .watching
     case .committed(.blocked)?: memoryResult = .blocked

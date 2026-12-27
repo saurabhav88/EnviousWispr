@@ -751,6 +751,28 @@ struct PastedRegionLocatorTests {
     #expect(spans(L.occurrences(ofPasted: "Saira ", in: "Ask Saira today")) == [[4, 10]])
   }
 
+  @Test("Slack curls the quotes of a pasted text; the paste is still found and counted (#5556)")
+  func curledQuotes() {
+    let pasted = "Hi Karina, I'll say \"yes\". "
+    let shown = "Hi Karina, I\u{2019}ll say \u{201C}yes\u{201D}."
+    #expect(L.locate(pasted: pasted, in: shown) == .unique(start: 0, end: 26))
+    #expect(spans(L.occurrences(ofPasted: pasted, in: shown)) == [[0, 26]])
+    #expect(L.locate(pasted: "I'll", in: "I`ll") == .absent)
+  }
+
+  @Test("Slack shows a pasted empty line as one break; the paste is still found (#5556)")
+  func collapsedEmptyLines() {
+    let pasted = "Hi Karina,\n\nThank you.\n\nBest,\nSaurabh "
+    let shown = "Hi Karina,\nThank you.\nBest,\nSaurabh"
+    #expect(L.locate(pasted: pasted, in: shown) == .unique(start: 0, end: 35))
+    #expect(spans(L.occurrences(ofPasted: pasted, in: shown)) == [[0, 35]])
+    #expect(spans(L.occurrences(ofPasted: "\n\nyes", in: "no\n\nyes")) == [[2, 7]])
+    // A tab that starts the next line belongs to the same run.
+    #expect(L.locate(pasted: "a:\n\tSayra", in: "a:\n\tSayra") == .unique(start: 0, end: 9))
+    // A line break is not the same as a space.
+    #expect(L.locate(pasted: "Karina,\n\nThank", in: "Karina, Thank") == .absent)
+  }
+
   @Test("host space variants, a terminal wrap and a preceding emoji keep the value's offsets")
   func occurrencesKeepTheValuesOffsets() {
     #expect(spans(L.occurrences(ofPasted: "hi there", in: "hi\u{00A0}there")) == [[0, 8]])

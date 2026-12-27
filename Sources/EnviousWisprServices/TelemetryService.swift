@@ -6083,10 +6083,12 @@ public final class TelemetryService {
     /// `repeat_look_alike` (#5281) is a fix of a DIFFERENT misheard word that
     /// looks like one the judge refused or the user said no to, to the same
     /// word, in a later dictation, learned without asking the judge.
+    /// `screen` (#5556) is a name that the window on screen fixed in the pasted text.
     package enum LearnVia: String, Sendable, CaseIterable {
       case judge
       case `repeat`
       case repeatLookAlike = "repeat_look_alike"
+      case screen
     }
 
     /// `learn_undone.memory` / `learn_refused_by_user.result` (#3975): what

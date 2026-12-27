@@ -278,9 +278,20 @@ package enum EditAlignment {
     let n = b.count
     // Comparison forms once per token, never inside a cell: NFC for exact
     // equality (Swift `==` is canonical-equivalence aware, but the casefold
-    // below is not), lowercased for the casing test.
-    let na = a.map { $0.precomposedStringWithCanonicalMapping }
-    let nb = b.map { $0.precomposedStringWithCanonicalMapping }
+    // below is not), lowercased for the casing test. A quote that the app curled is no edit
+    // (#5556, `PastedRegionLocator.foldUnit`): Slack shows a pasted "I'll" as "I’ll".
+    func form(_ token: String) -> String {
+      String(
+        token.precomposedStringWithCanonicalMapping.map { letter -> Character in
+          switch letter {
+          case "\u{2018}", "\u{2019}": "'"
+          case "\u{201C}", "\u{201D}": "\""
+          default: letter
+          }
+        })
+    }
+    let na = a.map(form)
+    let nb = b.map(form)
     let la = na.map { $0.lowercased() }
     let lb = nb.map { $0.lowercased() }
     func exact(_ i: Int, _ j: Int) -> Bool { na[i] == nb[j] }

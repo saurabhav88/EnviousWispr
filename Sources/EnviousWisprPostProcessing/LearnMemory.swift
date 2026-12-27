@@ -401,10 +401,12 @@ package final class LearnMemory {
   /// the learned sound-alike). The second blocks it. `display` is how the
   /// pair was written (#5006): kept for the Blocked words list, latest wins;
   /// an already blocked pair writes only when its spelling changed.
+  /// `blocksAtOnce` (#5556): the first "no" blocks, for a pair learned from the screen, which the
+  /// next dictation would otherwise fix again.
   package func admitUndo(
-    _ pairKey: String, display: (heard: String, fixed: String)? = nil
+    _ pairKey: String, display: (heard: String, fixed: String)? = nil, blocksAtOnce: Bool = false
   ) -> SerialCommandDrain.Receipt<LearnMemoryMutation<LearnUserNoResult>> {
-    admit(Self.undo(pairKey, display: display, at: now()))
+    admit(Self.undo(pairKey, display: display, blocksAtOnce: blocksAtOnce, at: now()))
   }
 
   /// Removes one blocked pair (#5006): the whole entry goes, so the next "no"
@@ -576,7 +578,7 @@ package final class LearnMemory {
   }
 
   private static func undo(
-    _ pairKey: String, display: (heard: String, fixed: String)?, at: Date
+    _ pairKey: String, display: (heard: String, fixed: String)?, blocksAtOnce: Bool, at: Date
   ) -> Recipe<LearnUserNoResult> {
     let shown = display.map { [$0.heard, $0.fixed] }
     return Recipe { pairs, _ in
@@ -591,7 +593,7 @@ package final class LearnMemory {
       entry.userNos += 1
       entry.lastSeen = at
       if let shown { entry.display = shown }
-      if entry.userNos >= 2 {
+      if entry.userNos >= 2 || blocksAtOnce {
         guard pairs.values.filter(\.blocked).count < Self.blockedCap else {
           return .refuse(.blockCap)
         }
