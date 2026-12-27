@@ -519,21 +519,19 @@ package struct ScreenNames: Sendable {
     let limit = isSame ? Self.sureForSameSound : Self.sureForOtherSound
     guard receivers.contains(name.plain) else { return limit }
     if score >= Self.alikeForUnknownWord, !words.isKnownSpelling(said.capitalized),
-      onlyTitleAllows(name, tokens, place)
+      onlyTitleAllows(name, tokens, place),
+      // "I miss Zexua" has no title.
+      tokens[place.lowerBound - 1].text.first?.isUppercase == true
     {
       return min(limit, Self.sureForReceiverAfterTitle)
     }
     if place.count > 1, score >= Self.alikeForReceiverInPieces,
-      !isLeadIn(tokens[place.lowerBound])
+      // "to Kipolina": the first word is no piece of the name.
+      !isOrdinarySpeech([tokens[place.lowerBound]])
     {
       return min(limit, Self.sureForReceiverInPieces)
     }
     return limit
-  }
-
-  /// "to Kipolina", "Hi Nivea": the first word is no piece of the name.
-  private func isLeadIn(_ word: Piece) -> Bool {
-    isOrdinarySpeech([word]) || Self.greetings.contains(word.text.lowercased())
   }
 
   /// Can this one word be a name that was heard wrong? Not when the window shows this very word, and not
@@ -565,11 +563,12 @@ package struct ScreenNames: Sendable {
         said.allSatisfy({ $0.count >= 2 }),
         [first, last].allSatisfy({ $0.bare.first?.isUppercase == true }),
         !Self.greetings.contains(first.text.lowercased()),
+        !Self.titles.contains(last.text.lowercased()),
         // This very name is visible.
         !fullNames.contains(where: { $0.first.plain == said[0] && $0.last.plain == said[1] }),
         !words.isFamous(first.bare, last.bare), !saved.isSaid(by: tokens[i...(i + 1)]),
         // "Can Reyes come?", "Will Dada come?": the capital that opens a sentence says nothing.
-        !words.isOrdinary(first.bare.lowercased()) || !opensSentence(i, tokens, in: text)
+        !words.isOrdinary(first.bare.lowercased()) || !mayOpenSentence(i, tokens, in: text)
       else { continue }
       let firsts = fullNames.filter { $0.last.plain == said[1] }.map(\.first)
       found += otherHalf(first, firsts, in: text, saved: saved, kept: kept)
@@ -581,11 +580,11 @@ package struct ScreenNames: Sendable {
     }
   }
 
-  /// A new line opens a sentence too: "Hi Angela," and then "Will Dada come?".
-  private func opensSentence(_ i: Int, _ tokens: [Piece], in text: String) -> Bool {
-    i == 0 || tokens[i - 1].endsSentence
-      || text[tokens[i - 1].core.upperBound..<tokens[i].core.lowerBound].contains(
-        where: \.isNewline)
+  /// A comma or a new line can come before a sentence too: "Hi Angela, will Dada come?".
+  private func mayOpenSentence(_ i: Int, _ tokens: [Piece], in text: String) -> Bool {
+    guard i > 0 else { return true }
+    let gap = text[tokens[i - 1].core.upperBound..<tokens[i].core.lowerBound]
+    return tokens[i - 1].endsPhrase || gap.contains(where: \.isNewline)
   }
 
   /// The visible `halves` that `word` sounds like.
@@ -644,7 +643,8 @@ package struct ScreenNames: Sendable {
 
   /// "Isabel McLeod" for the visible "Isobel MacLeod". Both halves must fit.
   private func fullName(_ first: Piece, _ last: Piece) -> (first: String, last: String)? {
-    guard !first.endsPhrase, !first.isPossessive,
+    // "Anirudh Sir" is not Anirudh Sear.
+    guard !first.endsPhrase, !first.isPossessive, !Self.titles.contains(last.text.lowercased()),
       [first.bare, last.bare].allSatisfy({
         $0.first?.isUppercase == true && $0.contains(where: \.isLowercase)
       }), !words.isFamous(first.bare, last.bare)

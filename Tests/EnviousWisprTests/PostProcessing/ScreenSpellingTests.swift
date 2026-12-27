@@ -13,7 +13,7 @@ extension ScreenNames.WordKnowledge {
     ]
     let ordinary = Set(
       """
-      about am and are ask at be can free gale hi i is lunch me my new on page run shoes so spoke \
+      about am and are ask at be can free gale hi i is lunch me my new on page run shoes sir so spoke \
       strong table the today was will with you
       """.split(whereSeparator: \.isWhitespace).map(String.init))
     return Self(
@@ -276,6 +276,15 @@ struct ScreenSpellingTests {
     }
   }
 
+  @Test("Only a title makes the check of a receiver easier, not the verb")
+  func missIsAVerbToo() throws {
+    let spelling = Self.spelling(Self.mail("Angela Zeqja"))
+    func limit(_ said: String) throws -> Double {
+      try #require(spelling.draft(said, saved: []).sureEnough.first)
+    }
+    #expect(try limit("I spoke with Miss Zexua today.") < limit("I miss Zexua today."))
+  }
+
   @Test("A greeting is no piece of a name")
   func greetingStays() {
     let spelling = Self.spelling(Self.mail("Peter Hyosung"))
@@ -295,6 +304,8 @@ struct ScreenSpellingTests {
       // The verb opens a sentence or a line.
       (Self.text("Will Datta"), "Will Dada come?", []),
       (Self.text("Will Datta"), "Hi Angela,\n\nWill Dada come?", []),
+      (Self.text("Will Datta"), "Hi Angela, Will Dada come?", []),
+      (Self.text("Rohan Sear"), "I spoke with Rohan Sir today.", []),
     ] {
       let spelling = Self.spelling(items)
       #expect(spelling.finish(spelling.draft(said, saved: saved), []).isEmpty, "\(said) \(saved)")
