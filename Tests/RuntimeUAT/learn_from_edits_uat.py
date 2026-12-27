@@ -87,6 +87,9 @@ APP_BIN = os.path.join(APP, "Contents", "MacOS", "EnviousWispr")
 LOG = os.path.expanduser("~/Library/Logs/EnviousWispr/app.log")
 SUPPORT = os.path.expanduser("~/Library/Application Support/EnviousWispr")
 WORDS = os.path.join(SUPPORT, "custom-words.json")
+# The pairs the user refused. A case that presses Undo writes here, so each case starts from the
+# saved copy and the run puts it back.
+MEMORY = os.path.join(SUPPORT, "learn-memory.json")
 # The retired ask-first ledger. Read for the receipt only; never written.
 LEGACY_LEDGER = os.path.join(SUPPORT, "correction-proposals.json")
 DOMAIN = "com.enviouswispr.app"
@@ -120,14 +123,14 @@ class Pair:
 MANUAL_WORD = "Manual Control"
 
 PAIRS = {
-    "new-word-undo": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
+    "new-word-undo": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
     "existing-word": Pair("Check the pixii dashboard tonight", "dashboard", "the", "dashboard", "pixii"),
     "expiry-under-hover": Pair("Send the report to Vaish today", "report", "to", "today", "Vaish"),
     "negative": Pair("Send the invoices to the team today", "team", "Send", "to", "the invoices",
                      negative=("the invoices", "a coffee")),
     "toggle-off": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
     "next-dictation": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
-    "next-dictation-learns": Pair("Ask sorab about the invoices today", "invoices", "Ask", "about", "Saurabh"),
+    "next-dictation-learns": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
     "deletion-only": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
     "punctuated-join": Pair("Send the report to Vaish today", "report", "Send", "to", "report"),
     "learned-check": Pair("Send the notes to Clarenthal when you are done", "notes", "to", "when", "Klarenthal"),
@@ -802,6 +805,7 @@ def relaunch_for_case(snaps, toggle_on, words=None):
     originals come back in `finally`. The retired ledger is not touched."""
     stop_app()
     file_restore(WORDS, words or empty_words_like(snaps["words"]))
+    file_restore(MEMORY, snaps["memory"])
     defaults_write_bool(toggle_on)
     start_app()
 
@@ -1527,7 +1531,7 @@ def _main():
     initially_running = app_pid() is not None
 
     head = subprocess.run(["git", "-C", WORKTREE, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    snaps = {"words": file_snapshot(WORDS), "defaults": defaults_snapshot()}
+    snaps = {"words": file_snapshot(WORDS), "memory": file_snapshot(MEMORY), "defaults": defaults_snapshot()}
     save("before-custom-words.json", {k: v for k, v in snaps["words"].items() if k != "bytes"})
     save("before-legacy-ledger.json", {"present": legacy_ledger_present(), "path": LEGACY_LEDGER, "note": "read only; the app deletes it at launch; this script never writes it"})
     save("before-defaults.json", {"defaults": snaps["defaults"]})
@@ -1632,21 +1636,25 @@ def _main():
         if app_stopped:
             try:
                 file_restore(WORDS, snaps["words"])
+                file_restore(MEMORY, snaps["memory"])
                 defaults_restore(snaps["defaults"])
             except Exception as error:
                 record("file-restore", "FAIL", str(error))
             ok_w, why_w = verify_restore(WORDS, snaps["words"], "words")
+            ok_m, why_m = verify_restore(MEMORY, snaps["memory"], "memory")
         else:
             ok_w, why_w = False, "not restored: the app did not stop"
+            ok_m, why_m = ok_w, why_w
         after_defaults = defaults_snapshot()
         ok_d = after_defaults == snaps["defaults"]
         save("restore-verification.json", {"audio": audio_restored, "app_stopped": app_stopped,
                                            "words": [ok_w, why_w],
+                                           "memory": [ok_m, why_m],
                                            "legacy_ledger_present_after": legacy_ledger_present(),
                                            "defaults": [ok_d, after_defaults]})
-        restored = audio_restored and app_stopped and ok_w and ok_d
+        restored = audio_restored and app_stopped and ok_w and ok_m and ok_d
         record("restore", "PASS" if restored else "FAIL",
-               f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; legacy_ledger_present={legacy_ledger_present()}; defaults={ok_d}")
+               f"audio={audio_restored}; app_stopped={app_stopped}; words={why_w}; memory={why_m}; legacy_ledger_present={legacy_ledger_present()}; defaults={ok_d}")
         save("app-log.txt", log_since(log_start))
         statuses = [r["status"] for r in results]
         if not restored:
