@@ -64,6 +64,8 @@ package final class BluetoothFormatSession {
     let request: @Sendable (UInt32, Bool) -> Int32
     /// The way back to music for an ordinary headset: the output and its music rate.
     let restore: @Sendable (UInt32, Double) -> Int32
+    /// macOS says that this device left. An unreadable device is not gone.
+    let gone: @Sendable (AudioDeviceID) -> Bool
 
     func read(_ input: AudioDeviceID) -> Snapshot? { sample(input)?.pair }
   }
@@ -342,7 +344,8 @@ package final class BluetoothFormatSession {
       hardware: Hardware(
         sample: { BluetoothHeadsetSnapshot.read(input: $0) },
         observe: { BluetoothHeadsetObservation(initial: $0, changed: $1) },
-        request: request, restore: restore))
+        request: request, restore: restore,
+        gone: { CoreAudioDeviceLiveness.classify(deviceID: $0, requireBoolean: true) == .removed }))
   }
 
   func install(speakers: Speakers, hardware: Hardware) {
@@ -877,7 +880,11 @@ package final class BluetoothFormatSession {
     _ origin: Snapshot, _ hardware: Hardware, pending: Bool = false,
     _ changed: @escaping @Sendable () -> Void
   ) -> Renewal {
-    guard let first = hardware.sample(origin.input) else { return .unsettled }
+    guard let first = hardware.sample(origin.input) else {
+      // The headset went into its case. It comes back with the same number, so an old
+      // interval would block the new connection until its last attempt, about a minute.
+      return hardware.gone(origin.input) ? .lost : .unsettled
+    }
     guard samePair(origin, first.pair) else { return .lost }
     guard first.pair.resumable else {
       return pending && first.pair.mode == .music ? .unsettled : .lost

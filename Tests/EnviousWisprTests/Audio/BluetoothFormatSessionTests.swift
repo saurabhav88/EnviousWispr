@@ -35,6 +35,8 @@
         var changeDespiteFailure = false
         var uid = "test"
         var blindReads = 0
+        /// The headset is in its case. Its number stays the same when it comes back.
+        var gone = false
         var failedHandleReads = 0
         var playing = false
         var low = false
@@ -188,7 +190,7 @@
             sample: { input in
               let blind = d.state.withLock { state in
                 defer { state.blindReads = max(0, state.blindReads - 1) }
-                return state.blindReads > 0
+                return state.gone || state.blindReads > 0
               }
               if blind { return nil }
               let pair = d.read(input)
@@ -213,7 +215,8 @@
               )
             },
             observe: { _, callback in Device.Watch(d, callback) },
-            request: { d.send($0, $1) }, restore: { d.send($0, false, rate: $1) }))
+            request: { d.send($0, $1) }, restore: { d.send($0, false, rate: $1) },
+            gone: { _ in d.state.withLock { $0.gone } }))
       }
 
       func enter(pending: Bool = false) async throws -> Session.Claim {
@@ -1236,6 +1239,29 @@
         #expect(rig.log.count("write-format-0") == 1)
       }
       #expect(rig.log.count("native stop") == 1)
+    }
+
+    @Test("A headset that comes back from its case gets a new connection at once")
+    func backFromTheCase() async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("standby prepared"))
+      let notify = rig.device.state.withLock { state in
+        state.gone = true
+        state.invalid = true
+        return state.changed
+      }
+      notify?()
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return authority lost"))
+      rig.device.state.withLock {
+        $0.gone = false
+        $0.events = 0
+        $0.low = true
+      }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("standby prepared at call sound"))
+      #expect(rig.log.count("write-format-1") == 2 && rig.log.count("write-format-0") == 0)
     }
 
     @Test(
