@@ -23,6 +23,11 @@ final class FastBluetoothCoordinator {
   private var expiry: Task<Void, Never>?
   private var requested: AudioInputDevice?
   private let recheck: Duration
+  /// A headset that just connected can need a few seconds before macOS gives clear answers,
+  /// and its first dictation comes at once. Ask again quickly for this short time.
+  private let settle: Duration
+  private var settlingUntil = ContinuousClock.now
+  private var settling: AudioInputDevice?
   /// The last clear answer of macOS. nil after a timeout, so that any later answer counts.
   private var answered: FastBluetoothCapability?
   /// The selected headset cannot use the mode now, so it works as if the switch were off.
@@ -71,7 +76,7 @@ final class FastBluetoothCoordinator {
   init(
     mode: FastBluetoothMode, audio: AudioCaptureManager,
     check: @escaping @Sendable (AudioInputDevice?) -> FastBluetoothCapability,
-    recheck: Duration = .seconds(10),
+    recheck: Duration = .seconds(10), settle: Duration = .milliseconds(500),
     authorized: @escaping @MainActor () async -> Bool,
     idleSeconds: @escaping @MainActor () -> TimeInterval?,
     update: @escaping @MainActor (AudioInputDevice?, Bool) -> Void,
@@ -81,6 +86,7 @@ final class FastBluetoothCoordinator {
     self.audio = audio
     self.check = check
     self.recheck = recheck
+    self.settle = settle
     self.authorized = authorized
     self.idleSeconds = idleSeconds
     self.update = update
@@ -191,6 +197,10 @@ final class FastBluetoothCoordinator {
     let devices = mode.devices
     let selected = mode.selectedInput
     let saved = mode.settings.fastBluetoothByDeviceUID
+    if settling != selected {
+      settling = selected
+      settlingUntil = .now + .seconds(10)
+    }
     publishEnrolled()
     if let requested,
       requested != selected || saved[requested.uid] == nil
@@ -288,8 +298,10 @@ final class FastBluetoothCoordinator {
   }
 
   private func schedule(after delay: Duration? = nil) {
-    pending = Task { [weak self, recheck] in
-      try? await Task.sleep(for: delay ?? recheck)
+    let usual = delay ?? recheck
+    let wait = settling != nil && .now < settlingUntil ? min(usual, settle) : usual
+    pending = Task { [weak self] in
+      try? await Task.sleep(for: wait)
       guard !Task.isCancelled else { return }
       await self?.tick()
     }

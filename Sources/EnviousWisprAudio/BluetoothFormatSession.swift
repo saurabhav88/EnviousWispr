@@ -759,7 +759,10 @@ package final class BluetoothFormatSession {
       interval?.observer.stop()
       return
     }
-    if let miss { note(target.uid) { $0.start = miss } }
+    if let miss {
+      note(target.uid) { $0.start = miss }
+      log("no entry: \(miss.rawValue)")
+    }
     if let interval, interval.baseline.mode == .call {
       // #5416. The headset is already in the better call mode and nobody uses its mic.
       // This happens after an interrupted interval. There is nothing to write.
@@ -1327,6 +1330,7 @@ extension BluetoothFormatSession {
       return
     }
     let target = Target(input: device.id, uid: device.uid, followsDefault: true)
+    if fastTarget == nil { log("headset can be prepared") }
     fastTarget = target
     if let prior = standbyTarget, prior.uid != device.uid || prior.input != device.id {
       endStandby()
