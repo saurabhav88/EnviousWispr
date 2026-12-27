@@ -73,6 +73,11 @@ struct ScreenNameCheckTests {
         "Peter Qingqing", "I talked to Cheng Cheng about the plan yesterday.",
         "I talked to Cheng Cheng about the plan yesterday."
       ),
+      // A mail puts the greeting on its own line.
+      (
+        "Angela Zeqja", "Hi Miss Zek Shaw,\n\nthank you for your help yesterday.",
+        "Hi Miss Zeqja,\n\nthank you for your help yesterday."
+      ),
     ])
   func receiverInTwoWords(receiver: String, said: String, shown: String) async throws {
     let check = ScreenNameCheck(resourceURL: Self.resources) {

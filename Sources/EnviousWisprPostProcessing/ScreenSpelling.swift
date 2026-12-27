@@ -100,9 +100,23 @@ package struct ScreenSpelling: Sendable {
       questions: alike.enumerated().map { id, like in
         LearnedWordCheckQuestion(
           id: id, sentence: drafted, range: like.range,
-          contextRange: LearnedWordCandidates.contextRange(in: drafted, around: like.range),
+          contextRange: Self.sentence(in: drafted, around: like.range),
           word: like.shown)
       }, sureEnough: alike.map(\.sureEnough), applied: applied, saved: saved)
+  }
+
+  /// The sentence around a place. The greeting of a mail stands on a line of its own, but its comma does not
+  /// end the sentence, and the word check is much less sure about "Hi Miss Zek Shaw," alone.
+  private static func sentence(
+    in text: String, around spot: Range<String.Index>
+  ) -> Range<String.Index> {
+    let line = LearnedWordCandidates.contextRange(in: text, around: spot)
+    let rest = text[line.upperBound...]
+    guard text[line].last == ",", rest.prefix(while: \.isWhitespace).contains(where: \.isNewline),
+      let next = rest.firstIndex(where: { !$0.isWhitespace })
+    else { return line }
+    let following = LearnedWordCandidates.contextRange(in: text, around: next..<next)
+    return line.lowerBound..<following.upperBound
   }
 
   /// The text with the edits, and where the edits and the kept places stand in it.

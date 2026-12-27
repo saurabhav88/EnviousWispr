@@ -259,6 +259,23 @@ struct ScreenSpellingTests {
     }
   }
 
+  @Test("The check reads on after the comma of a greeting, and stops at the end of a sentence")
+  func greetingOnItsOwnLine() throws {
+    let spelling = Self.spelling(Self.mail("Angela Zeqja"))
+    for (said, context) in [
+      (
+        "Hi Miss Zek Shaw,\n\nthank you for your help. See you soon.",
+        "Hi Miss Zek Shaw,\n\nthank you for your help."
+      ),
+      ("Hi, Miss Zek Shaw.\n\nThank you for your help.", "Hi, Miss Zek Shaw."),
+      ("Hi Miss Zek Shaw,", "Hi Miss Zek Shaw,"),
+      ("Thanks to Miss Zek Shaw\nand her team.", "Thanks to Miss Zek Shaw"),
+    ] {
+      let question = try #require(spelling.draft(said, saved: []).questions.first, "\(said)")
+      #expect(question.contextText == context)
+    }
+  }
+
   @Test("One half was said right, but the other half stays without a yes")
   func otherHalfStays() {
     let datta = Self.text("Rohan Datta")
