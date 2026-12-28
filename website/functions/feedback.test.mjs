@@ -170,3 +170,26 @@ test("a test-key token (other hostname, no action) passes only on a local server
     assert.equal(calls.length, 0);
   }
 });
+
+test("a body past the size limit is cut while reading and sends nothing", async () => {
+  const calls = fakeResend();
+  let pulled = 0;
+  const endless = new ReadableStream({
+    pull(controller) {
+      pulled++;
+      if (pulled > 50) controller.close();
+      else controller.enqueue(new Uint8Array(16 * 1024));
+    },
+  });
+  const request = new Request("https://enviouswispr.com/api/feedback", { method: "POST", headers: { Origin: SITE }, body: endless, duplex: "half" });
+  assert.equal((await onRequestPost({ request, env })).status, 413);
+  assert.ok(pulled <= 7, `read ${pulled} chunks`);
+  assert.equal(calls.length, 0);
+});
+
+test("the longest valid message passes even when every character is escaped", async () => {
+  const calls = fakeResend();
+  const escaped = JSON.stringify({ ...ok, message: "@@" }).replace("@@", "\\u4f60".repeat(5000));
+  assert.equal((await onRequestPost({ request: post(escaped), env })).status, 200);
+  assert.equal(calls.length, 1);
+});

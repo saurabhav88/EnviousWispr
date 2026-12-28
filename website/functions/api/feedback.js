@@ -2,9 +2,13 @@
 // The Origin check only stops other websites' pages from posting through a
 // visitor's browser; a script can send any Origin. Scripts are stopped by the
 // Turnstile check below, and volume by the zone's per-IP rate-limit rule.
+import { readLimited } from "../_lib/read-limited.js";
+
 const ALLOWED_ORIGINS = new Set(["https://enviouswispr.com", "http://localhost:4321"]);
 const MAX_EMAIL = 254;
 const MAX_MESSAGE = 5000;
+// The largest valid form is about 35 KB, with every character JSON-escaped.
+const MAX_BODY_BYTES = 64 * 1024;
 const SITEVERIFY = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const TURNSTILE_ACTION = "contact";
 const MAX_TOKEN = 2048;
@@ -28,9 +32,12 @@ export async function onRequestPost(context) {
   const fail = (error, status) =>
     new Response(JSON.stringify({ error }), { status, headers: cors });
 
+  const bytes = await readLimited(request, MAX_BODY_BYTES);
+  if (bytes === "too_large") return fail("Message too long", 413);
+  if (bytes === "read_failed") return fail("Invalid JSON", 400);
   let body;
   try {
-    body = await request.json();
+    body = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return fail("Invalid JSON", 400);
   }
