@@ -162,19 +162,27 @@ runs:
       shell: bash
       env:
         TUIST_VERSION: ${{ inputs.tuist-version }}
+        # The same pinned, checksummed binary release.yml installs. cloud-models-sweep.yml
+        # runs this action in the job that later holds the provider keys, so an unchecked
+        # installer here could read them. Bump: set VERSION + SHA256 together here and in
+        # release.yml; sha256 of mise-<VERSION>-macos-arm64 from the release SHASUMS256.txt.
+        MISE_VERSION: v2026.6.11
+        MISE_SHA256: 5cde7e282e64fd1cea3b1e28b1dc918ee118c3a651be4d8ce27b8494950a26c7
       run: |
         set -euo pipefail
-        # #4986: two PR builds died here on one failed lookup of mise.run, before
-        # any compile. The installer, the mise binary it fetches and the Tuist
-        # download each use the network, so one retry wraps all three; curl's own
-        # --retry would cover only the first. The installer goes to a file, not a
-        # pipe, so `sh` never runs a partial download or an HTTP error page.
-        # mise stays unpinned here by decision (#1137); release.yml pins its own.
-        installer="$RUNNER_TEMP/mise-install.sh"
+        # #4986: two PR builds died here on one failed network lookup, before any
+        # compile. The mise binary and the Tuist download both use the network, so one
+        # retry wraps both; curl's own --retry would cover only the first. Nothing runs
+        # until the checksum matches.
+        [ "$(uname -m)" = arm64 ] || { echo "::error::Expected arm64 runner, got $(uname -m)"; exit 1; }
+        mise_url="https://github.com/jdx/mise/releases/download/${MISE_VERSION}/mise-${MISE_VERSION}-macos-arm64"
+        mise_tmp="$RUNNER_TEMP/mise"
+        mkdir -p "$HOME/.local/bin"
         install_tuist() {
-          curl --proto '=https' --fail --silent --show-error \
-            --connect-timeout 15 --max-time 60 -o "$installer" https://mise.run &&
-            sh "$installer" &&
+          curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+            --connect-timeout 15 --max-time 120 -o "$mise_tmp" "$mise_url" &&
+            echo "${MISE_SHA256}  ${mise_tmp}" | shasum -a 256 -c - &&
+            install -m 755 "$mise_tmp" "$HOME/.local/bin/mise" &&
             "$HOME/.local/bin/mise" install "tuist@${TUIST_VERSION}"
         }
         attempts=5 pause=5

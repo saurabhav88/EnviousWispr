@@ -42,7 +42,7 @@ if ! "$LINT_PYTHON" -c 'import yaml' >/dev/null 2>&1; then
   trap 'rm -rf "$lint_venv"' EXIT
   "$LINT_PYTHON" -m venv "$lint_venv"
   LINT_PYTHON="$lint_venv/bin/python"
-  "$LINT_PYTHON" -m pip install --quiet --disable-pip-version-check pyyaml
+  "$LINT_PYTHON" -m pip install --quiet --disable-pip-version-check pyyaml==6.0.5
 fi
 
 # lint <file>: 0 if every fetch-depth key is 0 AND every required job declares
