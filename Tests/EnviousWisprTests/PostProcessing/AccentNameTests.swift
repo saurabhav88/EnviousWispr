@@ -26,7 +26,7 @@ struct AccentNameTests {
       ("Strauss", "Strauß"), ("Jose", "josé"), ("Jose", "Jose"),
     ])
   func refused(heard: String, shown: String) {
-    #expect(!AccentName.isPair(heard: heard, shown: shown))
+    #expect(AccentName.isPair(heard: heard, shown: shown) == false)
   }
 
   @Test(

@@ -107,18 +107,19 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
         language: context.language, learnLanguage: context.learnLanguage))
   }
 
-  private nonisolated static let maxAddressReads = 16
-  private nonisolated static let maxAddressSentenceCharacters = 1000
+  /// The most text of one take that the address reader gets, in characters of the sentences. It
+  /// reads each one twice, about 15 microseconds a character, before the model's deadline starts.
+  private nonisolated static let maxAddressCharacters = 2000
 
   /// #5716: the accent places that are not part of an email or web address, a handle or a file
   /// name. The address reader answers: it reads the sentence as heard and with the marks at this
-  /// one place. A sentence that can hold none of those is not read. A place past either limit
-  /// stays as heard.
+  /// one place. A sentence that can hold none of those is not read. A place past the limit stays
+  /// as heard.
   @concurrent private nonisolated static func outsideAddresses(
     _ places: [LearnedWordCheckQuestion], savedAddresses: Set<String>
   ) async -> [Int] {
     let normalizer = InverseTextNormalizer()
-    var reads = 0
+    var charactersLeft = maxAddressCharacters
     return places.filter { place in
       let text = place.sentence
       let range = LearnedWordCandidates.sentenceRange(in: text, around: place.range)
@@ -129,10 +130,8 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
           || lower.range(of: #"\.[\p{L}\p{N}]"#, options: .regularExpression) != nil
           || ["dot", "underscore", "slash", "hashtag"].contains(where: lower.contains)
       else { return true }
-      guard reads < maxAddressReads, heard.count <= maxAddressSentenceCharacters else {
-        return false
-      }
-      reads += 1
+      charactersLeft -= heard.count
+      guard charactersLeft >= 0 else { return false }
       let marked =
         String(text[range.lowerBound..<place.range.lowerBound]) + place.word
         + String(text[place.range.upperBound..<range.upperBound])
@@ -162,8 +161,8 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
   /// `withThrowingTimeout` cancels on its cap but its task group still waits for
   /// the cancelled child, so a checker that ignores cancellation could hold the
   /// take past the cap (Codex PR-3 review). The step instead races the checker
-  /// against this clock and returns the unchanged text the moment it passes,
-  /// never awaiting the late checker.
+  /// against this clock and goes on without its answers the moment it passes
+  /// (only accent places change then, #5716), never awaiting the late checker.
   var answerDeadline: Duration = .milliseconds(1200)
 
   public func process(_ context: TextProcessingContext) async throws -> TextProcessingContext {

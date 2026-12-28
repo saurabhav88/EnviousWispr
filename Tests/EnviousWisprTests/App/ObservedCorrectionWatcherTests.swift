@@ -733,7 +733,6 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask José today", evidence: evidence))
     #expect(await waitUntil { watcher.settlesFinished == 1 })
     if evidence == .weak {
-      #expect(presenter.offers.isEmpty, "held until the edit is finished")
       observer.fire(.settled(region: "Ask José today", evidence: .strong))
     }
     if !english {
@@ -746,6 +745,21 @@ struct ObservedCorrectionWatcherTests {
       #expect(await waitUntil { telemetry.events.contains(.added(.newWord, .accent)) })
       #expect(judge.requests.isEmpty)
     }
+  }
+
+  @Test("#5716: an accent fix that is undone before the edit is finished is not saved")
+  func undoneAccentFix() async {
+    let watcher = makeWatcher()
+    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask Jose today", pastedAtMs: 0))]
+    watcher.pasteCompleted(paste("Ask Jose today", isEnglish: true))
+    #expect(await waitUntil { observer.starts == 1 })
+    observer.fire(.changed(region: "Ask José today"))
+    observer.fire(.settled(region: "Ask José today", evidence: .weak))
+    #expect(await waitUntil { watcher.settlesFinished == 1 })
+    observer.fire(.changed(region: "Ask Jose today"))
+    observer.fire(.settled(region: "Ask Jose today", evidence: .strong))
+    #expect(await waitUntil { watcher.weakHoldsDropped == 1 })
+    #expect(presenter.offers.isEmpty)
   }
 
   @Test(

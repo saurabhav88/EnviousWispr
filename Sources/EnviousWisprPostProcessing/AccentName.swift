@@ -3,14 +3,8 @@ import Foundation
 /// #5716: a name that differs from what was heard only by letter marks ("Jose" and "José"). The
 /// speech model cannot hear a mark, so such a fix is saved, learned and used without the model.
 package enum AccentName {
-  /// Do the words differ only by marks that `shown` adds to plain heard letters? At least one word
-  /// differs, and each differing word has 3 letters or more and a capital as shown.
-  package static func onlyAddsMarks(heard: String, shown: String) -> Bool {
-    markedWords(heard: heard, shown: shown) != nil
-  }
-
-  /// `onlyAddsMarks`, and each differing heard word is a first name or no ordinary word. No when a
-  /// word list cannot be read.
+  /// Do the texts differ only by marks (`markedWords`), and is each differing heard word a first
+  /// name or no ordinary word? No when a word list cannot be read.
   package static func isPair(heard: String, shown: String) -> Bool {
     // The cheap test first: the lists are read only for an accent pair.
     guard let differing = markedWords(heard: heard, shown: shown),
@@ -27,7 +21,8 @@ package enum AccentName {
       && heard.map(\.isUppercase) == saved.map(\.isUppercase)
   }
 
-  /// The words that differ by marks, or nil when the two texts differ in any other way.
+  /// The words where `shown` adds marks to plain heard letters. Nil when there are none, when the
+  /// texts differ in any other way, or when such a word has fewer than 3 letters or no capital as shown.
   static func markedWords(heard: String, shown: String) -> [(heard: String, shown: String)]? {
     let heardWords = heard.split(whereSeparator: \.isWhitespace).map(String.init)
     let shownWords = shown.split(whereSeparator: \.isWhitespace).map(String.init)
