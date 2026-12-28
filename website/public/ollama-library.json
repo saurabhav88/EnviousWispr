@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-21",
+  "updated": "2026-12-28",
   "models": [
     {
       "name": "gemma4:e4b",
@@ -120,6 +120,20 @@
       "parameterCount": "7B",
       "sizeBytes": 4569738490,
       "reason": "A general-purpose 7B chat model from a family we do not offer yet, small enough for 8 to 16 GB Macs."
+    },
+    {
+      "name": "dolphin3:8b",
+      "displayName": "Dolphin 3 (8B)",
+      "parameterCount": "8B",
+      "sizeBytes": 4920757165,
+      "reason": "An instruction-tuned chat model built on Llama 3.1 8B that fits 8 to 16 GB Macs and adds a different tuning style to the list."
+    },
+    {
+      "name": "gemma3:1b",
+      "displayName": "Gemma 3 (1B)",
+      "parameterCount": "1B",
+      "sizeBytes": 806067267,
+      "reason": "A very small Gemma 3 size under 1 GB for low-memory Macs, filling the gap below the 4B size already offered."
     }
   ]
 }
