@@ -34,10 +34,18 @@ def read(path, params):
             time.sleep(min(65, max(1, int(exc.headers.get("Retry-After", "30")))))
 
 
-def pages(path, **params):
+def table(data):
+    """Rows of an event query, which arrive inside an object with a schema."""
+    if not isinstance(data.get("data"), list) or "last_seen()" not in data["meta"]["fields"]:
+        raise ValueError("Unexpected event schema")
+    return data["data"]
+
+
+def pages(path, rows=lambda data: data, **params):
     seen = set()
     while True:
         data, links = read(path, params)
+        data = rows(data)
         if not isinstance(data, list):
             raise ValueError("Unexpected response")
         yield from data
@@ -95,16 +103,14 @@ def spread(item, start, end):
     As in events(), the group is verified here because a search that names both the
     group and its category returns nothing."""
     verify_group(item)
-    data, _ = read("events/", dict(
-        project=PROJECT, dataset="errors", start=start, end=end, per_page=100,
+    data = list(pages(
+        "events/", rows=table, project=PROJECT, dataset="errors", start=start, end=end, per_page=100,
         query=f"issue:{item['shortId']} environment:production !app.build_type:debug !synthetic:true",
         field=["release", "user", "last_seen()"], sort="-last_seen()"))
-    if not isinstance(data.get("data"), list) or "last_seen()" not in data["meta"]["fields"]:
-        raise ValueError("Unexpected event schema")
-    if not data["data"]:
+    if not data:
         raise ValueError("Missing history for active group")
     found = {}
-    for r in data["data"]:
+    for r in data:
         tag = "v" + (r["release"] or "").removeprefix("com.enviouswispr.app@")
         if VERSION.fullmatch(tag) and r["user"]:
             found.setdefault(tag, set()).add(r["user"])

@@ -107,6 +107,10 @@ def reduce_events(events):
         key = (release if valid else "unknown", kind)
         buckets.setdefault(key, []).append(raw)
 
+    # Most freeze reports of the whole group must show our code. One version, or one
+    # odd stack in a system freeze, does not decide it.
+    frozen = [e for (_, kind), group in buckets.items() if kind in FREEZES for e in group]
+    ours = 2 * sum(map(app_code, frozen)) > len(frozen)
     for (release, kind), group in buckets.items():
         ids = {legacy._freeze_user_key(e) for e in group} - {None}
         area, stack = None, "unclear"
@@ -123,8 +127,7 @@ def reduce_events(events):
                     for frame in reversed(trace.get("frames") or []):
                         area = area or frame_area(frame)
         if kind in FREEZES:
-            # Most reports must show our code. One odd stack in a system freeze does not count.
-            if 2 * sum(map(app_code, group)) > len(group):
+            if ours:
                 stack = "app"
         elif area:
             stack = "app"

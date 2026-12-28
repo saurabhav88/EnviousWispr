@@ -164,6 +164,10 @@ class Replay(unittest.TestCase):
         self.assertEqual(stack(ours), "app")
         self.assertEqual(stack(ours, system, system), "unclear")
         self.assertEqual(stack(entry), "unclear")
+        # One older report with our code does not outweigh three system reports.
+        old = freeze(dict(inApp=True, function="HistoryCatalog.Cursor.next"), release="com.enviouswispr.app@2.6.4")
+        facts = list(policy.reduce_events([old, system, system, system]))
+        self.assertEqual([f.stack for f in facts], ["unclear", "unclear"])
         fake, = policy.reduce_events([freeze(ours["entries"][0], synthetic="true")])
         self.assertEqual(fake.kind, "dev")
 
@@ -179,6 +183,12 @@ class Replay(unittest.TestCase):
             self.assertFalse([q for q in query if q.startswith("issue.category")])
             with self.assertRaises(ValueError):
                 sentry.spread(dict(item, issueCategory="feedback"), "a", "b")
+        # The newest version can be on the second page.
+        last = ({"data": [dict(release="com.enviouswispr.app@2.6.6", user="id:z")], "meta": answer[0]["meta"]}, "")
+        link = '<https://us.sentry.io/api/0/x/?cursor=0:100:0>; rel="next"; results="true"'
+        with patch.object(sentry, "read", side_effect=[(answer[0], link), last]):
+            self.assertEqual(sentry.spread(item, "a", "b"),
+                             (3, (("v2.6.4", 2), ("v2.6.5", 1), ("v2.6.6", 1))))
         answer[0]["data"] = []
         with patch.object(sentry, "read", return_value=answer), self.assertRaises(ValueError):
             sentry.spread(item, "a", "b")
