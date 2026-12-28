@@ -957,6 +957,11 @@ def self_test_command(suite, root=None):
 
 FENCE_RE = re.compile(r"```json\s*\n(.*?)```", re.DOTALL)
 MARKDOWN_FENCE_RE = re.compile(r"```mutation-recipe\s*\n(.*?)```", re.DOTALL)
+
+# Whose text may become a recipe, and where it is read from. Both are fixed here: `gh` would
+# otherwise take the repo from GH_REPO or a remote, and a stranger owns their own copy.
+RECIPE_OWNER = "saurabhav88"
+RECIPE_REPO = f"{RECIPE_OWNER}/EnviousWispr"
 MARKDOWN_RECIPE_COLUMNS = (
     "mode", "label", "file", "anchor", "replacement", "suite", "must_fire",
     "must_not_fire", "instruction",
@@ -1072,6 +1077,11 @@ def recipes_from_issue(number: int, worktree: Path):
 
     Fails closed on zero or several fenced json blocks. Picking "the first one" would silently run a
     different recipe than the one a reader of the issue believes is running.
+
+    ONLY THE REPOSITORY OWNER'S TEXT IS READ. A recipe's replacement is compiled and run as this Mac's
+    user, and anyone can file or comment on a public issue. An issue by anyone else is refused; a
+    comment by anyone else is ignored, so it can neither supply a recipe nor block the owner's.
+    There is no override.
     """
     # Body AND comments. github-light.md FACT: finding-issues records that in this repo "title/body
     # often stale; adopted plan lives in comments" — so a recipe posted as a comment is the NORMAL
@@ -1080,14 +1090,34 @@ def recipes_from_issue(number: int, worktree: Path):
     # Never bare `--comments`: in a non-TTY pipe it drops the body and prints nothing for zero
     # comments, so a piped read of a recipe-in-body issue would look empty (cli/cli#2462).
     rc, out = run(
-        ["gh", "issue", "view", str(number), "--json", "body,comments",
-         "--jq", '.body, (.comments[]?.body)'],
+        ["gh", "issue", "view", str(number), "--repo", RECIPE_REPO,
+         "--json", "author,body,comments"],
         cwd=worktree,
     )
     if rc != 0:
         raise Refusal(f"could not read issue #{number}: {out.strip()[:300]}")
+
+    def login(item):
+        # GitHub reports a deleted account as a null or empty author.
+        return (item["author"] or {}).get("login") or ""
+
     try:
-        return json.dumps(issue_recipe_document(number, out))
+        issue = json.loads(out)
+        author = login(issue)
+        texts = [issue["body"]] + [
+            comment["body"] for comment in issue["comments"]
+            if login(comment).lower() == RECIPE_OWNER]
+        text = "\n".join(part or "" for part in texts)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise Refusal(f"could not read issue #{number}: unexpected answer from gh ({exc!r})") from exc
+    # Never word this "could not read issue": recipe_scope.check_parent stops on that prefix, and one
+    # stranger's issue must not stop the check for every other issue.
+    if author.lower() != RECIPE_OWNER:
+        raise Refusal(
+            f"issue #{number} was written by {author or 'an unknown account'}. A recipe runs as code on "
+            f"this Mac, so only recipes written by {RECIPE_OWNER} are accepted.")
+    try:
+        return json.dumps(issue_recipe_document(number, text))
     except json.JSONDecodeError as exc:
         raise Refusal(f"the JSON recipe in issue #{number} is not valid JSON: {exc}") from exc
 

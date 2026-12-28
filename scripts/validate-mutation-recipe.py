@@ -835,7 +835,13 @@ def main(argv=None):
              "mechanical — an anchor that only moved in indentation, or an expectation "
              "naming a prefix of exactly one real test. Prints; never writes, and never "
              "edits the issue: a frozen row is filed corrected on a NEW issue.")
+    parser.add_argument(
+        "--print-recipe", action="store_true",
+        help="with --issue, print the recipe JSON and stop. Use this to get a copy for "
+             "--recipes: it refuses an issue the owner did not write.")
     args = parser.parse_args(argv)
+    if args.print_recipe and args.issue is None:
+        parser.error("--print-recipe needs --issue")
 
     try:
         battery = load_battery()
@@ -846,6 +852,9 @@ def main(argv=None):
                 raw = battery.recipes_from_issue(args.issue, args.checkout)
             except battery.Refusal as error:
                 raise RuntimeError(str(error)) from error
+            if args.print_recipe:
+                print(raw)
+                return 0
             recipes = [json.loads(raw)]
             label = f"#{args.issue}"
         else:
