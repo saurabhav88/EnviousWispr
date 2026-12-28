@@ -468,24 +468,40 @@ async function keyedHash(value, secret) {
     .join("");
 }
 
+// Anyone can send a download event, so every text value on the card is a stranger's text.
+// One line, Discord formatting escaped, and no "://" that Discord would turn into a link.
+function cardText(value) {
+  if (typeof value !== "string") return "";
+  return value
+    .replace(/[\r\n\u2028\u2029]+/g, " ")
+    .replace(/[\\`*_~|[\]()<>]/g, "\\$&")
+    .replace(/:\/\//g, ":\\/\\/");
+}
+
+// Referrer and page: a real web address stays clickable, with the characters that could
+// close the link or start formatting percent-encoded. Anything else is plain card text.
+function cardLink(value) {
+  if (typeof value !== "string" || !/^https?:\/\/[^\s]+$/i.test(value) || !URL.canParse(value)) {
+    return cardText(value);
+  }
+  return value.replace(
+    /[\\`*~|[\]()<>]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
 function formatMessage({ total, isOffsite, city, country, countryCode, referrer, page, browser, os, lang, sourceBucket, campaign }) {
-  const resolvedCountry = country || "Unknown location";
-  const location = city ? `${city}, ${resolvedCountry}` : resolvedCountry;
-  const flag = countryCode ? `:flag_${countryCode.toLowerCase()}: ` : "";
-  const referrerValue = referrer && referrer !== "$direct" ? referrer : "Direct visit";
+  const resolvedCountry = cardText(country) || "Unknown location";
+  const cityText = cardText(city);
+  const location = cityText ? `${cityText}, ${resolvedCountry}` : resolvedCountry;
+  const flag = /^[a-z]{2}$/i.test(cardText(countryCode)) ? `:flag_${countryCode.toLowerCase()}: ` : "";
+  const referrerValue = (referrer !== "$direct" && cardLink(referrer)) || "Direct visit";
   // The doorway records utm_campaign on every tagged link (#1240), and the
   // page script's click carries it when the landing URL did. It is the only
   // per-link signal a referrer cannot give: YouTube's referrer policy sends
   // "https://www.youtube.com/" for every video, so the campaign is how the
   // founder tells one video's description link from another (#2990).
-  // Query text, so it is flattened to one line and markdown-escaped before it
-  // becomes a card line; the message-wide cap and allowed_mentions cover the
-  // rest. (referrer and page predate this and are printed raw; their values
-  // are URLs and paths, where escaping would break Discord's auto-link.)
-  const campaignText =
-    typeof campaign === "string"
-      ? campaign.replace(/[\r\n\u2028\u2029]+/g, " ").replace(/[\\`*_~|[\]()<>]/g, "\\$&")
-      : "";
+  const campaignText = cardText(campaign);
   const campaignLine = campaignText ? `\n> **Campaign:** ${campaignText}` : "";
 
   if (isOffsite) {
@@ -499,17 +515,18 @@ function formatMessage({ total, isOffsite, city, country, countryCode, referrer,
     );
   }
 
-  const resolvedOs = os || "Unknown";
-  const resolvedBrowser = browser || "Unknown";
-  const resolvedPage = page || "/";
+  const resolvedOs = cardText(os) || "Unknown";
+  const resolvedBrowser = cardText(browser) || "Unknown";
+  const resolvedPage = cardLink(page) || "/";
   let content =
     `:tada: **Download #${total}!** Someone just grabbed EnviousWispr\n` +
     `> ${flag}**Location:** ${location}\n` +
     `> **Platform:** ${resolvedOs} / ${resolvedBrowser}\n` +
     `> **Referred by:** ${referrerValue}\n` +
     `> **Page:** ${resolvedPage}`;
-  if (lang) {
-    content += `\n> **Language:** ${lang}`;
+  const langText = cardText(lang);
+  if (langText) {
+    content += `\n> **Language:** ${langText}`;
   }
   content += campaignLine;
   return content;
@@ -532,7 +549,12 @@ async function postToDiscord(webhookUrl, content, { timeoutMs, maxRetryDelayMs }
       const res = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: safeContent, allowed_mentions: { parse: [] } }),
+        body: JSON.stringify({
+          content: safeContent,
+          allowed_mentions: { parse: [] },
+          // SUPPRESS_EMBEDS: a referrer's own site must not add its preview to the card.
+          flags: 1 << 2,
+        }),
         signal: controller.signal,
       });
       clearTimeout(timer);

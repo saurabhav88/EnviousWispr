@@ -616,6 +616,51 @@ test("campaign cannot inject formatting or extra card lines in either shape (#29
   }
 });
 
+test("no event field can add card lines, formatting or a disguised link", async () => {
+  const { counter } = makeCounter();
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  const evil = "[x](https://evil.example)\n> **Page:** fake";
+  const shown = "\\[x\\]\\(https:\\/\\/evil.example\\) \\> \\*\\*Page:\\*\\* fake";
+  try {
+    await counter.fetch(
+      countRequest(
+        onSiteEvent({
+          city: evil, country: evil, countryCode: "us: hi", referrer: evil,
+          page: evil, browser: evil, lang: evil,
+        }),
+      ),
+    );
+    assert.equal(
+      JSON.parse(mock.calls[0].init.body).content,
+      ":tada: **Download #1!** Someone just grabbed EnviousWispr\n" +
+        `> **Location:** ${shown}, ${shown}\n` +
+        `> **Platform:** Mac OS X / ${shown}\n` +
+        `> **Referred by:** ${shown}\n` +
+        `> **Page:** ${shown}\n` +
+        `> **Language:** ${shown}`,
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test("a real referrer address stays clickable and cannot open a second link", async () => {
+  const { counter } = makeCounter();
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  try {
+    await counter.fetch(
+      countRequest(onSiteEvent({ referrer: "https://a.example/my_page?q=1&x=[y](z)", page: "/blog/my_post" })),
+    );
+    const sent = JSON.parse(mock.calls[0].init.body);
+    assert.equal(sent.flags, 4, "the linked site's preview is suppressed");
+    const lines = sent.content.split("\n");
+    assert.equal(lines[3], "> **Referred by:** https://a.example/my_page?q=1&x=%5By%5D%28z%29");
+    assert.equal(lines[4], "> **Page:** /blog/my\\_post");
+  } finally {
+    mock.restore();
+  }
+});
+
 test("a non-string campaign prints no Campaign line (#2990)", async () => {
   const { counter } = makeCounter();
   const mock = mockFetch(() => new Response(null, { status: 204 }));
