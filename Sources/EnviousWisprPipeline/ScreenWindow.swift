@@ -167,11 +167,16 @@ struct ScreenWindow {
       ])
     let most = Self.besideCursor * 2
     let length = about[2] as? Int ?? 0
-    if let visible = Self.range(about[0]), visible.length > 0, visible.length < length {
-      return text(of: box, CFRange(location: visible.location, length: min(visible.length, most)))
+    // The app sends these places. One outside the text says nothing: "no cursor" is the largest number.
+    if let visible = Self.range(about[0]), visible.location >= 0, visible.location < length,
+      visible.length > 0, visible.length < length
+    {
+      let shown = min(visible.length, most, length - visible.location)
+      return text(of: box, CFRange(location: visible.location, length: shown))
     }
     guard length > most else { return values(box, [kAXValueAttribute])[0] }
-    let start = max(0, (Self.range(about[1])?.location ?? 0) - Self.besideCursor)
+    let cursor = Self.range(about[1])?.location ?? 0
+    let start = (0...length).contains(cursor) ? max(0, cursor - Self.besideCursor) : 0
     return text(of: box, CFRange(location: start, length: min(most, length - start)))
   }
 

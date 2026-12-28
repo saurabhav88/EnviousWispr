@@ -276,6 +276,33 @@ struct ScreenReaderTests {
     #expect(reader.fileNames != nil && reader.codeNames == nil)
   }
 
+  @Test(
+    "A long text is read around the cursor, and from its start when the app gives an impossible place",
+    arguments: [
+      (5_000, nil, 3_000), (5_000, 6_000, 6_000), (5_000, NSNotFound, 3_000), (NSNotFound, nil, 0),
+      (Int.min, -1, 0),
+    ] as [(Int, Int?, Int)])
+  func readsLongText(cursor: Int, visible: Int?, from: Int) async throws {
+    func range(_ location: Int) throws -> CFTypeRef {
+      var range = CFRange(location: location, length: 10)
+      return try #require(AXValueCreate(.cfRange, &range))
+    }
+    var window = Self.window
+    window[101]?.answers[kAXNumberOfCharactersAttribute] = 9_000 as CFNumber
+    window[101]?.answers[kAXSelectedTextRangeAttribute] = try range(cursor)
+    window[101]?.answers["AXVisibleCharacterRange"] = try visible.map(range)
+    var system = Self.withWindow(Screen(), window)
+    let starts = OSAllocatedUnfairLock(initialState: [Int]())
+    system.text = { _, range, _ in
+      starts.withLock { $0.append(range.location) }
+      return "far_away.txt"
+    }
+    let reader = ScreenReader(system: system)
+    await reader.begin(Self.target("com.microsoft.VSCode"), enabled: true, skippedApps: [])?.value
+    #expect(starts.withLock { $0 } == [from])
+    #expect(reader.fileNames?.edits(in: "Open far away dot txt").map(\.shown) == ["far_away.txt"])
+  }
+
   @Test("A slow window gives the names near the text box before it is read to the end")
   func givesNamesOnTheWay() async {
     let rest = DispatchSemaphore(value: 0)

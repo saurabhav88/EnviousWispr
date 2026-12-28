@@ -67,12 +67,28 @@ extension ScreenFileNames {
       guard isLast || word.endsPhrase, isFile(word.text) else { continue }
       for first in Set([isLast ? 0 : phrase, phrase]) where first < i && i - first < 8 {
         let name = String(line[words[first].core.lowerBound..<word.core.upperBound])
-        if name.count(where: { $0 == "(" }) == name.count(where: { $0 == ")" }) {
+        if name.allSatisfy(isOrdinary),
+          name.count(where: { $0 == "(" }) == name.count(where: { $0 == ")" }),
+          name.count(where: { $0 == "[" }) == name.count(where: { $0 == "]" })
+        {
           names.append(name)
         }
       }
     }
     return names
+  }
+
+  /// Whether an ordinary file name has this character. A coding app shows files from other people beside
+  /// its terminal, and there a mark such as "*", ";" or "$" runs or replaces something. Nobody says those
+  /// marks, so a name with one stays as it was spoken. Only the marks of a plain keyboard can do that: the
+  /// name of a macOS screenshot has a special space in it.
+  ///
+  /// It looks at each part of the character: ";" with an accent on it is one character, and still a ";".
+  private static func isOrdinary(_ c: Character) -> Bool {
+    c.unicodeScalars.allSatisfy { part in
+      guard part.isASCII else { return part.properties.generalCategory != .control }
+      return isWordCharacter(Character(part)) || " -.,+@#%&'()[]".unicodeScalars.contains(part)
+    }
   }
 
   private static func isFile(_ name: String, orRare: Bool = false) -> Bool {

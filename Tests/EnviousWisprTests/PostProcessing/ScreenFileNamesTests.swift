@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import EnviousWisprPostProcessing
@@ -50,6 +51,35 @@ struct ScreenFileNamesTests {
     ])
   func writesTheVisibleName(said: String, pasted: String) {
     #expect(write(said) == pasted)
+  }
+
+  @Test(
+    "A name with marks that make a terminal run something stays as it was spoken",
+    arguments: [
+      "a * b.txt", "a $(id) b.txt", "a `id` b.txt", "a ; id b.txt", "a | id b.txt", "a > b.txt",
+      "a \"id b.txt", "a ~ b.txt", "a !! b.txt", "a [!x] b.txt", "a {,} b.txt", "a \u{1B} b.txt",
+      "a ;\u{301} b.txt",
+    ])
+  func leavesCommandMarksOut(file: String) {
+    let said = file.replacing(/[^a-z.]+/, with: " ").replacing(".", with: " dot ")
+    let edits = ScreenFileNames(texts: [file]).edits(in: said)
+    #expect(!edits.contains { $0.shown == file })
+  }
+
+  @Test(
+    "An ordinary name with spaces and marks is still written as shown",
+    arguments: [
+      ("Q&A notes.docx", "Open Q&A notes dot docx.", "Open Q&A notes.docx."),
+      ("Ana's plan (final).pdf", "Open Ana's plan final dot PDF.", "Open Ana's plan (final).pdf."),
+      ("Invoice #42.pdf", "Open invoice 42 dot PDF.", "Open Invoice #42.pdf."),
+      ("Budget [Final].pdf", "Send budget final dot PDF.", "Send Budget [Final].pdf."),
+      // The first bracket stands outside the first word, so only the part behind it is a name.
+      ("[Draft] Budget.pdf", "Send draft budget dot PDF.", "Send draft Budget.pdf."),
+      ("Notes\u{202F}PM.png", "Open notes PM dot PNG.", "Open Notes\u{202F}PM.png."),
+    ])
+  func keepsOrdinaryMarks(file: String, said: String, pasted: String) throws {
+    let edit = try #require(ScreenFileNames(texts: [file]).edits(in: said).first)
+    #expect(said.replacingCharacters(in: edit.range, with: edit.shown) == pasted)
   }
 
   @Test("A number that the AI polish took out of the name comes back")
