@@ -12,7 +12,10 @@ const PROJECT = 'enviouswispr';
 const KEEP = 5;
 
 export function pickOld(deployments, liveId, keep) {
-  const production = deployments.filter((d) => d.environment === 'production');
+  // A publish while the pages are read can list the same copy twice.
+  const production = [
+    ...new Map(deployments.map((d) => [d.id, d])).values(),
+  ].filter((d) => d.environment === 'production');
   if (!production.some((d) => d.id === liveId)) {
     throw new Error('the live copy is not in the list; nothing was deleted');
   }
@@ -59,6 +62,10 @@ async function main(args) {
   let deleted = 0;
   const worker = async () => {
     for (let d = queue.shift(); d; d = queue.shift()) {
+      // A rollback during the run can make a queued copy the live one.
+      if ((await api('')).canonical_deployment?.id !== live.id) {
+        throw new Error('the live copy changed during the cleanup; stopped');
+      }
       await api(`/deployments/${d.id}`, 'DELETE');
       deleted += 1;
       if (deleted % 50 === 0) console.log(`deleted ${deleted}`);

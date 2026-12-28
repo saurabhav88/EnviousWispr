@@ -14,6 +14,7 @@ test('only old production copies are picked: never the live copy, the newest one
   const ids = (keep) => pickOld(all, 'live', keep).map((d) => d.id);
   assert.deepEqual(ids(2), ['a']);
   assert.deepEqual(ids(0), ['c', 'b', 'a']);
+  assert.deepEqual(pickOld([...all, copy('c', '04')], 'live', 2).map((d) => d.id), ['a']);
 });
 
 test('nothing is picked when the live copy is not in the list', () => {
