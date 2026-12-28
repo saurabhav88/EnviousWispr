@@ -545,8 +545,8 @@ jobs:
             # shellcheck disable=SC2086 # word splitting is the list
             sudo apt-get install -y -qq $missing_apt
           fi
-          command -v yamllint >/dev/null 2>&1 || python3 -m pip install --quiet --disable-pip-version-check yamllint
-          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --disable-pip-version-check pyyaml
+          command -v yamllint >/dev/null 2>&1 || python3 -m pip install --quiet --disable-pip-version-check yamllint==1.38.0
+          python3 -c 'import yaml' 2>/dev/null || python3 -m pip install --quiet --disable-pip-version-check pyyaml==6.0.3
           for tool in yamllint shellcheck jq sha256sum git python3; do
             command -v "$tool" >/dev/null 2>&1 || { echo "::error::fast-checks tool missing after provisioning: $tool"; exit 1; }
           done
