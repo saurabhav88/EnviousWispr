@@ -531,11 +531,21 @@ with _tf2.TemporaryDirectory() as td:
 # The fence COUNT decisions are the fail-closed ones — zero blocks and several blocks must both refuse.
 # Driven with a stubbed `run` so this tests our decision, not GitHub's availability. The double refuses
 # what the real tool refuses: a nonzero rc still produces a Refusal rather than an empty body.
-def check_issue(name, *, rc, body, expect_text=None, expect_ok=False):
+def issue_json(body, author="saurabhav88", comments=()):
+    """The shape `gh issue view --json author,body,comments` prints."""
+    def account(login):
+        return None if login is None else {"login": login}
+    return json.dumps({"author": account(author), "body": body, "comments": [
+        {"author": account(login), "body": text} for login, text in comments]})
+
+
+def check_issue(name, *, rc=0, body="", raw=None, author="saurabhav88", comments=(),
+                expect_text=None, reject_prefix=None, expect_ok=False, expect_recipe=None):
     global ran, failures
     ran += 1
     real = battery.run
-    battery.run = lambda cmd, cwd, log_path=None, timeout=None: (rc, body)
+    answer = issue_json(body, author, comments) if raw is None else raw
+    battery.run = lambda cmd, cwd, log_path=None, timeout=None: (rc, answer)
     try:
         out = battery.recipes_from_issue(2156, Path("."))
     except battery.Refusal as exc:
@@ -543,13 +553,17 @@ def check_issue(name, *, rc, body, expect_text=None, expect_ok=False):
             failures.append(f"{name}: refused a valid issue: {str(exc)[:200]}")
         elif expect_text not in str(exc):
             failures.append(f"{name}: refused with {str(exc)[:200]!r}, wanted {expect_text!r}")
+        elif reject_prefix and str(exc).startswith(reject_prefix):
+            failures.append(f"{name}: the refusal must not start with {reject_prefix!r}")
         else:
             print(f"  ok  {name}")
         return
     finally:
         battery.run = real
-    if expect_ok:
-        print(f"  ok  {name}" if out.strip() else f"  ok  {name}")
+    if expect_recipe is not None and json.loads(out) != expect_recipe:
+        failures.append(f"{name}: returned {out[:200]!r}, wanted {expect_recipe!r}")
+    elif expect_ok:
+        print(f"  ok  {name}")
     else:
         failures.append(f"{name}: was ACCEPTED — it should have been refused")
 
@@ -563,7 +577,7 @@ _seen_cmd = {}
 
 def _capture_cmd(cmd, cwd, log_path=None, timeout=None):
     _seen_cmd["cmd"] = cmd
-    return 0, 'body text\n```json\n{"rows": [1]}\n```\n'
+    return 0, issue_json('body text\n```json\n{"rows": [1]}\n```\n')
 
 
 _real = battery.run
@@ -589,6 +603,13 @@ elif "body" not in _json_value.split(","):
 else:
     print("  ok  the issue read asks for comments as well as the body")
 
+# Without a fixed repo, GH_REPO or another remote chooses whose issue N is read.
+ran += 1
+if "--repo" not in _cmd or _cmd[_cmd.index("--repo") + 1] != "saurabhav88/EnviousWispr":
+    failures.append(f"the issue read names our repo itself: got {_cmd!r}")
+else:
+    print("  ok  the issue read names our repo itself")
+
 check_issue("an issue with exactly one recipe block is accepted",
             rc=0, body='prose\n```json\n{"rows": [1]}\n```\n', expect_ok=True)
 check_issue("an issue carrying NO recipe block is refused",
@@ -599,7 +620,36 @@ check_issue("an issue carrying TWO recipe blocks is refused rather than picking 
 check_issue("an issue with one strict Markdown recipe block is accepted",
             rc=0, body=MARKDOWN_RECIPE, expect_ok=True)
 check_issue("a failed `gh` call is refused, never treated as an empty issue",
-            rc=1, body="could not resolve to an Issue", expect_text="could not read issue #2156")
+            rc=1, raw="could not resolve to an Issue", expect_text="could not read issue #2156")
+
+# A recipe becomes Swift source that runs on this Mac, and anyone can file or comment on a public
+# issue. Only the repository owner's text may become a recipe.
+OWNER_BLOCK = '```json\n{"rows": ["owner"]}\n```'
+STRANGER_BLOCK = '```json\n{"rows": ["stranger"]}\n```'
+OWNER_RECIPE = {"rows": ["owner"]}
+check_issue("a stranger's issue is refused and the refusal names the author",
+            author="stranger", body=STRANGER_BLOCK, expect_text="written by stranger",
+            reject_prefix="could not read issue ")
+check_issue("an owner's comment does not make a stranger's issue runnable",
+            author="stranger", body="prose", comments=[("saurabhav88", OWNER_BLOCK)],
+            expect_text="written by stranger")
+check_issue("a deleted author is refused without blocking the parent check",
+            author=None, body=STRANGER_BLOCK, expect_text="written by an unknown account",
+            reject_prefix="could not read issue ")
+check_issue("a recipe in the owner's comment is accepted",
+            body="prose", comments=[("saurabhav88", OWNER_BLOCK)],
+            expect_ok=True, expect_recipe=OWNER_RECIPE)
+check_issue("a stranger's recipe comment neither replaces nor blocks the owner's recipe",
+            body=OWNER_BLOCK, comments=[("stranger", STRANGER_BLOCK), (None, STRANGER_BLOCK)],
+            expect_ok=True, expect_recipe=OWNER_RECIPE)
+check_issue("a stranger's comment cannot supply the only recipe",
+            body="prose", comments=[("stranger", STRANGER_BLOCK)],
+            expect_text="Free-form prose is never guessed")
+check_issue("an issue read that is not JSON is refused",
+            raw=OWNER_BLOCK, expect_text="could not read issue #2156")
+check_issue("an issue read without the author field is refused",
+            raw=json.dumps({"body": OWNER_BLOCK, "comments": []}),
+            expect_text="could not read issue #2156")
 
 # --- the row loop, with the lane stubbed -----------------------------------------------------------
 # These drive the real mutate -> evaluate -> restore machinery against a real file on disk. Everything
@@ -2732,18 +2782,22 @@ with tempfile.TemporaryDirectory() as td:
     fake_bin = Path(td) / "bin"
     fake_bin.mkdir()
     fake_gh = fake_bin / "gh"
-    fake_gh.write_text(
-        "#!/bin/sh\n"
-        "printf '%s\\n' '```json' '{\"rows\": []}' '```' "
-        "'```json' '{\"rows\": []}' '```'\n")
-    fake_gh.chmod(0o755)
     env = dict(NEUTRAL_ENV)
     env["PATH"] = str(fake_bin) + ":" + env.get("PATH", "")
-    result = subprocess.run(
-        [sys.executable, str(VALIDATOR), "--issue", "1",
-         "--checkout", str(_validator_root)],
-        capture_output=True, text=True, env=env,
-    )
+
+    def validator_issue(answer, *flags):
+        (Path(td) / "answer.json").write_text(answer)
+        fake_gh.write_text(f"#!/bin/sh\ncat '{td}/answer.json'\n")
+        fake_gh.chmod(0o755)
+        return subprocess.run(
+            [sys.executable, str(VALIDATOR), "--issue", "1",
+             "--checkout", str(_validator_root), *flags],
+            capture_output=True, text=True, env=env,
+        )
+
+    result = validator_issue(issue_json(OWNER_BLOCK + "\n" + OWNER_BLOCK))
+    _printed = validator_issue(issue_json(OWNER_BLOCK), "--print-recipe")
+    _refused = validator_issue(issue_json(STRANGER_BLOCK, author="stranger"), "--print-recipe")
 _issue_output = result.stdout + result.stderr
 if result.returncode != 2 or "carries 2 explicit recipe blocks" not in _issue_output:
     failures.append(
@@ -2751,6 +2805,15 @@ if result.returncode != 2 or "carries 2 explicit recipe blocks" not in _issue_ou
         f"exit {result.returncode}: {_issue_output[:250]!r}")
 else:
     print("  ok  the filing validator shares the runner's single-recipe issue contract")
+ran += 1
+if (_printed.returncode != 0 or _printed.stdout.strip() != json.dumps(OWNER_RECIPE)
+        or _refused.returncode != 2 or _refused.stdout or "written by stranger" not in _refused.stderr):
+    failures.append(
+        "--print-recipe prints the owner's recipe and nothing for a stranger's — "
+        f"owner exit {_printed.returncode}: {(_printed.stdout + _printed.stderr)[:250]!r}; "
+        f"stranger exit {_refused.returncode}: {(_refused.stdout + _refused.stderr)[:250]!r}")
+else:
+    print("  ok  --print-recipe prints the owner's recipe and nothing for a stranger's")
 
 # #2703 candidate 2: `--fix` prints corrected rows for the two mechanical drift classes and
 # refuses everything else. Two-way in both directions that matter — a clean recipe must
