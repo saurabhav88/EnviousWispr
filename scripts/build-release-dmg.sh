@@ -284,20 +284,19 @@ echo "    license material sealed in Contents/Resources/Licenses (GPL-3.0.txt, T
 
 echo "==> [4c/9] Verify the bundled VAD model rode the archive into the app bundle (#1224)"
 # The fix for #1224 (VAD model downloads at record-start) bundles the model as
-# a Tuist folder-reference resource on the main app target (Project.swift; the
-# audio XPC target it also covered went in-process in #1543), instead of it
-# being fetched from the network at runtime. A packaging mistake here (a dropped resources: entry, a
-# Tuist glob regression) would silently reintroduce the network dependency in
-# a shipped build with no functional-test signal until users hit it — same
-# shape of gate as the EG-1 llama-server check below, run pre-sign so a
-# missing asset fails the build before any signature is applied.
-# No "VAD/" segment: Tuist's `.folderReference` embeds the referenced folder
-# directly at the top level of Contents/Resources, flattening away its
-# source-tree parent directories (confirmed against a real built bundle;
-# Codex code-diff review r1 P1 caught the original path assuming otherwise).
-VAD_MODEL_REL="Contents/Resources/silero-vad-unified-256ms-v6.0.0.mlmodelc"
-test -d "$BUNDLE/$VAD_MODEL_REL" || {
+# a resource of the main app target (Project.swift) instead of fetching it from
+# the network at runtime. A packaging mistake here (a dropped resources: entry)
+# would silently ship a build with no speech detector and no functional-test
+# signal until users hit it — same shape of gate as the EG-1 llama-server check
+# below, run pre-sign so a missing asset fails the build before any signature is
+# applied. The sha256 is the one in Resources/silero-vad-PROVENANCE.md (#1780).
+VAD_MODEL_REL="Contents/Resources/silero-vad-v6.0.gguf"
+VAD_MODEL_SHA256="cc15cc852773ec661320a11de2d5f3f5a71f5f3259c9c37aa9f00efacfe9e2f9"
+test -f "$BUNDLE/$VAD_MODEL_REL" || {
     echo "::error::VAD model missing from app bundle at $VAD_MODEL_REL (#1224)"; exit 1;
+}
+echo "$VAD_MODEL_SHA256  $BUNDLE/$VAD_MODEL_REL" | shasum -a 256 -c - >/dev/null || {
+    echo "::error::VAD model at $VAD_MODEL_REL does not match its pinned sha256 (#1780)"; exit 1;
 }
 echo "    VAD model present in the app bundle"
 

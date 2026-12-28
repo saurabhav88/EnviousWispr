@@ -65,13 +65,13 @@ private enum TailReplayConfig {
 /// link to the checked-in model (the real-boundary suite's fixture shape).
 private func pinnedVADBundle() throws -> Bundle {
   let model = TailReplayConfig.repoRoot.appending(
-    path: "Sources/EnviousWispr/Resources/VAD/\(MeetingSpeechDetector.modelVersion).mlmodelc")
+    path: "Sources/EnviousWispr/Resources/VAD/\(MeetingSpeechDetector.modelVersion).gguf")
   try #require(FileManager.default.fileExists(atPath: model.path), "pinned VAD model missing")
   let root = FileManager.default.temporaryDirectory.appendingPathComponent(
     "TailReplayVAD-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
   try FileManager.default.createSymbolicLink(
-    at: root.appendingPathComponent("\(MeetingSpeechDetector.modelVersion).mlmodelc"),
+    at: root.appendingPathComponent("\(MeetingSpeechDetector.modelVersion).gguf"),
     withDestinationURL: model)
   return try #require(Bundle(path: root.path))
 }

@@ -242,6 +242,8 @@ let package = Package(
         "EnviousWisprCore",
         "FluidAudio",
         "CWebRTCAEC",
+        // #1780: the speech detector runs on the transcribe.cpp boundary.
+        "EnviousWisprTranscribeCpp",
       ],
       path: "Sources/EnviousWisprAudio"
     ),

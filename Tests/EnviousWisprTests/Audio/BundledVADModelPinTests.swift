@@ -1,37 +1,28 @@
-@preconcurrency import FluidAudio
+import CryptoKit
 import Foundation
 import Testing
 
 @testable import EnviousWisprAudio
 
-/// #2184 — the VAD model this app ships is chosen by benchmark, not by whatever
-/// the dependency happens to name.
+/// #2184, #1780 — the VAD model this app ships is chosen by benchmark and converted
+/// from the official weights (`Sources/EnviousWispr/Resources/silero-vad-PROVENANCE.md`).
 ///
-/// A drift guard, not product coverage: it fails when *we* change our own code
-/// or take a dependency bump, which is exactly when someone needs to re-read the
-/// measurement before following it.
-///
-/// The guard runs in the direction that protects us. Asserting our name *equals*
-/// `ModelNames.VAD.sileroVad` would force the app onto v6.2.1, which lost to
-/// v6.0.0 at every matched false-alarm rate over 72 labelled recordings. So this
-/// asserts the inverse — the pin is what we think it is, the artifact for it is
-/// actually in the tree, and the library still names something else.
+/// A drift guard, not product coverage: it fails when *we* change the model's name or
+/// bytes, which is exactly when someone needs to re-read the measurement.
 @Suite("Bundled VAD model pin", .tags(.driftGuard))
 struct BundledVADModelPinTests {
 
   @Test("the loader asks for the benchmarked build")
   func loaderNamesThePinnedBuild() {
-    #expect(BundledVADModelLoader.pinnedModelName == "silero-vad-unified-256ms-v6.0.0")
+    #expect(BundledVADModelLoader.pinnedModelName == "silero-vad-v6.0")
   }
 
-  @Test("the pinned model is actually in the tree under that name")
-  func pinnedModelIsPresent() {
+  @Test("the committed model file has the pinned bytes")
+  func pinnedModelBytes() throws {
     let url = RepoRoot.sourceURL(
-      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).mlmodelc")
-    #expect(
-      FileManager.default.fileExists(atPath: url.path),
-      "the loader asks for \(BundledVADModelLoader.pinnedModelName) and no such compiled model is committed — the app would fall back to no VAD at all"
-    )
+      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).gguf")
+    let digest = SHA256.hash(data: try Data(contentsOf: url))
+      .map { String(format: "%02x", $0) }.joined()
+    #expect(digest == "cc15cc852773ec661320a11de2d5f3f5a71f5f3259c9c37aa9f00efacfe9e2f9")
   }
-
 }

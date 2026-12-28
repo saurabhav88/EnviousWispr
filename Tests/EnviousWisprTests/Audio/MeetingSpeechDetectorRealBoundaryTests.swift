@@ -1,7 +1,5 @@
-import CoreML
 import Darwin
 import EnviousWisprAppKitTestSupport
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -30,7 +28,7 @@ struct MeetingSpeechDetectorRealBoundaryTests {
       .appendingPathComponent("MeetingSpeechDetectorRealBoundary-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(
-      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).mlmodelc"),
+      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).gguf"),
       withDestinationURL: modelURL)
     return try #require(Bundle(path: root.path))
   }
@@ -133,7 +131,7 @@ struct MeetingSpeechDetectorRealBoundaryTests {
 
     // 1. Model load cost per decode (fresh detector; the first chunk includes the load).
     // Earlier tests in this process may already have loaded the model, so the first figure is
-    // the first load in this test, not a proven cold CoreML compile.
+    // the first load in this test, not a proven cold file read.
     let oneChunk = [Float](repeating: 0.01, count: Self.chunk)
     var loads: [Double] = []
     for _ in 0..<5 {
@@ -380,7 +378,7 @@ final class Activity: @unchecked Sendable {
 enum PinnedVADModel {
   static var url: URL {
     RepoRoot.sourceURL(
-      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).mlmodelc")
+      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).gguf")
   }
   static var isCheckedIn: Bool { FileManager.default.fileExists(atPath: url.path) }
 
@@ -391,7 +389,7 @@ enum PinnedVADModel {
       .appendingPathComponent("PinnedVAD-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(
-      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).mlmodelc"),
+      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).gguf"),
       withDestinationURL: url)
     return root.path
   }

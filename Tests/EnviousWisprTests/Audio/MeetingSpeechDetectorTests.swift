@@ -1,4 +1,3 @@
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 import os
@@ -9,71 +8,54 @@ import os
 /// #4254: when these fail, meeting Whisper decodes silence (and invents "Thank you."), drops
 /// the start or end of what someone said, or reads speech at the wrong time.
 ///
-/// The model is a SCRIPTED fake: each 4,096-sample chunk may carry one boundary event, so the
-/// expected ranges below are literal sample indices.
+/// The model is a SCRIPTED fake: the listed 4,096-sample chunks are speech, the rest silence.
+/// The boundaries come from the real `SpeechBoundaryTracker`, so they sit on chunk edges, and
+/// speech ends on the 7th silent chunk (1.5 s). The expected ranges are literal sample indices.
 @Suite("Meeting speech detector", .tags(.productOutcome))
 struct MeetingSpeechDetectorTests {
   static let chunk = MeetingSpeechDetector.chunkSize
   static let pad = AudioConstants.speechPaddingSamples
 
-  /// Returns, for the n-th chunk it is asked about, the scripted event; throws at `failAt`.
+  /// Returns 0.9 for the scripted speech chunks and 0 for the rest; throws at `failAt`.
   final class Script: StreamingVad, @unchecked Sendable {
     private let lock = NSLock()
     private var calls = 0
-    private let events: [Int: VadStreamEvent]
+    private let speech: Set<Int>
     private let failAt: Int?
     private(set) var firstSamples: [Float] = []
-    /// Chunk index whose model call waits until `release()`; `reached` fires as it waits.
+    /// Chunk index whose model call blocks until `release()`; `reached` fires as it blocks.
     private let holdAt: Int?
     let reached = BoundedWait.Signal()
-    private var held: CheckedContinuation<Void, Never>?
-    private var released = false
+    private let held = DispatchSemaphore(value: 0)
     struct Boom: Error {}
 
-    init(
-      _ events: [Int: (VadStreamEvent.Kind, Int)] = [:], failAt: Int? = nil, holdAt: Int? = nil
-    ) {
-      self.events = events.mapValues { VadStreamEvent(kind: $0.0, sampleIndex: $0.1) }
+    init(speech: Set<Int> = [], failAt: Int? = nil, holdAt: Int? = nil) {
+      self.speech = speech
       self.failAt = failAt
       self.holdAt = holdAt
     }
 
-    func release() {
-      let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
-        released = true
-        defer { held = nil }
-        return held
-      }
-      waiting?.resume()
-    }
+    func release() { held.signal() }
 
     var chunks: Int { lock.withLock { calls } }
 
-    func processStreamingChunk(
-      _ audioChunk: [Float], state: VadStreamState, config: VadSegmentationConfig,
-      returnSeconds: Bool, timeResolution: Int
-    ) async throws -> VadStreamResult {
+    func probability(_ chunk: [Float]) throws -> Float {
       let n = lock.withLock { () -> Int in
         defer { calls += 1 }
-        firstSamples.append(audioChunk.first ?? 0)
+        firstSamples.append(chunk.first ?? 0)
         return calls
       }
       if n == failAt { throw Boom() }
       if n == holdAt {
-        await withCheckedContinuation { c in
-          let go = lock.withLock { () -> Bool in
-            if released { return true }
-            held = c
-            return false
-          }
-          reached.fire()
-          if go { c.resume() }
+        reached.fire()
+        if held.wait(timeout: .now() + 10) == .timedOut {
+          Issue.record("the held model call was never released")
         }
       }
-      var next = state
-      next.processedSamples += audioChunk.count
-      return VadStreamResult(state: next, event: events[n], probability: 0)
+      return speech.contains(n) ? 0.9 : 0
     }
+
+    func reset() {}
   }
 
   private func detector(_ script: Script) -> MeetingSpeechDetector {
@@ -94,42 +76,38 @@ struct MeetingSpeechDetectorTests {
 
   @Test("a speech range is padded by 1,600 samples on each side")
   func padding() async throws {
-    let script = Script([1: (.speechStart, 5_000), 4: (.speechEnd, 20_000)])
-    let spans = try await detector(script).finalSpans(audio(8 * Self.chunk))
-    #expect(spans == [(5_000 - Self.pad)..<(20_000 + Self.pad)])
+    let script = Script(speech: [1, 2, 3])
+    let spans = try await detector(script).finalSpans(audio(12 * Self.chunk))
+    #expect(spans == [(4_096 - Self.pad)..<(16_384 + Self.pad)])
   }
 
   @Test("ranges whose padding touches or overlaps merge; farther ones stay apart")
-  func merging() async throws {
-    let touching = Script([
-      0: (.speechStart, 2_000), 1: (.speechEnd, 6_000), 2: (.speechStart, 9_200),
-      3: (.speechEnd, 14_000), 5: (.speechStart, 24_000), 6: (.speechEnd, 27_000),
-    ])
-    let spans = try await detector(touching).finalSpans(audio(8 * Self.chunk))
+  func merging() {
+    // Given directly: a 1.5 s pause ends speech, so detected ranges are never this close.
+    let spans = MeetingSpeechDetector.padded(
+      [2_000..<6_000, 9_200..<14_000, 24_000..<27_000], within: 0..<(8 * Self.chunk))
     #expect(spans == [400..<15_600, 22_400..<28_600])
   }
 
   @Test("speech still open at the end closes at the last real sample, clamped")
   func openAtEnd() async throws {
-    let script = Script([0: (.speechStart, 2_000)])
+    let script = Script(speech: [1, 2])
     let spans = try await detector(script).finalSpans(audio(10_000))
-    #expect(spans == [400..<10_000])
+    #expect(spans == [2_496..<10_000])
   }
 
-  @Test("the final partial chunk is classified, and a boundary in its padding is clamped")
+  @Test("the final partial chunk is classified, and its speech is clamped to the real samples")
   func partialFinalChunk() async throws {
     // 10,000 samples: chunks 0, 1 whole; chunk 2 holds 1,808 real samples plus private padding.
-    let script = Script([2: (.speechStart, 9_000)])
+    let script = Script(speech: [2])
     let spans = try await detector(script).finalSpans(audio(10_000))
     #expect(script.chunks == 3)
-    #expect(spans == [7_400..<10_000])
-    let late = Script([2: (.speechStart, 11_000)])
-    #expect(try await detector(late).finalSpans(audio(10_000)) == [], "a start past the real end")
+    #expect(spans == [6_592..<10_000])
   }
 
   @Test("each decode input gets a fresh detector")
   func freshPerInput() async throws {
-    let script = Script([0: (.speechStart, 1_000)])
+    let script = Script(speech: [0])
     let first = try await detector(script).finalSpans(audio(Self.chunk))
     let second = try await detector(Script()).finalSpans(audio(Self.chunk))
     #expect(first == [0..<Self.chunk])
@@ -179,31 +157,30 @@ struct MeetingSpeechDetectorTests {
 
   @Test("live: open speech counts as speech, clamped to the window; closed ranges prune")
   func liveOpenAndPrune() async throws {
-    let script = Script([
-      1: (.speechStart, 6_000), 3: (.speechEnd, 15_000), 5: (.speechStart, 22_000),
-    ])
+    // Speech in chunk 1 (ends on chunk 8), then again from chunk 10, still open.
+    let script = Script(speech: [1, 10])
     let d = detector(script)
-    try await d.append(audio(6 * Self.chunk))
-    let both = await d.liveSpeech(in: 0..<6 * Self.chunk)
-    #expect(both.speech == [4_400..<16_600, 20_400..<24_576] && both.speechOpen)
-    #expect(await d.liveSpeech(in: 17_000..<20_000).speech.isEmpty)
-    await d.prune(before: 17_000)
-    #expect(await d.liveSpeech(in: 0..<6 * Self.chunk).speech == [20_400..<24_576])
+    try await d.append(audio(11 * Self.chunk))
+    let both = await d.liveSpeech(in: 0..<11 * Self.chunk)
+    #expect(both.speech == [2_496..<9_792, 39_360..<45_056] && both.speechOpen)
+    #expect(await d.liveSpeech(in: 12_000..<20_000).speech.isEmpty)
+    await d.prune(before: 12_000)
+    #expect(await d.liveSpeech(in: 0..<11 * Self.chunk).speech == [39_360..<45_056])
   }
 
   @Test("live snapshot: closed and open speech, classified end, and padding alone is no speech")
   func liveSnapshot() async throws {
-    let script = Script([1: (.speechStart, 6_000), 3: (.speechEnd, 15_000)])
+    let script = Script(speech: [1, 2])
     let d = detector(script)
-    try await d.append(audio(5 * Self.chunk + 100))
-    let closed = await d.liveSpeech(in: 0..<(5 * Self.chunk + 100))
-    #expect(closed == MeetingLiveSpeech(speech: [4_400..<16_600], speechOpen: false, classifiedEnd: 5 * Self.chunk))
-    // Cut inside the padding after the speech ended (15,000 to 16,600): nothing real is there.
-    let paddingOnly = await d.liveSpeech(in: 15_200..<20_000)
+    try await d.append(audio(10 * Self.chunk + 100))
+    let closed = await d.liveSpeech(in: 0..<(10 * Self.chunk + 100))
+    #expect(closed == MeetingLiveSpeech(speech: [2_496..<13_888], speechOpen: false, classifiedEnd: 10 * Self.chunk))
+    // Cut inside the padding after the speech ended (12,288 to 13,888): nothing real is there.
+    let paddingOnly = await d.liveSpeech(in: 12_488..<20_000)
     #expect(paddingOnly.speech.isEmpty, "\(paddingOnly)")
     // Any real speech inside the window counts, however short.
-    #expect(await d.liveSpeech(in: 14_900..<20_000).speech == [14_900..<16_600], "100 real samples count")
-    let open = Script([1: (.speechStart, 6_000)])
+    #expect(await d.liveSpeech(in: 12_188..<20_000).speech == [12_188..<13_888], "100 real samples count")
+    let open = Script(speech: [1])
     let o = detector(open)
     try await o.append(audio(3 * Self.chunk))
     #expect(await o.liveSpeech(in: 0..<(3 * Self.chunk)).speechOpen)
@@ -224,15 +201,23 @@ struct MeetingSpeechDetectorTests {
 
   @Test("overlapping appends and finish run in call order; no chunk is classified twice")
   func overlappingCallsAreOrdered() async throws {
-    let script = Script(holdAt: 0)
+    let script = Script()
+    // The first call is held while it loads the model, the one place it suspends.
+    let reached = BoundedWait.Signal()
+    let loaded = BoundedWait.Signal()
     let queued = BoundedWait.Signal()
-    let d = MeetingSpeechDetector(makeStreamingVad: { script }, onWait: { queued.fire() })
+    let d = MeetingSpeechDetector(
+      makeStreamingVad: {
+        reached.fire()
+        try await BoundedWait.until(loaded)
+        return script
+      }, onWait: { queued.fire() })
     // Distinct values per chunk, so a repeat or reorder is visible in what the model saw.
     let first = audio(Self.chunk, 0.1)
     let second = audio(Self.chunk, 0.2)
     let third = audio(1_000, 0.3)
     let a = Task { try await d.append(first) }
-    try await BoundedWait.until(script.reached)
+    try await BoundedWait.until(reached)
     // The second append waits behind the held first call; finish follows it in the same task,
     // so its order is fixed. (Two separate tasks start in no guaranteed order.)
     let b = Task {
@@ -240,7 +225,7 @@ struct MeetingSpeechDetectorTests {
       try await d.finish()
     }
     try await BoundedWait.until(queued)
-    script.release()
+    loaded.fire()
     try await a.value
     try await b.value
     #expect(script.chunks == 3, "two whole chunks and the remainder, once each")

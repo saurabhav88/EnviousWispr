@@ -1,4 +1,3 @@
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -6,15 +5,15 @@ import Testing
 
 @Suite("SilenceDetector boundary events")
 struct SilenceDetectorBoundaryTests {
-  @Test("FluidAudio speech events define segment boundaries")
+  @Test("tracker speech events define segment boundaries")
   func streamEventsDefineSegmentBoundaries() async {
     let detector = SilenceDetector()
 
     await detector.applyStreamBoundary(
-      VadStreamEvent(kind: .speechStart, sampleIndex: 4_096)
+      SpeechBoundaryTracker.Event(kind: .speechStart, sampleIndex: 4_096)
     )
     await detector.applyStreamBoundary(
-      VadStreamEvent(kind: .speechEnd, sampleIndex: 20_480)
+      SpeechBoundaryTracker.Event(kind: .speechEnd, sampleIndex: 20_480)
     )
 
     let segments = await detector.speechSegments
@@ -28,7 +27,7 @@ struct SilenceDetectorBoundaryTests {
     let detector = SilenceDetector()
 
     await detector.applyStreamBoundary(
-      VadStreamEvent(kind: .speechStart, sampleIndex: 8_192)
+      SpeechBoundaryTracker.Event(kind: .speechStart, sampleIndex: 8_192)
     )
     await detector.finalizeSegments(totalSampleCount: 24_000)
 
@@ -43,10 +42,10 @@ struct SilenceDetectorBoundaryTests {
     let detector = SilenceDetector()
 
     await detector.applyStreamBoundary(
-      VadStreamEvent(kind: .speechStart, sampleIndex: 12_288)
+      SpeechBoundaryTracker.Event(kind: .speechStart, sampleIndex: 12_288)
     )
     await detector.applyStreamBoundary(
-      VadStreamEvent(kind: .speechEnd, sampleIndex: 12_288)
+      SpeechBoundaryTracker.Event(kind: .speechEnd, sampleIndex: 12_288)
     )
 
     let segments = await detector.speechSegments
@@ -55,7 +54,7 @@ struct SilenceDetectorBoundaryTests {
 
   // MARK: - Two-signal separation (issue #604 contract)
   //
-  // These tests lock the contract that segment boundaries come from FluidAudio
+  // These tests lock the contract that segment boundaries come from tracker
   // events while auto-stop comes from the smoothed-EMA + hangover state machine,
   // and that the two signals do not cross. If a future refactor migrates either
   // signal onto the other path, these tests must be updated deliberately.
@@ -128,7 +127,7 @@ struct SilenceDetectorBoundaryTests {
       silenceTimeout: 0.5, vadConfig: Self.lockingTestConfig)
 
     await detector.applyStreamBoundary(
-      VadStreamEvent(kind: .speechStart, sampleIndex: 1_024)
+      SpeechBoundaryTracker.Event(kind: .speechStart, sampleIndex: 1_024)
     )
 
     _ = await detector.advanceStateMachine(
@@ -154,30 +153,27 @@ struct SilenceDetectorBoundaryTests {
 
   // MARK: - Energy-gate clock-alignment guard (issue #604 followup)
   //
-  // FluidAudio's VadStreamEvent.sampleIndex is computed in VadStreamState's
-  // internal sample clock, which only advances inside processStreamingChunk.
-  // Skipping that call on energy-gated chunks would drift the FluidAudio clock
-  // away from our buffer index, producing wrong SpeechSegment boundaries
-  // (Codex flagged this on 2026-05-04). The contract: processStreamingChunk runs
-  // on EVERY chunk, before the energy gate can zero the smoothed-EMA input.
+  // `SpeechBoundaryTracker`'s sample indices come from its own clock, which only
+  // advances when a chunk is given to it. Skipping the model on energy-gated
+  // chunks would drift that clock away from our buffer index, producing wrong
+  // SpeechSegment boundaries (found in review on 2026-05-04). The contract:
+  // the model and the tracker run on EVERY chunk, before the energy gate can zero
+  // the smoothed-EMA input.
   //
-  // #905 replaced an earlier text-grep test (which read SilenceDetector.swift as
-  // a String and asserted the call literal appeared before the gate literal —
-  // blind to wrong arguments, drifted indices, or a runtime branch hiding the
-  // skip) with these behavioral tests: a fake `StreamingVad` records each call
-  // and the `processedSamples` clock it was handed, so a gated chunk that skips
-  // the call (the pre-#604 regression) or a dropped `streamState = result.state`
-  // is caught by running the real `processChunk`, not by grepping source.
+  // #905 replaced an earlier text-grep test with behavioral tests: a fake
+  // `StreamingVad` counts each call and scripts its probabilities, so a gated
+  // chunk that skips the call or the clock shows up as a segment at the wrong
+  // sample from the real `processChunk`.
 
   @Test(
-    "energy-gated quiet chunks still advance the FluidAudio streaming clock",
+    "energy-gated quiet chunks still advance the boundary clock",
     .bug(
       "https://github.com/saurabhav88/EnviousWispr/issues/905",
       "energy gate must not skip the per-chunk VAD streaming call"
     )
   )
   func gatedChunksStillAdvanceStreamingClock() async throws {
-    let fake = FakeStreamingVad()
+    let fake = FakeStreamingVad(probabilities: [0, 0, 0.9])
     // energyGateThreshold > 0 so a silent chunk (RMS 0) is energy-gated — the
     // exact case the pre-#604 bug skipped the streaming call on.
     let detector = SilenceDetector(
@@ -187,17 +183,19 @@ struct SilenceDetectorBoundaryTests {
     try await detector.prepare()
 
     let quiet = [Float](repeating: 0.0, count: SilenceDetector.chunkSize)
-    _ = await detector.processChunk(quiet)
-    _ = await detector.processChunk(quiet)
+    for _ in 0..<3 { _ = await detector.processChunk(quiet) }
+    await detector.finalizeSegments(totalSampleCount: 3 * SilenceDetector.chunkSize)
 
-    let seen = await fake.seenProcessedSamples
-    #expect(seen.count == 2)  // the streaming call fired on BOTH gated chunks
-    #expect(seen[1] > seen[0])  // state propagated — the clock advanced across chunks
+    #expect(fake.calls == 3)  // the model ran on every gated chunk
+    // Speech in the third chunk starts at sample 8,192: the clock counted the
+    // gated chunks, and the boundary used the model's ungated probability.
+    let segments = await detector.speechSegments
+    #expect(segments.map { $0.startSample..<$0.endSample } == [8_192..<12_288])
   }
 
   @Test("a non-gated (loud) chunk also advances the streaming clock")
   func loudChunkAlsoAdvancesStreamingClock() async throws {
-    let fake = FakeStreamingVad()
+    let fake = FakeStreamingVad(probabilities: [0, 0.9])
     let detector = SilenceDetector(
       vadConfig: SmoothedVADConfig(energyGateThreshold: 0.5),
       makeStreamingVad: { fake }
@@ -208,30 +206,37 @@ struct SilenceDetectorBoundaryTests {
     let loud = [Float](repeating: 0.8, count: SilenceDetector.chunkSize)
     _ = await detector.processChunk(loud)
     _ = await detector.processChunk(loud)
+    await detector.finalizeSegments(totalSampleCount: 2 * SilenceDetector.chunkSize)
 
-    let seen = await fake.seenProcessedSamples
-    #expect(seen.count == 2)
-    #expect(seen[1] > seen[0])
+    #expect(fake.calls == 2)
+    let segments = await detector.speechSegments
+    #expect(segments.map { $0.startSample..<$0.endSample } == [4_096..<8_192])
   }
 }
 
-/// Records each `processStreamingChunk` call and the `processedSamples` clock it
-/// was handed, then returns a result that advances that clock by the chunk size
-/// (mirroring FluidAudio's `VadManager+Streaming`). An `actor` so it satisfies
-/// the `Sendable` `StreamingVad` seam under Swift 6.
-actor FakeStreamingVad: StreamingVad {
-  private(set) var seenProcessedSamples: [Int] = []
+/// Counts the model calls and resets, and returns the scripted probability for
+/// each call (0 past the end of the script).
+final class FakeStreamingVad: StreamingVad, @unchecked Sendable {
+  private let lock = NSLock()
+  private let probabilities: [Float]
+  private var callCount = 0
+  private var resetCount = 0
 
-  func processStreamingChunk(
-    _ audioChunk: [Float],
-    state: VadStreamState,
-    config: VadSegmentationConfig,
-    returnSeconds: Bool,
-    timeResolution: Int
-  ) async throws -> VadStreamResult {
-    seenProcessedSamples.append(state.processedSamples)
-    var next = state
-    next.processedSamples += audioChunk.count
-    return VadStreamResult(state: next, event: nil, probability: 0.0)
+  init(probabilities: [Float] = []) {
+    self.probabilities = probabilities
+  }
+
+  var calls: Int { lock.withLock { callCount } }
+  var resets: Int { lock.withLock { resetCount } }
+
+  func probability(_ chunk: [Float]) throws -> Float {
+    lock.withLock {
+      defer { callCount += 1 }
+      return callCount < probabilities.count ? probabilities[callCount] : 0
+    }
+  }
+
+  func reset() {
+    lock.withLock { resetCount += 1 }
   }
 }

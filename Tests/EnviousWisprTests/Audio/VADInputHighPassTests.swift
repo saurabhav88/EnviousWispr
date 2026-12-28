@@ -1,5 +1,4 @@
 import EnviousWisprCore
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -120,7 +119,7 @@ struct VADInputHighPassTests {
     let rumble = Self.tone(hz: 60, samples: 4_096, amplitude: 0.3)
     _ = await detector.processChunk(rumble)
 
-    let seen = try #require(await probe.lastChunk)
+    let seen = try #require(probe.lastChunk)
     #expect(seen.count == rumble.count)
     #expect(
       Self.rms(seen) < Self.rms(rumble) * 0.25,
@@ -193,24 +192,21 @@ struct VADInputHighPassTests {
 
 /// Records the array handed to the model and returns a fixed probability, so a
 /// test can separate "what the VAD saw" from "what the detector was given".
-private actor ProbeStreamingVad: StreamingVad {
-  private let probability: Float
-  private(set) var lastChunk: [Float]?
+private final class ProbeStreamingVad: StreamingVad, @unchecked Sendable {
+  private let lock = NSLock()
+  private let fixed: Float
+  private var last: [Float]?
 
   init(probability: Float) {
-    self.probability = probability
+    fixed = probability
   }
 
-  func processStreamingChunk(
-    _ audioChunk: [Float],
-    state: VadStreamState,
-    config: VadSegmentationConfig,
-    returnSeconds: Bool,
-    timeResolution: Int
-  ) async throws -> VadStreamResult {
-    lastChunk = audioChunk
-    var next = state
-    next.processedSamples += audioChunk.count
-    return VadStreamResult(state: next, event: nil, probability: probability)
+  var lastChunk: [Float]? { lock.withLock { last } }
+
+  func probability(_ chunk: [Float]) throws -> Float {
+    lock.withLock { last = chunk }
+    return fixed
   }
+
+  func reset() {}
 }

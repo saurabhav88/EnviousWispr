@@ -446,6 +446,9 @@ let project = Project(
         .target(name: "EnviousWisprCore"),
         .package(product: "FluidAudio"),
         .package(product: "CWebRTCAEC"),  // #4355: meeting echo cleaner (WebRTC AEC3 binary framework)
+        // #1780: the speech detector runs on the transcribe.cpp boundary.
+        .target(name: "EnviousWisprTranscribeCpp"),
+        .package(product: "CTranscribe"),  // Xcode does not propagate it transitively
       ]),
     firstPartyLibrary(
       "EnviousWisprServices",
@@ -866,18 +869,13 @@ let project = Project(
         "Sources/EnviousWispr/Resources/S1-MINI-LICENSE.txt",
         "Sources/EnviousWispr/Resources/S1-MINI-NOTICE.txt",
         "Sources/EnviousWispr/Resources/llama-server",
-        // #1224 (#1543): the bundled VAD model for `CaptureVADSignalSource`'s
-        // in-process VAD loop. Relocated into the app target's own resources
-        // when audio capture came in-process and the separate capture helper
-        // was deleted. Folder-referenced so Tuist embeds the `.mlmodelc` verbatim.
-        .folderReference(
-          path:
-            "Sources/EnviousWispr/Resources/VAD/silero-vad-unified-256ms-v6.0.0.mlmodelc"
-        ),
+        // #1224 (#1543), #1780: the bundled VAD model for dictation and meetings. A plain
+        // resource, so it lands at `Contents/Resources/silero-vad-v6.0.gguf`.
+        "Sources/EnviousWispr/Resources/VAD/silero-vad-v6.0.gguf",
         // #2809 chunk 2: the four bundled offline speaker-diarization models,
         // loaded by hand in `BundledSpeakerModelLoader` (never through
-        // `ModelHub`, which would download). Folder-referenced for the same
-        // reason as the VAD model above — Tuist embeds each `.mlmodelc`
+        // `ModelHub`, which would download). Folder-referenced so Tuist
+        // embeds each `.mlmodelc`
         // verbatim, flattened to the top level of `Contents/Resources`.
         .folderReference(
           path: "Sources/EnviousWispr/Resources/SpeakerModels/Segmentation.mlmodelc"

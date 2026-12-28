@@ -1,5 +1,4 @@
 import EnviousWisprCore
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 import os
@@ -104,15 +103,8 @@ struct OffMainModelTeardownTests {
     struct UnusedError: Error {}
     private let signal: DeinitSignal
     init(signal: DeinitSignal) { self.signal = signal }
-    func processStreamingChunk(
-      _ audioChunk: [Float],
-      state: VadStreamState,
-      config: VadSegmentationConfig,
-      returnSeconds: Bool,
-      timeResolution: Int
-    ) async throws -> VadStreamResult {
-      throw UnusedError()
-    }
+    func probability(_ chunk: [Float]) throws -> Float { throw UnusedError() }
+    func reset() {}
     deinit { signal.fire(isMainThread: Thread.isMainThread) }
   }
 

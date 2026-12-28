@@ -1,5 +1,4 @@
 import EnviousWisprCore
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -96,11 +95,11 @@ import Testing
   // The started/completed pair is the diagnostic added for #1780: a crash with
   // `started` present and `completed` absent localises a fatal failure to
   // first-chunk processing, which contains the CoreML path seen in the
-  // production crash.
+  // production crash (the detector has since left Core ML).
   // These tests freeze the ordering the pair depends on, the once-per-run
   // latch, and the caught-error path.
 
-  /// Lock-backed because the fake `StreamingVad` is an actor while the loop's
+  /// Lock-backed because the fake `StreamingVad` runs on the detector actor while the loop's
   /// callbacks are `@MainActor` — both write this trace, so it is genuinely
   /// cross-actor and needs real synchronisation, not an unlocked box.
   final class Trace: @unchecked Sendable {
@@ -116,7 +115,7 @@ import Testing
 
   /// Records entry and exit around the real `SilenceDetector.processChunk`, so
   /// the callbacks can be proven to bracket the actual VAD work.
-  actor TracingVad: StreamingVad {
+  final class TracingVad: StreamingVad {
     private let trace: Trace
     private let shouldThrow: Bool
 
@@ -127,13 +126,7 @@ import Testing
 
     struct Boom: Error {}
 
-    func processStreamingChunk(
-      _ audioChunk: [Float],
-      state: VadStreamState,
-      config: VadSegmentationConfig,
-      returnSeconds: Bool,
-      timeResolution: Int
-    ) async throws -> VadStreamResult {
+    func probability(_ chunk: [Float]) throws -> Float {
       trace.record("vad_enter")
       trace.countChunk()
       if shouldThrow {
@@ -141,10 +134,10 @@ import Testing
         throw Boom()
       }
       trace.record("vad_exit")
-      var next = state
-      next.processedSamples += audioChunk.count
-      return VadStreamResult(state: next, event: nil, probability: 0.0)
+      return 0
     }
+
+    func reset() {}
   }
 
   /// Deterministic monotonic clock: returns the scripted values in order, then
