@@ -900,7 +900,9 @@ struct ManifestFetchTask {
     }
 
     switch outcome.selfCancelReason {
-    case .none:
+    case .none, .bodyTooLong:
+      // An overlong body left an empty partial, so the caller's size gate refuses it
+      // and owns the discard, the local retry and the failover.
       break
     case .lengthMismatch(_, _, let contentType):
       let html = contentType?.contains("text/html") == true
