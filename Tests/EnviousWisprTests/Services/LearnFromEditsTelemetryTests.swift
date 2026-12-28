@@ -265,7 +265,7 @@ struct LearnFromEditsTelemetryVocabularyTests {
     #expect(T.UndoKind.allCases.map(\.rawValue) == ["added", "updated"])
     #expect(T.UndoOutcome.allCases.map(\.rawValue) == ["undone", "already_changed", "failed"])
     #expect(
-      T.LearnVia.allCases.map(\.rawValue) == ["judge", "repeat", "repeat_look_alike", "screen"])
+      T.LearnVia.allCases.map(\.rawValue) == ["judge", "repeat", "repeat_look_alike", "screen", "accent"])
     #expect(T.UndoMemory.allCases.map(\.rawValue) == ["watching", "blocked"])
     #expect(
       T.RefusalSource.allCases.map(\.rawValue) == ["undo", "delete_word", "remove_sound_alike"])

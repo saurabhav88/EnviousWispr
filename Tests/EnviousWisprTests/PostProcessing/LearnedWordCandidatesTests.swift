@@ -232,6 +232,22 @@ struct LearnedWordCandidatesTests {
     #expect(questions.first.map { String(text[$0.range]) } == "cotton")
   }
 
+  @Test("#5716: sure accent places are marked and count toward neither limit")
+  func accentPlacesAreOutsideTheLimit() {
+    let learned = [
+      LearnedWord(canonical: "José", observedMisspellings: ["Jose"]),
+      LearnedWord(canonical: "Tuist", observedMisspellings: ["twist"]),
+    ]
+    // First word, possessive, comma, "at the office", then the other word and two unsure ones.
+    let text = "Jose met Jose's aunt, Jose, and " + String(repeating: "Jose at the office ", count: 3)
+      + "twist twist jose JOSE"
+    let found = LearnedWordCandidates.search(
+      for: text, learned: learned, maxSpots: 1, accentNames: true)
+    #expect(found.questions.map(\.id) == Array(0...6))
+    #expect(found.accentIDs == Set(0...5) && found.truncated == 1)
+    #expect(LearnedWordCandidates.search(for: text, learned: learned).accentIDs.isEmpty)
+  }
+
   @Test("a sentence-ending period is a boundary; a dotted term is not (Codex PR-3 review)")
   func sentencePeriodIsABoundary() {
     let learned = [LearnedWord(canonical: "Tuist", observedMisspellings: ["coffee mug"])]

@@ -346,13 +346,15 @@ struct ObservedCorrectionWatcherTests {
 
   func paste(
     _ text: String = "Ask sarah today", bundle: String? = "com.apple.Notes",
-    takeID: String? = nil, screenNames: Bool = false, screenPairs: [ScreenPair] = []
+    takeID: String? = nil, screenNames: Bool = false, screenPairs: [ScreenPair] = [],
+    isEnglish: Bool = false
   )
     -> PasteCompletionEvent
   {
     PasteCompletionEvent(
       pastedText: text, destinationBundleID: bundle, editCapture: edits,
-      takeID: takeID, screenNamesApplied: screenNames, screenPairs: screenPairs)
+      takeID: takeID, screenNamesApplied: screenNames, screenPairs: screenPairs,
+      isEnglish: isEnglish)
   }
 
   private static let kerov = ScreenPair(heard: "Kerov", shown: "Kairav")
@@ -709,6 +711,41 @@ struct ObservedCorrectionWatcherTests {
     observer.fire(.settled(region: "Ask Saira today", evidence: .strong))
     await Task.yield()
     #expect(presenter.offers.count == 1 && judge.requests.count == 1)
+  }
+
+  @Test(
+    "#5716: an accent fix in English is saved without the judge, held on weak evidence",
+    arguments: [
+      (true, SettleEvidence.strong, false), (true, .weak, false), (true, .strong, true),
+      (false, .strong, false),
+    ])
+  func accentFix(english: Bool, evidence: SettleEvidence, blocked: Bool) async {
+    if blocked {
+      let key = CorrectionPairKey.make(original: "Jose", corrected: "José")
+      _ = await memory.admitUndo(key).result()
+      _ = await memory.admitUndo(key).result()
+    }
+    let watcher = makeWatcher()
+    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask Jose today", pastedAtMs: 0))]
+    watcher.pasteCompleted(paste("Ask Jose today", isEnglish: english))
+    #expect(await waitUntil { observer.starts == 1 })
+    observer.fire(.changed(region: "Ask José today"))
+    observer.fire(.settled(region: "Ask José today", evidence: evidence))
+    #expect(await waitUntil { watcher.settlesFinished == 1 })
+    if evidence == .weak {
+      #expect(presenter.offers.isEmpty, "held until the edit is finished")
+      observer.fire(.settled(region: "Ask José today", evidence: .strong))
+    }
+    if !english {
+      #expect(await waitUntil { judge.requests.count == 1 })
+      return
+    }
+    if blocked {
+      #expect(presenter.offers.isEmpty && judge.requests.isEmpty)
+    } else {
+      #expect(await waitUntil { telemetry.events.contains(.added(.newWord, .accent)) })
+      #expect(judge.requests.isEmpty)
+    }
   }
 
   @Test(

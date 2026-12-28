@@ -50,6 +50,8 @@ public struct PasteCompletionEvent: Sendable {
   package let screenNamesApplied: Bool
   /// #5556: the names among them that can be learned, from left to right.
   package let screenPairs: [ScreenPair]
+  /// #5716: the delivered text is English, so a fix of it may take the accent rule.
+  package let isEnglish: Bool
 
   public init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
@@ -63,7 +65,7 @@ public struct PasteCompletionEvent: Sendable {
   package init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
     editCapture: (any PasteEditCapturing)?, takeID: String? = nil,
-    screenNamesApplied: Bool = false, screenPairs: [ScreenPair] = []
+    screenNamesApplied: Bool = false, screenPairs: [ScreenPair] = [], isEnglish: Bool = false
   ) {
     self.pastedText = pastedText
     self.destinationBundleID = destinationBundleID
@@ -72,6 +74,7 @@ public struct PasteCompletionEvent: Sendable {
     self.takeID = takeID
     self.screenNamesApplied = screenNamesApplied
     self.screenPairs = screenPairs
+    self.isEnglish = isEnglish
   }
 }
 

@@ -19,7 +19,7 @@ struct LearnedWordSpanApplierTests {
       decisions: [LearnedWordCheckDecision(questionID: 0, approved: true)],
       scoresComparable: false)
     #expect(result.text == "The plot Tuist made Tuist famous.")
-    #expect(result.applied == 1)
+    #expect(result.applied == 1 && result.appliedIDs == [0])
     #expect(result.contested == 0)
   }
 

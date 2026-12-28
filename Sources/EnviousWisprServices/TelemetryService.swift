@@ -2215,6 +2215,7 @@ public final class TelemetryService {
         "duration_ms", "capture_native_channel_count", "capture_input_channel",
         "vad_raw_sample_count", "vad_filtered_sample_count", "learned_check_flagged",
         "learned_check_approved", "learned_check_applied", "learned_check_contested",
+        "learned_check_accent_applied",
         "learned_check_latency_ms", "outside_stop_generation", "fast_bluetooth_switches",
         "silent_mic_start_ms", "silent_mic_length_ms",
       ] {
@@ -6084,11 +6085,13 @@ public final class TelemetryService {
     /// looks like one the judge refused or the user said no to, to the same
     /// word, in a later dictation, learned without asking the judge.
     /// `screen` (#5556) is a name that the window on screen fixed in the pasted text.
+    /// `accent` (#5716) is a hand fix that only added a name's letter marks, learned without the judge.
     package enum LearnVia: String, Sendable, CaseIterable {
       case judge
       case `repeat`
       case repeatLookAlike = "repeat_look_alike"
       case screen
+      case accent
     }
 
     /// `learn_undone.memory` / `learn_refused_by_user.result` (#3975): what

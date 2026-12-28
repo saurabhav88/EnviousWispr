@@ -3,6 +3,7 @@ import EnviousWisprCore
 
 public enum LearnedWordSpanApplier: Sendable {
   private struct ApprovedSpan {
+    let id: Int
     let range: Range<String.Index>
     let word: String
     let score: Double?
@@ -13,9 +14,9 @@ public enum LearnedWordSpanApplier: Sendable {
     questions: [LearnedWordCheckQuestion],
     decisions: [LearnedWordCheckDecision],
     scoresComparable: Bool
-  ) -> (text: String, applied: Int, contested: Int) {
+  ) -> (text: String, applied: Int, contested: Int, appliedIDs: Set<Int>) {
     guard questions.isEmpty == false, decisions.isEmpty == false else {
-      return (text, 0, 0)
+      return (text, 0, 0, [])
     }
 
     let questionCounts = Dictionary(questions.map { ($0.id, 1) }, uniquingKeysWith: +)
@@ -34,7 +35,7 @@ public enum LearnedWordSpanApplier: Sendable {
               || text.indices.contains(question.range.upperBound)
       else { continue }
       approved.append(ApprovedSpan(
-        range: question.range, word: question.word,
+        id: question.id, range: question.range, word: question.word,
         score: decision.score?.isFinite == true ? decision.score : nil))
     }
 
@@ -112,7 +113,7 @@ public enum LearnedWordSpanApplier: Sendable {
     }.map { approved[$0] }.sorted { $0.range.lowerBound > $1.range.lowerBound }
     var rewritten = text
     for winner in winners { rewritten.replaceSubrange(winner.range, with: winner.word) }
-    return (rewritten, winners.count, contested.count)
+    return (rewritten, winners.count, contested.count, Set(winners.map(\.id)))
   }
 
   private static func contains(_ outer: Range<String.Index>, _ inner: Range<String.Index>) -> Bool {

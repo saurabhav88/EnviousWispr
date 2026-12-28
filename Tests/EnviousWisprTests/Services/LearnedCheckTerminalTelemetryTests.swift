@@ -26,6 +26,7 @@ struct LearnedCheckTerminalTelemetryTests {
         "learned_check_flagged", "learned_check_approved", "learned_check_applied",
         "learned_check_contested", "learned_check_latency_ms", "learned_check_arm",
         "learned_check_checker_identity", "learned_check_checker_status",
+        "learned_check_accent_applied",
       ])
     #expect(props["learned_check_applied"] as? Int == 1)
     #expect(props["learned_check_arm"] as? String == "dictionary_judge")

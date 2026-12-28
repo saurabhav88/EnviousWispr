@@ -26,6 +26,8 @@ public enum LearnedWordCandidates: Sendable {
     let range: Range<String.Index>
     let word: String
     var composed: Bool
+    /// #5716: a sure accent place, which no model is asked about.
+    let accent: Bool
   }
 
   /// One spelling searched for a learned phrase: the phrase as taught, or (#3518) the phrase
@@ -46,6 +48,8 @@ public enum LearnedWordCandidates: Sendable {
     /// Eligible candidates collected but cut by `maxSpots`. Not a count of every spot left
     /// unsearched: per-spelling scanning limits and the 32-spelling cap are not counted.
     package let truncated: Int
+    /// #5716: the ids of the sure accent places (`AccentName.isSure`), in neither limit.
+    package var accentIDs: Set<Int> = []
   }
 
   private struct CandidateKey: Hashable {
@@ -116,7 +120,7 @@ public enum LearnedWordCandidates: Sendable {
   /// writes "Sarab A V". Every spelling built this way is still only a question.
   package static func search(
     for text: String, learned: [LearnedWord], maxSpots: Int = 16,
-    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = []
+    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = [], accentNames: Bool = false
   ) -> Search {
     guard text.isEmpty == false, learned.isEmpty == false else {
       return Search(questions: [], composed: 0, truncated: 0)
@@ -160,6 +164,7 @@ public enum LearnedWordCandidates: Sendable {
     // #3518: a settled spelling inside a longer match is final unless it is a learned word
     // the phrase itself contains, left as written. Text the expansion substituted earns no
     // exemption, and a spelling equal to the whole match or only partly inside it never does.
+    // True for a new spot that counts toward the limits (#5716: an accent place does not).
     func add(_ range: Range<String.Index>, word: String, variant: Variant) -> Bool {
       guard !overlapsHardSwap(range) else { return false }
       let retained = retainedRanges(of: variant, matchedAt: range, in: text)
@@ -177,8 +182,10 @@ public enum LearnedWordCandidates: Sendable {
         return false
       }
       seen[key] = candidates.count
-      candidates.append(Candidate(range: range, word: word, composed: variant.composed))
-      return true
+      let accent = accentNames && AccentName.isSure(heard: String(text[range]), saved: word)
+      candidates.append(
+        Candidate(range: range, word: word, composed: variant.composed, accent: accent))
+      return !accent
     }
 
     let misspellings = misspellingsByWord(learned)
@@ -264,7 +271,12 @@ public enum LearnedWordCandidates: Sendable {
       if $0.word != $1.word { return $0.word < $1.word }
       return $0.range.upperBound < $1.range.upperBound
     }
-    let kept = candidates.prefix(max(0, maxSpots))
+    var asked = 0
+    let kept = candidates.filter { candidate in
+      if candidate.accent { return true }
+      asked += 1
+      return asked <= maxSpots
+    }
     return Search(
       questions: kept.enumerated().map { id, candidate in
         LearnedWordCheckQuestion(
@@ -272,7 +284,8 @@ public enum LearnedWordCandidates: Sendable {
           contextRange: contextRange(in: text, around: candidate.range), word: candidate.word)
       },
       composed: kept.filter(\.composed).count,
-      truncated: candidates.count - kept.count)
+      truncated: candidates.count - kept.count,
+      accentIDs: Set(kept.enumerated().filter(\.element.accent).map(\.offset)))
   }
 
   /// Every learned word's misspellings by lowercased canonical. Entries spelled alike are
@@ -523,8 +536,8 @@ public enum LearnedWordCandidates: Sendable {
       || scalar.value == 39 || scalar.value == 0x2019 || scalar.value == 46 || scalar.value == 45
   }
 
-  /// The sentence around `spot`, cut to a window that every word check can read.
-  package static func contextRange(
+  /// The whole sentence around `spot`, without the space around it.
+  package static func sentenceRange(
     in text: String, around spot: Range<String.Index>
   ) -> Range<String.Index> {
     let scalars = text.unicodeScalars
@@ -556,8 +569,16 @@ public enum LearnedWordCandidates: Sendable {
       guard scalars[previous].properties.isWhitespace else { break }
       upper = previous
     }
+    return lower..<upper
+  }
 
-    let sentence = lower..<upper
+  /// The sentence around `spot`, cut to a window that every word check can read.
+  package static func contextRange(
+    in text: String, around spot: Range<String.Index>
+  ) -> Range<String.Index> {
+    let scalars = text.unicodeScalars
+    let sentence = sentenceRange(in: text, around: spot)
+    var (lower, upper) = (sentence.lowerBound, sentence.upperBound)
     guard text[sentence].count > maxContextCharacters else { return sentence }
     let available = max(0, maxContextCharacters - text[spot].count)
     let leftCount = min(contextSideCharacters, available / 2)
