@@ -16,7 +16,8 @@
     "test:home": "node --test tests/home/*.test.mjs",
     "test:functions": "node --test functions/*.test.mjs",
     "test:catalog": "node --test scripts/help-catalog.test.mjs scripts/help-media-contract.test.mjs",
-    "test:orphans": "node --test tests/orphan-pages.test.mjs"
+    "test:orphans": "node --test tests/orphan-pages.test.mjs",
+    "test:prune": "node --test tests/prune-deployments.test.mjs"
   },
   "overrides": {
     "devalue": "^5.9.3",

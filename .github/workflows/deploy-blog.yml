@@ -142,3 +142,14 @@ jobs:
           echo "Submitting ${#urls[@]} URL(s) published today to IndexNow:"
           printf '  %s\n' "${urls[@]}"
           bash scripts/indexnow-submit.sh "${urls[@]}"
+
+      # Each publish leaves the previous copy running at its own address with the
+      # keys and code it was published with. Last on purpose: the site is already
+      # live, and a failure here must be seen, not hidden.
+      - name: Delete old copies of the website
+        if: steps.decide.outputs.deploy == 'true'
+        working-directory: website
+        run: node scripts/prune-deployments.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
