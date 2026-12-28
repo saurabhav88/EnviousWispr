@@ -99,14 +99,16 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
       for: context.text,
       learned: LearnedWordCandidates.learnedWords(from: vocabulary.terms),
       knownSpellings: vocabulary.terms.filter { $0.source != .pack }.map(\.canonical),
-      hardSwapRanges: context.hardSwapRanges,
-      accentNames: DictationLanguageResolver.readsAsEnglish(
-        language: context.language, learnLanguage: context.learnLanguage))
+      hardSwapRanges: context.hardSwapRanges, accentNames: context.learnedAccents != nil)
   }
 
-  /// #5716: what `LearnedAccentStep` needs for this take. What a hard swap wrote is a known
-  /// spelling there, because its place in the text moves.
-  private func accents(for context: TextProcessingContext) -> LearnedAccents {
+  /// #5716: what `LearnedAccentStep` needs for this take; nil when the take is not English. What a
+  /// hard swap wrote is a known spelling there, because its place in the text moves.
+  private func accents(for context: TextProcessingContext) -> LearnedAccents? {
+    guard
+      DictationLanguageResolver.readsAsEnglish(
+        language: context.language, learnLanguage: context.learnLanguage)
+    else { return nil }
     let terms = (context.frozenCorrectorVocabulary ?? correctorVocabulary).terms
     let bytes = Array(context.text.utf8)
     return LearnedAccents(
@@ -159,11 +161,12 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
       return context
     }
     var context = context
+    // Not only when this text has an accent place: filler removal can still make one.
+    context.learnedAccents = accents(for: context)
     let searchStart = ContinuousClock.now
     let search = candidates(for: context)
     let searchElapsed = ContinuousClock.now - searchStart
     let questions = search.questions
-    if !search.accents.isEmpty { context.learnedAccents = accents(for: context) }
     let start = ContinuousClock.now
     func outcome(approved: Int, applied: Int, contested: Int, reason: Outcome.FallbackReason?)
       -> Outcome

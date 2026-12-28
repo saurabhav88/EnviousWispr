@@ -215,8 +215,8 @@ public struct TextProcessingContext: Sendable {
   /// so Casual mode's English decision is the gate's, never a second one.
   var cleanupRoute: InverseTextNormalizationGate.Route? = nil
 
-  /// #5716: set when this take's text can gain the letter marks of a learned name. Written ONLY by
-  /// `LearnedWordCheckStep`, read ONLY by `LearnedAccentStep`.
+  /// #5716: the learned words whose letter marks an English take can gain. Written ONLY by
+  /// `LearnedWordCheckStep`, and read by it and `LearnedAccentStep`.
   var learnedAccents: LearnedAccents? = nil
 
   /// #5556: what Casual mode did on this take; nil when it is off or did not finish. Written ONLY by

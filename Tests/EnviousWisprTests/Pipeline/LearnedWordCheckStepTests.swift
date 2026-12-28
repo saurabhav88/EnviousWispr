@@ -318,11 +318,17 @@ struct LearnedWordCheckStepTests {
       ("Visit Jose dot uh com", "Visit Jose.com"),
       ("Follow hash sign Jose", "Follow #Jose"),
       ("Open folder slash uh Jose", "Open folder/Jose"),
+      ("My username is Jose underscore", "My username is Jose_"),
+      ("Use Jose backslash", "Use Jose\\"),
       ("Ask Jose to post under #José", "Ask José to post under #José"),
       ("I met Jose, not @Jose", "I met José, not @Jose"),
       ("I met Jose at the office", "I met José at the office"),
+      ("Ask Joan uh Miro to call", "Ask Joan Miró to call"),
     ])
   func addressChain(said: String, expected: String) async throws {
-    #expect(try await accentChain(step(.approveNone, words: [jose]), said) == expected)
+    let miro = CustomWord(
+      canonical: "Joan Miró", aliases: ["Joan Miro"], learnedAliases: ["Joan Miro"],
+      learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+    #expect(try await accentChain(step(.approveNone, words: [jose, miro]), said) == expected)
   }
 }

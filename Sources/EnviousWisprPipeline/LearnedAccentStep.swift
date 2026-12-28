@@ -3,7 +3,7 @@ import EnviousWisprPostProcessing
 import EnviousWisprServices
 import Foundation
 
-/// The learned words of a take whose text had an accent place when `LearnedWordCheckStep` read it.
+/// The words that `LearnedWordCheckStep` froze for an English take.
 struct LearnedAccents: Sendable {
   let learned: [LearnedWord]
   let knownSpellings: [String]
@@ -56,12 +56,12 @@ final class LearnedAccentStep: TextProcessingStep {
     return updated
   }
 
-  /// Is the place in a token with a symbol before a letter or digit: an email or web address, a
-  /// handle, a tag, a file name or a path?
+  /// Is the place in an email or web address, a handle, a tag, a file name or a path: a token with
+  /// "_" or a slash, or with "@", "#" or "." before a letter or digit?
   static func isInAddress(_ place: Range<String.Index>, in text: String) -> Bool {
     let start = text[..<place.lowerBound].lastIndex(where: \.isWhitespace) ?? text.startIndex
     let end = text[place.upperBound...].firstIndex(where: \.isWhitespace) ?? text.endIndex
     return text[start..<end].range(
-      of: #"[@#._/\\][\p{L}\p{N}]"#, options: .regularExpression) != nil
+      of: #"[_/\\]|[@#.][\p{L}\p{N}]"#, options: .regularExpression) != nil
   }
 }
