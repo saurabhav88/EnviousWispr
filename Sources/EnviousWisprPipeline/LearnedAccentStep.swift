@@ -57,7 +57,8 @@ final class LearnedAccentStep: TextProcessingStep {
       decisions += answer
     }
     let result = LearnedWordSpanApplier.apply(
-      text: context.text, questions: places, decisions: decisions, scoresComparable: false)
+      text: context.text, questions: places, decisions: decisions,
+      scoresComparable: accents.checker?.scoresAreComparable ?? false)
     if let takeID = context.takeID { recordApplied(takeID, result.applied) }
     let (found, asked, applied) = (places.count, unsure.count, result.applied)
     Task {

@@ -16,10 +16,12 @@ struct LearnedWordCheckStepTests {
     enum Mode {
       case approveWord(String)
       case approveNone, approveAll, fail, dropOne, cancelled, hangIgnoringCancellation
+      /// Approves every place, this word with the higher score.
+      case prefer(String)
     }
     let mode: Mode
     var armName: String { "fake" }
-    var scoresAreComparable: Bool { false }
+    var scoresAreComparable: Bool { if case .prefer = mode { true } else { false } }
     struct Failure: Error {}
     func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision]
     {
@@ -37,6 +39,10 @@ struct LearnedWordCheckStepTests {
       case .approveWord(let spot):
         return questions.map {
           .init(questionID: $0.id, approved: String($0.sentence[$0.range]) == spot)
+        }
+      case .prefer(let word):
+        return questions.map {
+          .init(questionID: $0.id, approved: true, score: $0.word == word ? 2 : 1)
         }
       }
     }
@@ -373,6 +379,28 @@ struct LearnedWordCheckStepTests {
     for (mode, expected) in [(Checker.Mode.approveAll, "Hi José"), (.approveNone, "Hi Jose")] {
       let checked = try await step(mode, words: [jose]).process(context)
       #expect(try await LearnedAccentStep().process(checked).text == expected)
+    }
+  }
+
+  @Test("a number clean-up that ran out of time leaves every name as heard")
+  func marksAfterLateCleanup() async throws {
+    let late = InverseTextNormalizationStep(
+      deadlines: .init(probe: { _, probe in await probe() }, work: { _, _ in nil }))
+    let said = "Hi Jose, visit Jose dot com"
+    let written = try await TextProcessingRunner(telemetry: .silent).run(
+      rawText: said, evidence: .locked("en"), targetAppName: nil,
+      steps: [step(.approveAll, words: [jose]), late, LearnedAccentStep()])
+    #expect(written.context.text == said)
+  }
+
+  @Test("of two saved names with the same letters the model's higher score wins")
+  func twoNamesWithTheSameLetters() async throws {
+    let other = CustomWord(
+      canonical: "Jòse", aliases: ["Jose"], learnedAliases: ["Jose"],
+      learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+    for word in ["José", "Jòse"] {
+      let s = step(.prefer(word), words: [jose, other])
+      #expect(try await accentChain(s, "say hi to jose") == "say hi to \(word)")
     }
   }
 }
