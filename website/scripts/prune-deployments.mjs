@@ -13,9 +13,10 @@ const KEEP = 5;
 
 export function pickOld(deployments, liveId, keep) {
   // A publish while the pages are read can list the same copy twice.
+  // A failed or unfinished publish serves nothing, so it takes no rollback place and stays.
   const production = [
     ...new Map(deployments.map((d) => [d.id, d])).values(),
-  ].filter((d) => d.environment === 'production');
+  ].filter((d) => d.environment === 'production' && d.latest_stage?.name === 'deploy' && d.latest_stage.status === 'success');
   if (!production.some((d) => d.id === liveId)) {
     throw new Error('the live copy is not in the list; nothing was deleted');
   }
