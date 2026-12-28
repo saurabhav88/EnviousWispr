@@ -5,12 +5,19 @@ import Foundation
 
 /// The words that `LearnedWordCheckStep` froze for an English take.
 struct LearnedAccents: Sendable {
+  struct Pair: Hashable {
+    let heard: String
+    let saved: String
+  }
+
   let learned: [LearnedWord]
   let knownSpellings: [String]
+  /// Pairs that need the model ("Muller", "jose") and that it approved at every place.
+  var approved: Set<Pair> = []
 }
 
 /// Writes the letter marks of a learned name ("Jose" becomes "José") where only they are missing
-/// (#5716). No model is asked: `AccentName.isSure` decides.
+/// (#5716): the places that `AccentName.isSure` decides, and the pairs that the model approved.
 ///
 /// It runs after inverse text normalization, which writes the spoken addresses, tags and paths, so
 /// a name inside one ("jose@gmail.com") is seen there and stays plain.
@@ -27,16 +34,18 @@ final class LearnedAccentStep: TextProcessingStep {
     TelemetryService.shared.recordLearnedAccents(takeID: $0, applied: $1)
   }
 
-  /// Off unless the English clean-up read this text: no other route writes the addresses.
-  func isEnabled(for context: TextProcessingContext) -> Bool {
-    context.learnedAccents != nil && context.cleanupRoute == .english
-  }
+  func isEnabled(for context: TextProcessingContext) -> Bool { context.learnedAccents != nil }
 
   func process(_ context: TextProcessingContext) async throws -> TextProcessingContext {
     guard let accents = context.learnedAccents else { return context }
+    // Without the model only when the English clean-up read this text.
+    let english = context.cleanupRoute == .english
     let places = LearnedWordCandidates.search(
       for: context.text, learned: accents.learned, knownSpellings: accents.knownSpellings,
-      accentNames: true
+      isAccent: {
+        english && AccentName.isSure(heard: $0, saved: $1)
+          || accents.approved.contains(.init(heard: $0, saved: $1))
+      }
     ).accents
     let result = LearnedWordSpanApplier.apply(
       text: context.text, questions: places,

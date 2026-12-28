@@ -242,7 +242,7 @@ struct LearnedWordCandidatesTests {
     let text = "Jose met Jose's aunt, Jose, and " + String(repeating: "Jose at the office ", count: 3)
       + "twist twist jose JOSE"
     let found = LearnedWordCandidates.search(
-      for: text, learned: learned, maxSpots: 1, accentNames: true)
+      for: text, learned: learned, maxSpots: 1, isAccent: AccentName.isSure)
     #expect(found.accents.map(\.id) == Array(0...5))
     #expect(found.questions.map(\.id) == [0] && found.truncated == 1)
     #expect(LearnedWordCandidates.search(for: text, learned: learned).accents.isEmpty)

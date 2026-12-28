@@ -21,6 +21,11 @@ package enum AccentName {
       && heard.map(\.isUppercase) == saved.map(\.isUppercase)
   }
 
+  /// Does the saved text only add marks to the heard text? Says nothing about the word itself.
+  package static func addsMarks(heard: String, saved: String) -> Bool {
+    markedWords(heard: heard, shown: saved) != nil
+  }
+
   /// The words where `shown` adds marks to plain heard letters. Nil when there are none, when the
   /// texts differ in any other way, or when such a word has fewer than 3 letters or no capital as shown.
   static func markedWords(heard: String, shown: String) -> [(heard: String, shown: String)]? {

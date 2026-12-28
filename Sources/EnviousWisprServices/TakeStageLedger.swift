@@ -181,8 +181,8 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
   public var flagged: Int
   public var approved: Int
   public var applied: Int
-  /// #5716: places that only gained a name's letter marks, in none of the counts above and below:
-  /// no model is asked about them.
+  /// #5716: places that only gained a name's letter marks. `applied` never counts them; `flagged`
+  /// and `approved` do when the model was asked.
   public var accentApplied: Int
   public var contested: Int
   public var latencyMs: Int

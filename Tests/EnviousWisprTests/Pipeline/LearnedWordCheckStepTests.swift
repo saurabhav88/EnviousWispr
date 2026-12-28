@@ -304,6 +304,7 @@ struct LearnedWordCheckStepTests {
     context.learnLanguage = "en"
     context.hardSwapRanges = [15..<23]
     context = try await step(.approveNone, words: [jose]).process(context)
+    context.cleanupRoute = .english
     #expect(try await LearnedAccentStep().process(context).text == "Ask José about San Jose")
   }
 
@@ -330,5 +331,31 @@ struct LearnedWordCheckStepTests {
       canonical: "Joan Miró", aliases: ["Joan Miro"], learnedAliases: ["Joan Miro"],
       learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
     #expect(try await accentChain(step(.approveNone, words: [jose, miro]), said) == expected)
+  }
+
+  @Test(
+    "a mark that the model approved also stays out of an address",
+    arguments: [
+      (Checker.Mode.approveAll, "My address is jose at gmail.com", "My address is jose@gmail.com"),
+      (.approveAll, "Ask Muller, muller at gmail.com", "Ask Müller, muller@gmail.com"),
+      (.approveAll, "Say hi to jose.", "Say hi to José."),
+      (.approveNone, "Ask Muller about it", "Ask Muller about it"),
+    ] as [(Checker.Mode, String, String)])
+  private func approvedMark(mode: Checker.Mode, said: String, expected: String) async throws {
+    let muller = CustomWord(
+      canonical: "Müller", aliases: ["Muller"], learnedAliases: ["Muller"],
+      learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+    let s = step(mode, words: [jose, muller])
+    #expect(try await accentChain(s, said) == expected)
+    #expect(s.lastOutcome?.applied == 0)
+  }
+
+  @Test("an approved mark is written when the clean-up did not read the text as English")
+  func approvedMarkWithoutCleanup() async throws {
+    var context = TextProcessingContext(text: "Hi Jose and jose", language: "en")
+    context.learnLanguage = "en"
+    context = try await step(.approveAll, words: [jose]).process(context)
+    #expect(context.text == "Hi Jose and jose")
+    #expect(try await LearnedAccentStep().process(context).text == "Hi Jose and José")
   }
 }

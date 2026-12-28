@@ -26,7 +26,7 @@ public enum LearnedWordCandidates: Sendable {
     let range: Range<String.Index>
     let word: String
     var composed: Bool
-    /// #5716: a place that only gains the letter marks of a name (`AccentName.isSure`).
+    /// #5716: a place that the caller's `isAccent` names.
     let accent: Bool
   }
 
@@ -121,7 +121,8 @@ public enum LearnedWordCandidates: Sendable {
   /// writes "Sarab A V". Every spelling built this way is still only a question.
   package static func search(
     for text: String, learned: [LearnedWord], maxSpots: Int = 16,
-    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = [], accentNames: Bool = false
+    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = [],
+    isAccent: (_ heard: String, _ saved: String) -> Bool = { _, _ in false }
   ) -> Search {
     guard text.isEmpty == false, learned.isEmpty == false else {
       return Search(questions: [], composed: 0, truncated: 0)
@@ -183,7 +184,7 @@ public enum LearnedWordCandidates: Sendable {
         return false
       }
       seen[key] = candidates.count
-      let accent = accentNames && AccentName.isSure(heard: String(text[range]), saved: word)
+      let accent = isAccent(String(text[range]), word)
       candidates.append(
         Candidate(range: range, word: word, composed: variant.composed, accent: accent))
       return !accent

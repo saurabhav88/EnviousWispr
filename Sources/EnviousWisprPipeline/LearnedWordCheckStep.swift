@@ -12,8 +12,9 @@ import Foundation
 /// dictionary model inside the app, whichever polish the user picked (#5673),
 /// and only approved spots change (`LearnedWordSpanApplier`).
 ///
-/// #5716: in an English take, a place that only gains a name's letter marks is not asked.
-/// `LearnedAccentStep` writes it, after the number clean-up has written the addresses.
+/// #5716: in an English take, `LearnedAccentStep` writes every place that only gains a name's
+/// letter marks, after the number clean-up has written the addresses. The model is asked only
+/// about such a place that is not sure (`AccentName.isSure`).
 ///
 /// A limb, never the heart path: a model that did not load, throws, answers
 /// late (`answerDeadline`) or returns malformed decisions leaves the text
@@ -99,7 +100,8 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
       for: context.text,
       learned: LearnedWordCandidates.learnedWords(from: vocabulary.terms),
       knownSpellings: vocabulary.terms.filter { $0.source != .pack }.map(\.canonical),
-      hardSwapRanges: context.hardSwapRanges, accentNames: context.learnedAccents != nil)
+      hardSwapRanges: context.hardSwapRanges,
+      isAccent: { context.learnedAccents != nil && AccentName.isSure(heard: $0, saved: $1) })
   }
 
   /// #5716: what `LearnedAccentStep` needs for this take; nil when the take is not English. What a
@@ -202,11 +204,24 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
       lastOutcome = outcome(approved: 0, applied: 0, contested: 0, reason: .malformedAnswer)
       return context
     }
+    let approvedIDs = Set(decisions.filter(\.approved).map(\.questionID))
+    var marksOnly: [Int: LearnedAccents.Pair] = [:]
+    if context.learnedAccents != nil {
+      for question in questions {
+        let heard = String(question.sentence[question.range])
+        if AccentName.addsMarks(heard: heard, saved: question.word) {
+          marksOnly[question.id] = .init(heard: heard, saved: question.word)
+        }
+      }
+      let refused = marksOnly.filter { !approvedIDs.contains($0.key) }.values
+      context.learnedAccents?.approved = Set(marksOnly.values).subtracting(refused)
+    }
     let result = LearnedWordSpanApplier.apply(
-      text: context.text, questions: questions, decisions: decisions,
+      text: context.text, questions: questions.filter { marksOnly[$0.id] == nil },
+      decisions: decisions.filter { marksOnly[$0.questionID] == nil },
       scoresComparable: checker.scoresAreComparable)
     lastOutcome = outcome(
-      approved: decisions.filter(\.approved).count, applied: result.applied,
+      approved: approvedIDs.count, applied: result.applied,
       contested: result.contested, reason: nil)
     context.text = result.text
     return context
