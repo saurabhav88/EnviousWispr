@@ -1,4 +1,5 @@
 """macOS error groups only. No free text queries, redirects or raw payload logging."""
+from dataclasses import replace
 import json
 import os
 import re
@@ -8,7 +9,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from policy import SHORT, reduce_events
+from policy import FREEZES, SHORT, VERSION, reduce_events
 
 BASE = "https://us.sentry.io/api/0/organizations/envious-labs-llc/"
 PROJECT = "4511097112428544"
@@ -33,10 +34,18 @@ def read(path, params):
             time.sleep(min(65, max(1, int(exc.headers.get("Retry-After", "30")))))
 
 
-def pages(path, **params):
+def table(data):
+    """Rows of an event query, which arrive inside an object with a schema."""
+    if not isinstance(data.get("data"), list) or "last_seen()" not in data["meta"]["fields"]:
+        raise ValueError("Unexpected event schema")
+    return data["data"]
+
+
+def pages(path, rows=lambda data: data, **params):
     seen = set()
     while True:
         data, links = read(path, params)
+        data = rows(data)
         if not isinstance(data, list):
             raise ValueError("Unexpected response")
         yield from data
@@ -88,7 +97,28 @@ def events(item, start, end):
             yield e
 
 
-def collect(start, end, closed):
+def spread(item, start, end):
+    """Count identities over a longer time. Return numbers only, never an identity.
+
+    As in events(), the group is verified here because a search that names both the
+    group and its category returns nothing."""
+    verify_group(item)
+    data = list(pages(
+        "events/", rows=table, project=PROJECT, dataset="errors", start=start, end=end, per_page=100,
+        query=f"issue:{item['shortId']} environment:production !app.build_type:debug !synthetic:true",
+        field=["release", "user", "last_seen()"], sort="-last_seen()"))
+    if not data:
+        raise ValueError("Missing history for active group")
+    found = {}
+    for r in data:
+        tag = "v" + (r["release"] or "").removeprefix("com.enviouswispr.app@")
+        if VERSION.fullmatch(tag):
+            # A report without an identity still shows that this version has the fault.
+            found.setdefault(tag, set()).update([r["user"]] if r["user"] else [])
+    return len(set().union(*found.values())), tuple(sorted((t, len(u)) for t, u in found.items()))
+
+
+def collect(start, end, closed, since=None):
     preflight()
     for item in groups(start, end):
         # Exclude activity before the current close, even during a catch-up run.
@@ -98,5 +128,9 @@ def collect(start, end, closed):
         facts = list(reduce_events(events(item, low, end)))
         if not facts and at(low) < at(item["lastSeen"]) < at(end):
             raise ValueError("Missing events for active group")
+        if since and any(f.kind == "crash" or f.kind in FREEZES and f.stack == "app" for f in facts):
+            people, seen = spread(item, max(since, closed.get(item["shortId"], since)), end)
+            facts = [replace(f, spread=people, seen=seen) if f.kind in ("crash", *FREEZES) else f
+                     for f in facts]
         for fact in facts:
             yield item["shortId"], fact
