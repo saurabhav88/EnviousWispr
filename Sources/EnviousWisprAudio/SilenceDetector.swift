@@ -297,7 +297,7 @@ public actor SilenceDetector {
 
           // Reset prebuffer ring on phase entry. Vestigial side-effect from
           // the pre-#604 design where the prebuffer drove segment start
-          // backdating; segment boundaries now come from FluidAudio events
+          // backdating; segment boundaries come from tracker events
           // (see actor doc comment + `applyStreamBoundary`). Kept to avoid
           // unbounded prebuffer growth across multiple segments.
           _ = drainPrebuffer()
