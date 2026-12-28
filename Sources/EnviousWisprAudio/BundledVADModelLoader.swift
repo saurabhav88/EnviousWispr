@@ -21,10 +21,10 @@ enum BundledVADModelLoader {
   /// pins this name and the file's SHA-256.
   static let pinnedModelName = "silero-vad-v6.0"
 
-  static func modelPath(in bundle: Bundle) throws -> String {
-    guard let path = bundle.path(forResource: pinnedModelName, ofType: "gguf") else {
+  static func weightsURL(in bundle: Bundle) throws -> URL {
+    guard let url = bundle.url(forResource: pinnedModelName, withExtension: "bin") else {
       throw LoadError.resourceNotFound
     }
-    return path
+    return url
   }
 }

@@ -26,8 +26,7 @@
 #   EnviousWisprFluidAudioBridge -> (no app deps; internal FluidAudio vendor-error classifier leaf; #1525 PR I-B)
 #   EnviousWisprServices   -> Core, ObservabilityCore
 #   EnviousWisprLLM        -> Core, ModelDelivery
-#   EnviousWisprAudio      -> Core, TranscribeCpp (speech detector; #1780)
-#   EnviousWisprTranscribeCpp -> (no app deps; the transcribe.cpp boundary; #3735)
+#   EnviousWisprAudio      -> Core
 #   EnviousWisprPostProcessing -> Core
 #   EnviousWisprContacts   -> Core (Contacts-framework shim; #636, App-layer-scoped leaf)
 #   EnviousWisprNoteApps   -> Core (meeting notes in other apps; #5652, App-layer-scoped leaf)
@@ -45,7 +44,7 @@ permitted_imports_for() {
   case "$1" in
     EnviousWisprCore)              echo "" ;;
     EnviousWisprObservabilityCore) echo "" ;;
-    EnviousWisprAudio)             echo "EnviousWisprCore EnviousWisprTranscribeCpp" ;;
+    EnviousWisprAudio)             echo "EnviousWisprCore" ;;
     EnviousWisprFluidAudioBridge)  echo "" ;;
     # #3735: the transcribe.cpp boundary. A leaf over the CTranscribe binary: it
     # imports no first-party module, so it can hold no app policy.

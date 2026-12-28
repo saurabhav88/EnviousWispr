@@ -1,5 +1,4 @@
 import EnviousWisprCore
-import EnviousWisprTranscribeCpp
 import Foundation
 
 /// The one owner of the Silero VAD settings dictation ships (#4254): the speech thresholds and
@@ -24,36 +23,7 @@ enum SpeechVADSettings {
 
   /// The detector over the model bundled in `bundle`. Both detectors build it here.
   static func streamingVad(in bundle: Bundle) throws -> any StreamingVad {
-    try NativeStreamingVad(modelPath: BundledVADModelLoader.modelPath(in: bundle))
-  }
-}
-
-/// The production `StreamingVad`: the native model, whose 32 ms frames are joined into one
-/// probability for each 256 ms chunk.
-final class NativeStreamingVad: StreamingVad {
-  /// A chunk that does not give exactly one 4,096-sample step's frames.
-  struct UnexpectedFrameCount: Error {
-    let count: Int
-  }
-
-  private static let framesPerChunk = 8
-  private let model: TranscribeCppSpeechModel
-
-  init(modelPath: String) throws {
-    model = try TranscribeCppSpeechModel(modelPath: modelPath)
-  }
-
-  func probability(_ chunk: [Float]) throws -> Float {
-    let frames = try model.probabilities(chunk)
-    guard frames.count == Self.framesPerChunk else {
-      throw UnexpectedFrameCount(count: frames.count)
-    }
-    // The chance that at least one frame holds speech.
-    return 1 - frames.reduce(Float(1)) { $0 * (1 - $1) }
-  }
-
-  func reset() {
-    model.reset()
+    try SileroSpeechModel(weights: BundledVADModelLoader.weightsURL(in: bundle))
   }
 }
 

@@ -142,8 +142,8 @@ EnviousWispr.app/
 !Sources/EnviousWisprLLM/Resources/DictionaryJudgeData/words.bin
 
 # #1224, #1780: the bundled Silero VAD model is COMMITTED (embed, never download, same
-# rationale as the classifier above). Re-include this one file, overriding the *.gguf glob above.
-!Sources/EnviousWispr/Resources/VAD/silero-vad-v6.0.gguf
+# rationale as the classifier above). Re-include this one file, overriding the *.bin glob above.
+!Sources/EnviousWispr/Resources/VAD/silero-vad-v6.0.bin
 
 # #2809: the four bundled offline speaker-diarization models are COMMITTED (embed, never
 # download — same rationale as the classifier and VAD model above). Re-include these four

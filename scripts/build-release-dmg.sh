@@ -290,8 +290,8 @@ echo "==> [4c/9] Verify the bundled VAD model rode the archive into the app bund
 # signal until users hit it — same shape of gate as the EG-1 llama-server check
 # below, run pre-sign so a missing asset fails the build before any signature is
 # applied. The sha256 is the one in Resources/silero-vad-PROVENANCE.md (#1780).
-VAD_MODEL_REL="Contents/Resources/silero-vad-v6.0.gguf"
-VAD_MODEL_SHA256="cc15cc852773ec661320a11de2d5f3f5a71f5f3259c9c37aa9f00efacfe9e2f9"
+VAD_MODEL_REL="Contents/Resources/silero-vad-v6.0.bin"
+VAD_MODEL_SHA256="9b085cb6515bee81c9637d6e38fbbcf09ecec196ad57eadb47b621b362f62adc"
 test -f "$BUNDLE/$VAD_MODEL_REL" || {
     echo "::error::VAD model missing from app bundle at $VAD_MODEL_REL (#1224)"; exit 1;
 }

@@ -2,11 +2,11 @@ import EnviousWisprCore
 import Foundation
 
 /// #905 test seam: the narrow per-chunk surface `SilenceDetector` and `MeetingSpeechDetector`
-/// depend on, so a fake can stand in for the native model (`NativeStreamingVad`).
+/// depend on, so a fake can stand in for the real model (`SileroSpeechModel`).
 ///
 /// One object holds one stream's state: `probability` takes the next chunk, `reset` starts a
 /// new stream. Both are synchronous on purpose: a call then cannot interleave with `reset()`
-/// inside the detector actor, and the native session is not thread safe (#1780).
+/// inside the detector actor, and the model is not thread safe (#1780).
 internal protocol StreamingVad: Sendable {
   func probability(_ chunk: [Float]) throws -> Float
   func reset()

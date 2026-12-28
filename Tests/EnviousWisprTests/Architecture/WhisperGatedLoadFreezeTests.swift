@@ -16,14 +16,9 @@ import Testing
 /// `TranscribeCppPreviewRealBoundaryTests` and the Whisper adapter/backend suites.
 @Suite(.tags(.driftGuard, .localParallel)) struct WhisperGatedLoadFreezeTests {
 
-  /// The ONLY production file that may import the native transcribe.cpp module for transcription.
+  /// The ONLY production file that may import the native transcribe.cpp module.
   private static let nativeBoundary =
     "Sources/EnviousWisprTranscribeCpp/TranscribeCppSession.swift"
-
-  /// #1780: the speech detector's own small CPU model. It imports the native module too, and
-  /// stays outside the executor on purpose: live detection must not wait behind a Whisper run.
-  private static let speechModel =
-    "Sources/EnviousWisprTranscribeCpp/TranscribeCppSpeechModel.swift"
 
   /// The ONLY production file that may open a native session (which loads a model).
   private static let sessionOwner =
@@ -66,7 +61,7 @@ import Testing
     return files
   }
 
-  @Test("only the session and speech-model files import the native transcribe.cpp module")
+  @Test("only the session file imports the native transcribe.cpp module")
   func nativeImportIsConfined() throws {
     var importers: [String] = []
     for path in try swiftSources() {
@@ -75,12 +70,11 @@ import Testing
       }
     }
     #expect(
-      importers.map { $0.components(separatedBy: ":")[0] }.sorted()
-        == [Self.nativeBoundary, Self.speechModel],
+      importers.map { $0.components(separatedBy: ":")[0] } == [Self.nativeBoundary],
       """
-      CTranscribe is imported outside \(Self.nativeBoundary) and \(Self.speechModel): \
-      \(importers). Transcription calls must go through TranscribeCppExecutor, which \
-      serializes them and drains an aborted run before an unload or free.
+      CTranscribe is imported outside \(Self.nativeBoundary): \(importers). Native calls \
+      must go through TranscribeCppExecutor, which serializes them and drains an aborted run \
+      before an unload or free.
       """)
   }
 

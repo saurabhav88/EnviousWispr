@@ -28,7 +28,7 @@ struct MeetingSpeechDetectorRealBoundaryTests {
       .appendingPathComponent("MeetingSpeechDetectorRealBoundary-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(
-      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).gguf"),
+      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).bin"),
       withDestinationURL: modelURL)
     return try #require(Bundle(path: root.path))
   }
@@ -378,7 +378,7 @@ final class Activity: @unchecked Sendable {
 enum PinnedVADModel {
   static var url: URL {
     RepoRoot.sourceURL(
-      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).gguf")
+      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).bin")
   }
   static var isCheckedIn: Bool { FileManager.default.fileExists(atPath: url.path) }
 
@@ -389,7 +389,7 @@ enum PinnedVADModel {
       .appendingPathComponent("PinnedVAD-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(
-      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).gguf"),
+      at: root.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).bin"),
       withDestinationURL: url)
     return root.path
   }

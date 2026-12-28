@@ -746,13 +746,13 @@ enum MeetingVADFixture {
   static var modelBundle: Bundle {
     get throws {
       let model = TranscribeCppRealBoundaryFixture.repoRoot.appending(
-        path: "Sources/EnviousWispr/Resources/VAD/\(MeetingSpeechDetector.modelVersion).gguf")
+        path: "Sources/EnviousWispr/Resources/VAD/\(MeetingSpeechDetector.modelVersion).bin")
       try #require(FileManager.default.fileExists(atPath: model.path), "pinned VAD model missing")
       let root = FileManager.default.temporaryDirectory
         .appendingPathComponent("MeetingVADFixture-\(UUID().uuidString)")
       try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
       try FileManager.default.createSymbolicLink(
-        at: root.appendingPathComponent("\(MeetingSpeechDetector.modelVersion).gguf"),
+        at: root.appendingPathComponent("\(MeetingSpeechDetector.modelVersion).bin"),
         withDestinationURL: model)
       return try #require(Bundle(path: root.path))
     }
