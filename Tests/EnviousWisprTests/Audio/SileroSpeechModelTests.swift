@@ -37,7 +37,7 @@ struct SileroSpeechModelTests {
     try chunks.map { try model.probability($0) }
   }
 
-  @Test("every score is within 0.05 of the shipped detector, at normal level and very quiet")
+  @Test("every score is within 0.005 of the shipped detector, at normal level and very quiet")
   func matchesShippedScores() throws {
     let expected = try Self.shippedScores()
     try #require(expected.count == 6)
@@ -49,7 +49,7 @@ struct SileroSpeechModelTests {
       let got = try Self.scores(model, Self.chunks(of: String(parts[0]), gain: gain))
       try #require(got.count == shipped.count, "\(name): \(got.count) vs \(shipped.count)")
       let apart = zip(got, shipped).map { abs(Double($0) - $1) }.max() ?? .infinity
-      #expect(apart <= 0.05, "\(name): largest difference \(apart)")
+      #expect(apart <= 0.005, "\(name): largest difference \(apart)")
     }
   }
 

@@ -4,12 +4,17 @@ import Foundation
 /// #1780: the Silero v6.0 speech detector in plain Swift, one stream per object.
 ///
 /// It replaces the Core ML file that crashed the app on macOS 14.0 to 14.3, and it gives the
-/// scores of that file, not of the official release. The two differ in one place: the Core ML
-/// file computed the spectrum in 16-bit numbers, which drops very quiet detail. See
-/// `magnitude`. The layers and weights are the same (`silero-vad-PROVENANCE.md`).
+/// scores of that file, not of the official release. The weights are the same
+/// (`silero-vad-PROVENANCE.md`), but the Core ML file computed in 16-bit numbers and rounded after
+/// every single addition. That rounding decides what the detector hears in quiet sound.
 ///
-/// One owner calls it one call at a time (the detector actor). It uses only Accelerate's matrix
-/// product, so nothing here loads Core ML or starts the GPU.
+/// So the 16-bit type, the order of the additions and the bias added last ARE the behaviour users
+/// have. Each layer was compared with the Core ML file and gave the same bits. With more precise
+/// numbers 3.7% of the scores moved by more than 0.05 and Parakeet lost words. Do not reorder,
+/// widen or hand these sums to a matrix library without repeating the replay in #1780.
+///
+/// One owner calls it one call at a time (the detector actor). Nothing here loads Core ML or
+/// starts the GPU.
 final class SileroSpeechModel: StreamingVad, @unchecked Sendable {
   enum Failure: Error, Equatable {
     case weightsSize(Int)
@@ -23,17 +28,22 @@ final class SileroSpeechModel: StreamingVad, @unchecked Sendable {
   private static let state = 128
   /// The convolution layers: channels in, channels out, step.
   private static let layers = [(bins, 128, 1), (128, 64, 2), (64, 64, 2), (64, state, 1)]
+  /// The Core ML file cut every layer's output at this value.
+  private static let ceiling: Float16 = 10_000
+  /// Far above real audio. It keeps an overloaded input from becoming infinite in 16 bits, which
+  /// would stay in the state for the rest of the take.
+  private static let loudest: Float = 64
 
-  private let basis: [Float]
-  private let kernels: [(weight: [Float], bias: [Float])]
+  private let basis: RunningSum
+  private let kernels: [(sum: RunningSum, bias: [Float16])]
   /// Rows in the order input gate, forget gate, new value, output gate.
   private let inputWeight: [Float]
   private let stateWeight: [Float]
   private let gateBias: [Float]
-  private let headWeight: [Float]
-  private let headBias: Float
+  private let headWeight: [Float16]
+  private let headBias: Float16
 
-  private var past = [Float](repeating: 0, count: context)
+  private var past = [Float16](repeating: 0, count: context)
   private var hidden = [Float](repeating: 0, count: state)
   private var cell = [Float](repeating: 0, count: state)
 
@@ -56,13 +66,18 @@ final class SileroSpeechModel: StreamingVad, @unchecked Sendable {
       parts.append(Array(values[start..<start + size]))
       start += size
     }
-    basis = parts[0]
-    kernels = (0..<Self.layers.count).map { (parts[1 + 2 * $0], parts[2 + 2 * $0]) }
+    basis = RunningSum(rows: 2 * Self.bins, weights: parts[0])
+    kernels = Self.layers.enumerated().map { index, layer in
+      (
+        RunningSum(rows: layer.1, weights: parts[1 + 2 * index]),
+        parts[2 + 2 * index].map { Float16($0) }
+      )
+    }
     inputWeight = parts[9]
     stateWeight = parts[10]
     gateBias = parts[11]
-    headWeight = parts[12]
-    headBias = parts[13][0]
+    headWeight = parts[12].map { Float16($0) }
+    headBias = Float16(parts[13][0])
   }
 
   /// The chance that at least one of the chunk's eight 32 ms frames holds speech.
@@ -70,110 +85,130 @@ final class SileroSpeechModel: StreamingVad, @unchecked Sendable {
     guard chunk.count == SilenceDetector.chunkSize else { throw Failure.chunkSize(chunk.count) }
     // One bad sample would stay in the state for the rest of the take.
     guard chunk.allSatisfy(\.isFinite) else { throw Failure.notFinite }
-    var silent: Float = 1
-    for start in stride(from: 0, to: chunk.count, by: Self.frame) {
-      silent *= 1 - score(chunk[start..<start + Self.frame])
+    let audio = chunk.map { Float16(max(-Self.loudest, min(Self.loudest, $0))) }
+    var silent: Float16 = 1
+    for start in stride(from: 0, to: audio.count, by: Self.frame) {
+      silent *= 1 - score(audio[start..<start + Self.frame])
     }
-    return 1 - silent
+    return Float(1 - silent)
   }
 
   func reset() {
-    past = [Float](repeating: 0, count: Self.context)
+    past = [Float16](repeating: 0, count: Self.context)
     hidden = [Float](repeating: 0, count: Self.state)
     cell = hidden
   }
 
   /// The speech score of one 512-sample frame.
-  private func score(_ samples: ArraySlice<Float>) -> Float {
+  private func score(_ samples: ArraySlice<Float16>) -> Float16 {
     var audio = past + samples
     past = Array(samples.suffix(Self.context))
     // Mirror the end, without repeating the last sample.
     audio += audio[(audio.count - 1 - Self.context)..<(audio.count - 1)].reversed()
 
-    var features = magnitude(audio)
-    var steps = 4
+    var columns = magnitude(audio)
     for (index, layer) in Self.layers.enumerated() {
-      features = convolve(features, steps: steps, layer: layer, kernel: kernels[index])
-      steps = (steps - 1) / layer.2 + 1
+      columns = convolve(columns, step: layer.2, kernel: kernels[index])
     }
-    return remember(features)
+    return remember(columns[0].map { Float($0) })
   }
 
-  /// The spectrum of four windows of 256 samples, 128 apart: `bins` rows, 4 columns.
-  private func magnitude(_ audio: [Float]) -> [Float] {
-    var windows = [Float](repeating: 0, count: 256 * 4)
-    for step in 0..<4 {
-      for index in 0..<256 { windows[index * 4 + step] = audio[step * 128 + index] }
-    }
-    let parts = Self.product(basis, windows, rows: 2 * Self.bins, columns: 4, inner: 256)
-    // The 16-bit steps ARE the behaviour users have (#1780). Squares under about 3e-8 become
-    // zero, so sound that quiet looks like silence. In 32-bit numbers 3.7% of the scores move by
-    // more than 0.05, and in a replay of 1,915 saved takes Parakeet lost 29 more words and
-    // auto-stop changed. Do not "improve" the precision without repeating that replay.
+  /// The spectrum of four windows of 256 samples, 128 apart: 4 columns of `bins` values.
+  private func magnitude(_ audio: [Float16]) -> [[Float16]] {
     let floor: Float16 = 0x1p-24
-    let half = Self.bins * 4
-    return (0..<half).map { index in
-      let real = Float16(parts[index])
-      let imaginary = Float16(parts[half + index])
-      // The clamp keeps an overloaded input finite; infinity would stay in the state.
-      let power = min(real * real + imaginary * imaginary + floor, .greatestFiniteMagnitude)
-      return Float(power.squareRoot())
+    return (0..<4).map { step in
+      let parts = basis.apply(Array(audio[(step * 128)..<(step * 128 + 256)]))
+      return (0..<Self.bins).map { bin in
+        // Two roundings, so no fused multiply-add here. The cut keeps an overload finite.
+        let real = parts[bin] * parts[bin]
+        let imaginary = parts[Self.bins + bin] * parts[Self.bins + bin]
+        let power: Float16 = real + imaginary
+        return min(power + floor, .greatestFiniteMagnitude).squareRoot()
+      }
     }
   }
 
-  /// A width-3 convolution with one zero on each side, then `max(0, x)`.
+  /// A width-3 convolution with one zero on each side, then a cut to 0...`ceiling`.
   private func convolve(
-    _ input: [Float], steps: Int, layer: (Int, Int, Int), kernel: (weight: [Float], bias: [Float])
-  ) -> [Float] {
-    let (channels, outputs, stride) = layer
-    let columns = (steps - 1) / stride + 1
-    var patches = [Float](repeating: 0, count: channels * 3 * columns)
-    for channel in 0..<channels {
-      for tap in 0..<3 {
-        for column in 0..<columns {
-          let source = column * stride + tap - 1
-          guard source >= 0, source < steps else { continue }
-          patches[(channel * 3 + tap) * columns + column] = input[channel * steps + source]
-        }
+    _ input: [[Float16]], step: Int, kernel: (sum: RunningSum, bias: [Float16])
+  ) -> [[Float16]] {
+    let channels = input[0].count
+    return stride(from: 0, to: input.count, by: step).map { column in
+      // Channel by channel, and the three neighbours inside each channel.
+      var patch = [Float16](repeating: 0, count: channels * 3)
+      for tap in 0..<3 where input.indices.contains(column + tap - 1) {
+        let source = input[column + tap - 1]
+        for channel in 0..<channels { patch[channel * 3 + tap] = source[channel] }
+      }
+      return zip(kernel.sum.apply(patch), kernel.bias).map {
+        max(0, min(Self.ceiling, $0 + $1))
       }
     }
-    var result = Self.product(
-      kernel.weight, patches, rows: outputs, columns: columns, inner: channels * 3)
-    for output in 0..<outputs {
-      for column in 0..<columns {
-        result[output * columns + column] = max(
-          0, result[output * columns + column] + kernel.bias[output])
-      }
-    }
-    return result
   }
 
-  /// One LSTM step, then the output layer.
-  private func remember(_ features: [Float]) -> Float {
+  /// One LSTM step in 32-bit numbers with a 16-bit state, then the output layer.
+  private func remember(_ features: [Float]) -> Float16 {
     let size = Self.state
-    let fromInput = Self.product(inputWeight, features, rows: 4 * size, columns: 1, inner: size)
-    let fromState = Self.product(stateWeight, hidden, rows: 4 * size, columns: 1, inner: size)
-    var logit = headBias
+    let fromInput = Self.product(inputWeight, features)
+    let fromState = Self.product(stateWeight, hidden)
+    var logit: Float16 = 0
     for index in 0..<size {
       func gate(_ row: Int) -> Float {
         let at = row * size + index
         return fromInput[at] + fromState[at] + gateBias[at]
       }
-      cell[index] = Self.sigmoid(gate(1)) * cell[index] + Self.sigmoid(gate(0)) * tanh(gate(2))
-      hidden[index] = Self.sigmoid(gate(3)) * tanh(cell[index])
-      logit += headWeight[index] * max(0, hidden[index])
+      let next = Self.sigmoid(gate(1)) * cell[index] + Self.sigmoid(gate(0)) * tanh(gate(2))
+      let shown = Float16(Self.sigmoid(gate(3)) * tanh(next))
+      cell[index] = Float(Float16(next))
+      hidden[index] = Float(shown)
+      logit.addProduct(headWeight[index], max(0, shown))
     }
-    return Self.sigmoid(logit)
+    return Float16(Self.sigmoid(Float(logit + headBias)))
   }
 
   private static func sigmoid(_ value: Float) -> Float { 1 / (1 + exp(-value)) }
 
-  private static func product(
-    _ left: [Float], _ right: [Float], rows: Int, columns: Int, inner: Int
-  ) -> [Float] {
-    var result = [Float](repeating: 0, count: rows * columns)
-    vDSP_mmul(
-      left, 1, right, 1, &result, 1, vDSP_Length(rows), vDSP_Length(columns), vDSP_Length(inner))
+  /// `weights` (four gates by `state`) times `vector`.
+  private static func product(_ weights: [Float], _ vector: [Float]) -> [Float] {
+    var result = [Float](repeating: 0, count: 4 * state)
+    vDSP_mmul(weights, 1, vector, 1, &result, 1, vDSP_Length(4 * state), 1, vDSP_Length(state))
     return result
+  }
+
+  /// Weights times a vector in 16-bit numbers: one running sum per row, rounded after each term.
+  private struct RunningSum {
+    private let rows: Int
+    private let lanes: Int
+    /// `lanes` groups of eight rows for the first term, then for the second, and so on.
+    private let terms: [SIMD8<Float16>]
+
+    /// `weights` holds the terms of the first row, then of the second, and so on.
+    init(rows: Int, weights: [Float]) {
+      self.rows = rows
+      lanes = (rows + 7) / 8
+      let count = weights.count / rows
+      var terms = [SIMD8<Float16>](repeating: .zero, count: lanes * count)
+      for row in 0..<rows {
+        for term in 0..<count {
+          terms[term * lanes + row / 8][row % 8] = Float16(weights[row * count + term])
+        }
+      }
+      self.terms = terms
+    }
+
+    func apply(_ vector: [Float16]) -> [Float16] {
+      var sums = [SIMD8<Float16>](repeating: .zero, count: lanes)
+      sums.withUnsafeMutableBufferPointer { sums in
+        terms.withUnsafeBufferPointer { terms in
+          // Adding zero changes nothing, and many values are zero after a layer's cut.
+          for (term, value) in vector.enumerated() where value != 0 {
+            for lane in 0..<lanes {
+              sums[lane].addProduct(terms[term * lanes + lane], SIMD8(repeating: value))
+            }
+          }
+        }
+      }
+      return (0..<rows).map { sums[$0 / 8][$0 % 8] }
+    }
   }
 }
