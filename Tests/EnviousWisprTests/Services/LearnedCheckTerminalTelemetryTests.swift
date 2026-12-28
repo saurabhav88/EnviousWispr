@@ -19,6 +19,7 @@ struct LearnedCheckTerminalTelemetryTests {
     let service = TelemetryService(takeStages: ledger)
     ledger.open(takeID: "A")
     service.recordLearnedCheck(takeID: "A", facts: facts)
+    service.recordLearnedAccents(takeID: "A", applied: 2)
     let props = try #require(ledger.close(takeID: "A")?.terminalProperties)
     let keys = Set(props.keys.filter { $0.hasPrefix("learned_check_") })
     #expect(
@@ -29,6 +30,7 @@ struct LearnedCheckTerminalTelemetryTests {
         "learned_check_accent_applied",
       ])
     #expect(props["learned_check_applied"] as? Int == 1)
+    #expect(props["learned_check_accent_applied"] as? Int == 2)
     #expect(props["learned_check_arm"] as? String == "dictionary_judge")
     #expect(props["learned_check_checker_identity"] as? String == "dj-1")
     #expect(props["learned_check_checker_status"] as? String == "ran")

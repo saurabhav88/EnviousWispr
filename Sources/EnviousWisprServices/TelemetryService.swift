@@ -6261,6 +6261,12 @@ public final class TelemetryService {
     takeStages.update(takeID: takeID) { $0.learnedCheck = facts }
   }
 
+  /// #5716: the places of `takeID` that only gained a name's letter marks. They are written after
+  /// the learned-word check has recorded its counts.
+  public func recordLearnedAccents(takeID: String, applied: Int) {
+    takeStages.update(takeID: takeID) { $0.learnedCheck?.accentApplied = applied }
+  }
+
   /// The media half settles later; update ONLY the take that carried the summary.
   public func updateOtherAudioMedia(
     takeID: String, media: String, failure: String? = nil, route: String? = nil,

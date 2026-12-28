@@ -40,7 +40,7 @@ package enum AccentName {
 
   /// Lower case, without marks, character by character. The number of letters never changes, so
   /// "ß" and "æ" stay as they are.
-  package static func unmarked(_ text: String) -> String {
+  static func unmarked(_ text: String) -> String {
     var out = ""
     for character in text.lowercased() {
       let scalars = String(character).decomposedStringWithCanonicalMapping.unicodeScalars

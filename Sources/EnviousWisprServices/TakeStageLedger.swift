@@ -181,7 +181,8 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
   public var flagged: Int
   public var approved: Int
   public var applied: Int
-  /// #5716: the places among `applied` that only gained letter marks, which no model was asked about.
+  /// #5716: places that only gained a name's letter marks, in none of the counts above and below:
+  /// no model is asked about them.
   public var accentApplied: Int
   public var contested: Int
   public var latencyMs: Int
@@ -191,7 +192,7 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
   public var fallbackReason: String?
   /// Revision of the model that was asked (`dj-1`); nil when there was none.
   public var checkerIdentity: String?
-  /// `ran`, `no_checker`, or `not_needed` (#5716: only accent places, so no model was asked).
+  /// `ran` or `no_checker`.
   public var checkerStatus: String
 
   public init(

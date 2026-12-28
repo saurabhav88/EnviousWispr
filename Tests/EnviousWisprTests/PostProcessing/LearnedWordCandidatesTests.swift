@@ -232,7 +232,7 @@ struct LearnedWordCandidatesTests {
     #expect(questions.first.map { String(text[$0.range]) } == "cotton")
   }
 
-  @Test("#5716: sure accent places are marked and count toward neither limit")
+  @Test("#5716: accent places are a list of their own and count toward neither limit")
   func accentPlacesAreOutsideTheLimit() {
     let learned = [
       LearnedWord(canonical: "José", observedMisspellings: ["Jose"]),
@@ -243,9 +243,9 @@ struct LearnedWordCandidatesTests {
       + "twist twist jose JOSE"
     let found = LearnedWordCandidates.search(
       for: text, learned: learned, maxSpots: 1, accentNames: true)
-    #expect(found.questions.map(\.id) == Array(0...6))
-    #expect(found.accentIDs == Set(0...5) && found.truncated == 1)
-    #expect(LearnedWordCandidates.search(for: text, learned: learned).accentIDs.isEmpty)
+    #expect(found.accents.map(\.id) == Array(0...5))
+    #expect(found.questions.map(\.id) == [0] && found.truncated == 1)
+    #expect(LearnedWordCandidates.search(for: text, learned: learned).accents.isEmpty)
   }
 
   @Test("a sentence-ending period is a boundary; a dotted term is not (Codex PR-3 review)")
