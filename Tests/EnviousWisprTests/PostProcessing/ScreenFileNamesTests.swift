@@ -58,6 +58,7 @@ struct ScreenFileNamesTests {
     arguments: [
       "a * b.txt", "a $(id) b.txt", "a `id` b.txt", "a ; id b.txt", "a | id b.txt", "a > b.txt",
       "a \"id b.txt", "a ~ b.txt", "a !! b.txt", "a [!x] b.txt", "a {,} b.txt", "a \u{1B} b.txt",
+      "a ;\u{301} b.txt",
     ])
   func leavesCommandMarksOut(file: String) {
     let said = file.replacing(/[^a-z.]+/, with: " ").replacing(".", with: " dot ")
@@ -71,6 +72,7 @@ struct ScreenFileNamesTests {
       ("Q&A notes.docx", "Open Q&A notes dot docx.", "Open Q&A notes.docx."),
       ("Ana's plan (final).pdf", "Open Ana's plan final dot PDF.", "Open Ana's plan (final).pdf."),
       ("Invoice #42.pdf", "Open invoice 42 dot PDF.", "Open Invoice #42.pdf."),
+      ("Budget [Final].pdf", "Send budget final dot PDF.", "Send Budget [Final].pdf."),
       ("Notes\u{202F}PM.png", "Open notes PM dot PNG.", "Open Notes\u{202F}PM.png."),
     ])
   func keepsOrdinaryMarks(file: String, said: String, pasted: String) throws {

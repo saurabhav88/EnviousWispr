@@ -171,7 +171,8 @@ struct ScreenWindow {
     if let visible = Self.range(about[0]), visible.location >= 0, visible.location < length,
       visible.length > 0, visible.length < length
     {
-      return text(of: box, CFRange(location: visible.location, length: min(visible.length, most)))
+      let shown = min(visible.length, most, length - visible.location)
+      return text(of: box, CFRange(location: visible.location, length: shown))
     }
     guard length > most else { return values(box, [kAXValueAttribute])[0] }
     let cursor = Self.range(about[1])?.location ?? 0

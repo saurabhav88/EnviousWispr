@@ -81,11 +81,13 @@ extension ScreenFileNames {
   /// its terminal, and there a mark such as "*", ";" or "$" runs or replaces something. Nobody says those
   /// marks, so a name with one stays as it was spoken. Only the marks of a plain keyboard can do that: the
   /// name of a macOS screenshot has a special space in it.
+  ///
+  /// It looks at each part of the character: ";" with an accent on it is one character, and still a ";".
   private static func isOrdinary(_ c: Character) -> Bool {
-    guard c.isASCII else {
-      return c.unicodeScalars.allSatisfy { $0.properties.generalCategory != .control }
+    c.unicodeScalars.allSatisfy { part in
+      guard part.isASCII else { return part.properties.generalCategory != .control }
+      return isWordCharacter(Character(part)) || " -.,+@#%&'()[]".unicodeScalars.contains(part)
     }
-    return isWordCharacter(c) || " -.,+@#%&'()".contains(c)
   }
 
   private static func isFile(_ name: String, orRare: Bool = false) -> Bool {
