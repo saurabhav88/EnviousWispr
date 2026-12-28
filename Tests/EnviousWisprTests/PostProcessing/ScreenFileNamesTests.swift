@@ -73,6 +73,8 @@ struct ScreenFileNamesTests {
       ("Ana's plan (final).pdf", "Open Ana's plan final dot PDF.", "Open Ana's plan (final).pdf."),
       ("Invoice #42.pdf", "Open invoice 42 dot PDF.", "Open Invoice #42.pdf."),
       ("Budget [Final].pdf", "Send budget final dot PDF.", "Send Budget [Final].pdf."),
+      // The first bracket stands outside the first word, so only the part behind it is a name.
+      ("[Draft] Budget.pdf", "Send draft budget dot PDF.", "Send draft Budget.pdf."),
       ("Notes\u{202F}PM.png", "Open notes PM dot PNG.", "Open Notes\u{202F}PM.png."),
     ])
   func keepsOrdinaryMarks(file: String, said: String, pasted: String) throws {

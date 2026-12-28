@@ -68,7 +68,8 @@ extension ScreenFileNames {
       for first in Set([isLast ? 0 : phrase, phrase]) where first < i && i - first < 8 {
         let name = String(line[words[first].core.lowerBound..<word.core.upperBound])
         if name.allSatisfy(isOrdinary),
-          name.count(where: { $0 == "(" }) == name.count(where: { $0 == ")" })
+          name.count(where: { $0 == "(" }) == name.count(where: { $0 == ")" }),
+          name.count(where: { $0 == "[" }) == name.count(where: { $0 == "]" })
         {
           names.append(name)
         }
