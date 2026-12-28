@@ -53,6 +53,7 @@ struct SnippetChainPlacementTests {
         "Filler Removal",
         "Emoji Formatter",
         "Inverse Text Normalization",
+        "Learned Accents",
         "English Spelling",
         "LLM Polish",
         "English Spelling (after polish)",

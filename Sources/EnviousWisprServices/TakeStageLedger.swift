@@ -181,6 +181,9 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
   public var flagged: Int
   public var approved: Int
   public var applied: Int
+  /// #5716: places that only gained a name's letter marks, in none of the counts above and below
+  /// for an English take.
+  public var accentApplied: Int
   public var contested: Int
   public var latencyMs: Int
   public var arm: String
@@ -195,11 +198,12 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
   public init(
     flagged: Int, approved: Int, applied: Int, contested: Int, latencyMs: Int, arm: String,
     fallbackReason: String?, checkerIdentity: String? = nil,
-    checkerStatus: String = "ran"
+    checkerStatus: String = "ran", accentApplied: Int = 0
   ) {
     self.flagged = flagged
     self.approved = approved
     self.applied = applied
+    self.accentApplied = accentApplied
     self.contested = contested
     self.latencyMs = latencyMs
     self.arm = arm
@@ -212,6 +216,7 @@ public struct LearnedCheckTerminalFacts: Equatable, Sendable {
     var out: [String: Any] = [
       "learned_check_flagged": flagged, "learned_check_approved": approved,
       "learned_check_applied": applied, "learned_check_contested": contested,
+      "learned_check_accent_applied": accentApplied,
       "learned_check_latency_ms": latencyMs, "learned_check_arm": arm,
     ]
     if let fallbackReason { out["learned_check_fallback_reason"] = fallbackReason }

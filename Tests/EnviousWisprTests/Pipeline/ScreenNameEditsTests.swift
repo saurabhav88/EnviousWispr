@@ -88,6 +88,9 @@ struct ScreenNameEditsTests {
       ("Kerov", "Kairav", true), ("Zorvick Shawn", "Zorvik Shaun", false), ("Zorvick", "Zorvik", true),
       ("Brian", "Bryan", false), ("care of", "Kairav", false), ("Miss Yuna", "Miss Juna", false),
       ("kerov", "Kerov", false), ("Xq", "Xue", false), ("Run", "Ryn", false),
+      // #5716: only the marks differ, so the window's name is enough.
+      ("Anais", "Anaïs", true), ("Jose", "José", true), ("Muller", "Müller", true),
+      ("jose", "José", false), ("Sara", "Sarah", false),
     ])
   func worthSaving(heard: String, shown: String, isWorth: Bool) {
     let pair = ScreenPair(heard: heard, shown: shown)

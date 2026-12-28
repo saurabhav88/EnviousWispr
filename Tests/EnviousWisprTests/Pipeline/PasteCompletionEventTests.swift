@@ -93,6 +93,8 @@ struct PasteCompletionEventTests {
 
     registry.emit(PasteCompletionEvent(pastedText: "no app", destinationBundleID: nil))
     #expect(observer.receivedEvents.first?.destinationBundleID == nil)
+    // #5716: an event nobody marked English never takes the accent rule.
+    #expect(observer.receivedEvents.first?.isEnglish == false)
   }
 
   @Test("Timestamp populated on event")

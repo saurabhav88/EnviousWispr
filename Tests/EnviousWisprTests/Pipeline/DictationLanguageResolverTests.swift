@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Testing
 
 @testable import EnviousWisprPipeline
@@ -393,6 +394,18 @@ struct DictationLanguageResolverTests {
     #expect(resolved.source == .none)
     #expect(resolved.confidenceBucket == .f50to70)
   }
+
+  @Test(
+    "#5716: an accepted translation decides the delivered language; a refused one does not",
+    arguments: [
+      ("fr", "en", false), ("en", "fr", true), (nil, "fr", false), (nil, "en", true),
+    ] as [(String?, String, Bool)])
+  func deliveredTextReadsAsEnglish(accepted: String?, spoken: String, expected: Bool) {
+    #expect(
+      DictationLanguageResolver.deliveredTextReadsAsEnglish(
+        acceptedTranslation: accepted.flatMap { DictationTranslationTarget(rawValue: $0) },
+        language: spoken, learnLanguage: spoken) == expected)
+  }
 }
 
 // MARK: - #2614 the English veto on the abstention path
@@ -637,6 +650,18 @@ struct DictationLanguageResolverTextLanguageTests {
       identify: { $0.count > 1 ? ("de", 0.95) : ("de", 0.6) })
     #expect(document.source == .document)
     #expect(document.textLanguage == nil)
+  }
+
+  @Test(
+    "#5716: English or unsure reads as English; a veto or another language does not",
+    arguments: [
+      ("en", "en", true), ("en-GB", "en", true), (nil, "en", true), (nil, nil, false),
+      ("de", "de", false), ("de", nil, false),
+    ] as [(String?, String?, Bool)])
+  func readsAsEnglish(language: String?, learnLanguage: String?, expected: Bool) {
+    #expect(
+      DictationLanguageResolver.readsAsEnglish(language: language, learnLanguage: learnLanguage)
+        == expected)
   }
 
   @Test("The real recogniser reads the #3111 sentence as Polish at the floor")

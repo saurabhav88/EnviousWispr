@@ -12,6 +12,9 @@ import Foundation
 /// dictionary model inside the app, whichever polish the user picked (#5673),
 /// and only approved spots change (`LearnedWordSpanApplier`).
 ///
+/// #5716: in an English take, `LearnedAccentStep` decides every place that only gains a name's
+/// letter marks, after the number clean-up has written the addresses. Not asked here.
+///
 /// A limb, never the heart path: a model that did not load, throws, answers
 /// late (`answerDeadline`) or returns malformed decisions leaves the text
 /// exactly as it arrived, with a closed `fallbackReason`. Plan:
@@ -96,7 +99,25 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
       for: context.text,
       learned: LearnedWordCandidates.learnedWords(from: vocabulary.terms),
       knownSpellings: vocabulary.terms.filter { $0.source != .pack }.map(\.canonical),
-      hardSwapRanges: context.hardSwapRanges)
+      hardSwapRanges: context.hardSwapRanges, accentsApart: context.learnedAccents != nil)
+  }
+
+  /// #5716: what `LearnedAccentStep` needs for this take; nil when the take is not English. What a
+  /// hard swap wrote is a known spelling there, because its place in the text moves.
+  private func accents(
+    for context: TextProcessingContext, checker: any LearnedWordChecking
+  ) -> LearnedAccents? {
+    guard
+      DictationLanguageResolver.readsAsEnglish(
+        language: context.language, learnLanguage: context.learnLanguage)
+    else { return nil }
+    let terms = (context.frozenCorrectorVocabulary ?? correctorVocabulary).terms
+    let bytes = Array(context.text.utf8)
+    return LearnedAccents(
+      learned: LearnedWordCandidates.learnedWords(from: terms),
+      knownSpellings: terms.filter { $0.source != .pack }.map(\.canonical)
+        + context.hardSwapRanges.map { String(decoding: bytes[$0], as: UTF8.self) },
+      checker: checker)
   }
 
   /// Runner cap. A checker answer that arrives later is discarded by the
@@ -142,6 +163,9 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
         arm: "none", fallbackReason: .noChecker)
       return context
     }
+    var context = context
+    // Not only when this text has an accent place: filler removal can still make one.
+    context.learnedAccents = accents(for: context, checker: checker)
     let searchStart = ContinuousClock.now
     let search = candidates(for: context)
     let searchElapsed = ContinuousClock.now - searchStart
@@ -169,15 +193,18 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
     case .decided(let answer):
       decisions = answer
     case .late, .cancelled:
+      context.learnedAccents?.checker = nil
       lastOutcome = outcome(approved: 0, applied: 0, contested: 0, reason: .deadline)
       return context
     case .failed:
+      context.learnedAccents?.checker = nil
       lastOutcome = outcome(approved: 0, applied: 0, contested: 0, reason: .checkerError)
       return context
     }
     // One decision per question, by id, or the answer is not trusted at all.
     let ids = decisions.map(\.questionID)
     guard ids.count == questions.count, Set(ids) == Set(questions.map(\.id)) else {
+      context.learnedAccents?.checker = nil
       lastOutcome = outcome(approved: 0, applied: 0, contested: 0, reason: .malformedAnswer)
       return context
     }
@@ -187,8 +214,7 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
     lastOutcome = outcome(
       approved: decisions.filter(\.approved).count, applied: result.applied,
       contested: result.contested, reason: nil)
-    var updated = context
-    updated.text = result.text
-    return updated
+    context.text = result.text
+    return context
   }
 }

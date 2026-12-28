@@ -585,6 +585,8 @@ final class InverseTextNormalizationStep: TextProcessingStep {
         punctuationStatus: punctuation.status, punctuationRulesFired: punctuation.rulesFired,
         punctuationLanguage: punctuationLanguage,
         punctuationResolutionSource: punctuationResolutionSource)
+      // #5716: the addresses are still in spoken words, so no name gains its marks.
+      ctx.learnedAccents = nil
       return ctx
     }
 

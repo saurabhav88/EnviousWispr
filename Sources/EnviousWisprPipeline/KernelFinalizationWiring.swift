@@ -1369,7 +1369,11 @@ struct KernelFinalizationWiring {
               // #3105: the join key from the learn events to this take's rows.
               takeID: deliveryTakeID,
               screenNamesApplied: submittedNames,
-              screenPairs: submittedNames ? nameEdits?.learnable(in: plainText) ?? [] : []))
+              screenPairs: submittedNames ? nameEdits?.learnable(in: plainText) ?? [] : [],
+              // #5716: the language of the DELIVERED text.
+              isEnglish: DictationLanguageResolver.deliveredTextReadsAsEnglish(
+                acceptedTranslation: outcome.acceptedTranslationTarget,
+                language: outcome.cleanupLanguage, learnLanguage: outcome.learnLanguage)))
           deliveryOutcome = .pasted
         } else if case .notDelivered = result.outcome {
           // #5331 Phase B: wrote nowhere on purpose. No paste tier reaches the metrics (so no

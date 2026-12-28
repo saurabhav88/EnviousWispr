@@ -26,6 +26,8 @@ public enum LearnedWordCandidates: Sendable {
     let range: Range<String.Index>
     let word: String
     var composed: Bool
+    /// #5716: a place that only gains letter marks (`AccentName.addsMarks`).
+    let accent: Bool
   }
 
   /// One spelling searched for a learned phrase: the phrase as taught, or (#3518) the phrase
@@ -46,6 +48,9 @@ public enum LearnedWordCandidates: Sendable {
     /// Eligible candidates collected but cut by `maxSpots`. Not a count of every spot left
     /// unsearched: per-spelling scanning limits and the 32-spelling cap are not counted.
     package let truncated: Int
+    /// #5716: the accent places, when the caller wants them apart. In no limit, and with ids of
+    /// their own.
+    package var accents: [LearnedWordCheckQuestion] = []
   }
 
   private struct CandidateKey: Hashable {
@@ -116,7 +121,7 @@ public enum LearnedWordCandidates: Sendable {
   /// writes "Sarab A V". Every spelling built this way is still only a question.
   package static func search(
     for text: String, learned: [LearnedWord], maxSpots: Int = 16,
-    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = []
+    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = [], accentsApart: Bool = false
   ) -> Search {
     guard text.isEmpty == false, learned.isEmpty == false else {
       return Search(questions: [], composed: 0, truncated: 0)
@@ -160,6 +165,7 @@ public enum LearnedWordCandidates: Sendable {
     // #3518: a settled spelling inside a longer match is final unless it is a learned word
     // the phrase itself contains, left as written. Text the expansion substituted earns no
     // exemption, and a spelling equal to the whole match or only partly inside it never does.
+    // True for a new spot that counts toward the limits (#5716: an accent place does not).
     func add(_ range: Range<String.Index>, word: String, variant: Variant) -> Bool {
       guard !overlapsHardSwap(range) else { return false }
       let retained = retainedRanges(of: variant, matchedAt: range, in: text)
@@ -177,8 +183,10 @@ public enum LearnedWordCandidates: Sendable {
         return false
       }
       seen[key] = candidates.count
-      candidates.append(Candidate(range: range, word: word, composed: variant.composed))
-      return true
+      let accent = accentsApart && AccentName.addsMarks(heard: String(text[range]), saved: word)
+      candidates.append(
+        Candidate(range: range, word: word, composed: variant.composed, accent: accent))
+      return !accent
     }
 
     let misspellings = misspellingsByWord(learned)
@@ -264,15 +272,20 @@ public enum LearnedWordCandidates: Sendable {
       if $0.word != $1.word { return $0.word < $1.word }
       return $0.range.upperBound < $1.range.upperBound
     }
-    let kept = candidates.prefix(max(0, maxSpots))
-    return Search(
-      questions: kept.enumerated().map { id, candidate in
+    func asQuestions(_ places: [Candidate]) -> [LearnedWordCheckQuestion] {
+      places.enumerated().map { id, candidate in
         LearnedWordCheckQuestion(
           id: id, sentence: text, range: candidate.range,
           contextRange: contextRange(in: text, around: candidate.range), word: candidate.word)
-      },
+      }
+    }
+    let open = candidates.filter { !$0.accent }
+    let kept = Array(open.prefix(max(0, maxSpots)))
+    return Search(
+      questions: asQuestions(kept),
       composed: kept.filter(\.composed).count,
-      truncated: candidates.count - kept.count)
+      truncated: open.count - kept.count,
+      accents: asQuestions(candidates.filter(\.accent)))
   }
 
   /// Every learned word's misspellings by lowercased canonical. Entries spelled alike are

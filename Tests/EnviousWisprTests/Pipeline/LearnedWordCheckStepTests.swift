@@ -16,10 +16,12 @@ struct LearnedWordCheckStepTests {
     enum Mode {
       case approveWord(String)
       case approveNone, approveAll, fail, dropOne, cancelled, hangIgnoringCancellation
+      /// Approves every place, this word with the higher score.
+      case prefer(String)
     }
     let mode: Mode
     var armName: String { "fake" }
-    var scoresAreComparable: Bool { false }
+    var scoresAreComparable: Bool { if case .prefer = mode { true } else { false } }
     struct Failure: Error {}
     func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision]
     {
@@ -37,6 +39,10 @@ struct LearnedWordCheckStepTests {
       case .approveWord(let spot):
         return questions.map {
           .init(questionID: $0.id, approved: String($0.sentence[$0.range]) == spot)
+        }
+      case .prefer(let word):
+        return questions.map {
+          .init(questionID: $0.id, approved: true, score: $0.word == word ? 2 : 1)
         }
       }
     }
@@ -247,5 +253,154 @@ struct LearnedWordCheckStepTests {
     #expect(s.lastOutcome?.composed == 1)
     #expect(try await run(s, "My username is Saurabh A V.") == "My username is Saurabhav.")
     #expect(try await run(s, "Sarab will review it.") == "Saurabh will review it.")
+  }
+
+  // MARK: - #5716: a name that only gains its letter marks
+
+  private let jose = CustomWord(
+    canonical: "José", aliases: ["Jose"], learnedAliases: ["Jose"],
+    learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+
+  private let muller = CustomWord(
+    canonical: "Müller", aliases: ["Muller"], learnedAliases: ["Muller"],
+    learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+
+  /// The steps from the learned check to the accents, in the order of `LimbSteps.orderedChain`.
+  private func accentChain(
+    _ check: LearnedWordCheckStep, _ said: String, language: String = "en",
+    accents: LearnedAccentStep = LearnedAccentStep(), takeID: String? = nil
+  ) async throws -> String {
+    let fillers = FillerRemovalStep()
+    fillers.fillerRemovalEnabled = true
+    let cleanup = InverseTextNormalizationStep(deadlines: .unbounded)
+    cleanup.spokenPunctuation.enabled = true
+    return try await TextProcessingRunner(telemetry: .silent).run(
+      rawText: said, evidence: .locked(language), targetAppName: nil,
+      steps: [check, fillers, cleanup, accents], takeID: takeID
+    ).context.text
+  }
+
+  @Test(
+    "an accent place changes whatever the model does; no model or another language, as before",
+    arguments: [
+      (Checker.Mode.approveNone, "en", "Ask José about toast."),
+      (.hangIgnoringCancellation, "en", "Ask José about toast."),
+      (.fail, "en", "Ask José about toast."), (.dropOne, "en", "Ask José about toast."),
+      (.approveAll, "en", "Ask José about Tuist."), (.approveAll, "de", "Ask José about Tuist."),
+      (.approveNone, "de", "Ask Jose about toast."), (nil, "en", "Ask Jose about toast."),
+    ] as [(Checker.Mode?, String, String)])
+  private func accentPlace(mode: Checker.Mode?, language: String, expected: String) async throws {
+    let s = step(mode, words: [jose, tuist])
+    s.answerDeadline = .milliseconds(100)
+    #expect(try await accentChain(s, "Ask Jose about toast.", language: language) == expected)
+  }
+
+  @Test("accent places are not asked and are counted on their own")
+  func accentCounts() async throws {
+    let s = step(.approveNone, words: [jose, tuist])
+    var recorded: LearnedCheckTerminalFacts?
+    s.recordTerminalFacts = { _, facts in recorded = facts }
+    let accents = LearnedAccentStep()
+    var applied = 0
+    accents.recordApplied = { _, count in applied = count }
+    let said = String(repeating: "Ask Jose. ", count: 17) + String(repeating: "toast ", count: 20)
+    _ = try await accentChain(s, said, accents: accents, takeID: "take-1")
+    #expect(applied == 17 && recorded?.flagged == 16)
+  }
+
+  @Test("a word that a hard swap wrote gains no marks")
+  func hardSwapKeepsItsSpelling() async throws {
+    var context = TextProcessingContext(text: "Ask Jose about San Jose", language: "en")
+    context.learnLanguage = "en"
+    context.hardSwapRanges = [15..<23]
+    context = try await step(.approveNone, words: [jose]).process(context)
+    context.cleanupRoute = .english
+    #expect(try await LearnedAccentStep().process(context).text == "Ask José about San Jose")
+  }
+
+  @Test(
+    "a name inside an address, tag, handle or path stays plain, and only that one",
+    arguments: [
+      ("My email is Jose at Gmail.com", "My email is jose@gmail.com"),
+      ("My email is Jose at Gmail dot com", "My email is Jose@Gmail.com"),
+      ("My email is Jose at uh Gmail.com", "My email is jose@gmail.com"),
+      ("and Jose underscoresmith at northwind.com", "and jose_smith@northwind.com"),
+      ("Jose's email is jose at gmail dot com", "José's email is jose@gmail.com"),
+      ("Visit Jose dot uh com", "Visit Jose.com"),
+      ("Follow hash sign Jose", "Follow #Jose"),
+      ("Open folder slash uh Jose", "Open folder/Jose"),
+      ("My username is Jose underscore", "My username is Jose_"),
+      ("Use Jose backslash", "Use Jose\\"),
+      ("Ask Jose to post under #José", "Ask José to post under #José"),
+      ("I met Jose, not @Jose", "I met José, not @Jose"),
+      ("I met Jose at the office", "I met José at the office"),
+      ("Ask Joan uh Miro to call", "Ask Joan Miró to call"),
+    ])
+  func addressChain(said: String, expected: String) async throws {
+    let miro = CustomWord(
+      canonical: "Joan Miró", aliases: ["Joan Miro"], learnedAliases: ["Joan Miro"],
+      learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+    #expect(try await accentChain(step(.approveNone, words: [jose, miro]), said) == expected)
+  }
+
+  @Test(
+    "the model decides an unsure mark at its own place in the finished text, never in an address",
+    arguments: [
+      (.approveAll, "My address is jose at gmail.com", "My address is jose@gmail.com"),
+      (.approveAll, "Ask Muller, muller at gmail.com", "Ask Müller, muller@gmail.com"),
+      (.approveAll, "Say hi to jose.", "Say hi to José."),
+      (.approveNone, "Ask Muller about it", "Ask Muller about it"),
+      (.dropOne, "Ask Muller about it", "Ask Muller about it"),
+      (.fail, "Ask Muller about Jose", "Ask Muller about José"),
+    ] as [(Checker.Mode, String, String)])
+  private func unsureMark(mode: Checker.Mode, said: String, expected: String) async throws {
+    let s = step(mode, words: [jose, muller])
+    #expect(try await accentChain(s, said) == expected)
+    #expect(s.lastOutcome?.flagged == 0)
+  }
+
+  @Test("the model is asked about 16 unsure marks; a late model is not waited for twice")
+  func unsureMarkLimits() async throws {
+    let many = String(repeating: "Ask Muller. ", count: 17)
+    let written = try await accentChain(step(.approveAll, words: [muller]), many)
+    #expect(written.components(separatedBy: "Müller").count == 17)
+    let late = step(.hangIgnoringCancellation, words: [muller, tuist])
+    late.answerDeadline = .milliseconds(100)
+    var context = TextProcessingContext(text: "Ask Muller about toast", language: "en")
+    context.learnLanguage = "en"
+    context = try await late.process(context)
+    #expect(context.learnedAccents != nil && context.learnedAccents?.checker == nil)
+  }
+
+  @Test("without the English clean-up only the model writes marks")
+  func marksWithoutCleanup() async throws {
+    var context = TextProcessingContext(text: "Hi Jose", language: "en")
+    context.learnLanguage = "en"
+    for (mode, expected) in [(Checker.Mode.approveAll, "Hi José"), (.approveNone, "Hi Jose")] {
+      let checked = try await step(mode, words: [jose]).process(context)
+      #expect(try await LearnedAccentStep().process(checked).text == expected)
+    }
+  }
+
+  @Test("a number clean-up that ran out of time leaves every name as heard")
+  func marksAfterLateCleanup() async throws {
+    let late = InverseTextNormalizationStep(
+      deadlines: .init(probe: { _, probe in await probe() }, work: { _, _ in nil }))
+    let said = "Hi Jose, visit Jose dot com"
+    let written = try await TextProcessingRunner(telemetry: .silent).run(
+      rawText: said, evidence: .locked("en"), targetAppName: nil,
+      steps: [step(.approveAll, words: [jose]), late, LearnedAccentStep()])
+    #expect(written.context.text == said)
+  }
+
+  @Test("of two saved names with the same letters the model's higher score wins")
+  func twoNamesWithTheSameLetters() async throws {
+    let other = CustomWord(
+      canonical: "Jòse", aliases: ["Jose"], learnedAliases: ["Jose"],
+      learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+    for word in ["José", "Jòse"] {
+      let s = step(.prefer(word), words: [jose, other])
+      #expect(try await accentChain(s, "say hi to jose") == "say hi to \(word)")
+    }
   }
 }

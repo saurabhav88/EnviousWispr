@@ -184,6 +184,24 @@ package enum DictationLanguageResolver {
     }
   }
 
+  /// #5716: may a take get the English accent rule? The resolved language is English or unsure, and
+  /// English was not vetoed (`learnLanguage` is nil then).
+  package static func readsAsEnglish(language: String?, learnLanguage: String?) -> Bool {
+    guard learnLanguage != nil else { return false }
+    return language.map { LanguageNormalizer.baseCode($0) == "en" } ?? true
+  }
+
+  /// #5716: the language of the DELIVERED text. An accepted translation decides it; with none
+  /// (not asked, or refused) the take is still in the spoken language.
+  package static func deliveredTextReadsAsEnglish(
+    acceptedTranslation: DictationTranslationTarget?, language: String?, learnLanguage: String?
+  ) -> Bool {
+    guard let acceptedTranslation else {
+      return readsAsEnglish(language: language, learnLanguage: learnLanguage)
+    }
+    return LanguageNormalizer.baseCode(acceptedTranslation.rawValue) == "en"
+  }
+
   /// What the recogniser thinks, and how sure it is. No policy.
   ///
   /// Deliberately sets NO `languageConstraints`. Constraining to the default

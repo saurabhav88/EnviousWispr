@@ -170,7 +170,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// Matched against the text at release time, which supplies the spelling.
     let pairKey: String
     let expectedTarget: LearnTargetState
-    /// `.repeat` holds are re-checked against the shape guard at release.
+    /// `.repeat` holds are re-checked against the shape guard at release, `.accent` holds against
+    /// `AccentName.isPair` (#5716).
     let via: TelemetryService.LearnFromEditsTelemetry.LearnVia
     /// #5281: set exactly for `.repeatLookAlike`; carried into every re-check.
     var lookAlike: LookAlikeEvidence? = nil
@@ -735,6 +736,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     // call, before any judge reservation, and never spends the judge budget.
     // #5281: so is a fix of a different misheard word that looks like one refused or said no to
     // before this paste, to the same word (the exact pair keeps precedence).
+    // #5716: and so is an English fix that only adds a name's letter marks, with no look-alike
+    // lookup and no shape check: the judge reads text and cannot tell such a pair apart.
     var judged: [CorrectionCandidateFilter.Filtered] = []
     // #5281: one lookup per pair in this burst; the same fix made twice spends one check.
     var lookedUp: [String: LookAlikeEvidence?] = [:]
@@ -752,21 +755,25 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         continue
       }
       let isRepeat = deps.memory.isRepeat(f.pairKey)
+      let isAccent =
+        w.event.isEnglish
+        && AccentName.isPair(heard: f.run.coreOriginal, shown: f.run.coreReplacement)
       // A strong settle whose text moved is skipped below; it must not spend the allowance the
       // current settle needs (a weak hold is kept and rechecked at release, so it may).
       let staleStrong = evidence == .strong && watch?.revision != revision
       let allowanceLeft =
         (watch?.lookAlikeLookups ?? Self.maxLookAlikeLookupsPerPaste) < Self.maxLookAlikeLookupsPerPaste
       let lookAlikeBaseline =
-        !isRepeat && !staleStrong && (allowanceLeft || lookedUp[f.pairKey] != nil)
+        !isAccent && !isRepeat && !staleStrong && (allowanceLeft || lookedUp[f.pairKey] != nil)
         ? witnessBaseline : nil
       // The shape scan reads the paste from its start, so only a fix that can take a shortcut
       // pays for it, and a fix that fails it spends no look-alike check.
-      guard isRepeat || lookAlikeBaseline != nil,
-        RepeatShapeGuard.passes(
+      let shaped =
+        (isRepeat || lookAlikeBaseline != nil)
+        && RepeatShapeGuard.passes(
           corrected: f.run.coreReplacement,
           atSentenceStart: { atSentenceStart(f.run.originalRange.lowerBound) })
-      else {
+      guard shaped || isAccent else {
         judged.append(f)
         continue
       }
@@ -782,8 +789,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         }
         lookedUp[f.pairKey] = .some(lookAlike)
       }
-      if isRepeat {
+      if isRepeat && shaped {
         via = .repeat
+      } else if isAccent {
+        via = .accent
       } else if lookAlike != nil {
         via = .repeatLookAlike
       } else {
@@ -1087,6 +1096,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           else { return false }
           switch via {
           case .judge, .screen: return true
+          case .accent: return deps.memory.isVerified
           case .repeat:
             return deps.memory.isRepeat(CorrectionPairKey.make(original: original, corrected: corrected))
           case .repeatLookAlike: return deps.memory.isVerified
@@ -1222,17 +1232,23 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let held: [(HeldCorrection, Occurrence)] = release.held.compactMap { h in
       guard let occurrences = current[h.pairKey], let last = occurrences.last else { return nil }
       if h.via == .judge { return (h, last) }
+      if h.via == .accent {
+        return occurrences.last { AccentName.isPair(heard: $0.original, shown: $0.corrected) }
+          .map { (h, $0) }
+      }
       return occurrences.last { run in
         RepeatShapeGuard.passes(corrected: run.corrected, atSentenceStart: { starts.contains(run.start) })
       }.map { (h, $0) }
     }
     weakHoldsDropped += release.held.count - held.count
-    // A look-alike hold whose fix is still here but no longer passes the shape check gives its
+    // A look-alike or accent hold whose fix is still here but no longer passes its check gives its
     // pair back, so this settle's burst can send it to the judge like any other lowercase fix. (An
     // exact repeat's pair was already refused by the judge, so it is not asked again, #3975.)
     let kept = Set(held.map(\.0.pairKey))
     for h in release.held
-    where h.via == .repeatLookAlike && current[h.pairKey] != nil && !kept.contains(h.pairKey) {
+    where (h.via == .repeatLookAlike || h.via == .accent) && current[h.pairKey] != nil
+      && !kept.contains(h.pairKey)
+    {
       if watch?.generation == gen { watch?.sentPairKeys.remove(h.pairKey) }
     }
     #if DEBUG

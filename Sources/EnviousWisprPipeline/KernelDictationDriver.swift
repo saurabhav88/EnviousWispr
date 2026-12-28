@@ -103,6 +103,8 @@ struct LimbSteps {
   let fillerRemoval: FillerRemovalStep
   let emojiFormatter: EmojiFormatterStep
   let inverseTextNormalization: InverseTextNormalizationStep
+  /// #5716: a learned name's letter marks, after ITN has written the addresses.
+  let learnedAccents = LearnedAccentStep()
   /// #3124: American to British spelling on the deterministic text (the no-polish floor).
   let englishSpelling: EnglishSpellingStep
   let llmPolish: LLMPolishStep
@@ -125,6 +127,7 @@ struct LimbSteps {
   /// check follows deterministic word correction so it sees the corrected text. `llmPolish` sits
   /// after `inverseTextNormalization` so ITN doubles as the raw-fallback floor (#145), and
   /// `emojiRestore` sits after polish because it repairs what polish dropped (#761).
+  /// `learnedAccents` follows ITN so that a name inside a finished address stays plain (#5716).
   /// `englishSpelling` follows ITN so the floor is British (#3124);
   /// `englishSpellingAfterPolish` follows polish so a model cannot revert it, and precedes
   /// `emojiRestore` so the restorer aligns two British texts. `casualEnding` (#3737) is last so
@@ -136,8 +139,8 @@ struct LimbSteps {
   var orderedChain: [any TextProcessingStep] {
     [
       snippetExpansion, wordCorrection, learnedWordCheck, fillerRemoval, emojiFormatter,
-      inverseTextNormalization, englishSpelling, llmPolish, englishSpellingAfterPolish,
-      emojiRestore, casualEnding,
+      inverseTextNormalization, learnedAccents, englishSpelling, llmPolish,
+      englishSpellingAfterPolish, emojiRestore, casualEnding,
     ]
   }
 
