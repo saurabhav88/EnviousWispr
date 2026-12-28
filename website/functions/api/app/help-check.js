@@ -1,46 +1,23 @@
 // POST /api/app/help-check (#3275): the app's in-app help check. Logic, contract and
 // privacy rules live in ../../_lib/help-check.js; this only reads the request.
 import { MAX_BODY_BYTES, countLine, runHelpCheck, sendFeedback } from "../../_lib/help-check.js";
+import { readLimited } from "../../_lib/read-limited.js";
 
 const json = (body, status) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
-// Reads the body with a running byte limit, so a request without an honest
-// Content-Length cannot make the Function buffer more than MAX_BODY_BYTES.
-// Returns the bytes, "too_large" or "read_failed".
-async function readLimited(request) {
-  if (!request.body) return new Uint8Array(0);
-  const reader = request.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_BODY_BYTES) {
-        await reader.cancel().catch(() => {});
-        return "too_large";
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return "read_failed";
-  }
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const c of chunks) {
-    bytes.set(c, offset);
-    offset += c.byteLength;
-  }
-  return bytes;
-}
+// The Cloudflare rate-limit rule that protects this paid route covers only the
+// enviouswispr.com zone. The same Function also answers on enviouswispr.pages.dev and
+// every preview address, so those hosts are refused here. `request.url` holds the host
+// Cloudflare routed, not a header the caller picks. localhost is `wrangler pages dev`.
+const ALLOWED_HOSTS = new Set(["enviouswispr.com", "localhost"]);
 
 async function check(request, env, deps) {
+  if (!ALLOWED_HOSTS.has(new URL(request.url).hostname)) return [sendFeedback("disabled"), 403];
   const type = request.headers.get("Content-Type") || "";
   if (!/^application\/json\b/i.test(type)) return [sendFeedback("invalid_request"), 415];
   if (Number(request.headers.get("Content-Length")) > MAX_BODY_BYTES) return [sendFeedback("too_large"), 413];
-  const bytes = await readLimited(request);
+  const bytes = await readLimited(request, MAX_BODY_BYTES);
   if (bytes === "too_large") return [sendFeedback("too_large"), 413];
   if (bytes === "read_failed") return [sendFeedback("invalid_request"), 400];
   let body;

@@ -475,6 +475,23 @@ test("both requests share one 2.0-second deadline", async () => {
   assert.equal(spent.calls.length, 1);
 });
 
+test("only the rate-limited site address can spend a check", async () => {
+  const calls = [];
+  const deps = { fetchImpl: async (url) => { calls.push(url); throw new Error("offline"); } };
+  const ask = (host) =>
+    handleHelpCheck(new Request(`${host}/api/app/help-check`, { method: "POST", headers: { "Content-Type": "application/json", Origin: "https://enviouswispr.com" }, body: JSON.stringify(body()) }), ENV, deps);
+  for (const host of ["https://enviouswispr.pages.dev", "https://some-preview.enviouswispr.pages.dev", "https://enviouswispr.com.evil.example"]) {
+    const res = await ask(host);
+    assert.equal(res.status, 403, host);
+    assert.equal((await res.json()).status, "send_feedback", host);
+  }
+  assert.equal(calls.length, 0);
+  for (const host of ["https://enviouswispr.com", "http://localhost:8788"]) {
+    assert.equal((await ask(host)).status, 200, host);
+  }
+  assert.ok(calls.length >= 2);
+});
+
 test("the web handler checks content type and size, and logs one count line without text", async () => {
   const post = (b, type = "application/json") =>
     new Request("https://enviouswispr.com/api/app/help-check", { method: "POST", headers: { "Content-Type": type }, body: b });
