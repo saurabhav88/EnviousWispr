@@ -141,13 +141,9 @@ EnviousWispr.app/
 !Sources/EnviousWisprLLM/Resources/DictionaryJudge.mlpackage/**
 !Sources/EnviousWisprLLM/Resources/DictionaryJudgeData/words.bin
 
-# #1224 (#1543: relocated to the app target when audio capture came in-process):
-# the bundled Silero VAD model is COMMITTED (embed, never download — same
-# rationale as the classifier above). Re-include this one .mlmodelc + its inner
-# coremldata.bin / weights/weight.bin, overriding the broad *.bin glob above.
-# Whole asset is ~1 MB.
-!Sources/EnviousWispr/Resources/VAD/silero-vad-unified-256ms-v6.0.0.mlmodelc/
-!Sources/EnviousWispr/Resources/VAD/silero-vad-unified-256ms-v6.0.0.mlmodelc/**
+# #1224, #1780: the bundled Silero VAD model is COMMITTED (embed, never download, same
+# rationale as the classifier above). Re-include this one file, overriding the *.gguf glob above.
+!Sources/EnviousWispr/Resources/VAD/silero-vad-v6.0.gguf
 
 # #2809: the four bundled offline speaker-diarization models are COMMITTED (embed, never
 # download — same rationale as the classifier and VAD model above). Re-include these four
@@ -494,6 +490,8 @@ scripts/eval/corpus/alias-holdout-private.jsonl
 # audio clips, and the captured baseline are all tracked.
 !scripts/freeze-suite/
 !scripts/freeze-suite/**
+!scripts/vad/
+!scripts/vad/**
 # Runtime outputs of the PR-4b.3 variance-log harness — machine-state,
 # regenerated per run / appended across runs. Founder reviews locally.
 scripts/freeze-suite/compare-output.json
