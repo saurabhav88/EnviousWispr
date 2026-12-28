@@ -24,6 +24,9 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
   enum SelfCancelReason {
     case nonSuccessStatus
     case lengthMismatch(expected: Int64, contentLength: Int64, contentType: String?)
+    /// The body ran past the expected size. The Content-Length gate cannot see a
+    /// body sent without that header.
+    case bodyTooLong
   }
 
   private let handle: FileHandle
@@ -268,7 +271,19 @@ final class ChunkAppendDelegate: NSObject, URLSessionDataDelegate, @unchecked Se
     // fails, so the interval measures arrivals and excludes the synchronous disk
     // write. Bytes count only once they are written.
     lastBodyByteAt = ContinuousClock.now
+    // A cancelled task can still deliver a queued chunk.
+    guard selfCancelReason == nil else { return }
     do {
+      // Never write past the expected size: a server could otherwise fill the disk
+      // before the size and hash gates see the file. The partial is emptied, so the
+      // caller's size gate refuses it however the network split the body.
+      if written + Int64(data.count) > expectedTotal {
+        selfCancelReason = .bodyTooLong
+        streamedHasher = nil
+        dataTask.cancel()
+        try handle.truncate(atOffset: 0)
+        return
+      }
       try handle.write(contentsOf: data)
       streamedHasher?.update(data: data)
       written += Int64(data.count)

@@ -596,6 +596,49 @@ final class AsyncHold: @unchecked Sendable {
     }
   }
 
+  /// A server that sends no Content-Length can keep sending. The file on disk must never
+  /// pass its expected size, whatever the hash gate would say later.
+  @Test func overlongBodyWithoutContentLengthIsNeverWritten() async throws {
+    let url = try makeStaging().appendingPathComponent("partial.bin")
+    #expect(FileManager.default.createFile(atPath: url.path, contents: nil))
+    let handle = try FileHandle(forWritingTo: url)
+    defer { try? handle.close() }
+    await withStubs {
+      let address = "https://mirror.invalid.example/base/overlong.bin"
+      DeliveryStubProtocol.enqueue(
+        url: address, .init(status: 200, headers: [:], body: Data(repeating: 7, count: 4096)))
+      let delegate = ChunkAppendDelegate(
+        handle: handle, startingBytes: 0, expectedTotal: 16, onBytesWritten: { _ in })
+      let completion = await delegate.run(request: URLRequest(url: URL(string: address)!))
+      guard case .success(let outcome) = completion.result,
+        case .bodyTooLong = outcome.selfCancelReason
+      else {
+        Issue.record("expected the delegate to stop an overlong body")
+        return
+      }
+      #expect(outcome.bytesReceived == 0)
+      #expect(!completion.observation.transferSucceeded)
+      #expect((try? Data(contentsOf: url))?.isEmpty == true)
+    }
+  }
+
+  @Test func overlongBodyWithoutContentLengthMovesToTheNextSource() async throws {
+    let files = [ManifestFixture.smallFiles[2]]
+    let manifest = try ManifestFixture.manifest(files: files)
+    let staging = try makeStaging()
+    try await withStubs {
+      DeliveryStubProtocol.enqueue(
+        url: "https://mirror.invalid.example/base/vocab.json",
+        .init(status: 200, headers: [:], body: Data(repeating: 7, count: 4096)))
+      DeliveryStubProtocol.enqueue(
+        url: "https://upstream.invalid.example/base/vocab.json",
+        .init(status: 200, headers: [:], body: files[0].content))
+      let outcome = try await task(manifest: manifest, staging: staging).run()
+      #expect(outcome.sourcesUsed == 2)
+      #expect(outcome.finalSourceID == "backup")
+    }
+  }
+
   @Test func resumeSendsRangeAndCompletesFromPartial() async throws {
     let files = [ManifestFixture.smallFiles[0]]  // "encoder-bytes" (13 bytes)
     let manifest = try ManifestFixture.manifest(files: files)
