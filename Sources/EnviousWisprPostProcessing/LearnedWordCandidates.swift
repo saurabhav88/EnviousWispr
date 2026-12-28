@@ -26,7 +26,7 @@ public enum LearnedWordCandidates: Sendable {
     let range: Range<String.Index>
     let word: String
     var composed: Bool
-    /// #5716: a place that the caller's `isAccent` names.
+    /// #5716: a place that only gains letter marks (`AccentName.addsMarks`).
     let accent: Bool
   }
 
@@ -48,7 +48,7 @@ public enum LearnedWordCandidates: Sendable {
     /// Eligible candidates collected but cut by `maxSpots`. Not a count of every spot left
     /// unsearched: per-spelling scanning limits and the 32-spelling cap are not counted.
     package let truncated: Int
-    /// #5716: the accent places, which no checker is asked about. In no limit, and with ids of
+    /// #5716: the accent places, when the caller wants them apart. In no limit, and with ids of
     /// their own.
     package var accents: [LearnedWordCheckQuestion] = []
   }
@@ -121,8 +121,7 @@ public enum LearnedWordCandidates: Sendable {
   /// writes "Sarab A V". Every spelling built this way is still only a question.
   package static func search(
     for text: String, learned: [LearnedWord], maxSpots: Int = 16,
-    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = [],
-    isAccent: (_ heard: String, _ saved: String) -> Bool = { _, _ in false }
+    knownSpellings: [String] = [], hardSwapRanges: [Range<Int>] = [], accentsApart: Bool = false
   ) -> Search {
     guard text.isEmpty == false, learned.isEmpty == false else {
       return Search(questions: [], composed: 0, truncated: 0)
@@ -184,7 +183,7 @@ public enum LearnedWordCandidates: Sendable {
         return false
       }
       seen[key] = candidates.count
-      let accent = isAccent(String(text[range]), word)
+      let accent = accentsApart && AccentName.addsMarks(heard: String(text[range]), saved: word)
       candidates.append(
         Candidate(range: range, word: word, composed: variant.composed, accent: accent))
       return !accent

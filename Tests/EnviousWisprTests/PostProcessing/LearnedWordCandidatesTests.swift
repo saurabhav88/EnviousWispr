@@ -238,13 +238,13 @@ struct LearnedWordCandidatesTests {
       LearnedWord(canonical: "José", observedMisspellings: ["Jose"]),
       LearnedWord(canonical: "Tuist", observedMisspellings: ["twist"]),
     ]
-    // First word, possessive, comma, "at the office", then the other word and two unsure ones.
+    // Six places with the capitals of the name, the other word, and two with other capitals.
     let text = "Jose met Jose's aunt, Jose, and " + String(repeating: "Jose at the office ", count: 3)
       + "twist twist jose JOSE"
     let found = LearnedWordCandidates.search(
-      for: text, learned: learned, maxSpots: 1, isAccent: AccentName.isSure)
-    #expect(found.accents.map(\.id) == Array(0...5))
-    #expect(found.questions.map(\.id) == [0] && found.truncated == 1)
+      for: text, learned: learned, maxSpots: 1, accentsApart: true)
+    #expect(found.accents.map(\.id) == Array(0...7))
+    #expect(found.questions.map(\.word) == ["Tuist"] && found.truncated == 0)
     #expect(LearnedWordCandidates.search(for: text, learned: learned).accents.isEmpty)
   }
 

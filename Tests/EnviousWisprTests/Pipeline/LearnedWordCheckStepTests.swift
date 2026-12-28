@@ -255,6 +255,10 @@ struct LearnedWordCheckStepTests {
     canonical: "José", aliases: ["Jose"], learnedAliases: ["Jose"],
     learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
 
+  private let muller = CustomWord(
+    canonical: "Müller", aliases: ["Muller"], learnedAliases: ["Muller"],
+    learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+
   /// The steps from the learned check to the accents, in the order of `LimbSteps.orderedChain`.
   private func accentChain(
     _ check: LearnedWordCheckStep, _ said: String, language: String = "en",
@@ -334,28 +338,41 @@ struct LearnedWordCheckStepTests {
   }
 
   @Test(
-    "a mark that the model approved also stays out of an address",
+    "the model decides an unsure mark at its own place in the finished text, never in an address",
     arguments: [
-      (Checker.Mode.approveAll, "My address is jose at gmail.com", "My address is jose@gmail.com"),
+      (.approveAll, "My address is jose at gmail.com", "My address is jose@gmail.com"),
       (.approveAll, "Ask Muller, muller at gmail.com", "Ask Müller, muller@gmail.com"),
       (.approveAll, "Say hi to jose.", "Say hi to José."),
       (.approveNone, "Ask Muller about it", "Ask Muller about it"),
+      (.dropOne, "Ask Muller about it", "Ask Muller about it"),
+      (.fail, "Ask Muller about Jose", "Ask Muller about José"),
     ] as [(Checker.Mode, String, String)])
-  private func approvedMark(mode: Checker.Mode, said: String, expected: String) async throws {
-    let muller = CustomWord(
-      canonical: "Müller", aliases: ["Muller"], learnedAliases: ["Muller"],
-      learnedAt: Date(timeIntervalSince1970: 1_790_000_000))
+  private func unsureMark(mode: Checker.Mode, said: String, expected: String) async throws {
     let s = step(mode, words: [jose, muller])
     #expect(try await accentChain(s, said) == expected)
-    #expect(s.lastOutcome?.applied == 0)
+    #expect(s.lastOutcome?.flagged == 0)
   }
 
-  @Test("an approved mark is written when the clean-up did not read the text as English")
-  func approvedMarkWithoutCleanup() async throws {
-    var context = TextProcessingContext(text: "Hi Jose and jose", language: "en")
+  @Test("the model is asked about 16 unsure marks; a late model is not waited for twice")
+  func unsureMarkLimits() async throws {
+    let many = String(repeating: "Ask Muller. ", count: 17)
+    let written = try await accentChain(step(.approveAll, words: [muller]), many)
+    #expect(written.components(separatedBy: "Müller").count == 17)
+    let late = step(.hangIgnoringCancellation, words: [muller, tuist])
+    late.answerDeadline = .milliseconds(100)
+    var context = TextProcessingContext(text: "Ask Muller about toast", language: "en")
     context.learnLanguage = "en"
-    context = try await step(.approveAll, words: [jose]).process(context)
-    #expect(context.text == "Hi Jose and jose")
-    #expect(try await LearnedAccentStep().process(context).text == "Hi Jose and José")
+    context = try await late.process(context)
+    #expect(context.learnedAccents != nil && context.learnedAccents?.checker == nil)
+  }
+
+  @Test("without the English clean-up only the model writes marks")
+  func marksWithoutCleanup() async throws {
+    var context = TextProcessingContext(text: "Hi Jose", language: "en")
+    context.learnLanguage = "en"
+    for (mode, expected) in [(Checker.Mode.approveAll, "Hi José"), (.approveNone, "Hi Jose")] {
+      let checked = try await step(mode, words: [jose]).process(context)
+      #expect(try await LearnedAccentStep().process(checked).text == expected)
+    }
   }
 }
