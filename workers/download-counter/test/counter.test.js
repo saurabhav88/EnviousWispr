@@ -651,7 +651,9 @@ test("a real referrer address stays clickable and cannot open a second link", as
     await counter.fetch(
       countRequest(onSiteEvent({ referrer: "https://a.example/my_page?q=1&x=[y](z)", page: "/blog/my_post" })),
     );
-    const lines = JSON.parse(mock.calls[0].init.body).content.split("\n");
+    const sent = JSON.parse(mock.calls[0].init.body);
+    assert.equal(sent.flags, 4, "the linked site's preview is suppressed");
+    const lines = sent.content.split("\n");
     assert.equal(lines[3], "> **Referred by:** https://a.example/my_page?q=1&x=%5By%5D%28z%29");
     assert.equal(lines[4], "> **Page:** /blog/my\\_post");
   } finally {

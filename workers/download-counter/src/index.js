@@ -549,7 +549,12 @@ async function postToDiscord(webhookUrl, content, { timeoutMs, maxRetryDelayMs }
       const res = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: safeContent, allowed_mentions: { parse: [] } }),
+        body: JSON.stringify({
+          content: safeContent,
+          allowed_mentions: { parse: [] },
+          // SUPPRESS_EMBEDS: a referrer's own site must not add its preview to the card.
+          flags: 1 << 2,
+        }),
         signal: controller.signal,
       });
       clearTimeout(timer);
