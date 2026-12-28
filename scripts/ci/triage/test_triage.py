@@ -183,6 +183,11 @@ class Replay(unittest.TestCase):
             self.assertFalse([q for q in query if q.startswith("issue.category")])
             with self.assertRaises(ValueError):
                 sentry.spread(dict(item, issueCategory="feedback"), "a", "b")
+        # A version counts as seen even when its only report has no identity.
+        nobody = {"data": [*rows, dict(release="com.enviouswispr.app@2.6.6", user=None)], "meta": answer[0]["meta"]}
+        with patch.object(sentry, "read", return_value=(nobody, "")):
+            self.assertEqual(sentry.spread(item, "a", "b"),
+                             (2, (("v2.6.4", 2), ("v2.6.5", 1), ("v2.6.6", 0))))
         # The newest version can be on the second page.
         last = ({"data": [dict(release="com.enviouswispr.app@2.6.6", user="id:z")], "meta": answer[0]["meta"]}, "")
         link = '<https://us.sentry.io/api/0/x/?cursor=0:100:0>; rel="next"; results="true"'

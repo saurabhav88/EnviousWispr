@@ -112,8 +112,9 @@ def spread(item, start, end):
     found = {}
     for r in data:
         tag = "v" + (r["release"] or "").removeprefix("com.enviouswispr.app@")
-        if VERSION.fullmatch(tag) and r["user"]:
-            found.setdefault(tag, set()).add(r["user"])
+        if VERSION.fullmatch(tag):
+            # A report without an identity still shows that this version has the fault.
+            found.setdefault(tag, set()).update([r["user"]] if r["user"] else [])
     return len(set().union(*found.values())), tuple(sorted((t, len(u)) for t, u in found.items()))
 
 
