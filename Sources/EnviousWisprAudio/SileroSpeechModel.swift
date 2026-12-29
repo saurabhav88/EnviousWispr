@@ -1,5 +1,6 @@
 import Accelerate
 import Foundation
+import simd
 
 /// #1780: the Silero v6.0 speech detector in plain Swift, one stream per object.
 ///
@@ -196,15 +197,24 @@ final class SileroSpeechModel: StreamingVad, @unchecked Sendable {
       self.terms = terms
     }
 
+    /// `simd_muladd` rounds once per term, as the Core ML file did. Swift's own `addProduct` gives
+    /// the same bits, but it is ten times slower in an unoptimized build.
     func apply(_ vector: [Float16]) -> [Float16] {
       var sums = [SIMD8<Float16>](repeating: .zero, count: lanes)
       sums.withUnsafeMutableBufferPointer { sums in
         terms.withUnsafeBufferPointer { terms in
-          // Adding zero changes nothing, and many values are zero after a layer's cut.
-          for (term, value) in vector.enumerated() where value != 0 {
-            for lane in 0..<lanes {
-              sums[lane].addProduct(terms[term * lanes + lane], SIMD8(repeating: value))
+          guard let sum = sums.baseAddress, var weight = terms.baseAddress else { return }
+          for value in vector {
+            // Adding zero changes nothing, and many values are zero after a layer's cut.
+            if value != 0 {
+              let scale = simd_half8(repeating: value)
+              var lane = 0
+              while lane < lanes {
+                sum[lane] = simd_muladd(weight[lane], scale, sum[lane])
+                lane += 1
+              }
             }
+            weight += lanes
           }
         }
       }
