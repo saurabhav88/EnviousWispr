@@ -6,6 +6,18 @@ Start with the error triage run summary. Each row describes one error group, rep
 
 The review follow-up trial starts on the UTC date in TOK_TRIAL_START and stops collecting after 30 days. It never files, comments on or reopens issues. Count unique, verified missed bugs from daily summaries, not repeated links or later edits to the same file. Check whether the maintainer reply, known limit or later commit deals with the actual finding. If fewer than two incremental bugs were found, retire the trial and its paused predecessor after the day-30 review.
 
+## When an issue is opened
+
+At most three new issues per run. A group that already has an open issue, or is named in another issue or in a maintainer comment on an open issue, never gets a second one.
+
+- **Crash:** any crash on the newest version, except one identity on a known faulty macOS beta. On the version before it, 2 identities or 3 reports. On older versions, 3 identities.
+- **Freeze:** all three of these: our code is in the stack of most reports, 3 identities, and a report on the newest version. This is the founder rule from #4908. Every other freeze stays in the weekly table only.
+- **Error:** on the two newest versions, 2 identities or 3 reports.
+
+Crash and freeze identities are counted over at least 14 days, across versions. A user who turned usage metrics off gets a new identity at each launch, so the count can be too high.
+
+A closed issue is never reopened. It gets one comment for each close when the group returns, unless the report is from a version older than the fix. If no fix is recorded, any version counts. For a freeze, the comment needs our code in most stacks and 3 identities on one of the two newest versions. A freeze closed as not a bug gets no comment. A crash or freeze with 3 identities and several closed issues uses the issue that was closed last.
+
 ## Error triage rollout
 
 1. Run `python3 -B -m unittest discover -s scripts/ci/triage` from a checkout with tags and full history. On a PR, only the offline replay runs. The credential is a dedicated personal token with event, project and organization read scopes in TIK_SENTRY_READONLY_TOKEN. Never use a release or administrator credential. The preflight verifies the organization event response before reading groups. Searches use the error category. Detail reads require a verified numeric macOS error group.

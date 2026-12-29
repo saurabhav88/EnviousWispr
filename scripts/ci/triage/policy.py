@@ -28,6 +28,11 @@ ERROR_AREA = {"hotkey_registration_failed": "recording", "audio_capture_failed":
               "asr_failed": "recording", "paste_failed": "paste", "polish_provider_failed": "polish"}
 
 
+# Reports from this many Sentry identities make a crash or freeze serious.
+SERIOUS = legacy.FREEZE_OWN_ISSUE_MIN_PROD_USERS
+FREEZES = ("hang", "metric")
+
+
 def version(tag):
     if not VERSION.fullmatch(tag):
         raise ValueError("Invalid version")
@@ -62,6 +67,22 @@ class Evidence:
     area: str
     stack: str
     beta: bool = False
+    # Crashes and freezes only, over the longer look back: distinct identities
+    # across versions, then (version, identities) for each version.
+    spread: int = 0
+    seen: tuple = ()
+
+    @property
+    def people(self):
+        return max(self.identities, self.spread)
+
+
+def app_code(event):
+    """Our code is in the visible stack, beyond the two frames every launch shows."""
+    return any(isinstance(frame, dict) and legacy._has_app_evidence(frame)
+               for entry in event.get("entries") or [] if entry.get("type") == "exception"
+               for v in entry["data"]["values"]
+               for frame in (v.get("stacktrace") or {}).get("frames") or [])
 
 
 def reduce_events(events):
@@ -73,7 +94,7 @@ def reduce_events(events):
         release = "v" + (e["release"] or "").removeprefix("com.enviouswispr.app@")
         valid = VERSION.fullmatch(release)
         reason, _, _ = legacy._freeze_event(raw, None, v2=True)
-        if build == "development":
+        if build == "development" or legacy._as_bool(legacy._tag(raw, "synthetic")):
             kind = "dev"
         elif not valid or build != "production":
             kind = "unknown"
@@ -86,6 +107,10 @@ def reduce_events(events):
         key = (release if valid else "unknown", kind)
         buckets.setdefault(key, []).append(raw)
 
+    # Most freeze reports of the whole group must show our code. One version, or one
+    # odd stack in a system freeze, does not decide it.
+    frozen = [e for (_, kind), group in buckets.items() if kind in FREEZES for e in group]
+    ours = 2 * sum(map(app_code, frozen)) > len(frozen)
     for (release, kind), group in buckets.items():
         ids = {legacy._freeze_user_key(e) for e in group} - {None}
         area, stack = None, "unclear"
@@ -101,7 +126,10 @@ def reduce_events(events):
                         continue
                     for frame in reversed(trace.get("frames") or []):
                         area = area or frame_area(frame)
-        if area:
+        if kind in FREEZES:
+            if ours:
+                stack = "app"
+        elif area:
             stack = "app"
         fallback = ERROR_AREA.get(legacy._tag(group[0], "error.category"), "dev-infra")
         # Verified OS beta build with missing system symbols (#4769).
@@ -115,27 +143,45 @@ def decide(e, releases, *, prior=None, fixed="no-fix-found"):
         return "omit"
     if e.kind == "unknown":
         return "review"
-    if e.kind in ("hang", "metric"):
-        return "weekly"
+    if e.kind in FREEZES:
+        return freeze(e, releases, prior, fixed)
     if prior == "open":
         return "tracked"
     if prior == "closed":
         return "pre-fix" if fixed in ("fixed-not-released", "older-than-fix") else "needs-reopen"
     if e.release not in releases:
+        return "new" if e.kind == "crash" and e.people >= SERIOUS else "review"
+    if e.beta and e.people <= 1:
         return "review"
-    if e.beta and e.identities <= 1:
-        return "review"
-    if e.kind == "crash" and (e.identities >= 2 or e.release == releases[0]):
+    if e.kind == "crash" and (e.people >= 2 or e.events >= 3 or e.release == releases[0]):
         return "new"
     if e.kind == "error" and (e.identities >= 2 or (e.events >= 3 and e.identities >= 1)):
         return "new"
     return "review"
 
 
+def freeze(e, releases, prior, fixed):
+    """Founder rule (#4908): our code, 3 identities and seen on the newest version.
+    Everything else stays in the weekly list."""
+    if prior == "open":
+        return "tracked"
+    if e.stack != "app":
+        return "weekly"
+    if prior == "closed":
+        # Old versions keep reporting a repaired freeze, so count this version alone.
+        if (fixed in ("fixed-not-released", "older-than-fix") or e.release not in releases
+                or dict(e.seen).get(e.release, 0) < SERIOUS):
+            return "weekly"
+        return "needs-reopen"
+    if e.people >= SERIOUS and releases[0] in dict(e.seen):
+        return "new"
+    return "weekly"
+
+
 def priority(e):
-    if e.kind == "crash" and e.identities >= 3:
+    if e.kind == "crash" and e.people >= SERIOUS:
         return "P0-critical"
-    if e.kind == "crash" and e.identities >= 2:
+    if e.kind == "crash" and e.people >= 2:
         return "P1-high"
     return "P2-medium"
 

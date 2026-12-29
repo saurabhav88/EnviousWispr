@@ -81,6 +81,123 @@ class Replay(unittest.TestCase):
         self.assertEqual(policy.decide(evidence(release="v2.6.1"), tags), "review")
         self.assertEqual(policy.priority(evidence()), "P2-medium")
 
+    def test_serious_crash(self):
+        tags = ["v2.6.5", "v2.6.4"]
+        old = policy.Evidence("v2.6.3", "crash", 500, 50, "recording", "app")
+        self.assertEqual(policy.decide(old, tags), "new")
+        self.assertEqual(policy.priority(old), "P0-critical")
+        # Three people on three different days are still three people.
+        slow = policy.Evidence("v2.6.3", "crash", 1, 1, "recording", "app", spread=3)
+        self.assertEqual(policy.decide(slow, tags), "new")
+        self.assertEqual(policy.decide(evidence(n=2), tags), "review")
+        # One person in a crash loop, the day after the next version came out.
+        loop = policy.Evidence("v2.6.4", "crash", 7, 1, "dev-infra", "unclear")
+        self.assertEqual(policy.decide(loop, tags), "new")
+        self.assertEqual(policy.decide(policy.Evidence("v2.6.4", "crash", 2, 1, "dev-infra", "unclear"),
+                                       tags), "review")
+
+    def test_serious_freeze(self):
+        tags = ["v2.6.5", "v2.6.4"]
+        seen = (("v2.6.4", 5), ("v2.6.5", 1))
+        def freeze(release="v2.6.5", stack="app", spread=6, seen=seen, kind="hang"):
+            return policy.Evidence(release, kind, 1, 1, "app-ui", stack, spread=spread, seen=seen)
+        for kind in policy.FREEZES:
+            self.assertEqual(policy.decide(freeze(kind=kind), tags), "new")
+        self.assertEqual(policy.priority(freeze()), "P2-medium")
+        for quiet in [freeze(spread=2), freeze(stack="unclear"), freeze(stack="omitted"),
+                      freeze(release="v2.6.4", seen=(("v2.6.4", 6),))]:
+            self.assertEqual(policy.decide(quiet, tags), "weekly")
+        self.assertEqual(policy.decide(freeze(), tags, prior="open"), "tracked")
+        # After a close, three people on one version that has the fix.
+        self.assertEqual(policy.decide(freeze(), tags, prior="closed"), "weekly")
+        back = freeze(seen=(("v2.6.5", 3),))
+        self.assertEqual(policy.decide(back, tags, prior="closed", fixed="fixed-and-released"), "needs-reopen")
+        self.assertEqual(policy.decide(back, tags, prior="closed", fixed="older-than-fix"), "weekly")
+        # A freeze with its own issue stays in the weekly table as well.
+        daily, weekly = report.render(report.plan([("ENVIOUSWISPR-N8", freeze())], tags, {}))
+        self.assertIn("| ENVIOUSWISPR-N8 |", daily)
+        self.assertIn("| ENVIOUSWISPR-N8 |", weekly)
+
+    def test_several_closed_issues(self):
+        tags = ["v2.6.5", "v2.6.4"]
+        closed = [dict(number=n, state="CLOSED", closedAt=f"2026-12-0{n}T00:00:00Z", comments=[])
+                  for n in (1, 3, 2)]
+        cases = {"ENVIOUSWISPR-X": closed}
+        item, = report.plan([("ENVIOUSWISPR-X", evidence(n=3, release="v2.6.5"))], tags, cases)
+        self.assertEqual((item.decision, item.issue), ("needs-reopen", 3))
+        small, = report.plan([("ENVIOUSWISPR-X", evidence(n=1, release="v2.6.5"))], tags, cases)
+        self.assertEqual((small.decision, small.issue), ("review", None))
+        # A fix named on any of the closed issues still excludes older versions.
+        closed[0]["comments"] = [dict(authorAssociation="OWNER", createdAt="2026-12-01T00:00:00Z",
+                                      body="merged as 18c0e68422dc2c2ef15e31656ef4e5fcd39a6c6c")]
+        prefix, = report.plan([("ENVIOUSWISPR-X", evidence(n=3, release="v2.6.2"))],
+                              ["v2.6.3", "v2.6.2"], cases)
+        self.assertEqual(prefix.decision, "pre-fix")
+
+    def test_declined_freeze(self):
+        e = policy.Evidence("v2.6.5", "hang", 3, 1, "app-ui", "app", spread=3, seen=(("v2.6.5", 3),))
+        case = dict(number=9, state="CLOSED", closedAt="2026-12-01T00:00:00Z", comments=[])
+        cases = {"ENVIOUSWISPR-X": [case]}
+        def decision():
+            item, = report.plan([("ENVIOUSWISPR-X", e)], ["v2.6.5", "v2.6.4"], cases)
+            return item
+        self.assertEqual(decision().decision, "needs-reopen")
+        self.assertIn("(3 IDs over the longer count)", decision().render())
+        case["comments"] = [dict(authorAssociation="OWNER", createdAt="2026-12-01T00:00:00Z",
+                                 body="<!-- tik-close: class=by-design fix-commit=none -->")]
+        self.assertEqual(decision().decision, "weekly")
+
+    def test_freeze_stack(self):
+        tags = dict(environment="production", release="com.enviouswispr.app@2.6.5",
+                    level="error", **{"app.build_type": "release"})
+        def freeze(frame, **extra):
+            return dict(user=dict(id="a"), tags=[dict(key=k, value=v) for k, v in {**tags, **extra}.items()],
+                        entries=[dict(type="exception", data=dict(values=[
+                            dict(mechanism=dict(type="AppHang"), stacktrace=dict(frames=[frame]))]))])
+        # Symbolicated app code often has no file name and no listed type.
+        ours = freeze(dict(inApp=True, function="HistoryCatalog.Cursor.next"))
+        system = freeze(dict(inApp=False, function="mach_msg2_trap"))
+        entry = freeze(dict(inApp=True, function="main", filename="EnviousWisprApp.swift"))
+        def stack(*events):
+            fact, = policy.reduce_events(events)
+            return fact.stack
+        self.assertEqual(stack(ours), "app")
+        self.assertEqual(stack(ours, system, system), "unclear")
+        self.assertEqual(stack(entry), "unclear")
+        # One older report with our code does not outweigh three system reports.
+        old = freeze(dict(inApp=True, function="HistoryCatalog.Cursor.next"), release="com.enviouswispr.app@2.6.4")
+        facts = list(policy.reduce_events([old, system, system, system]))
+        self.assertEqual([f.stack for f in facts], ["unclear", "unclear"])
+        fake, = policy.reduce_events([freeze(ours["entries"][0], synthetic="true")])
+        self.assertEqual(fake.kind, "dev")
+
+    def test_spread_keeps_no_identity(self):
+        rows = [dict(release="com.enviouswispr.app@" + v, user=u) for v, u in
+                [("2.6.5", "id:a"), ("2.6.4", "id:a"), ("2.6.4", "id:b"), ("2.6.4-dev", "id:c"), ("2.6.4", None)]]
+        item = dict(id="1", shortId="ENVIOUSWISPR-X", issueCategory="error", project=dict(id=sentry.PROJECT))
+        answer = ({"data": rows, "meta": {"fields": {"last_seen()": "date"}}}, "")
+        with patch.object(sentry, "read", return_value=answer) as reader:
+            self.assertEqual(sentry.spread(item, "a", "b"), (2, (("v2.6.4", 2), ("v2.6.5", 1))))
+            query = reader.call_args.args[1]["query"].split()
+            self.assertIn("issue:ENVIOUSWISPR-X", query)
+            self.assertFalse([q for q in query if q.startswith("issue.category")])
+            with self.assertRaises(ValueError):
+                sentry.spread(dict(item, issueCategory="feedback"), "a", "b")
+        # A version counts as seen even when its only report has no identity.
+        nobody = {"data": [*rows, dict(release="com.enviouswispr.app@2.6.6", user=None)], "meta": answer[0]["meta"]}
+        with patch.object(sentry, "read", return_value=(nobody, "")):
+            self.assertEqual(sentry.spread(item, "a", "b"),
+                             (2, (("v2.6.4", 2), ("v2.6.5", 1), ("v2.6.6", 0))))
+        # The newest version can be on the second page.
+        last = ({"data": [dict(release="com.enviouswispr.app@2.6.6", user="id:z")], "meta": answer[0]["meta"]}, "")
+        link = '<https://us.sentry.io/api/0/x/?cursor=0:100:0>; rel="next"; results="true"'
+        with patch.object(sentry, "read", side_effect=[(answer[0], link), last]):
+            self.assertEqual(sentry.spread(item, "a", "b"),
+                             (3, (("v2.6.4", 2), ("v2.6.5", 1), ("v2.6.6", 1))))
+        answer[0]["data"] = []
+        with patch.object(sentry, "read", return_value=answer), self.assertRaises(ValueError):
+            sentry.spread(item, "a", "b")
+
     def test_fix_proof(self):
         sha = "18c0e68422dc2c2ef15e31656ef4e5fcd39a6c6c"
         tags = ["v2.6.3", "v2.6.2"]
@@ -103,9 +220,21 @@ class Replay(unittest.TestCase):
             if "author{login}" in query:
                 issue["author"] = dict(login="github-actions")
             return {"issues": {"pageInfo": {"hasNextPage": False}, "nodes": [issue]}}
-        with patch.object(history, "graphql", read):
+        with patch.object(history, "graphql", read), patch.object(history, "discussed", return_value=False):
             retry, = report.plan([(group, evidence())], ["v2.6.3"], {}, lookup=history.unlabelled)
         self.assertEqual(retry.decision, "review")
+
+    def test_named_in_open_comment(self):
+        found = dict(incomplete_results=False, items=[dict(number=5306), dict(number=1780)])
+        def check(body, author="OWNER"):
+            def comments(path):
+                self.assertTrue(path.startswith("issues/1780/"))
+                return [dict(body=body, author_association=author)]
+            with patch.object(history, "api", return_value=found), patch.object(history, "pages", comments):
+                return history.discussed("ENVIOUSWISPR-KP")
+        self.assertTrue(check("New evidence (Sentry `ENVIOUSWISPR-KP`, 90 days)"))
+        self.assertFalse(check("ENVIOUSWISPR-KPA"))
+        self.assertFalse(check("ENVIOUSWISPR-KP", author="NONE"))
 
     def test_single_writer_trial(self):
         now = sentry.at("2026-12-20T21:00:00Z")

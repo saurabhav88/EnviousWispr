@@ -2,8 +2,9 @@
 from functools import lru_cache
 import re
 import subprocess
+from urllib.parse import quote
 
-from github_api import MAINTAINERS, PAGE, graphql, issues, pages, connection
+from github_api import MAINTAINERS, PAGE, REPO, api, graphql, issues, pages, connection
 from policy import VERSION, version
 from sentry import at
 
@@ -56,7 +57,20 @@ def unlabelled(groups):
     for issue in connection({"issues": fetch(None)}, "issues", fetch):
         if issue["number"] not in (4604, 5306) and trusted(issue):
             seen.update(re.findall(r"\bENVIOUSWISPR-[A-Z0-9]+\b", issue["title"] + " " + issue["body"]))
-    return groups & seen
+    return groups & seen | {g for g in groups - seen if discussed(g)}
+
+
+def discussed(group):
+    """A maintainer names the group in a comment on an open issue, as #1780 did."""
+    query = quote(f'repo:{REPO} is:issue is:open in:comments "{group}"')
+    found = api(f"search/issues?q={query}&per_page=100")
+    if found["incomplete_results"]:
+        raise RuntimeError("Incomplete GitHub response")
+    # Search is fuzzy, so read the comments for the exact key.
+    exact = re.compile(rf"\b{group}\b")
+    return any(c["author_association"] in MAINTAINERS and exact.search(c["body"] or "")
+               for i in found["items"] if i["number"] not in (4604, 5306)
+               for c in pages(f"issues/{i['number']}/comments?per_page=100"))
 
 
 def nonbug(case):

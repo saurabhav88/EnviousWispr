@@ -95,6 +95,9 @@ def publish(entries, daily, weekly, date):
             labels = ["sentry-triage", "auto-triaged", "env-production", "bug",
                       "area:" + e.area, policy.priority(e)]
             line = f"{e.events} production reports on {e.release}, {e.identities} Sentry identities."
+            if e.spread:
+                line += (f" Over at least 14 days: {e.spread} identities on "
+                         + ", ".join(tag for tag, _ in e.seen) + ".")
             created = write("issues", title=f"{e.area} {e.kind} on {e.release} ({group})",
                             labels=labels, body=f"{line}\n\n[Inspect the error]({url})\n\n"
                             f"<!-- sentry-issue-id: {group} -->\n<!-- tik:v4 created -->")
@@ -118,9 +121,10 @@ def publish(entries, daily, weekly, date):
 def build(start, now, weekly):
     cases = history.index()
     published = history.releases()
-    closed = {key: v[0]["closedAt"] for key, v in cases.items()
-              if len(v) == 1 and v[0]["closedAt"] is not None}
-    facts = list(sentry.collect(stamp(start), stamp(now), closed))
+    closed = {key: max(i["closedAt"] for i in v) for key, v in cases.items()
+              if all(i["closedAt"] is not None for i in v)}
+    facts = list(sentry.collect(stamp(start), stamp(now), closed,
+                                since=stamp(min(start, now - timedelta(days=14)))))
     entries = report.plan(facts, published, cases, lookup=history.unlabelled)
     daily, preview = report.render(entries)
     if weekly:
