@@ -73,6 +73,10 @@ enum MeetingAfterPresentation {
     var summary: String?
     /// `SummaryInputs.providerID` of that summary.
     var summaryProviderID: String?
+    /// `MeetingDocumentsManifest.Summary` metadata when the manifest is loaded.
+    var summaryOrigin: MeetingDocumentsManifest.Origin? = nil
+    var summaryWriter: MeetingDocumentsManifest.Writer? = nil
+    var hasUnsavedSummaryEdit = false
   }
 
   static func card(_ inputs: CardInputs) -> Card {
@@ -175,10 +179,13 @@ enum MeetingAfterPresentation {
       facts.append(engine)
     }
     if committed, inputs.summary != nil {
-      if let name = inputs.summaryProviderID.flatMap(LLMProvider.init(rawValue:))?.displayName,
-        !name.isEmpty
+      if let credit = summaryProviderCredit(
+        providerID: inputs.summaryProviderID,
+        origin: inputs.summaryOrigin,
+        writer: inputs.summaryWriter,
+        hasUnsavedEdit: inputs.hasUnsavedSummaryEdit)
       {
-        facts.append(summaryByLine(name))
+        facts.append(credit)
       } else {
         facts.append(summaryReadyLine)
       }
@@ -520,6 +527,41 @@ enum MeetingAfterPresentation {
     String(
       localized: "Recording deleted. Your notes stay.",
       comment: "Meetings: the meeting's audio was deleted before it had a transcript.")
+  }
+
+  /// Quiet model credit shown on the meeting card and inside the opened AI summary pane.
+  /// Returns `nil` for manual/edited summaries, excerpt fallbacks, unsaved edits, or unknown/nil
+  /// providers.
+  static func summaryProviderCredit(
+    providerID: String?,
+    origin: MeetingDocumentsManifest.Origin? = nil,
+    writer: MeetingDocumentsManifest.Writer? = nil,
+    hasUnsavedEdit: Bool = false
+  ) -> String? {
+    if hasUnsavedEdit { return nil }
+    if let origin, origin != .generated { return nil }
+    if writer == .excerpts { return nil }
+    guard let name = providerID.flatMap(LLMProvider.init(rawValue:))?.displayName,
+      !name.isEmpty
+    else { return nil }
+    return summaryByLine(name)
+  }
+
+  static func summaryProviderCredit(
+    summary: MeetingDocumentsManifest.Summary?,
+    hasUnsavedEdit: Bool,
+    fallbackProviderID: String? = nil
+  ) -> String? {
+    if let summary {
+      return summaryProviderCredit(
+        providerID: summary.inputs?.providerID,
+        origin: summary.origin,
+        writer: summary.writer,
+        hasUnsavedEdit: hasUnsavedEdit)
+    }
+    return summaryProviderCredit(
+      providerID: fallbackProviderID,
+      hasUnsavedEdit: hasUnsavedEdit)
   }
 
   static func summaryByLine(_ provider: String) -> String {

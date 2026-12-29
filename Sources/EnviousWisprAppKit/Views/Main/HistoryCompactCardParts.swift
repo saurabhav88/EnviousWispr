@@ -78,11 +78,8 @@ struct HistoryClampedText: View, Equatable {
           case .prose(let lines):
             HistoryParagraphText.searchText(lines, query: query).hiddenWhenUnplaced()
           case .item(let item):
-            HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-              Text(verbatim: "•").foregroundStyle(.stTextSecondary)
-              HistoryParagraphText.searchText(item, query: query)
-            }
-            .hiddenWhenUnplaced()
+            HistoryListText.itemRow(item, query: query)
+              .hiddenWhenUnplaced()
           case .gap:
             Color.clear.frame(height: DesignSpacing.md).hiddenWhenUnplaced()
           }

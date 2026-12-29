@@ -1939,19 +1939,11 @@ extension HistoryMeetingAfterView {
     return player.positionMs
   }
 
-  /// Quiet provider credit shown inside the opened AI summary pane, reusing the meeting card's
-  /// localized label. Nil for legacy, manual, or unknown providers.
-  static func summaryProviderCredit(providerID: String?) -> String? {
-    guard let name = providerID.flatMap(LLMProvider.init(rawValue:))?.displayName,
-      !name.isEmpty
-    else { return nil }
-    return P.summaryByLine(name)
-  }
-
   @ViewBuilder
   fileprivate var summaryProviderCreditLine: some View {
-    if let credit = Self.summaryProviderCredit(
-      providerID: meetings.documents.manifest(meetingID)?.summary?.inputs?.providerID)
+    if let credit = P.summaryProviderCredit(
+      summary: meetings.documents.manifest(meetingID)?.summary,
+      hasUnsavedEdit: meetings.documents.hasUnsavedSummary(meetingID))
     {
       Text(verbatim: credit)
         .font(.stHelper)
@@ -1973,16 +1965,19 @@ extension HistoryMeetingAfterView {
     {
       MeetingSummaryView.problemView(.modelLimit(limit))
     }
-    if !summaryEdit.editingSummary, let document = references.document(for: meetingID) {
+    let structuredDocument = !summaryEdit.editingSummary ? references.document(for: meetingID) : nil
+    let summaryText = !summaryEdit.editingSummary ? meetings.documents.summary(meetingID) : nil
+    if structuredDocument != nil || summaryText != nil {
       summaryProviderCreditLine
+    }
+    if let document = structuredDocument {
       MeetingAfterSummarySections(
         meetingID: meetingID, document: document, references: references,
         visibleTurnIDs: visibleTurnIDs,
         noteBlockIDs: Set(snapshot.document.blocks.map(\.id)),
         sourceMs: { target in sourceMs(target, record: record, snapshot: snapshot) },
         onViewSource: { target in viewSource(target, proxy: proxy) })
-    } else if !summaryEdit.editingSummary, let text = meetings.documents.summary(meetingID) {
-      summaryProviderCreditLine
+    } else if let text = summaryText {
       readableSummary(text, refreshItems: refreshItems)
     } else {
       // Editing, writing, problems, save failure and edited-summary protection; also every

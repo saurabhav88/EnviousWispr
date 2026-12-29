@@ -79,7 +79,7 @@ struct MeetingReadableSummary: View {
         block = .heading(heading)
       } else if let marker = ["- ", "* ", "+ "].first(where: line.hasPrefix) {
         let rest = String(line.dropFirst(marker.count))
-        if let task = taskMarker(rest) {
+        if let task = taskMarker(rest.trimmingCharacters(in: .whitespaces)) {
           block = .task(done: task.done, task.text)
         } else {
           block = .bullet(rest)

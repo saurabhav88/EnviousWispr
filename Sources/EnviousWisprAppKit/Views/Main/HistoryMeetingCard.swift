@@ -99,6 +99,7 @@ struct HistoryMeetingCard: View {
     let documents = meetings.documents
     // A meeting being deleted shows no words of it (Codex C8 r2).
     let shown = record?.deletionRequested != true
+    let manifestSummary = documents.manifest(meetingID)?.summary
     return P.CardInputs(
       record: record, row: row, catalog: summary, processingID: meetings.processing?.meetingID,
       queueWaitsForSpace: meetings.queueWaitsForSpace,
@@ -106,8 +107,12 @@ struct HistoryMeetingCard: View {
       summary: shown
         ? (documents.summary(meetingID)
           ?? (summary?.hasMeetingSummary == true ? summary?.preview : nil)) : nil,
-      summaryProviderID: documents.manifest(meetingID)?.summary?.inputs?.providerID
-        ?? summary?.summaryProvider)
+      summaryProviderID: manifestSummary != nil
+        ? manifestSummary?.inputs?.providerID
+        : summary?.summaryProvider,
+      summaryOrigin: manifestSummary?.origin,
+      summaryWriter: manifestSummary?.writer,
+      hasUnsavedSummaryEdit: documents.hasUnsavedSummary(meetingID))
   }
 
   /// Clicking away from the rename field saves it and keeps the card on the list (#4611).

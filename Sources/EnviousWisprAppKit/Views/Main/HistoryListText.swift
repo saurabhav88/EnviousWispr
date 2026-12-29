@@ -49,23 +49,8 @@ struct HistoryListText: View {
             HistoryParagraphText.searchText(lines, query: query)
               .fixedSize(horizontal: false, vertical: true)
           case .item(let item):
-            HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-              if let task = MeetingReadableSummary.taskMarker(item) {
-                MeetingSummaryCheckbox(done: task.done)
-                let attributed = MeetingReadableSummary.readable(task.text)
-                Text(
-                  query.isEmpty
-                    ? attributed
-                    : HistoryParagraphText.highlighting(
-                      attributed, in: String(attributed.characters), query: query)
-                )
-                .fixedSize(horizontal: false, vertical: true)
-              } else {
-                Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
-                HistoryParagraphText.searchText(item, query: query)
-                  .fixedSize(horizontal: false, vertical: true)
-              }
-            }
+            Self.itemRow(item, query: query)
+              .fixedSize(horizontal: false, vertical: true)
           case .gap:
             // With the stack's two gaps, about one empty line of the 14 pt text.
             Color.clear.frame(height: DesignSpacing.md).accessibilityHidden(true)
@@ -74,6 +59,26 @@ struct HistoryListText: View {
       }
     } else {
       HistoryParagraphText.searchText(text, query: query)
+    }
+  }
+
+  /// Draws one list item row: a read-only checkbox for task markers (`[ ] `, `[x] `, `[X] `)
+  /// or a quiet bullet dot otherwise. Callers apply `fixedSize` only when unclamped so collapsed
+  /// cards can truncate the last visible row cleanly.
+  static func itemRow(_ item: String, query: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+      if let task = MeetingReadableSummary.taskMarker(item) {
+        MeetingSummaryCheckbox(done: task.done)
+        let attributed = MeetingReadableSummary.readable(task.text)
+        Text(
+          query.isEmpty
+            ? attributed
+            : HistoryParagraphText.highlighting(
+              attributed, in: String(attributed.characters), query: query))
+      } else {
+        Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
+        HistoryParagraphText.searchText(item, query: query)
+      }
     }
   }
 
