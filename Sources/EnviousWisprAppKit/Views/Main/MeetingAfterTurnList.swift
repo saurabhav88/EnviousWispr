@@ -138,10 +138,11 @@ struct MeetingAfterTurnList: View, Equatable {
     .background {
       SunlitOpaqueCardFill(base: .stSectionBg)
       if highlight != .clear {
-        ZStack(alignment: .bottom) {
-          RoundedRectangle(cornerRadius: DesignRadius.md).fill(highlight)
-          Rectangle().fill(highlight).frame(height: DesignRadius.md)
-        }
+        UnevenRoundedRectangle(
+          topLeadingRadius: DesignRadius.md, bottomLeadingRadius: 0,
+          bottomTrailingRadius: 0, topTrailingRadius: DesignRadius.md
+        )
+        .fill(highlight)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
       }
@@ -180,10 +181,11 @@ struct MeetingAfterTurnList: View, Equatable {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background {
       if isFirst, hasHeader {
-        ZStack(alignment: .top) {
-          RoundedRectangle(cornerRadius: DesignRadius.md).fill(highlight)
-          Rectangle().fill(highlight).frame(height: DesignRadius.md)
-        }
+        UnevenRoundedRectangle(
+          topLeadingRadius: 0, bottomLeadingRadius: DesignRadius.md,
+          bottomTrailingRadius: DesignRadius.md, topTrailingRadius: 0
+        )
+        .fill(highlight)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
       } else {
