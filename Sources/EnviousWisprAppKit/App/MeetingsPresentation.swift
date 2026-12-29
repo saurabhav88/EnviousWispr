@@ -686,11 +686,21 @@ enum MeetingsPresentation {
     let isEnabled: Bool
   }
 
-  /// The block, in order: Start or Stop first (it stays under Transcribe a File), then what the
-  /// recording is doing, then the after-recording pass of a stopped meeting.
+  /// The block, in order: while recording, Open Live Meeting & Notes sits first above the status
+  /// lines and Stop Meeting Recording sits below them; otherwise Start/Stop leads. A stopped
+  /// meeting's after-recording pass follows.
   static func menuItems(_ facts: MenuFacts, now: Date) -> [MenuItem] {
-    var items = [control(facts.phase)]
+    var items: [MenuItem] = []
     if case .recording(let meetingID, let startedAt) = facts.phase {
+      items.append(
+        MenuItem(
+          kind: .showLive,
+          title: String(
+            localized: "Open Live Meeting & Notes",
+            comment:
+              "Menu bar menu: opens History on the meeting that is recording now, showing its live preview and notes."
+          ),
+          action: .show(meetingID), isEnabled: true))
       items.append(
         MenuItem(
           kind: .elapsed,
@@ -701,13 +711,9 @@ enum MeetingsPresentation {
       if let line = menuCallSoundLine(facts.callSound) {
         items.append(MenuItem(kind: .callSound, title: line, action: .none, isEnabled: false))
       }
-      items.append(
-        MenuItem(
-          kind: .showLive,
-          title: String(
-            localized: "Show Live Preview",
-            comment: "Menu bar menu: opens History on the meeting that is recording now."),
-          action: .show(meetingID), isEnabled: true))
+      items.append(control(facts.phase))
+    } else {
+      items.append(control(facts.phase))
     }
     if let processing = facts.processing {
       items.append(
@@ -723,6 +729,12 @@ enum MeetingsPresentation {
           action: .show(processing.meetingID), isEnabled: true))
     }
     return items
+  }
+
+  /// Whether the meeting block holds active work (starting, recording, stopping, or processing)
+  /// and should sit at the top of the status menu rather than below Transcribe a File.
+  static func shouldPromoteMenuItems(_ items: [MenuItem]) -> Bool {
+    items.contains { $0.kind != .control || $0.action != .start }
   }
 
   /// Start or Stop, decided by the phase. A click decides again from the phase then.

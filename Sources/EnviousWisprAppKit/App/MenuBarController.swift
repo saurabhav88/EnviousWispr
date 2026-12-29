@@ -416,6 +416,22 @@ final class MenuBarController: NSObject {
       menu.addItem(.separator())
     }
 
+    // #5741: when a meeting is active (starting, recording, stopping, or processing), promote
+    // its block above model info, version, Open EnviousWispr, and dictation controls, right below
+    // setupRequired and overlayCard. While recording, a separator sits between the status lines
+    // and Stop Meeting Recording so users never stop the recording trying to open it.
+    let promoteMeeting = MeetingsPresentation.shouldPromoteMenuItems(state.meetingItems)
+    if promoteMeeting {
+      let hasShowLive = state.meetingItems.contains { $0.kind == .showLive }
+      for meeting in state.meetingItems {
+        if hasShowLive && meeting.kind == .control {
+          menu.addItem(.separator())
+        }
+        menu.addItem(meetingMenuItem(meeting))
+      }
+      menu.addItem(.separator())
+    }
+
     // #1019: prominent "update waiting" item near the top. Disabled (with a
     // "finish dictating" hint) while dictation is active; the coordinator's
     // install path is guarded too, so this is defense-in-depth, not the sole
@@ -542,11 +558,12 @@ final class MenuBarController: NSObject {
       menu.addItem(noticeItem)
     }
 
-    // #3972 R34: the meeting block, after Transcribe a File: Start or Stop, then what the
-    // recording is doing and the after-recording pass. Start/Stop reads the phase again when
-    // clicked (`meetingAction`), so a menu left open never acts on a stale title.
-    for meeting in state.meetingItems {
-      menu.addItem(meetingMenuItem(meeting))
+    // #3972 R34: while idle, the meeting Start item stays after Transcribe a File. Active blocks
+    // are promoted near the top above (#5741).
+    if !promoteMeeting {
+      for meeting in state.meetingItems {
+        menu.addItem(meetingMenuItem(meeting))
+      }
     }
 
     // Auto-stop on silence indicator
@@ -994,7 +1011,7 @@ final class MenuBarController: NSObject {
     }
   }
 
-  /// #3972 R34, #4320: Show Live Preview / Show in History open History on that meeting.
+  /// #3972 R34, #4320, #5741: Open Live Meeting & Notes / Show in History open History on that meeting.
   @objc private func showMeetingAction(_ sender: NSMenuItem) {
     guard let meetingID = sender.representedObject as? UUID else { return }
     actions.showMeeting(meetingID)
