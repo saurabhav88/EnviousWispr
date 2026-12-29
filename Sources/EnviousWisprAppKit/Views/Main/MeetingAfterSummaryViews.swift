@@ -25,6 +25,11 @@ struct MeetingReadableSummary: View {
             Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
             lineText(line)
           }
+        case .task(let done, let line):
+          HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+            MeetingSummaryCheckbox(done: done)
+            lineText(line)
+          }
         case .paragraph(let line):
           lineText(line)
         case .gap:
@@ -43,17 +48,26 @@ struct MeetingReadableSummary: View {
   }
 
   /// One line of a summary drawn read-only: a heading (`#` to `######`), a bullet (`- `, `* `,
-  /// `+ `), a paragraph line, or a gap between paragraphs (UAT: the read mode showed the raw
-  /// Markdown markers).
+  /// `+ `), a task list item (`- [ ] `, `- [x] `, `- [X] `), a paragraph line, or a gap between
+  /// paragraphs (UAT: the read mode showed the raw Markdown markers).
   enum ReadableBlock: Equatable {
     case heading(String)
     case bullet(String)
+    case task(done: Bool, String)
     case paragraph(String)
     case gap
   }
 
-  /// The summary's lines as headings, bullets and paragraphs, markers removed, in order. Runs of
-  /// blank lines become one gap; leading and trailing gaps are dropped.
+  /// Parses a leading Markdown task marker (`[ ] `, `[x] `, `[X] `) strictly. Call only in
+  /// task-list context (after stripping a list marker, or on a structured summary item).
+  nonisolated static func taskMarker(_ text: String) -> (done: Bool, text: String)? {
+    if text.hasPrefix("[ ] ") { return (false, String(text.dropFirst(4))) }
+    if text.hasPrefix("[x] ") || text.hasPrefix("[X] ") { return (true, String(text.dropFirst(4))) }
+    return nil
+  }
+
+  /// The summary's lines as headings, bullets, tasks and paragraphs, markers removed, in order.
+  /// Runs of blank lines become one gap; leading and trailing gaps are dropped.
   static func readableBlocks(_ markdown: String) -> [ReadableBlock] {
     var blocks: [ReadableBlock] = []
     for raw in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -64,7 +78,12 @@ struct MeetingReadableSummary: View {
       } else if let heading = headingText(line) {
         block = .heading(heading)
       } else if let marker = ["- ", "* ", "+ "].first(where: line.hasPrefix) {
-        block = .bullet(String(line.dropFirst(marker.count)))
+        let rest = String(line.dropFirst(marker.count))
+        if let task = taskMarker(rest) {
+          block = .task(done: task.done, task.text)
+        } else {
+          block = .bullet(rest)
+        }
       } else {
         block = .paragraph(line)
       }
@@ -132,14 +151,27 @@ struct MeetingAfterSummarySections: View {
     let sources = references.validatedSource(for: item.id, meetingID: meetingID)?.sources ?? []
     let target = MeetingAfterPresentation.sourceTarget(
       sources, visibleTurnIDs: visibleTurnIDs, noteBlockIDs: noteBlockIDs)
+    let display = Self.displayItem(item.text)
     return HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-      Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
+      switch display {
+      case .task(let done, _):
+        MeetingSummaryCheckbox(done: done)
+      case .bullet:
+        Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
+      }
       VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
-        Text(verbatim: item.text)
-          .font(.stCardText)
-          .foregroundStyle(.stTextBody)
-          .textSelection(.enabled)
-          .fixedSize(horizontal: false, vertical: true)
+        Group {
+          switch display {
+          case .task(_, let text):
+            Text(MeetingReadableSummary.readable(text))
+          case .bullet(let text):
+            Text(verbatim: text)
+          }
+        }
+        .font(.stCardText)
+        .foregroundStyle(.stTextBody)
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
         // #4611 D12: one small link naming the place ("Your notes · 0:28", "Transcript · 0:00");
         // it shows and highlights the source and never starts playback.
         if let target {
@@ -160,6 +192,20 @@ struct MeetingAfterSummarySections: View {
 }
 
 extension MeetingAfterSummarySections {
+  enum DisplayItem: Equatable {
+    case bullet(String)
+    case task(done: Bool, String)
+  }
+
+  /// Structured summary items already had their leading `- `, `* `, or `+ ` stripped by
+  /// `MeetingSummaryReferences`, so a strict leading task marker marks a task row.
+  nonisolated static func displayItem(_ text: String) -> DisplayItem {
+    if let task = MeetingReadableSummary.taskMarker(text) {
+      return .task(done: task.done, task.text)
+    }
+    return .bullet(text)
+  }
+
   /// "Your notes · 0:28", "Transcript · 0:00", or the place alone when it has no time.
   static func place(_ target: MeetingAfterPresentation.SourceTarget, ms: Int?) -> String {
     let name =
@@ -175,6 +221,28 @@ extension MeetingAfterSummarySections {
       }
     guard let ms else { return name }
     return "\(name) · \(MeetingsPresentation.clock(ms: ms))"
+  }
+}
+
+/// Read-only checkbox for task list items in summaries and compact list cards, matching
+/// `MeetingAfterNotesPane` styling and existing VoiceOver labels.
+struct MeetingSummaryCheckbox: View {
+  let done: Bool
+
+  var body: some View {
+    Image(systemName: done ? "checkmark.square.fill" : "square")
+      .font(.stCardText)
+      .foregroundStyle(done ? Color.stAccent : Color.stTextSecondary)
+      .accessibilityLabel(
+        Text(
+          done
+            ? LocalizedStringResource(
+              "Action item done",
+              comment: "History meeting: VoiceOver label of a ticked action item's checkbox.")
+            : LocalizedStringResource(
+              "Action item not done",
+              comment: "History meeting: VoiceOver label of an unticked action item's checkbox.")
+        ))
   }
 }
 

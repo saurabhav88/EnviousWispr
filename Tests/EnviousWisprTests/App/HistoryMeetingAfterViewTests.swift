@@ -72,6 +72,33 @@ struct HistoryMeetingAfterViewTests {
     #expect(MeetingReadableSummary.readableBlocks("") == [])
   }
 
+  @Test("task markers parse only inside task-list items and preserve non-task brackets", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5738", "summary task checkboxes"))
+  func taskMarkers() {
+    let markdown = "[ ] Plain paragraph\n- [ ] Send **report**\n* [x] Approve budget\n+ [X] Ship v2\n- [note] Keep bullet\n- [ ]nospace"
+    #expect(
+      MeetingReadableSummary.readableBlocks(markdown) == [
+        .paragraph("[ ] Plain paragraph"),
+        .task(done: false, "Send **report**"),
+        .task(done: true, "Approve budget"),
+        .task(done: true, "Ship v2"),
+        .bullet("[note] Keep bullet"),
+        .bullet("[ ]nospace"),
+      ])
+    #expect(MeetingAfterSummarySections.displayItem("[ ] Draft") == .task(done: false, "Draft"))
+    #expect(MeetingAfterSummarySections.displayItem("[x] Done") == .task(done: true, "Done"))
+    #expect(MeetingAfterSummarySections.displayItem("[X] Also done") == .task(done: true, "Also done"))
+    #expect(MeetingAfterSummarySections.displayItem("[note] Note") == .bullet("[note] Note"))
+  }
+
+  @Test("summary detail credit reuses provider display name and hides for legacy or manual summaries")
+  func summaryProviderCredit() {
+    #expect(
+      HistoryMeetingAfterView.summaryProviderCredit(providerID: "egOne")
+        == MeetingAfterPresentation.summaryByLine(LLMProvider.egOne.displayName))
+    #expect(HistoryMeetingAfterView.summaryProviderCredit(providerID: nil) == nil)
+    #expect(HistoryMeetingAfterView.summaryProviderCredit(providerID: "unknown") == nil)
+  }
+
   /// #4611 D10: the player is one card; it keeps one height whether it plays or says why nothing
   /// can play, so the panes above it never jump.
   @Test("the player card keeps one height, playing or not")
