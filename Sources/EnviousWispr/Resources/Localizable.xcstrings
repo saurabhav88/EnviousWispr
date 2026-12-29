@@ -491,6 +491,29 @@
         }
       }
     },
+    "Open Live Meeting & Notes" : {
+      "comment" : "Menu bar menu: opens History on the meeting that is recording now, showing its live preview and notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Besprechung & Notizen öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir reunión en vivo y notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la réunion en direct et les notes"
+          }
+        }
+      }
+    },
     "calendar is off" : {
       "comment" : "Why a note did not go by itself.",
       "localizations" : {
@@ -61022,29 +61045,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar consejos sobre Bluetooth"
-          }
-        }
-      }
-    },
-    "Show Live Preview" : {
-      "comment" : "Menu bar menu: opens History on the meeting that is recording now.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Live-Vorschau anzeigen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher l’Aperçu en direct"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar la Vista previa en tiempo real"
           }
         }
       }
