@@ -1,5 +1,4 @@
 import EnviousWisprCore
-@preconcurrency import FluidAudio
 import Foundation
 
 /// One atomic look at a live window (#4254 plan §18 c3.1): what the detector knows about it,
@@ -41,7 +40,7 @@ public struct MeetingLiveSpeech: Sendable, Equatable {
 /// and a cancelled detector is stopped too, since its caller cannot know which samples it took.
 ///
 /// `append` and `finish` run one at a time, in call order, across their awaits (an actor alone
-/// would let a second call interleave with the first's model call and reuse its stale state).
+/// would let a second call interleave while the first still loads the model).
 public actor MeetingSpeechDetector {
   public enum DetectorError: Error, Equatable {
     /// A previous error stopped this detector.
@@ -57,10 +56,8 @@ public actor MeetingSpeechDetector {
 
   private let makeStreamingVad: @Sendable () async throws -> any StreamingVad
   private var vad: (any StreamingVad)?
-  private var state: VadStreamState = .initial()
+  private var boundaries = SpeechBoundaryTracker()
   private var highPass = VADInputHighPass()
-  private let segmentation = SpeechVADSettings.segmentation(
-    minSilence: MeetingSpeechDetector.minimumSilenceSeconds)
   /// Accepted samples not yet a whole chunk.
   private var pending: [Float] = []
   /// Samples the model has classified (whole chunks only, before end of input).
@@ -77,9 +74,7 @@ public actor MeetingSpeechDetector {
 
   /// The pinned bundled model from `modelBundle` (the app's own bundle in production).
   public init(modelBundle: Bundle = .main) {
-    self.init(makeStreamingVad: {
-      SpeechVADSettings.manager(model: try BundledVADModelLoader.loadModel(in: modelBundle))
-    })
+    self.init(makeStreamingVad: { try SpeechVADSettings.streamingVad(in: modelBundle) })
   }
 
   /// Test seam: a fake streaming VAD, and a hook for a call that starts waiting.
@@ -188,13 +183,13 @@ public actor MeetingSpeechDetector {
       try Task.checkCancellation()
       if vad == nil { vad = try await makeStreamingVad() }
       guard let vad else { return }
-      let result = try await vad.processStreamingChunk(
-        highPass.process(chunk), state: state, config: segmentation, returnSeconds: false,
-        timeResolution: 1)
-      state = result.state
+      let probability = try vad.probability(highPass.process(chunk))
       let base = classified
       let limit = base + realCount
-      if let event = result.event {
+      if let event = boundaries.advance(
+        probability: probability, sampleCount: chunk.count,
+        minSilence: Self.minimumSilenceSeconds)
+      {
         // The stream clock counts whole chunks; boundaries never pass the real samples.
         let at = min(event.sampleIndex, limit)
         switch event.kind {
@@ -208,7 +203,7 @@ public actor MeetingSpeechDetector {
         }
       }
       classified = limit
-      // The vendor's model call has no cancellation check of its own: report it here, after
+      // The model call has no cancellation check of its own: report it here, after
       // the state moved on (the detector is stopped, so that state is never used again).
       try Task.checkCancellation()
     } catch is CancellationError {

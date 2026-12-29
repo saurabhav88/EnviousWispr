@@ -1,6 +1,4 @@
-import CoreML
 import EnviousWisprCore
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -13,7 +11,7 @@ import Testing
 /// engine, extractor fan or HVAC unit comes back missing its opening words.
 ///
 /// Tagged `.realBoundary` because it decodes committed audio through the shipped
-/// CoreML model rather than a fake. It is deliberately **not** gated with
+/// model rather than a fake. It is deliberately **not** gated with
 /// `.enabled(if:)`: both the model and the fixtures are committed repository
 /// files, so there is no hardware to be absent, and a missing file must fail
 /// loudly rather than skip silently. The fixtures are synthetic — no founder
@@ -43,10 +41,10 @@ struct VADInputConditioningFixtureTests {
     let outcome = try await runDetector(over: "fixture-noisy-cabin.wav")
 
     // Pinned to the production topology (two sections, parameter 250, Double
-    // state). A floor rather than an equality: CoreML may differ in the last
-    // digit across OS revisions, and the claim under test is "the speech is
-    // retained", not "this exact ratio". The measured pair is 8.3% and 100%, so
-    // no floating-point drift bridges the gap in either direction.
+    // state). A floor rather than an equality: the claim under test is "the
+    // speech is retained", not "this exact ratio". The pair measured on the
+    // Core ML build of the same weights was 8.3% and 100%, so no floating-point
+    // drift bridges the gap in either direction.
     #expect(
       outcome.voicedFraction >= 0.60,
       "cabin retained \(pct(outcome.voicedFraction)) of its audio — the parent commit retains 8.2%, so anything near that means the conditioning is not reaching the VAD"
@@ -120,7 +118,7 @@ struct VADInputConditioningFixtureTests {
       // Production's own defaults. `energyGateThreshold` stays at 0 (the
       // detector's default) so this measures segmentation alone.
       vadConfig: SmoothedVADConfig(),
-      makeStreamingVad: { try Self.makeRealVadManager() }
+      makeStreamingVad: { try Self.makeRealVad() }
     )
     try await detector.prepare()
     await detector.reset()
@@ -147,29 +145,16 @@ struct VADInputConditioningFixtureTests {
     )
   }
 
-  /// Builds the real FluidAudio manager over the model this app ships, read from
-  /// the repository rather than an app bundle — the test bundle has no copy of
-  /// `Contents/Resources`. The configuration mirrors `BundledVADModelLoader` and
-  /// `SilenceDetector.prepare`; if either changes, this must change with it or
-  /// the suite stops measuring what production does.
-  private static func makeRealVadManager() throws -> any StreamingVad {
-    // Read the name from the loader rather than repeating it, so this suite can
-    // never end up measuring a different model from the one production loads.
-    let modelURL = RepoRoot.sourceURL(
-      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).mlmodelc")
-    guard FileManager.default.fileExists(atPath: modelURL.path) else {
-      throw FixtureError.modelMissing(modelURL.path)
-    }
-    let configuration = MLModelConfiguration()
-    configuration.computeUnits = .cpuAndNeuralEngine
-    configuration.allowLowPrecisionAccumulationOnGPU = true
-    let model = try MLModel(contentsOf: modelURL, configuration: configuration)
-    // #4254: the shipped settings' one owner, so this suite cannot drift from production.
-    return SpeechVADSettings.manager(model: model)
+  /// Builds the shipped detector over the model this app ships, read from the
+  /// repository rather than an app bundle — the test bundle has no copy of
+  /// `Contents/Resources`. Built through the one production path, so this suite
+  /// cannot drift from what production does (#4254).
+  private static func makeRealVad() throws -> any StreamingVad {
+    let bundle = try #require(Bundle(path: try PinnedVADModel.bundlePath()))
+    return try SpeechVADSettings.streamingVad(in: bundle)
   }
 
   private enum FixtureError: Error {
-    case modelMissing(String)
     case notPCM16Mono16k(String)
   }
 
@@ -271,34 +256,31 @@ struct VADConditioningResetWiringTests {
     recorder: ConditioningChunkRecorder
   ) async -> [[Float]] {
     await detector.reset()
-    await recorder.clear()
+    recorder.clear()
     let chunkSize = SilenceDetector.chunkSize
     for start in stride(from: 0, through: samples.count - chunkSize, by: chunkSize) {
       _ = await detector.processChunk(Array(samples[start..<(start + chunkSize)]))
     }
-    return await recorder.recordedChunks
+    return recorder.recordedChunks
   }
 }
 
-/// Records the detector's conditioned input without changing its streaming
-/// clock, so the fixture test can compare two sessions sample-for-sample.
-private actor ConditioningChunkRecorder: StreamingVad {
-  private(set) var recordedChunks: [[Float]] = []
+/// Records the detector's conditioned input, so the fixture test can compare two
+/// sessions sample-for-sample.
+private final class ConditioningChunkRecorder: StreamingVad, @unchecked Sendable {
+  private let lock = NSLock()
+  private var chunks: [[Float]] = []
+
+  var recordedChunks: [[Float]] { lock.withLock { chunks } }
 
   func clear() {
-    recordedChunks = []
+    lock.withLock { chunks = [] }
   }
 
-  func processStreamingChunk(
-    _ audioChunk: [Float],
-    state: VadStreamState,
-    config: VadSegmentationConfig,
-    returnSeconds: Bool,
-    timeResolution: Int
-  ) async throws -> VadStreamResult {
-    recordedChunks.append(audioChunk)
-    var next = state
-    next.processedSamples += audioChunk.count
-    return VadStreamResult(state: next, event: nil, probability: 0)
+  func probability(_ chunk: [Float]) throws -> Float {
+    lock.withLock { chunks.append(chunk) }
+    return 0
   }
+
+  func reset() {}
 }

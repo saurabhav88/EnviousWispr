@@ -2822,10 +2822,10 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Silero VAD (bundled CoreML model, converted by FluidInference)
-  Version: v6.0.0
+Silero VAD (bundled model weights)
+  Version: v6.0
   License: MIT
-  Source:  https://huggingface.co/FluidInference/silero-vad-coreml
+  Source:  https://github.com/snakers4/silero-vad
 --------------------------------------------------------------------------------
 
 MIT License

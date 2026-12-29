@@ -1,29 +1,16 @@
 import EnviousWisprCore
-@preconcurrency import FluidAudio
 import Foundation
 
-/// #905 test seam — the narrow per-chunk VAD streaming surface `SilenceDetector`
-/// depends on. Lets a fake substitute for the concrete FluidAudio `VadManager`
-/// (which needs a real Silero CoreML model, unreachable in a unit test), so the
-/// "streaming clock advances on every chunk, before the energy gate" contract
-/// (#604 followup) can be tested behaviorally instead of by grepping source text.
+/// #905 test seam: the narrow per-chunk surface `SilenceDetector` and `MeetingSpeechDetector`
+/// depend on, so a fake can stand in for the real model (`SileroSpeechModel`).
 ///
-/// `SilenceDetector` is an `actor` (not `@MainActor`), so an `any StreamingVad`
-/// existential is fine here — `avoid-any-mainactor-protocol-hotpath` does not
-/// bind, and per-chunk existential dispatch at ~10 Hz is negligible. The real
-/// `VadManager` conforms via an empty extension; the field is still built lazily
-/// in `prepare()`, defaulting to the real manager, so production is unchanged.
+/// One object holds one stream's state: `probability` takes the next chunk, `reset` starts a
+/// new stream. Both are synchronous on purpose: a call then cannot interleave with `reset()`
+/// inside the detector actor, and the model is not thread safe (#1780).
 internal protocol StreamingVad: Sendable {
-  func processStreamingChunk(
-    _ audioChunk: [Float],
-    state: VadStreamState,
-    config: VadSegmentationConfig,
-    returnSeconds: Bool,
-    timeResolution: Int
-  ) async throws -> VadStreamResult
+  func probability(_ chunk: [Float]) throws -> Float
+  func reset()
 }
-
-extension VadManager: StreamingVad {}
 
 public struct SmoothedVADConfig: Sendable {
   public var emaAlpha: Float = 0.3
@@ -91,19 +78,19 @@ enum SmoothedVADPhase: Sendable {
 
 /// Monitors audio for speech activity and detects silence after speech for auto-stop.
 ///
-/// Uses FluidAudio's Silero VAD model for raw probability, then applies EMA smoothing
+/// Uses the Silero VAD model for raw probability, then applies EMA smoothing
 /// and a three-phase state machine (idle/speech/hangover) for robust onset/offset detection.
 /// Processes 4096-sample chunks (256ms at 16kHz).
 ///
 /// Two-signal contract (do not conflate):
-///   - Segment boundaries (`speechSegments`) come from FluidAudio's
-///     `VadStreamResult.event` (`.speechStart` / `.speechEnd`). Authoritative.
+///   - Segment boundaries (`speechSegments`) come from `SpeechBoundaryTracker`'s
+///     events (`.speechStart` / `.speechEnd`). Authoritative.
 ///     Closed at recording stop by `finalizeSegments` if `.speechEnd` did not fire.
 ///   - Auto-stop (`shouldAutoStop` from `processChunk`) comes from the smoothed
 ///     EMA + hangover state machine on raw probability.
 /// Migrating either signal onto the other path requires a deliberate decision —
 /// they have different timing, different thresholds, and serve different consumers
-/// (WhisperKit clipTimestamps vs recording-stop UX). See issue #604.
+/// (the audio the recognizer decodes vs recording-stop UX). See issue #604.
 public actor SilenceDetector {
   nonisolated(unsafe) private var vadManager: (any StreamingVad)?
 
@@ -117,9 +104,9 @@ public actor SilenceDetector {
     }
   }
   /// #905 seam — builds the VAD lazily in `prepare()`. Defaults to the real
-  /// `VadManager`; a test injects a fake. Behavior-identical by default.
+  /// model (`SpeechVADSettings.streamingVad`); a test injects a fake.
   private let makeStreamingVad: @Sendable () async throws -> any StreamingVad
-  private var streamState: VadStreamState = .initial()
+  private var boundaries = SpeechBoundaryTracker()
   public private(set) var speechDetected = false
   public private(set) var isReady = false
   public private(set) var speechSegments: [SpeechSegment] = []
@@ -167,11 +154,7 @@ public actor SilenceDetector {
     // this MEDIUM, not REFACTOR. Tests reach the seam via `@testable import`.
     self.init(
       silenceTimeout: silenceTimeout, vadConfig: vadConfig,
-      makeStreamingVad: {
-        let model = try BundledVADModelLoader.loadModel(in: modelBundle)
-        // Settings and their recorded reasons: `SpeechVADSettings.manager` (#4254).
-        return SpeechVADSettings.manager(model: model)
-      })
+      makeStreamingVad: { try SpeechVADSettings.streamingVad(in: modelBundle) })
   }
 
   /// #905 seam init — internal so the `StreamingVad` parameter does not widen the
@@ -195,7 +178,8 @@ public actor SilenceDetector {
 
   /// Reset streaming state for a new recording session.
   public func reset() {
-    streamState = .initial()
+    boundaries = SpeechBoundaryTracker()
+    vadManager?.reset()
     speechDetected = false
     speechSegments = []
     currentSpeechStart = nil
@@ -227,17 +211,15 @@ public actor SilenceDetector {
     // 1. Write chunk to prebuffer (always)
     writeToPrebuffer(samples)
 
-    // 2. Always run FluidAudio's streaming VAD on every chunk so its internal
-    //    sample clock (`VadStreamState.processedSamples`) stays in lock-step
-    //    with our buffer. Boundary events carry sample indices in that clock;
-    //    skipping a chunk would drift the two clocks apart and produce wrong
-    //    `SpeechSegment` boundaries downstream (issue #604 followup,
-    //    Codex-flagged 2026-05-04). The energy gate now only suppresses what
-    //    we feed into the smoothed-EMA auto-stop path; it must NOT bypass
-    //    `processStreamingChunk`.
-    // Segmentation and its recorded reasons (zero padding, 0.3 s minimum speech):
-    // `SpeechVADSettings.segmentation` (#4254).
-    let segConfig = SpeechVADSettings.segmentation(minSilence: silenceTimeout)
+    // 2. Always run the model and `SpeechBoundaryTracker` on every chunk so the
+    //    tracker's sample clock stays in lock-step with our buffer. Boundary
+    //    events carry sample indices in that clock; skipping a chunk would drift
+    //    the two clocks apart and produce wrong `SpeechSegment` boundaries
+    //    downstream (issue #604 followup, 2026-05-04). The energy
+    //    gate only suppresses what we feed into the smoothed-EMA auto-stop path;
+    //    it must NOT bypass the model or the tracker.
+    // Thresholds, zero padding and their recorded reasons: `SpeechVADSettings`
+    // and `SpeechBoundaryTracker` (#4254).
 
     // #2184 — condition the VAD's copy of the chunk, and only that copy. In a
     // sustained low-frequency noise field the model reads speech as silence and
@@ -253,15 +235,9 @@ public actor SilenceDetector {
     // from `samples` so a future edit here cannot decouple the two clocks).
     let conditioned = vadInputHighPass.process(samples)
 
-    let result: VadStreamResult
+    let probability: Float
     do {
-      result = try await vad.processStreamingChunk(
-        conditioned,
-        state: streamState,
-        config: segConfig,
-        returnSeconds: false,
-        timeResolution: 1
-      )
+      probability = try vad.probability(conditioned)
     } catch {
       Task {
         await AppLogger.shared.log(
@@ -269,23 +245,27 @@ public actor SilenceDetector {
           level: .verbose, category: "VAD"
         )
       }
+      // A NaN or infinite sample stays in the filter's state for good.
+      vadInputHighPass.reset()
+      boundaries.skip(sampleCount: samples.count)
       processedSampleCount += samples.count
       return false
     }
 
-    streamState = result.state
-    if let event = result.event {
+    if let event = boundaries.advance(
+      probability: probability, sampleCount: samples.count, minSilence: silenceTimeout)
+    {
       applyStreamBoundary(event)
     }
 
     // 3. Energy gate: zero the smoothed-EMA input on quiet chunks. This affects
     //    auto-stop only — boundary events were already applied above using
-    //    FluidAudio's authoritative clock.
+    //    the tracker's authoritative clock.
     let rawProbability: Float
     if vadConfig.energyGateThreshold > 0 && computeRMS(samples) < vadConfig.energyGateThreshold {
       rawProbability = 0.0
     } else {
-      rawProbability = result.probability
+      rawProbability = probability
     }
 
     return advanceStateMachine(rawProbability: rawProbability, samplesInChunk: samples.count)
@@ -317,7 +297,7 @@ public actor SilenceDetector {
 
           // Reset prebuffer ring on phase entry. Vestigial side-effect from
           // the pre-#604 design where the prebuffer drove segment start
-          // backdating; segment boundaries now come from FluidAudio events
+          // backdating; segment boundaries come from tracker events
           // (see actor doc comment + `applyStreamBoundary`). Kept to avoid
           // unbounded prebuffer growth across multiple segments.
           _ = drainPrebuffer()
@@ -339,7 +319,7 @@ public actor SilenceDetector {
         let next = remaining - 1
         if next <= 0 {
           // Hangover expired: signal auto-stop. Segment boundaries are owned
-          // by FluidAudio events (see actor doc comment) — do NOT close the
+          // by tracker events (see actor doc comment) — do NOT close the
           // segment here. Any open `currentSpeechStart` will be closed either
           // by a subsequent `.speechEnd` event or by `finalizeSegments` when
           // the caller stops recording in response to `shouldAutoStop`.
@@ -370,16 +350,13 @@ public actor SilenceDetector {
 
   // MARK: - Private Helpers
 
-  /// Applies a FluidAudio streaming VAD boundary event to `speechSegments`.
+  /// Applies a `SpeechBoundaryTracker` boundary event to `speechSegments`.
   ///
-  /// FluidAudio's streaming state machine emits `.speechStart` / `.speechEnd`
-  /// with a back-dated `sampleIndex` (see
-  /// `.build/checkouts/FluidAudio/Sources/FluidAudio/VAD/VadManager+Streaming.swift`).
-  /// This is the authoritative source of truth for segment boundaries; the
+  /// The tracker is the authoritative source of truth for segment boundaries; the
   /// smoothed-EMA phase machine in `processChunk` does NOT touch `speechSegments`.
   ///
   /// Internal access for `@testable` unit tests; not part of the public contract.
-  internal func applyStreamBoundary(_ event: VadStreamEvent) {
+  internal func applyStreamBoundary(_ event: SpeechBoundaryTracker.Event) {
     switch event.kind {
     case .speechStart:
       currentSpeechStart = event.sampleIndex

@@ -8,7 +8,7 @@ import Foundation
 /// never calls `OfflineDiarizerModels.load`, `ModelHub.loadModels`, or `prepareModels`, so it
 /// can neither read nor write `ModelHub.offlineMode` and never touches the network.
 ///
-/// Same shape as `BundledVADModelLoader`: takes the caller's `Bundle` explicitly (this
+/// Takes the caller's `Bundle` explicitly, as `BundledVADModelLoader` does (this
 /// framework links into more than one process), no `subdirectory:` lookup because Tuist's
 /// `.folderReference` embeds each `.mlmodelc` at the top level of `Contents/Resources`.
 package enum BundledSpeakerModelLoader {

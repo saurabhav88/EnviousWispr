@@ -1,5 +1,4 @@
 import EnviousWisprCore
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -173,13 +172,15 @@ import Testing
   // escapes. Test 9 reuses the SAME SessionID on purpose: it is the one that
   // fails if the generation guard is removed and only the session is checked.
 
-  /// Cross-actor: the fake VAD is an actor, the sink spy is `@MainActor`.
+  /// Cross-actor: the fake VAD runs on the detector actor, the sink spy is `@MainActor`.
   /// Lock-backed rather than unlocked-unchecked.
   final class Gate: @unchecked Sendable {
     private let lock = NSLock()
     private var _entered = false
     private var _released = false
     private var cont: CheckedContinuation<Void, Never>?
+    /// Signalled by `release`, for the fake whose model call blocks its thread.
+    private let unblock = DispatchSemaphore(value: 0)
 
     var entered: Bool { lock.withLock { _entered } }
 
@@ -197,6 +198,21 @@ import Testing
         }
         if resumeNow { c.resume() }
       }
+    }
+
+    /// Blocks the calling thread until `release()`, for a synchronous model call.
+    /// Marks `cancelSeen` if the calling task is cancelled while it waits. Bounded,
+    /// and an expiry fails the test.
+    func blockUntilReleased(cancelSeen: Gate) {
+      let deadline = DispatchTime.now() + 10
+      while unblock.wait(timeout: .now() + .milliseconds(5)) == .timedOut {
+        if Task.isCancelled { cancelSeen.release() }
+        if DispatchTime.now() >= deadline {
+          Issue.record("the blocked model call was never released")
+          return
+        }
+      }
+      unblock.signal()  // released stays released for a later call
     }
 
     /// Re-arms for a subsequent run's signal.
@@ -219,46 +235,32 @@ import Testing
         return held
       }
       c?.resume()
+      unblock.signal()
     }
   }
 
-  /// Suspends inside `processStreamingChunk` (the first-chunk boundary).
-  /// Observes cancellation so a test can prove `invalidateMonitor()` ran
-  /// BEFORE it resumes, instead of guessing with a yield count.
-  actor GatedChunkVad: StreamingVad {
+  /// Blocks inside the model call (the first-chunk boundary). Observes
+  /// cancellation so a test can prove `invalidateMonitor()` ran BEFORE it
+  /// returns, instead of guessing with a yield count.
+  final class GatedChunkVad: StreamingVad {
     private let gate: Gate
     private let cancelSeen: Gate
     init(gate: Gate, cancelSeen: Gate = Gate()) {
       self.gate = gate
       self.cancelSeen = cancelSeen
     }
-    func processStreamingChunk(
-      _ audioChunk: [Float], state: VadStreamState, config: VadSegmentationConfig,
-      returnSeconds: Bool, timeResolution: Int
-    ) async throws -> VadStreamResult {
+    func probability(_ chunk: [Float]) throws -> Float {
       gate.markEntered()
-      await withTaskCancellationHandler {
-        await gate.wait()
-      } onCancel: {
-        cancelSeen.markEntered()
-        cancelSeen.release()
-      }
-      var next = state
-      next.processedSamples += audioChunk.count
-      return VadStreamResult(state: next, event: nil, probability: 0.0)
+      gate.blockUntilReleased(cancelSeen: cancelSeen)
+      return 0
     }
+    func reset() {}
   }
 
-  /// Never suspends — for runs that should complete normally.
-  actor OpenVad: StreamingVad {
-    func processStreamingChunk(
-      _ audioChunk: [Float], state: VadStreamState, config: VadSegmentationConfig,
-      returnSeconds: Bool, timeResolution: Int
-    ) async throws -> VadStreamResult {
-      var next = state
-      next.processedSamples += audioChunk.count
-      return VadStreamResult(state: next, event: nil, probability: 0.0)
-    }
+  /// Never blocks — for runs that should complete normally.
+  final class OpenVad: StreamingVad {
+    func probability(_ chunk: [Float]) throws -> Float { 0 }
+    func reset() {}
   }
 
   struct PrepFailure: Error {}

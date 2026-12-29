@@ -1,4 +1,3 @@
-@preconcurrency import FluidAudio
 import Foundation
 import Testing
 
@@ -8,7 +7,7 @@ import Testing
 /// `SilenceDetector`: the silence timeout's hangover length, and `reset()`
 /// preserving the loaded model across sessions.
 /// Reuses the `#905` `FakeStreamingVad` seam (declared in
-/// `SilenceDetectorBoundaryTests.swift`) so no real CoreML model is needed.
+/// `SilenceDetectorBoundaryTests.swift`) so no real model is needed.
 @Suite("SilenceDetector lifecycle")
 struct SilenceDetectorTests {
 
@@ -77,7 +76,7 @@ struct SilenceDetectorTests {
 
     // Leave some per-session state behind: a speech boundary and a
     // mid-hangover phase (via advanceStateMachine), then reset.
-    await detector.applyStreamBoundary(VadStreamEvent(kind: .speechStart, sampleIndex: 4_096))
+    await detector.applyStreamBoundary(SpeechBoundaryTracker.Event(kind: .speechStart, sampleIndex: 4_096))
     _ = await detector.advanceStateMachine(
       rawProbability: 0.9, samplesInChunk: SilenceDetector.chunkSize)
 
@@ -86,6 +85,8 @@ struct SilenceDetectorTests {
     // Streaming state cleared...
     #expect(await detector.speechSegments.isEmpty)
     #expect(await detector.speechDetected == false)
+    // ...the model's stream started over...
+    #expect(fake.resets == 1)
     // ...but the model is still loaded -- `prepare()` is idempotent and
     // would be a silent no-op if called again, and processChunk still routes
     // through the SAME fake instance (no reconstruction happened).

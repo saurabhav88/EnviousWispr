@@ -1,62 +1,41 @@
-import CoreML
 import Foundation
 import Testing
 
 @testable import EnviousWisprAudio
 import EnviousWisprAppKitTestSupport
 
-/// #1224: `BundledVADModelLoader` resolves and loads the VAD model directly
-/// from a caller-supplied bundle — never through FluidAudio's network-capable
-/// default `VadManager` init.
+/// #1224: `BundledVADModelLoader` resolves the VAD model file from a caller-supplied
+/// bundle, so the detector never downloads it.
 @Suite("BundledVADModelLoader")
 struct BundledVADModelLoaderTests {
 
-  /// The repo-checked-in asset this loader is meant to find in production —
-  /// used here to build a fixture bundle, since a SwiftPM test target's own
-  /// `Bundle.main` never bundles this XPC-only resource.
-  private static var checkedInModelURL: URL {
-    URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent()  // this file's name -> .../Audio/
-      .deletingLastPathComponent()  // Audio/ -> .../EnviousWisprTests/
-      .deletingLastPathComponent()  // EnviousWisprTests/ -> .../Tests/
-      .deletingLastPathComponent()  // Tests/ -> repo root
-      .appendingPathComponent(
-        "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).mlmodelc")
-  }
-
-  @Test("loads the model with the pinned FluidAudio VAD compute policy")
-  func loadsBundledModel() throws {
-    let checkedIn = Self.checkedInModelURL
+  @Test("resolves the model file at the top level of the bundle")
+  func resolvesBundledModel() throws {
+    let checkedIn = RepoRoot.sourceURL(
+      "Sources/EnviousWispr/Resources/VAD/\(BundledVADModelLoader.pinnedModelName).bin")
     #expect(FileManager.default.fileExists(atPath: checkedIn.path))
 
-    // Flat, no "VAD/" subdirectory — matches how Tuist's `.folderReference`
-    // actually embeds the model at the top level of Contents/Resources in a
-    // real built bundle (Codex code-diff review r1 P1).
+    // Flat, no "VAD/" subdirectory — a plain resource lands at the top level of
+    // Contents/Resources in a real built bundle.
     let fixtureRoot = TestTemporaryDirectory.url
       .appendingPathComponent("BundledVADModelLoaderTests-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: fixtureRoot, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: fixtureRoot) }
 
-    try FileManager.default.copyItem(
-      at: checkedIn,
-      to: fixtureRoot.appendingPathComponent(
-        "\(BundledVADModelLoader.pinnedModelName).mlmodelc"))
+    let copy = fixtureRoot.appendingPathComponent("\(BundledVADModelLoader.pinnedModelName).bin")
+    try FileManager.default.copyItem(at: checkedIn, to: copy)
 
     let fixtureBundle = try #require(Bundle(path: fixtureRoot.path))
-    let model = try BundledVADModelLoader.loadModel(in: fixtureBundle)
+    let url = try BundledVADModelLoader.weightsURL(in: fixtureBundle)
 
-    // #1784: freeze the REQUESTED load policy. `MLModel.configuration` reports what
-    // the caller asked for, not CoreML's resolved device — which is exactly the
-    // thing this change alters. A bare `MLModelConfiguration()` would report `.all`.
-    #expect(model.configuration.computeUnits == .cpuAndNeuralEngine)
-    #expect(model.configuration.allowLowPrecisionAccumulationOnGPU)
+    #expect(url.resolvingSymlinksInPath() == copy.resolvingSymlinksInPath())
   }
 
   @Test("throws resourceNotFound given a bundle that does not carry the asset")
   func throwsWhenResourceMissing() {
-    // The test target's own `Bundle.main` never bundles this XPC-only asset.
+    // The test target's own `Bundle.main` never bundles this app-only asset.
     #expect(throws: BundledVADModelLoader.LoadError.self) {
-      try BundledVADModelLoader.loadModel(in: .main)
+      try BundledVADModelLoader.weightsURL(in: .main)
     }
   }
 }

@@ -119,12 +119,10 @@ COMPONENTS=(
   # (Sources/EnviousWispr/Resources/mediaremote-adapter-PROVENANCE.md); its
   # BSD-3 text is vendored in-repo beside it.
   "mediaremote-adapter (bundled MediaRemoteAdapter.framework + mediaremote-adapter.pl)|v0.7.7 (e3ff5021)|BSD-3-Clause|repo:Sources/EnviousWispr/Resources/mediaremote-adapter-LICENSE.txt|https://github.com/ungive/mediaremote-adapter|"
-  # #1224: the bundled Silero VAD CoreML model. Not a SwiftPM dep (a
-  # committed binary asset, same as llama-server above) — MIT-licensed by
-  # the Silero Team, converted to CoreML by FluidInference; vendored
-  # license text is the canonical one from the upstream silero-vad repo
-  # (the CoreML conversion repo itself ships no separate LICENSE file).
-  "Silero VAD (bundled CoreML model, converted by FluidInference)|v6.0.0|MIT|repo:Sources/EnviousWispr/Resources/silero-vad-coreml-LICENSE.txt|https://huggingface.co/FluidInference/silero-vad-coreml|"
+  # #1224, #1780: the weights of the bundled Silero VAD model. Not a SwiftPM dep
+  # (a committed binary asset, same as llama-server above) — MIT-licensed by
+  # the Silero Team; see Resources/silero-vad-PROVENANCE.md.
+  "Silero VAD (bundled model weights)|v6.0|MIT|repo:Sources/EnviousWispr/Resources/silero-vad-LICENSE.txt|https://github.com/snakers4/silero-vad|"
   # #2809: the four bundled offline speaker-diarization CoreML models
   # (Segmentation/FBank/Embedding/PldaRho) plus their PLDA parameters JSON.
   # Not a SwiftPM dep — a committed data asset, same shape as the Silero VAD
