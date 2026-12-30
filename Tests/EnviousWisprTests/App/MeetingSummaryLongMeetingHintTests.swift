@@ -30,4 +30,20 @@ struct MeetingSummaryLongMeetingHintTests {
       )
     }
   }
+
+  @Test("hint copy recommends local EG-M alongside cloud models only on 16 GB+ Macs")
+  func copyFollowsEGMSupport() {
+    #expect(MeetingSummaryLongMeetingHint().supportsEGM == LLMProvider.isEGMSupported())
+
+    let withEGM = MeetingSummaryLongMeetingHint.hintMessage(supportsEGM: true)
+    #expect(withEGM.contains("EG-M"))
+    #expect(withEGM.contains("cloud"))
+
+    let withoutEGM = MeetingSummaryLongMeetingHint.hintMessage(supportsEGM: false)
+    #expect(
+      withoutEGM
+        == "Long meeting: this summary was written in parts. Some cloud models can fit longer meetings in one piece."
+    )
+    #expect(withoutEGM.contains("EG-M") == false)
+  }
 }
