@@ -86,7 +86,7 @@ struct MeetingReadableSummary: View {
       }
       .buttonStyle(.plain)
       .focused($focusedRow, equals: row)
-      .opacity(revealed ? 1 : 0)
+      .opacity(revealed ? 1 : 0.001)
       .accessibilityLabel(
         Text("View source", comment: "History meeting summary: on-demand approximate source lookup button."))
     }
@@ -293,7 +293,7 @@ struct MeetingAfterSummarySections: View {
         }
         .buttonStyle(.plain)
         .focused($focusedItemID, equals: item.id)
-        .opacity(revealed ? 1 : 0)
+        .opacity(revealed ? 1 : 0.001)
         .accessibilityLabel(
           Text("View source", comment: "History meeting summary: on-demand approximate source lookup button."))
       }
