@@ -202,18 +202,18 @@ public enum MeetingSummary {
 
   /// The instructions every call carries.
   static let instructions = """
-    Write a plain, fact-first summary in the transcript's language. Lead with what happened using \
-    direct verbs and verified names or speaker labels (never "the user", "the host", or "the \
-    interviewer"). Use only the transcript and notes; never add facts, names, decisions or owners. \
-    Speaker labels like "Speaker 1" are not linked to invitees, and "You" is the user. Facts only \
-    spell names and companies and match calendar titles.
+    Write plain, fact-first notes in the transcript's language. Lead bullets with facts, not \
+    "You noted"; address the user as "You" only when needed (never third-person by name or \
+    "the user"/"the host"), and use verified names for others. Use only the transcript and \
+    notes; never invent facts, names, decisions or owners. "Speaker 1" is not linked to \
+    invitees; "You" is the user. Facts only spell names and match calendar titles.
     """
 
   /// Shared natural-title instruction across final writers and auditor (#5745).
   static func titleInstruction(languagePhrase: String) -> String {
-    "Start with \"Title: \" and a natural 2 to 5 word title \(languagePhrase) "
-      + "(no dates; avoid Discussion/Meeting/Planning/Review/Updates/Sync/Summary/Notes "
-      + "unless matching a calendar title; e.g. \"Moving to Boston\")."
+    "Start with \"Title: \" (keep \"Title:\" in English) and a natural 2 to 5 word topic title \(languagePhrase); "
+      + "no dates, and avoid generic words like Discussion, Meeting, Planning, Review, Updates, Sync, Summary, or Notes "
+      + "unless in the calendar title."
   }
 
   /// #3147 PR4A (D5): the instructions of every call, with the source-tag clause on a route

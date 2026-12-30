@@ -3121,4 +3121,19 @@ struct MeetingSummaryOwnerTests {
     #expect(await rig.owner.keepPreview(id, candidateID: second.id))
     #expect(rig.world.titles == ["Moving to Boston"])
   }
+
+  @Test("#5745: turning the summary setting off mid-run finishes the summary and skips AI naming")
+  func offMidRunSuppressesAITitle() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    rig.world.holdCalls = true
+    rig.world.answer = "Title: Moving to Boston\n\n## Overview\nDiscussed relocating in May."
+    rig.owner.writeAgain(id, replacing: nil)
+    await Self.eventually("calling") { rig.world.callsWaiting == 1 }
+    rig.world.enabled = false
+    rig.world.releaseCall()
+    await Self.eventually("finished") { rig.world.finished.count == 1 }
+    #expect(rig.summaryOnDisk(id) == "## Overview\nDiscussed relocating in May.")
+    #expect(rig.world.titles.isEmpty)
+  }
 }

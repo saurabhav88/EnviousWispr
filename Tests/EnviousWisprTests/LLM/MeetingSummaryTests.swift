@@ -1352,16 +1352,23 @@ struct MeetingSummaryTests {
   @Test("#5745: EG-M prompts enforce natural titles, optional work profile, and fact-first tone")
   func egmPromptsAndOptionalWorkProfile() {
     let sys = EGMSummaryRecipe.buildV52mSystemPrompt(langCode: "en", hasNotes: false)
-    let onePass = EGMSummaryRecipe.buildV51OnePassPrompt(
+    let shortOnePass = EGMSummaryRecipe.buildV51OnePassPrompt(
       cleanTx: "You: hello", factsBlock: "", taggedNotes: "", langCode: "en", txToks: 200)
+    let regularOnePass = EGMSummaryRecipe.buildV51OnePassPrompt(
+      cleanTx: "You: hello", factsBlock: "", taggedNotes: "", langCode: "en", txToks: 500)
     let reduce = EGMSummaryRecipe.buildV51ReducePrompt(
       joinedExtracts: "Part 1", factsBlock: "", taggedNotes: "", langCode: "en")
-    for prompt in [sys, onePass, reduce, MeetingSummary.finalShape] {
+    for prompt in [sys, shortOnePass, regularOnePass, reduce, MeetingSummary.finalShape] {
       #expect(prompt.contains("2 to 5 word"))
+      #expect(prompt.contains("keep \"Title:\" in English"))
       #expect(prompt.contains("no dates"))
-      #expect(prompt.contains("Moving to Boston"))
+      #expect(prompt.contains("Discussion, Meeting, Planning"))
       #expect(!prompt.contains("ALWAYS address the user as 'You'"))
     }
+    #expect(sys.contains("NEVER refer to the user in third person by their own name"))
+    #expect(shortOnePass.contains("NO section headings"))
+    #expect(!shortOnePass.contains("## Overview"))
+    #expect(regularOnePass.contains("## Overview"))
     let facts = MeetingPromptFacts(
       startedAt: Date(timeIntervalSince1970: 1_700_000_000),
       recordedDurationMs: 60_000,
@@ -1379,6 +1386,7 @@ struct MeetingSummaryTests {
     let rendered = EGMSummaryRecipe.renderGroundedFactsBlock(
       rawFacts: block, cleanTx: "You: therapy session check-in")
     #expect(rendered.contains("About you ('You' in transcript & personal notes): Saurabh"))
+    #expect(rendered.contains("never the user's own name in third person"))
     #expect(rendered.contains("Optional day-job profile"))
     #expect(rendered.contains("IGNORE completely"))
   }

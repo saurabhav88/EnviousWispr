@@ -31,11 +31,12 @@ public enum EGMSummaryRecipe {
   private static let miniExtraRules =
     "\n7. SELF-IDENTITY, TONE & SPEAKER SEPARATION: 'You' in the transcript IS the user reading this summary, "
     + "and 'User's personal notes' were written by 'You' in first person ('I', 'me', 'my', or short subjectless notes). "
-    + "Write crisp, fact-first notes that lead with what happened using short sentences, direct verbs, and verified names "
-    + "or transcript speaker labels ('You', 'Speaker 1', or a participant name). Avoid robotic second-person narration "
-    + "such as 'You noted...', 'You discussed...', or 'You reflected...'; NEVER refer to the user in third person as "
-    + "'the interviewer', 'the host', 'the user', or 'the speaker'. "
-    + "Every speaker label is a STRICTLY SEPARATE person: NEVER merge two speakers' employers, career histories, observations, or commitments."
+    + "Lead bullets with the concrete fact, topic, or decision directly (e.g. 'Next session moved to Jan 5') "
+    + "instead of repetitive openers like 'You noted that...', 'You discussed...', or 'You reflected on...'. "
+    + "Whenever referring to the user, ALWAYS write 'You' or 'your' (second person); "
+    + "NEVER refer to the user in third person by their own name from 'About you', nor as 'the interviewer', 'the host', 'the user', or 'the speaker'. "
+    + "Every speaker label ('You', 'Speaker 1', or a participant name) is a STRICTLY SEPARATE person: "
+    + "NEVER merge two speakers' employers, career histories, observations, or commitments."
     + "\n8. STRICT ACRONYM RULE: NEVER expand an acronym or abbreviation (such as NSC, NSE, EY, OXM, TCM, AE) "
     + "unless the exact full expansion is spoken aloud verbatim in the transcript."
     + "\n9. COMPLETE BULLETS & REAL ACTION ITEMS ONLY: NEVER emit a blank or dangling `- [ ]` checkbox with no text after it. "
@@ -524,7 +525,7 @@ public enum EGMSummaryRecipe {
       var mapParts: [String] = []
       if hasYou {
         mapParts.append(
-          "'You' = the user reading this summary (use 'You' or verified name only when attribution matters; never 'the interviewer', 'the host', or 'the user')"
+          "'You' = the user reading this summary (ALWAYS write 'You'/'your', never the user's own name in third person, never 'the interviewer'/'the host'/'the user')"
         )
       }
       if !others.isEmpty {
@@ -590,7 +591,7 @@ public enum EGMSummaryRecipe {
       : "This meeting has no user-typed notes."
     let overviewClause =
       template == nil
-      ? "1. OPENING & DECISIONS GATE: Lead with 2-3 crisp, fact-first sentences explaining what happened, who was involved, and the main takeaway or next step; NEVER begin with 'No firm decision exists' or negative boilerplate. For a very short recording where headings feel padded, write one concise paragraph with no headings. Under `## Decisions`, list ONLY explicitly finalized, unreversed, unconditional agreements or decisions reached on the call (or announced chair votes). Proposals, opinions, and pending items belong in `## Key points` or `## Open questions`, NOT `## Decisions`. If no decisions were finalized (such as interviews, 1:1s, personal calls, or status updates), OMIT `## Decisions` completely.\n"
+      ? "1. OPENING & DECISIONS GATE: Lead with 2-3 crisp, fact-first sentences explaining what happened, who was involved (addressing the user as 'You', never by name in third person), and the main takeaway or next step; NEVER begin with 'No firm decision exists' or negative boilerplate. For a very short recording where headings feel padded, write one concise paragraph with no headings. Under `## Decisions`, list ONLY explicitly finalized, unreversed, unconditional agreements or decisions reached on the call (or announced chair votes). Proposals, opinions, and pending items belong in `## Key points` or `## Open questions`, NOT `## Decisions`. If no decisions were finalized (such as interviews, 1:1s, personal calls, or status updates), OMIT `## Decisions` completely.\n"
       : "1. TEMPLATE & DECISIONS GATE: Open with crisp, fact-first sentences matching the selected template's headings; NEVER begin with 'No firm decision exists' or negative boilerplate. List ONLY explicitly finalized, unreversed, unconditional agreements as decisions, and OMIT any template section that has no substantive content.\n"
     let outputContract =
       template.map { spec in
@@ -652,6 +653,7 @@ public enum EGMSummaryRecipe {
       notesReq =
         " Classify every [N#] personal note accurately: put real FUTURE follow-ups under `## Action items`, substantive observations/context (by You) under `## Key points` or `## Overview`, and omit trivial call-logistics remarks."
     }
+    let isVeryShortAuto = template == nil && txToks < 250
     let sectionSpec =
       template.map { spec in
         let actionPart =
@@ -660,13 +662,18 @@ public enum EGMSummaryRecipe {
           } ?? ""
         return "ONLY \(templateHeadingList(spec))\(actionPart) (OMIT any empty section)"
       }
-      ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section—never output filler like 'No decisions recorded')"
-    var parts = [
-      "\(naturalTitleRule(langName: langName)) Then write strictly in pure \(langName) native script (\(wordGuide)) using \(sectionSpec).\n"
-        + "Verify carefully: (a) lead naturally and fact-first without 'No firm decision' boilerplate (for very short Auto calls with no headings needed, write a brief paragraph; omit empty sections), (b) check late-meeting reversals and discard superseded options, "
-        + "(c) use verified speaker names or labels without robotic 'You noted / You discussed' narration (never 'the interviewer', 'the host', or 'the user') and leave uncertain action owners unassigned, (d) double-check every digit and qualifier verbatim against the transcript."
+      ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section; never output filler like 'No decisions recorded')"
+    let leadInstruction =
+      isVeryShortAuto
+      ? "\(naturalTitleRule(langName: langName)) Then write one concise, fact-first paragraph (~30-90 words) in pure \(langName) native script with NO section headings.\n"
+        + "Verify carefully: (a) name the main topic in the title (not a side mention), (b) check late reversals and discard superseded options, "
+        + "(c) lead with facts without 'You noted / You discussed' filler, and refer to the user ONLY as 'You'/'your' (never by their own name from 'About you', never 'the interviewer'/'the host'/'the user'), (d) double-check every digit, company, and qualifier verbatim against the transcript."
         + notesReq
-    ]
+      : "\(naturalTitleRule(langName: langName)) Then write strictly in pure \(langName) native script (\(wordGuide)) using \(sectionSpec).\n"
+        + "Verify carefully: (a) name the main topic in the title (not a side mention) and lead naturally without 'No firm decision' boilerplate (omit empty sections), (b) check late-meeting reversals and discard superseded options, "
+        + "(c) lead bullets with facts without 'You noted / You discussed' filler, refer to the user ONLY as 'You'/'your' (never by their own name from 'About you', never 'the interviewer'/'the host'/'the user'), never swap two companies or speakers, and leave uncertain action owners unassigned, (d) double-check every digit and qualifier verbatim against the transcript."
+        + notesReq
+    var parts = [leadInstruction]
     if !factsBlock.isEmpty { parts.append(factsBlock) }
     if !taggedNotes.isEmpty {
       parts.append("User's personal notes (written by You during the call):\n\(taggedNotes)")
@@ -712,7 +719,7 @@ public enum EGMSummaryRecipe {
     var parts = [
       "\(naturalTitleRule(langName: langName)) Then write strictly in pure \(langName) native script (~280-390 words) using \(reduceSectionSpec).\n"
         + "Accuracy strictly overrides completeness: lead naturally and fact-first; whenever a later part reverses an earlier option, keep ONLY the final state and omit superseded items; "
-        + "omit unfinalized proposals from decisions; use verified speaker names or labels without robotic narration (never 'the interviewer' or 'the host'); omit unconfirmed action owners; and preserve exact qualifiers on all digits."
+        + "omit unfinalized proposals from decisions; lead bullets with facts without 'You noted / You discussed' filler; refer to the user ONLY as 'You'/'your' (never by their own name in third person, never 'the interviewer'/'the host'/'the user'); never swap two companies or speakers; omit unconfirmed action owners; and preserve exact qualifiers on all digits."
         + notesReq
     ]
     if !factsBlock.isEmpty { parts.append(factsBlock) }
@@ -798,7 +805,7 @@ public enum EGMSummaryRecipe {
       "AUDIT TASK: Verify EVERY claim in the DRAFT SUMMARY below against the source transcript and metadata, then output the corrected final summary.\n"
         + "Check all 5 points strictly:\n"
         + auditTitleAndSectionCheck
-        + "3. SELF-IDENTITY, TONE & SPEAKERS: Keep fact-first phrasing using verified speaker names/labels (NEVER 'the interviewer', 'the host', 'the user', or merged speakers; avoid robotic 'You noted / You discussed' filler). Verify every named person/company actually took that stance or task.\n"
+        + "3. SELF-IDENTITY, TONE & SPEAKERS: Lead bullets with facts without robotic 'You noted / You discussed' filler. Refer to the user ONLY as 'You'/'your' (NEVER third-person by their own name from 'About you', nor as 'the interviewer', 'the host', or 'the user'). Verify every named person/company actually matches the transcript (NEVER swap two companies or speakers or merge speakers).\n"
         + "4. NUMBERS & QUALIFIERS: Verify every number, price, percentage, and date + qualifier verbatim against the transcript/notes.\n"
         + notesReq
         + "Output ONLY the corrected summary in pure \(langName) starting with `Title: `.\(alertsBlock)",
