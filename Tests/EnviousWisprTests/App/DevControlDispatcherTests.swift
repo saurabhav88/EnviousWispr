@@ -57,12 +57,12 @@
       return nil
     }
 
-    @Test("settings.list returns all 113 rows; settings.get returns one, and refuses bad keys")
+    @Test("settings.list returns all 114 rows; settings.get returns one, and refuses bad keys")
     func listAndGet() async throws {
       let (settings, dispatcher) = Self.make()
       let listed = try #require(payload(await dispatcher.handle(.settingsList, args: [:])))
       let rows = try #require(listed["settings"] as? [[String: Any]])
-      #expect(rows.count == 113)
+      #expect(rows.count == 114)
 
       settings.fillerRemovalEnabled = false
       let got = try #require(
@@ -437,7 +437,9 @@
         code(await dispatcher.handle(.modelsS1MiniDownload, args: ["size": "mini"])) == "badArgs")
     }
 
-    private static func dispatcher(models: DevControlDispatcher.ModelActions) -> DevControlDispatcher {
+    private static func dispatcher(models: DevControlDispatcher.ModelActions)
+      -> DevControlDispatcher
+    {
       let defaults = TestDefaults.suite("ew.tests.5414.dispatch.\(UUID().uuidString)")!
       return DevControlDispatcher(
         settings: SettingsManager(defaults: defaults),
@@ -459,10 +461,16 @@
     func cohereModelCommandReachesItsOwnSize() async throws {
       var calls: [String] = []
       var actions = DevControlFixtures.ModelFake().actions
-      actions.cohereDownload = { calls.append("download:\($0.rawValue)"); return true }
+      actions.cohereDownload = {
+        calls.append("download:\($0.rawValue)")
+        return true
+      }
       actions.cohereUse = { calls.append("use:\($0.rawValue)") }
       actions.cohereCancel = { calls.append("cancel:\($0.rawValue)") }
-      actions.cohereRemove = { calls.append("remove:\($0.rawValue)"); return true }
+      actions.cohereRemove = {
+        calls.append("remove:\($0.rawValue)")
+        return true
+      }
       actions.cohereState = { ["state": "state-of-\($0.rawValue)"] }
       let dispatcher = Self.dispatcher(models: actions)
       let routes: [(DevControlDispatcher.Command, String, SpeechModelID, String)] = [
@@ -480,7 +488,8 @@
         #expect(calls.last == call)
         #expect(reply["model"] as? String == id.rawValue)
         #expect(reply["action"] as? String == action)
-        #expect((reply["state"] as? [String: Any])?["state"] as? String == "state-of-\(id.rawValue)")
+        #expect(
+          (reply["state"] as? [String: Any])?["state"] as? String == "state-of-\(id.rawValue)")
       }
       let before = calls.count
       let status = try #require(
