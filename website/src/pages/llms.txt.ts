@@ -27,6 +27,7 @@ const CATALOG_NOTES: Record<string, string> = {
   customization: 'Record key, start and stop sounds, how text lands, and the overlay position.',
   meetings: 'EnviousMeet, built into the free Mac app: meeting notes with no bot, a transcript with who said what, and an optional summary that can run on the Mac or use your own AI account.',
   android: 'The free, open-source Android app on Google Play: on-device Parakeet Ultra (25 languages) and Cohere Small (14 languages) speech recognition, EG-1 Micro and S1-mini on-device AI polish, Self-Learning Dictionary, Snippets, and keep-your-own-keyboard text insertion. Android 13+, 64-bit ARM, 6 GB memory or more.',
+  windows: 'The free, open-source Windows 11 app: on-device speech recognition with Parakeet Ultra, Cohere or Whisper, EG-1 AI polish on the PC, Self-Learning Dictionary, Snippets, Transcribe a File and searchable History. 64-bit Intel or AMD.',
 };
 
 const COMPARISONS: [string, string, string][] = [

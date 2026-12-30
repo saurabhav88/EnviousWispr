@@ -1,0 +1,29 @@
+/* /windows/: the Android page's sections with a window frame around the app
+ * pictures and the steps for the first start. */
+.windows-shot {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 24px 70px #2714381f;
+}
+.windows-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.windows-install .android-steps {
+  margin-top: 0;
+}
+.windows-install kbd,
+.windows-hero kbd {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92em;
+  white-space: nowrap;
+}

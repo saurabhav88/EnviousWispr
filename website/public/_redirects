@@ -1,5 +1,9 @@
 /download https://github.com/saurabhav88/EnviousWispr/releases/latest/download/EnviousWispr.dmg 302
 /download/ https://github.com/saurabhav88/EnviousWispr/releases/latest/download/EnviousWispr.dmg 302
+/windows/download https://github.com/Envious-Labs-LLC/enviouswispr-windows/releases/latest/download/EnviousWispr-Setup.exe 302
+/windows/download/ https://github.com/Envious-Labs-LLC/enviouswispr-windows/releases/latest/download/EnviousWispr-Setup.exe 302
+# The Windows app reads this once a day to look for a newer version. A plain redirect: nothing is recorded.
+/windows/update.json https://github.com/Envious-Labs-LLC/enviouswispr-windows/releases/latest/download/update.json 302
 # Tools that probe the default sitemap path find the real index.
 /sitemap.xml /sitemap-index.xml 301
 /pricing / 301

@@ -82,6 +82,7 @@ const isFeatureUrl = (url) =>
   url === `${SITE}/why-offline/` ||
   url === `${SITE}/customization/` ||
   url === `${SITE}/android/` ||
+  url === `${SITE}/windows/` ||
   url === `${SITE}/meetings/`;
 
 export default defineConfig({

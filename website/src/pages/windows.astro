@@ -1,0 +1,211 @@
+---
+// EnviousWispr for Windows (enviouswispr-windows#42). Every product claim here
+// traces to that repository: README.md, PRIVACY.md, the setup rules
+// (EnviousWispr.Core/Onboarding/WindowsSetupRules.cs) and the engine texts
+// (EnviousWispr.Presentation/EnginePolishPresentation.cs). The pictures show sample text only.
+import { Image } from 'astro:assets';
+import FeatureShell from '../layouts/FeatureShell.astro';
+import WindowsButton from '../components/WindowsButton.astro';
+import FeatureFaq from '../components/features/FeatureFaq.astro';
+import DownloadClosing from '../components/DownloadClosing.astro';
+import { downloadUrl } from '../data/site-navigation.js';
+import { WINDOWS_APP } from '../data/entities.js';
+import '../styles/android.css';
+import '../styles/windows.css';
+import historyShot from '../assets/windows/history.png';
+import modelsShot from '../assets/windows/speech-models.png';
+import setupShot from '../assets/windows/setup.png';
+
+const windowsRepo = 'https://github.com/Envious-Labs-LLC/enviouswispr-windows';
+const description =
+  'Free dictation for Windows 11. Hold a key, speak, and clean text lands where you type. Speech recognition and EG-1 AI polish run on your PC. No account.';
+
+const steps = [
+  ['Hold Ctrl + Win.', 'Press the two keys in any app and start talking. Add Space to keep recording with your hands free.'],
+  ['Speak naturally.', 'Your PC turns speech into text. Filler words go, and AI polish fixes grammar and punctuation.'],
+  ['Let go.', 'Finished text lands in the window you started in. If Windows blocks the paste, the text waits on your clipboard.'],
+];
+
+const installSteps = [
+  ['Open the download.', 'Run EnviousWispr-Setup.exe. Windows can ask for permission to add a Microsoft component that the app needs. Press Yes.'],
+  ['If a blue box appears.', 'Windows can show “Windows protected your PC” for a new app. Press More info, check that the publisher is Envious Labs LLC, then press Run anyway.'],
+  ['Follow the setup.', 'EnviousWispr checks your PC, suggests models that fit it, and downloads them. Then you try your first dictation.'],
+];
+
+const polishOptions = [
+  { name: 'This PC', title: 'EG-1, in three sizes.', copy: 'Our own cleanup model runs offline on your graphics card or processor. EG-1 scored 96.8% on our public Mac cleanup test, EG-1 Mini 95.6% and EG-1 Micro 92.4%.', featured: true },
+  { name: 'Your account', title: 'OpenAI, Claude or Gemini.', copy: 'Use your own key, or sign in with ChatGPT. Your text goes straight to the provider you choose. Your voice stays on your PC.' },
+  { name: 'Ollama', title: 'Bring your own model.', copy: 'Polish with an Ollama model on your PC, or with one that Ollama hosts for you.' },
+];
+
+const faqs = [
+  {
+    q: 'Is EnviousWispr for Windows free?',
+    a: 'Yes. There is no subscription, trial, account or ads. If you connect your own OpenAI, Anthropic or Google Gemini account for cloud polish, that provider’s charges and terms apply.',
+  },
+  {
+    q: 'Does it work without an internet connection?',
+    a: 'Yes, after setup. Setup downloads a speech model (638 MB for Parakeet Ultra) and, if you want AI polish on your PC, an EG-1 model (517 MB to 3.0 GB). After that, dictation and EG-1 polish work offline.',
+  },
+  {
+    q: 'Do I need a graphics card?',
+    a: 'No. Parakeet Ultra runs on the processor. If you have a supported AMD, Intel or NVIDIA graphics card, Whisper and EG-1 can use it.',
+  },
+  {
+    q: 'Which languages can I dictate in?',
+    a: 'Parakeet Ultra covers 25 European languages. Cohere Large and Cohere Small cover 14 languages, including Japanese, Chinese, Korean and Arabic. Whisper covers more than 99.',
+  },
+  {
+    q: 'How do updates work?',
+    a: 'EnviousWispr looks for a new version once a day and tells you when there is one. It installs only when you press the button. Your settings, History and models stay.',
+  },
+  {
+    q: 'Does it sync with EnviousWispr for Mac or Android?',
+    a: 'No. There is no account, so each app keeps its own History and Dictionary on its own device.',
+  },
+];
+
+const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
+---
+
+<FeatureShell
+  path="/windows/"
+  activePage="windows"
+  title="EnviousWispr for Windows: Free Private AI Dictation"
+  description={description}
+  extraLd={[windowsApp]}
+>
+  <section class="product-hero windows-hero wrap">
+    <div class="hero-message">
+      <span class="page-label">EnviousWispr for Windows</span>
+      <h1>Talk to your PC.<br /><span class="accent-ink">Get finished writing.</span></h1>
+      <p>
+        EnviousWispr is a free dictation app for Windows 11. Hold <kbd>Ctrl</kbd> + <kbd>Win</kbd>, speak, and let go. Clean text lands where you type, and your voice never leaves your PC.
+      </p>
+      <div class="hero-actions">
+        <WindowsButton source="windows-hero" />
+        <small>Free · Windows 11 · 64-bit Intel or AMD</small>
+        <a class="android-mac-link" href={downloadUrl} data-download-source="windows-hero">On a Mac? Download for Mac</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <figure class="windows-shot">
+        <Image src={historyShot} alt="The History page in EnviousWispr for Windows, with one sample dictation, its recording and a Copy button." widths={[720, 1440]} sizes="(max-width: 1000px) 92vw, 640px" loading="eager" />
+      </figure>
+    </div>
+  </section>
+
+  <div class="band">
+    <section class="section wrap">
+      <div class="section-top">
+        <div><span class="eyebrow">How it works</span><h2>Hold, speak,<br />let go.</h2></div>
+        <p>It works in your email, your browser, your documents and your code editor. You can choose other keys in Settings.</p>
+      </div>
+      <ol class="android-steps">
+        {
+          steps.map(([title, copy], i) => (
+            <li>
+              <span>{i + 1}</span>
+              <h3>{title}</h3>
+              <p>{copy}</p>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+  </div>
+
+  <section class="benefit wrap">
+    <div class="benefit-copy">
+      <span class="eyebrow">Speech on your PC</span>
+      <h2>Pick the model<br />that fits you.</h2>
+      <p>Start with Parakeet Ultra for 25 European languages. Switch to Cohere for Japanese, Chinese, Korean or Arabic, or to Whisper for more than 99 languages. All of them run on your PC.</p>
+    </div>
+    <div class="benefit-visual">
+      <figure class="windows-shot">
+        <Image src={modelsShot} alt="Dictation Settings, Engine: Parakeet, Cohere Large, Cohere Small and Whisper with their languages and download sizes." widths={[720, 1440]} sizes="(max-width: 1000px) 92vw, 640px" />
+      </figure>
+    </div>
+  </section>
+
+  <section class="android-polish wrap" aria-labelledby="windows-polish-title">
+    <div class="android-polish-top">
+      <div>
+        <span class="eyebrow">AI polish</span>
+        <h2 id="windows-polish-title">Choose who cleans<br />up your words.</h2>
+      </div>
+      <p>Setup suggests the EG-1 size that fits your PC. See every score in <a class="text-link" href="/benchmarks/">our public cleanup test</a>.</p>
+    </div>
+    <div class="polish-options">
+      {
+        polishOptions.map((option) => (
+          <div class:list={['polish-option', { featured: option.featured }]}>
+            <span class="polish-option-name">{option.name}</span>
+            <h3>{option.title}</h3>
+            <p>{option.copy}</p>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="android-needs wrap" aria-labelledby="windows-more-title">
+    <div>
+      <span class="eyebrow">Also in the app</span>
+      <h2 id="windows-more-title">More than<br />dictation.</h2>
+    </div>
+    <ul>
+      <li><strong>Self-Learning Dictionary.</strong> Fix a word once, and later dictations can use your spelling.</li>
+      <li><strong>Snippets.</strong> Say a short phrase to drop in saved text, such as an address or a sign-off.</li>
+      <li><strong>Transcribe a File.</strong> Turn audio and video files into text, and save SRT or WebVTT subtitles.</li>
+      <li><strong>History.</strong> Search past dictations, play them back, and transcribe them again with another model.</li>
+      <li><strong>Live Preview.</strong> See your words on screen while you speak.</li>
+    </ul>
+  </section>
+
+  <div class="band">
+    <section class="benefit reverse wrap android-privacy">
+      <div class="benefit-copy">
+        <span class="eyebrow">Privacy</span>
+        <h2>Your voice never<br />leaves your PC.</h2>
+        <p>Speech recognition and EG-1 polish run on your PC. Cloud polish is off until you choose a provider, and then only your text goes to that provider.</p>
+        <p>The app is open source under GPLv3. EG-1 is our own free model under the EG-1 Community Model License.</p>
+        <p class="android-links">
+          <a class="text-link" href="/privacy-policy/">Read the privacy policy ↗</a>
+          <a class="text-link" href={windowsRepo} rel="noopener">View the Windows code ↗</a>
+        </p>
+      </div>
+      <div class="benefit-visual">
+        <figure class="windows-shot">
+          <Image src={setupShot} alt="Setup step 2: the suggested speech model, Parakeet, which runs offline on the PC." widths={[720, 1440]} sizes="(max-width: 1000px) 92vw, 640px" />
+        </figure>
+      </div>
+    </section>
+  </div>
+
+  <section class="section wrap windows-install" aria-labelledby="windows-install-title">
+    <div class="section-top">
+      <div><span class="eyebrow">Install</span><h2 id="windows-install-title">Ready in<br />a few minutes.</h2></div>
+      <p>You need Windows 11 on a 64-bit Intel or AMD PC, a microphone, and an internet connection for setup. The installer is about 340 MB.</p>
+    </div>
+    <ol class="android-steps">
+      {
+        installSteps.map(([title, copy], i) => (
+          <li>
+            <span>{i + 1}</span>
+            <h3>{title}</h3>
+            <p>{copy}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </section>
+
+  <FeatureFaq items={faqs} />
+  <DownloadClosing
+    title="Put your voice to work on your PC."
+    description="Free, private dictation for Windows. No account. No subscription. No ads."
+    source="windows-closing"
+    platform="windows"
+  />
+</FeatureShell>

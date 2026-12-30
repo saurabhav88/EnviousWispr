@@ -18,6 +18,12 @@ export const githubUrl = 'https://github.com/saurabhav88/EnviousWispr';
 // StructuredData.astro keeps it as the schema's downloadUrl.
 export const downloadUrl = '/download?source=onsite';
 
+// The Windows doorway (functions/windows/download.js). Its record is made on the
+// server, so the placement travels in the link and no page script is needed.
+export function windowsDownloadUrl(placement) {
+  return `/windows/download?source=onsite&placement=${placement}`;
+}
+
 // #4161: EnviousWispr for Android is a Google Play install, not a doorway
 // download. Each button starts with the static placement referrer as a no-JS
 // fallback; SiteServices rewrites it with preserved visit attribution and logs
@@ -153,6 +159,13 @@ export const catalog = [
     path: '/android/',
     name: 'EnviousWispr for Android',
     updated: '2026-12-25',
+  },
+  {
+    slug: 'windows',
+    path: '/windows/',
+    name: 'EnviousWispr for Windows',
+    updated: '2026-12-30',
+    footerLink: true,
   },
   {
     // #4432: the EnviousMeet page; the header's Dictation | Meetings switch links here.
