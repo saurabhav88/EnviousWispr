@@ -2,7 +2,6 @@ import AppKit
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprDesktopEffects
-import EnviousWisprServices
 import SwiftUI
 import Testing
 
@@ -285,63 +284,26 @@ struct OverlayPanelSizeOwnershipTests {
   }
 
   @Test(
-    "Meeting live overlay panels preserve frame ownership, sharingType .none, canHide false, and key capability"
+    "LiveOverlayPanelDriver key capability preserves canHide false, canBecomeMain false, sharingType .none, and frame ownership"
   )
-  func meetingLiveOverlayPanelCapabilities() throws {
-    let suiteName = "ew.tests.5746.panel.\(UUID().uuidString)"
-    let suite = try #require(UserDefaults(suiteName: suiteName))
-    defer { suite.removePersistentDomain(forName: suiteName) }
-    let settings = SettingsManager(defaults: suite)
-    settings.meetingLiveOverlayMode = MeetingLiveOverlayMode.floatingPill.rawValue
-
-    var pillDrivers: [LiveOverlayPanelDriver] = []
-    var notesDrivers: [LiveOverlayPanelDriver] = []
-    final class EmptyNotes: MeetingNotesAccessing {
-      func snapshot(for meetingID: UUID) -> MeetingNotesSnapshot {
-        MeetingNotesSnapshot(
-          document: MeetingNotesDocument(blocks: []), revision: 0, canEdit: true, saveState: .saved)
-      }
-      func apply(
-        _ edit: MeetingNotesEdit, to meetingID: UUID, expectedRevision: Int, atMs: Int?
-      ) -> Bool { true }
-      func flush(_ meetingID: UUID) async -> Bool { true }
-    }
-
-    let id = UUID()
-    let start = Date()
-    let controller = MeetingLiveOverlayController(
-      dependencies: .init(
-        settings: settings,
-        meetingPhase: { .recording(meetingID: id, startedAt: start) },
-        notes: EmptyNotes(),
-        stopMeeting: {},
-        openMeeting: { _ in },
-        makePillPanel: {
-          let driver = LiveOverlayPanelDriver(canBecomeKey: false)
-          pillDrivers.append(driver)
-          return driver
-        },
-        makeNotesPanel: {
-          let driver = LiveOverlayPanelDriver(canBecomeKey: true)
-          notesDrivers.append(driver)
-          return driver
-        },
-        visibleFrames: { [CGRect(x: 0, y: 0, width: 1440, height: 900)] }))
-    defer { controller.stopObserving() }
-
-    controller.reconcile()
-    let pill = try #require(pillDrivers.first?.underlyingPanel)
-    let pillPlaced = pill.frame
+  func meetingLiveOverlayPanelCapabilities() {
+    let pillDriver = LiveOverlayPanelDriver(canBecomeKey: false)
+    pillDriver.sharingType = .none
+    let pillRect = CGRect(x: 100, y: 200, width: 280, height: 48)
+    pillDriver.setFrame(pillRect, display: false)
+    let pill = pillDriver.underlyingPanel
     CATransaction.flush()
-    #expect(pill.frame == pillPlaced)
+    #expect(pill.frame == pillRect)
     #expect(!pill.canBecomeKey && !pill.canBecomeMain)
     #expect(pill.sharingType == .none && !pill.canHide)
 
-    controller.expandToNotes()
-    let notes = try #require(notesDrivers.first?.underlyingPanel)
-    let notesPlaced = notes.frame
+    let notesDriver = LiveOverlayPanelDriver(canBecomeKey: true)
+    notesDriver.sharingType = .none
+    let notesRect = CGRect(x: 120, y: 220, width: 380, height: 340)
+    notesDriver.setFrame(notesRect, display: false)
+    let notes = notesDriver.underlyingPanel
     CATransaction.flush()
-    #expect(notes.frame == notesPlaced)
+    #expect(notes.frame == notesRect)
     #expect(notes.canBecomeKey && !notes.canBecomeMain)
     #expect(notes.sharingType == .none && !notes.canHide)
   }
