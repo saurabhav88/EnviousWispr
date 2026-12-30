@@ -12373,29 +12373,6 @@
         }
       }
     },
-    "Almost there. Three quick permissions." : {
-      "comment" : "EnviousMeet setup: permissions title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fast geschafft. Noch drei kurze Berechtigungen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Presque terminé. Trois autorisations rapides."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya casi está. Tres permisos rápidos."
-          }
-        }
-      }
-    },
     "Already knows \"%@\" · nothing to add" : {
       "comment" : "Quick Add panel: the line above the list, which each row completes. %@ is the misheard text; use this language's quotation marks. The middle dot separates two parts; keep it.",
       "localizations" : {
@@ -28725,52 +28702,6 @@
         }
       }
     },
-    "EnviousMeet needs the microphone and call sound to record. Calendar is optional." : {
-      "comment" : "EnviousMeet setup: the line under the permissions title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet braucht das Mikrofon und den Ton vom Mac, um aufzunehmen. Der Kalender ist optional."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet a besoin du micro et du son des appels pour enregistrer. Le calendrier est facultatif."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet necesita acceso al micrófono y al audio de la llamada para grabar. El acceso al calendario es opcional."
-          }
-        }
-      }
-    },
-    "EnviousMeet needs the microphone to record. Calendar is optional." : {
-      "comment" : "EnviousMeet setup: the line under the permissions title on a Mac that cannot record the call sound (below macOS 14.2).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet braucht das Mikrofon, um aufzunehmen. Der Kalender ist optional."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet a besoin du micro pour enregistrer. Le calendrier est facultatif."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet necesita acceso al micrófono para grabar. El acceso al calendario es opcional."
-          }
-        }
-      }
-    },
     "EnviousMeet needs your attention before it can record" : {
       "comment" : "EnviousMeet: a call started, but a permission or the call sound explainer is needed first.",
       "localizations" : {
@@ -32767,7 +32698,6 @@
       }
     },
     "Free and open source" : {
-      "comment" : "EnviousMeet setup: welcome tile title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36475,29 +36405,6 @@
         }
       }
     },
-    "It can offer to record your calls. When it detects a call ending, it counts down to stop or asks whether to keep recording." : {
-      "comment" : "EnviousMeet setup: welcome tile line under Notices your calls.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es kann anbieten, deine Anrufe aufzunehmen. Erkennt es das Ende eines Anrufs, zählt es bis zum Stopp herunter oder fragt, ob die Aufnahme weiterlaufen soll."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’app peut proposer d’enregistrer vos appels. Lorsqu’elle détecte la fin d’un appel, elle lance un compte à rebours avant l’arrêt ou vous demande si vous souhaitez continuer l’enregistrement."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Puede ofrecerte grabar tus llamadas. Si detecta que una llamada termina, inicia una cuenta atrás para detener la grabación o te pregunta si quieres seguir grabando."
-          }
-        }
-      }
-    },
     "It cleans up other languages without translating them, but it will not always catch a correction you make mid-sentence." : {
       "comment" : "AI Polish, Why use S1-mini: how it handles other languages.",
       "localizations" : {
@@ -37580,29 +37487,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantiene el micrófono listo durante unos instantes después de dictar, para que tu siguiente grabación empiece al instante y capte tus primeras palabras. Mientras está listo, macOS puede mostrar su indicador de micrófono y tu Mac consume un poco más de energía. “Siempre” lo mantiene listo entre todas las grabaciones."
-          }
-        }
-      }
-    },
-    "Keep the recording and run it again with another engine." : {
-      "comment" : "EnviousMeet setup: welcome tile line under Transcribe again.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Behalte die Aufnahme und transkribiere sie erneut mit einer anderen Engine."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver l’enregistrement et le transcrire à nouveau avec un autre moteur."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservar la grabación y volver a transcribirla con otro motor."
           }
         }
       }
@@ -40161,7 +40045,6 @@
       }
     },
     "Live transcript" : {
-      "comment" : "EnviousMeet setup: welcome tile title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44279,29 +44162,6 @@
         }
       }
     },
-    "No account, no subscription. The code is public (GPLv3)." : {
-      "comment" : "EnviousMeet setup: welcome tile line under Free and open source. GPLv3 is a license name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Konto, kein Abo. Der Code ist öffentlich (GPLv3)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun compte, aucun abonnement. Le code est public (GPLv3)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin cuenta ni suscripción. El código es público (GPLv3)."
-          }
-        }
-      }
-    },
     "No account. No subscription. Anonymous stats only." : {
       "localizations" : {
         "de" : {
@@ -46726,7 +46586,7 @@
       }
     },
     "Not now" : {
-      "comment" : "Bluetooth microphone card: dismiss without enabling Fast Bluetooth Mode.\nCard after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.\nMeeting summary limit card: closes the card and keeps the selected engine.",
+      "comment" : "Bluetooth microphone card: dismiss without enabling Fast Bluetooth Mode.\nCard after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: leaves setup for History without turning it on.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.\nMeeting summary limit card: closes the card and keeps the selected engine.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47860,29 +47720,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detectar llamadas en"
-          }
-        }
-      }
-    },
-    "Notices your calls" : {
-      "comment" : "EnviousMeet setup: welcome tile title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erkennt deine Anrufe"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Détecte vos appels"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Detecta tus llamadas"
           }
         }
       }
@@ -49145,29 +48982,6 @@
         }
       }
     },
-    "Open EnviousMeet" : {
-      "comment" : "EnviousMeet setup: finishes setup and shows its settings.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet öffnen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir EnviousMeet"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir EnviousMeet"
-          }
-        }
-      }
-    },
     "Open EnviousMeet Settings" : {
       "comment" : "History: opens the EnviousMeet settings page's Permissions tab.",
       "localizations" : {
@@ -49329,7 +49143,7 @@
       }
     },
     "Open Summaries settings" : {
-      "comment" : "History, a meeting: opens EnviousMeet's Summaries settings to choose or fix the summary engine.",
+      "comment" : "EnviousMeet EG-M upgrade card: opens Summaries and highlights engine choice after a refused download.\nHistory, a meeting: opens EnviousMeet's Summaries settings to choose or fix the summary engine.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51765,52 +51579,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reproducir la animación"
-          }
-        }
-      }
-    },
-    "Play back any moment" : {
-      "comment" : "EnviousMeet setup: welcome tile title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jede Stelle erneut anhören"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réécouter n’importe quel passage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reproducir cualquier momento"
-          }
-        }
-      }
-    },
-    "Play back the audio, with a timestamp on every passage." : {
-      "comment" : "EnviousMeet setup: welcome tile line under Play back any moment.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spiel das Audio ab, mit einem Zeitstempel bei jedem Abschnitt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réécoutez l’audio, avec un horodatage pour chaque passage."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reproduce el audio con una marca de tiempo en cada fragmento."
           }
         }
       }
@@ -72957,7 +72725,7 @@
       }
     },
     "Transcribe again" : {
-      "comment" : "EnviousMeet setup: welcome tile title.\nHistory meeting: confirms Transcribe again with.\nHistory transcript: confirms Transcribe again with.",
+      "comment" : "History meeting: confirms Transcribe again with.\nHistory transcript: confirms Transcribe again with.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77674,29 +77442,6 @@
         }
       }
     },
-    "Watch the words appear while people talk." : {
-      "comment" : "EnviousMeet setup: welcome tile line under Live transcript.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sieh zu, wie die Wörter erscheinen, während gesprochen wird."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Regardez les mots apparaître pendant que les participants parlent."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mira cómo aparecen las palabras a medida que hablan los participantes."
-          }
-        }
-      }
-    },
     "We can start with 40 seats." : {
       "comment" : "Note app setup, sample note: a line of a made-up transcript.",
       "localizations" : {
@@ -81293,35 +81038,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegiste **Elegir apps**, así que EnviousWispr no puede oír tu tecla de dictado. **Anular las protecciones del sistema** suena alarmante, pero así EnviousWispr oye tu tecla y pega el texto en la app que usas."
-          }
-        }
-      }
-    },
-    "You said No to %@ a few times. Last reminder: you can turn off %@ in EnviousMeet settings." : {
-      "comment" : "EnviousMeet: shown once after the third No for one app; the app's name twice.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "You said No to %1$@ a few times. Last reminder: you can turn off %2$@ in EnviousMeet settings."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du hast bei %1$@ mehrmals „Nicht jetzt“ gewählt. Letzte Erinnerung: In den EnviousMeet-Einstellungen kannst du %2$@ ausschalten."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous avez répondu « Pas maintenant » à %1$@ plusieurs fois. Dernier rappel : vous pouvez désactiver %2$@ dans les réglages d’EnviousMeet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Has dicho que no a %1$@ varias veces. Último recordatorio: puedes desactivar %2$@ en los ajustes de EnviousMeet."
           }
         }
       }

@@ -174,7 +174,10 @@ private struct MeetingSetupWelcome: View {
       .padding(.bottom, 24)
 
       LazyVGrid(
-        columns: [GridItem(.adaptive(minimum: 220), spacing: 12, alignment: .top)],
+        columns: [
+          GridItem(.flexible(minimum: 220), spacing: 12, alignment: .top),
+          GridItem(.flexible(minimum: 220), spacing: 12, alignment: .top),
+        ],
         alignment: .leading, spacing: 12
       ) {
         ForEach(Array(Self.tiles.enumerated()), id: \.offset) { index, tile in
