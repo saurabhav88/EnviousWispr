@@ -44848,6 +44848,29 @@
         }
       }
     },
+    "Notes you jot down steer the AI summary toward what matters most." : {
+      "comment" : "History meeting: helper copy under the empty notes message explaining how notes guide the AI summary.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen, die du festhältst, lenken die KI-Zusammenfassung auf das Wichtigste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notas que apuntes orientan el resumen de IA hacia lo más importante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes que vous prenez orientent le résumé IA vers l’essentiel."
+          }
+        }
+      }
+    },
     "No page was found." : {
       "comment" : "Notion page list: the list is empty.",
       "localizations" : {
