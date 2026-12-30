@@ -13,7 +13,12 @@ struct HistoryListTextTests {
     #expect(HistoryListText.listItem("- Buy milk") == "Buy milk")
     #expect(HistoryListText.listItem("  * Call Sam ") == "Call Sam")
     #expect(HistoryListText.listItem("• Book flights") == "Book flights")
-    for line in ["-", "- ", "-5 degrees", "--", "– en dash", "— em dash", "Plan - then go", "-item"] {
+    #expect(HistoryListText.listItem("- [ ] Send report") == "[ ] Send report")
+    #expect(HistoryListText.listItem("* [x] Approve budget") == "[x] Approve budget")
+    #expect(HistoryListText.listItem("+ [X] Ship it") == "[X] Ship it")
+    #expect(HistoryListText.listItem("-  [x] Double space") == "[x] Double space")
+    #expect(HistoryListText.listItem("- [note] Stay bullet") == "[note] Stay bullet")
+    for line in ["-", "- ", "-5 degrees", "--", "– en dash", "— em dash", "Plan - then go", "-item", "[ ] Plain"] {
       #expect(HistoryListText.listItem(Substring(line)) == nil, "\(line)")
     }
   }

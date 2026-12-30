@@ -72,6 +72,48 @@ struct HistoryMeetingAfterViewTests {
     #expect(MeetingReadableSummary.readableBlocks("") == [])
   }
 
+  @Test("task markers parse only inside task-list items and preserve non-task brackets", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5738", "summary task checkboxes"))
+  func taskMarkers() {
+    let markdown = "[ ] Plain paragraph\n- [ ] Send **report**\n* [x] Approve budget\n+ [X] Ship v2\n-  [x] Double space\n- [note] Keep bullet\n- [ ]nospace"
+    #expect(
+      MeetingReadableSummary.readableBlocks(markdown) == [
+        .paragraph("[ ] Plain paragraph"),
+        .task(done: false, "Send **report**"),
+        .task(done: true, "Approve budget"),
+        .task(done: true, "Ship v2"),
+        .task(done: true, "Double space"),
+        .bullet("[note] Keep bullet"),
+        .bullet("[ ]nospace"),
+      ])
+    #expect(MeetingAfterSummarySections.displayItem("[ ] Draft") == .task(done: false, "Draft"))
+    #expect(MeetingAfterSummarySections.displayItem("[x] Done") == .task(done: true, "Done"))
+    #expect(MeetingAfterSummarySections.displayItem("[X] Also done") == .task(done: true, "Also done"))
+    #expect(MeetingAfterSummarySections.displayItem("[note] Note") == .bullet("[note] Note"))
+  }
+
+  @Test("summary credit requires a saved generated model summary with no unsaved edits")
+  func summaryProviderCredit() {
+    let inputs = SummaryInputs(
+      transcriptSHA256: "t", notesRevision: 0, speakerNamesSHA256: "s", promptVersion: 1,
+      providerID: "egM", configurationSHA256: "c")
+    let generated = MeetingDocumentsManifest.Summary(
+      sha256: "h", origin: .generated, inputs: inputs, writer: .model)
+    let legacyWriter = MeetingDocumentsManifest.Summary(
+      sha256: "h", origin: .generated, inputs: inputs, writer: nil)
+    let edited = MeetingDocumentsManifest.Summary(
+      sha256: "h", origin: .userEdited, inputs: inputs, writer: .model)
+    let excerpts = MeetingDocumentsManifest.Summary(
+      sha256: "h", origin: .generated, inputs: inputs, writer: .excerpts)
+    let expected = MeetingAfterPresentation.summaryByLine(LLMProvider.egM.displayName)
+    #expect(MeetingAfterPresentation.summaryProviderCredit(summary: generated, hasUnsavedEdit: false) == expected)
+    #expect(MeetingAfterPresentation.summaryProviderCredit(summary: legacyWriter, hasUnsavedEdit: false) == expected)
+    #expect(MeetingAfterPresentation.summaryProviderCredit(summary: edited, hasUnsavedEdit: false) == nil)
+    #expect(MeetingAfterPresentation.summaryProviderCredit(summary: excerpts, hasUnsavedEdit: false) == nil)
+    #expect(MeetingAfterPresentation.summaryProviderCredit(summary: generated, hasUnsavedEdit: true) == nil)
+    #expect(MeetingAfterPresentation.summaryProviderCredit(providerID: nil) == nil)
+    #expect(MeetingAfterPresentation.summaryProviderCredit(providerID: "unknown") == nil)
+  }
+
   /// #4611 D10: the player is one card; it keeps one height whether it plays or says why nothing
   /// can play, so the panes above it never jump.
   @Test("the player card keeps one height, playing or not")

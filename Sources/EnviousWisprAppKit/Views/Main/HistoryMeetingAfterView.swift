@@ -1940,6 +1940,18 @@ extension HistoryMeetingAfterView {
   }
 
   @ViewBuilder
+  fileprivate var summaryProviderCreditLine: some View {
+    if let credit = P.summaryProviderCredit(
+      summary: meetings.documents.manifest(meetingID)?.summary,
+      hasUnsavedEdit: meetings.documents.hasUnsavedSummary(meetingID))
+    {
+      Text(verbatim: credit)
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+    }
+  }
+
+  @ViewBuilder
   fileprivate func summaryPane(
     _ record: MeetingRecord, snapshot: MeetingNotesSnapshot, visibleTurnIDs: Set<String>,
     proxy: ScrollViewProxy, canDeliver: Bool
@@ -1953,14 +1965,19 @@ extension HistoryMeetingAfterView {
     {
       MeetingSummaryView.problemView(.modelLimit(limit))
     }
-    if !summaryEdit.editingSummary, let document = references.document(for: meetingID) {
+    let structuredDocument = !summaryEdit.editingSummary ? references.document(for: meetingID) : nil
+    let summaryText = !summaryEdit.editingSummary ? meetings.documents.summary(meetingID) : nil
+    if structuredDocument != nil || summaryText != nil {
+      summaryProviderCreditLine
+    }
+    if let document = structuredDocument {
       MeetingAfterSummarySections(
         meetingID: meetingID, document: document, references: references,
         visibleTurnIDs: visibleTurnIDs,
         noteBlockIDs: Set(snapshot.document.blocks.map(\.id)),
         sourceMs: { target in sourceMs(target, record: record, snapshot: snapshot) },
         onViewSource: { target in viewSource(target, proxy: proxy) })
-    } else if !summaryEdit.editingSummary, let text = meetings.documents.summary(meetingID) {
+    } else if let text = summaryText {
       readableSummary(text, refreshItems: refreshItems)
     } else {
       // Editing, writing, problems, save failure and edited-summary protection; also every

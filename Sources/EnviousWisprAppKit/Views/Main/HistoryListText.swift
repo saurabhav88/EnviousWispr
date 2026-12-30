@@ -4,9 +4,10 @@ import SwiftUI
 ///
 /// Display only: the stored text, Copy, Save as, Share, Paste and search keep the real "- ".
 /// A list line is one whose first non-space characters are a marker and a space (`listItem`);
-/// AI Polish writes "- " (`CloudFixedPromptBuilder`, `AppleIntelligenceConnector`), and "* " and
-/// "• " are read too. A wrapped item hangs under its text, not under the dot, the look of the
-/// meeting summary's bullets (`MeetingReadableSummary`).
+/// AI Polish writes "- " (`CloudFixedPromptBuilder`, `AppleIntelligenceConnector`), and "* ",
+/// "+ ", and "• " are read too. Task items (`- [ ] `, `- [x] `, `- [X] `) draw as read-only
+/// checkboxes with no bullet dot. A wrapped item hangs under its text, not under the dot, the
+/// look of the meeting summary's bullets (`MeetingReadableSummary`).
 ///
 /// Text with no list line stays one `Text`, exactly as before. Text with list lines becomes
 /// one `Text` per run of other lines and one row per item, so selection spans one block, as in
@@ -48,11 +49,8 @@ struct HistoryListText: View {
             HistoryParagraphText.searchText(lines, query: query)
               .fixedSize(horizontal: false, vertical: true)
           case .item(let item):
-            HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-              Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
-              HistoryParagraphText.searchText(item, query: query)
-                .fixedSize(horizontal: false, vertical: true)
-            }
+            Self.itemRow(item, query: query)
+              .fixedSize(horizontal: false, vertical: true)
           case .gap:
             // With the stack's two gaps, about one empty line of the 14 pt text.
             Color.clear.frame(height: DesignSpacing.md).accessibilityHidden(true)
@@ -61,6 +59,26 @@ struct HistoryListText: View {
       }
     } else {
       HistoryParagraphText.searchText(text, query: query)
+    }
+  }
+
+  /// Draws one list item row: a read-only checkbox for task markers (`[ ] `, `[x] `, `[X] `)
+  /// or a quiet bullet dot otherwise. Callers apply `fixedSize` only when unclamped so collapsed
+  /// cards can truncate the last visible row cleanly.
+  static func itemRow(_ item: String, query: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+      if let task = MeetingReadableSummary.taskMarker(item) {
+        MeetingSummaryCheckbox(done: task.done)
+        let attributed = MeetingReadableSummary.readable(task.text)
+        Text(
+          query.isEmpty
+            ? attributed
+            : HistoryParagraphText.highlighting(
+              attributed, in: String(attributed.characters), query: query))
+      } else {
+        Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
+        HistoryParagraphText.searchText(item, query: query)
+      }
     }
   }
 
@@ -75,7 +93,7 @@ struct HistoryListText: View {
   /// "--", an en or em dash, and a dash inside a sentence are not list lines.
   nonisolated static func listItem(_ line: Substring) -> String? {
     let trimmed = line.drop { $0 == " " || $0 == "\t" }
-    guard let marker = trimmed.first, ["-", "*", "•"].contains(marker) else { return nil }
+    guard let marker = trimmed.first, ["-", "*", "+", "•"].contains(marker) else { return nil }
     let rest = trimmed.dropFirst()
     guard rest.first == " " else { return nil }
     let words = rest.trimmingCharacters(in: .whitespaces)
