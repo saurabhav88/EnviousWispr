@@ -512,6 +512,7 @@ enum MeetingWiring {
     return MeetingSummaryOwner(
       dependencies: .init(
         isEnabled: { settings.meetingWriteSummary },
+        customTemplates: { settings.meetingSummaryCustomTemplates },
         // #4287: the summary engine chosen on the Summaries tab, never dictation's.
         selection: { settings.meetingSummarySelection },
         cloudModelList: inputs.cloudModelList,

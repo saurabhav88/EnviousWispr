@@ -127,11 +127,16 @@ public struct SummaryInputs: Sendable, Equatable, Codable {
   public var contextSHA256: String?
   /// Present only for a manual choice on this meeting. Older and automatic summaries use settings.
   public var modelOverride: ModelOverride?
+  /// #5747: nil for `Auto` (preserving v2.6.x manifest compatibility and fingerprints).
+  public var templateKey: String?
+  /// #5747: SHA-256 of the non-Auto template definition used to generate this summary.
+  public var templateFingerprint: String?
 
   public init(
     transcriptSHA256: String, notesRevision: Int, speakerNamesSHA256: String, promptVersion: Int,
     providerID: String, configurationSHA256: String, transcriptAttemptID: UUID? = nil,
-    contextSHA256: String? = nil, modelOverride: ModelOverride? = nil
+    contextSHA256: String? = nil, modelOverride: ModelOverride? = nil,
+    templateKey: String? = nil, templateFingerprint: String? = nil
   ) {
     self.transcriptSHA256 = transcriptSHA256
     self.notesRevision = notesRevision
@@ -142,6 +147,8 @@ public struct SummaryInputs: Sendable, Equatable, Codable {
     self.transcriptAttemptID = transcriptAttemptID
     self.contextSHA256 = contextSHA256
     self.modelOverride = modelOverride
+    self.templateKey = templateKey
+    self.templateFingerprint = templateFingerprint
   }
 }
 

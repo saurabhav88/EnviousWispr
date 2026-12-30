@@ -606,6 +606,52 @@
         }
       }
     },
+    "Couldn't save this template summary. Your previous summary is unchanged." : {
+      "comment" : "History meeting summary: saving template cache failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Vorlagenzusammenfassung konnte nicht gespeichert werden. Deine vorherige Zusammenfassung bleibt unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar este resumen con plantilla. Tu resumen anterior no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'enregistrer ce résumé avec modèle. Votre résumé précédent reste inchangé."
+          }
+        }
+      }
+    },
+    "Couldn't write this summary with the selected template. Your previous summary is unchanged." : {
+      "comment" : "History meeting summary: alternate template run failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Zusammenfassung konnte mit der ausgewählten Vorlage nicht erstellt werden. Deine vorherige Zusammenfassung bleibt unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo escribir este resumen con la plantilla seleccionada. Tu resumen anterior no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de rédiger ce résumé avec le modèle sélectionné. Votre résumé précédent reste inchangé."
+          }
+        }
+      }
+    },
     "Download and switch to EG-M" : {
       "comment" : "EnviousMeet EG-M upgrade card: button when EG-M must download first.",
       "localizations" : {
@@ -2470,6 +2516,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar a EG-M"
+          }
+        }
+      }
+    },
+    "That custom template was deleted. Your previous summary is unchanged." : {
+      "comment" : "History meeting summary: deleted custom template cannot regenerate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese eigene Vorlage wurde gelöscht. Deine vorherige Zusammenfassung bleibt unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminó esa plantilla personalizada. Tu resumen anterior no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce modèle personnalisé a été supprimé. Votre résumé précédent reste inchangé."
           }
         }
       }

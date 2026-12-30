@@ -67,6 +67,8 @@ enum SettingsDefaultValues {
   /// Optional user name and company/role context for meeting summaries.
   static let meetingSummaryUserName = ""
   static let meetingSummaryUserContext = ""
+  /// #5747: JSON-encoded list of user-defined meeting summary templates.
+  static let meetingSummaryCustomTemplatesJSON = ""
   /// #4012 D1: ask "Record this call?" by default.
   static let meetingCallDetection = "ask"
   /// #4012 D5: every app asks.
