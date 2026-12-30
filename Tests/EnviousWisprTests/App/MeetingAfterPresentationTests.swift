@@ -373,4 +373,41 @@ struct MeetingAfterPresentationTests {
         record: Self.record(.queued), processing: false, queueWaitsForSpace: false,
         writingSummary: true, summaryWaitsForTurn: true, hasSummary: false) == .waiting)
   }
+
+  // MARK: - Speaker runs (#5740)
+
+  @Test("contiguous named speaker turns merge; changes, special speakers and gaps break runs")
+  func speakerRuns() {
+    func rendered(_ id: String, _ speaker: String, _ text: String = "Hi")
+      -> TranscriptDocumentPresenter.RenderedTurn
+    {
+      TranscriptDocumentPresenter.RenderedTurn(
+        turnID: id, speakerId: speaker, speakerName: nil, timeLabel: nil,
+        content: .plain(text), isUncleaned: false)
+    }
+    let unknown = TurnAssembler.unknownSpeakerID
+    let both = TurnAssembler.bothSpeakersID
+    let single = SingleSpeakerParagraphs.speakerID
+    let rows = TurnSpeakerStyle.rows([
+      rendered("t1", "A"), rendered("t2", "A"),
+      rendered("t3", "B"),
+      rendered("t4", "A"), rendered("t5", "A", "[Could not transcribe 1:00 to 1:10]"),
+      rendered("t6", "A"),
+      rendered("t7", unknown), rendered("t8", unknown),
+      rendered("t9", both), rendered("t10", single), rendered("t11", "A"),
+    ])
+    let runs = TurnSpeakerStyle.runs(rows) { row in
+      if case .plain(let text) = row.turn.content { return MeetingGapMarker.containsGap(text) }
+      return false
+    }
+    #expect(
+      runs.map { $0.rows.map(\.turn.turnID) } == [
+        ["t1", "t2"], ["t3"], ["t4"], ["t5"], ["t6"], ["t7"], ["t8"], ["t9"], ["t10"], ["t11"],
+      ])
+    #expect(runs.map(\.colorIndex) == [0, 1, 0, 0, 0, nil, nil, nil, nil, 0])
+    #expect(
+      runs.map(\.isNamedSpeaker)
+        == [true, true, true, true, true, false, false, false, false, true])
+    #expect(runs.flatMap(\.rows).map(\.key) == rows.map(\.key))
+  }
 }

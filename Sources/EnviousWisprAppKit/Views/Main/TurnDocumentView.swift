@@ -34,9 +34,6 @@ struct TurnDocumentView<Fallback: View>: View {
   /// #3147 PR4A: the font of each turn's time. The 14 pt helper token by default, so the
   /// transcript page, the meeting page and Transcribe a File draw the same time (#4611).
   var timeFont: Font = .stHelper
-  /// The speaker look for every turn shown here, worked out by a caller that draws one turn per
-  /// view over a longer list (the meeting page). Nil works it out from `turns` alone.
-  var speakerLook: TurnSpeakerStyle.Look? = nil
   /// #4611 T5/T8: the turn playback is in, tinted while Follow playback is on (the transcript
   /// page). Nil tints nothing.
   var activeTurnID: String? = nil
@@ -59,11 +56,12 @@ struct TurnDocumentView<Fallback: View>: View {
         // #4001 H11: surviving unique-ID turns keep their keys when other turns
         // are hidden or shown. Reused IDs can retain state across replacements.
         ForEach(TurnSpeakerStyle.rows(turns), id: \.key) { row in
-          let look = speakerLook ?? row.look
+          let look = row.look
           TurnRowView(
             turn: row.turn, accent: look.accent, continuesSpeaker: look.continuesSpeaker,
             onRename: onRename, onRenameCancelled: onRenameCancelled,
-            onPlayFrom: onPlayFrom, renameSuggestions: renameSuggestions, timeFont: timeFont)
+            onPlayFrom: onPlayFrom, renameSuggestions: renameSuggestions, timeFont: timeFont
+          )
           .background {
             if let activeTurnID, row.turn.turnID == activeTurnID {
               Color.stAccent.opacity(0.08)
@@ -99,13 +97,17 @@ enum TurnSpeakerStyle {
     let look: Look
   }
 
+  static func isNamedSpeaker(_ id: String) -> Bool {
+    id != TurnAssembler.unknownSpeakerID && id != TurnAssembler.bothSpeakersID
+      && id != SingleSpeakerParagraphs.speakerID
+  }
+
   static func rows(_ turns: [TranscriptDocumentPresenter.RenderedTurn]) -> [Row] {
     var order: [String: Int] = [:]
     var previous: String?
     return TurnRowKey.keyed(turns).map { key, turn in
       let id = turn.speakerId
-      let named = id != TurnAssembler.unknownSpeakerID && id != TurnAssembler.bothSpeakersID
-        && id != SingleSpeakerParagraphs.speakerID
+      let named = isNamedSpeaker(id)
       var index: Int?
       if named {
         if order[id] == nil { order[id] = order.count }
@@ -116,6 +118,62 @@ enum TurnSpeakerStyle {
         key: key, turn: turn,
         look: Look(colorIndex: index, continuesSpeaker: named && previous == id))
     }
+  }
+
+  /// A contiguous run of turns sharing one pinned speaker header and continuous color rail
+  /// (EnviousMeet finished transcripts, #5740). Adjacent named turns with the exact same
+  /// `speakerId` merge into one run; speaker changes, `unknown`, `both`,
+  /// `SingleSpeakerParagraphs.speakerID`, and rows matching `breaksRun` (e.g. gap markers)
+  /// break the run so a rail never bridges across them.
+  struct Run {
+    var id: TurnRowKey { rows[0].key }
+    let colorIndex: Int?
+    let isNamedSpeaker: Bool
+    let rows: [Row]
+
+    var accent: Color? { colorIndex.map(Color.speakerColor(forIndex:)) }
+    var firstRow: Row { rows[0] }
+  }
+
+  static func runs(
+    _ rows: [Row], breaksRun: (Row) -> Bool = { _ in false }
+  ) -> [Run] {
+    var result: [Run] = []
+    var current: [Row] = []
+    var currentSpeakerID: String?
+    var currentColorIndex: Int?
+    var currentIsNamed = false
+
+    func flush() {
+      guard !current.isEmpty else { return }
+      result.append(
+        Run(colorIndex: currentColorIndex, isNamedSpeaker: currentIsNamed, rows: current))
+      current = []
+      currentSpeakerID = nil
+      currentColorIndex = nil
+      currentIsNamed = false
+    }
+
+    for row in rows {
+      let id = row.turn.speakerId
+      let named = isNamedSpeaker(id)
+      if breaksRun(row) {
+        flush()
+        result.append(Run(colorIndex: row.look.colorIndex, isNamedSpeaker: named, rows: [row]))
+        continue
+      }
+      if named, currentIsNamed, currentSpeakerID == id {
+        current.append(row)
+      } else {
+        flush()
+        current = [row]
+        currentSpeakerID = id
+        currentColorIndex = row.look.colorIndex
+        currentIsNamed = named
+      }
+    }
+    flush()
+    return result
   }
 }
 
@@ -192,7 +250,44 @@ private struct TurnRowView: View {
   let onPlayFrom: ((Int) -> Void)?
   let renameSuggestions: SpeakerRenameSuggestions
   let timeFont: Font
-  @Environment(\.historyHighlightQuery) private var searchQuery
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      HStack(spacing: 6) {
+        // #4611 T4: a one-voice paragraph shows no name; only its time.
+        if !continuesSpeaker, turn.speakerId != SingleSpeakerParagraphs.speakerID {
+          TurnSpeakerLabel(
+            turn: turn, accent: accent, onRename: onRename,
+            onRenameCancelled: onRenameCancelled, renameSuggestions: renameSuggestions)
+        }
+        TurnTimeControl(turn: turn, onPlayFrom: onPlayFrom, timeFont: timeFont)
+      }
+      TurnPassageContent(turn: turn)
+    }
+    // The speaker's bar (founder, #4611): a thin line of their color down the turn's left edge.
+    .padding(.leading, accent == nil ? 0 : DesignSpacing.lg)
+    .overlay(alignment: .leading) {
+      if let accent {
+        Capsule().fill(accent).frame(width: 3)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+    }
+  }
+}
+
+/// Speaker name header control shared by `TurnDocumentView` rows and `MeetingAfterTurnList`
+/// pinned section headers. A real `Button`, never a bare tap gesture (per
+/// `accessibility-semantic-controls`) — it inherits AX role, keyboard activation, and focus
+/// order. `"unknown"` and `"both"` never get one: `turn.speakerName == nil` is the same signal
+/// for BOTH "unnamed real speaker" and "unknown classification," so the tap target is gated on
+/// `speakerId`, not on the name.
+struct TurnSpeakerLabel: View {
+  let turn: TranscriptDocumentPresenter.RenderedTurn
+  let accent: Color?
+  let onRename: (String, String) async -> RenameFailure?
+  let onRenameCancelled: () -> Void
+  let renameSuggestions: SpeakerRenameSuggestions
   @Environment(\.colorScheme) private var colorScheme
   @State private var isRenaming = false
   @State private var draftName = ""
@@ -203,84 +298,6 @@ private struct TurnRowView: View {
   @State private var renamingSpeakerId: String?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      HStack(spacing: 6) {
-        // #4611 T4: a one-voice paragraph shows no name; only its time.
-        if !continuesSpeaker, turn.speakerId != SingleSpeakerParagraphs.speakerID { speakerLabel }
-        // #4611 D15: a purple time means "play from here", as note times do. Where the turn
-        // cannot play, its time stays plain; with times hidden, the play button returns.
-        if let timeLabel = turn.timeLabel {
-          if let onPlayFrom, let startMs = turn.startMs {
-            Button {
-              onPlayFrom(startMs)
-            } label: {
-              Text(timeLabel)
-                .font(timeFont)
-                .monospacedDigit()
-                .foregroundStyle(Color.stAccent)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(
-              Text(
-                "Play from here",
-                comment: "EnviousMeet transcript: plays the recording from this turn's start.")
-            )
-            .accessibilityLabel(
-              Text(
-                "Play from \(timeLabel)",
-                comment:
-                  "EnviousMeet transcript, VoiceOver: a turn's time that plays the recording from there. %@ is the time."
-              ))
-          } else {
-            Text(timeLabel)
-              .font(timeFont)
-              .foregroundStyle(Color.stTextSecondary)
-          }
-        }
-        if turn.timeLabel == nil, let onPlayFrom, let startMs = turn.startMs {
-          Button {
-            onPlayFrom(startMs)
-          } label: {
-            Image(systemName: "play.circle")
-              .foregroundStyle(Color.stAccent)
-          }
-          .buttonStyle(.borderless)
-          .help(
-            Text(
-              "Play from here",
-              comment: "EnviousMeet transcript: plays the recording from this turn's start.")
-          )
-          .accessibilityLabel(
-            Text(
-              "Play from here",
-              comment: "EnviousMeet transcript: plays the recording from this turn's start."))
-        }
-      }
-      content
-      // The same disclosure the document gives a passage the polisher could not clean, per
-      // turn (#2851 §3 D): the presenter decides, this only shows it, on both screens.
-      if turn.isUncleaned {
-        Text("Not fully polished")
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
-      }
-    }
-    // The speaker's bar (founder, #4611): a thin line of their color down the turn's left edge.
-    .padding(.leading, accent == nil ? 0 : DesignSpacing.lg)
-    .overlay(alignment: .leading) {
-      if let accent {
-        Capsule().fill(accent).frame(width: 3)
-          .accessibilityHidden(true)
-      }
-    }
-  }
-
-  /// A real `Button`, never a bare tap gesture (per `accessibility-semantic-controls`) — it
-  /// inherits AX role, keyboard activation, and focus order. `"unknown"` never gets one:
-  /// `turn.speakerName == nil` is the same signal for BOTH "unnamed real speaker" and
-  /// "unknown classification," so the tap target is gated on `speakerId`, not on the name.
-  @ViewBuilder private var speakerLabel: some View {
     let displayName =
       turn.speakerName
       ?? String(
@@ -303,7 +320,8 @@ private struct TurnRowView: View {
           .font(.stRowLabel)
           // #5452: no light speaker color reaches 4.5:1 on Sunlit cards, so in light the name
           // is dark text and the bar beside the words keeps the speaker's color.
-          .foregroundStyle(colorScheme == .dark ? (accent ?? Color.stTextPrimary) : Color.stTextPrimary)
+          .foregroundStyle(
+            colorScheme == .dark ? (accent ?? Color.stTextPrimary) : Color.stTextPrimary)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Rename speaker")
@@ -318,7 +336,8 @@ private struct TurnRowView: View {
             renameFailure = nil
             isRenaming = false
             onRenameCancelled()
-          })
+          }
+        )
         .sunlitPopoverBackground()
       }
     }
@@ -348,11 +367,80 @@ private struct TurnRowView: View {
       }
     }
   }
+}
 
-  /// Selectable in both modes, as every passage this view replaces already was on both
-  /// screens (found by whole-diff review): a user copies one sentence of one turn as freely
-  /// as before, not only the whole document through Copy.
-  @ViewBuilder private var content: some View {
+/// Turn timestamp / "play from here" control shared by `TurnDocumentView` and
+/// `MeetingAfterTurnList`. #4611 D15: a purple time means "play from here", as note times do.
+/// Where the turn cannot play, its time stays plain; with times hidden, the play button returns.
+/// When `quiet` is true (continuation sub-turns inside a speaker run, #5740), playable times
+/// rest in `stTextSecondary` and shift to `stAccent` on hover so they do not read as headers.
+struct TurnTimeControl: View {
+  let turn: TranscriptDocumentPresenter.RenderedTurn
+  let onPlayFrom: ((Int) -> Void)?
+  let timeFont: Font
+  var quiet = false
+  @State private var isHovered = false
+
+  var body: some View {
+    if let timeLabel = turn.timeLabel {
+      if let onPlayFrom, let startMs = turn.startMs {
+        Button {
+          onPlayFrom(startMs)
+        } label: {
+          Text(timeLabel)
+            .font(timeFont)
+            .monospacedDigit()
+            .foregroundStyle(quiet && !isHovered ? Color.stTextSecondary : Color.stAccent)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help(
+          Text(
+            "Play from here",
+            comment: "EnviousMeet transcript: plays the recording from this turn's start.")
+        )
+        .accessibilityLabel(
+          Text(
+            "Play from \(timeLabel)",
+            comment:
+              "EnviousMeet transcript, VoiceOver: a turn's time that plays the recording from there. %@ is the time."
+          ))
+      } else {
+        Text(timeLabel)
+          .font(timeFont)
+          .monospacedDigit()
+          .foregroundStyle(Color.stTextSecondary)
+      }
+    } else if let onPlayFrom, let startMs = turn.startMs {
+      Button {
+        onPlayFrom(startMs)
+      } label: {
+        Image(systemName: "play.circle")
+          .foregroundStyle(quiet && !isHovered ? Color.stTextSecondary : Color.stAccent)
+      }
+      .buttonStyle(.borderless)
+      .onHover { isHovered = $0 }
+      .help(
+        Text(
+          "Play from here",
+          comment: "EnviousMeet transcript: plays the recording from this turn's start.")
+      )
+      .accessibilityLabel(
+        Text(
+          "Play from here",
+          comment: "EnviousMeet transcript: plays the recording from this turn's start."))
+    }
+  }
+}
+
+/// Selectable passage text (plain or marked-up) plus the per-turn uncleaned disclosure
+/// (#2851 §3 D), shared by `TurnDocumentView` and `MeetingAfterTurnList`.
+struct TurnPassageContent: View {
+  let turn: TranscriptDocumentPresenter.RenderedTurn
+  @Environment(\.historyHighlightQuery) private var searchQuery
+
+  var body: some View {
     switch turn.content {
     case .plain(let text):
       Group {
@@ -365,6 +453,11 @@ private struct TurnRowView: View {
       .textSelection(.enabled)
     case .markedUp(let diff):
       MarkedUpPassageText(segments: diff.segments)
+    }
+    if turn.isUncleaned {
+      Text("Not fully polished")
+        .font(.stHelper)
+        .foregroundStyle(Color.stTextSecondary)
     }
   }
 }
@@ -395,8 +488,11 @@ struct MarkedUpPassageText: View {
 
   var body: some View {
     let styled = TranscribeFileExport.markedUpText(segments)
-    let visible = searchQuery.isEmpty ? styled : HistoryParagraphText.highlighting(
-      styled, in: String(styled.characters), query: searchQuery, markedUp: true)
+    let visible =
+      searchQuery.isEmpty
+      ? styled
+      : HistoryParagraphText.highlighting(
+        styled, in: String(styled.characters), query: searchQuery, markedUp: true)
     Text(visible)
       .textSelection(.enabled)
       .accessibilityRepresentation {
@@ -526,7 +622,8 @@ private struct RenamePopoverView: View {
               .padding(.vertical, 3)
               .background(
                 RoundedRectangle(cornerRadius: 4)
-                  .fill(highlight.name == suggestion ? Color.stAccentLight : .clear))
+                  .fill(highlight.name == suggestion ? Color.stAccentLight : .clear)
+              )
               .accessibilityAddTraits(highlight.name == suggestion ? .isSelected : [])
               .id(suggestion)
             }

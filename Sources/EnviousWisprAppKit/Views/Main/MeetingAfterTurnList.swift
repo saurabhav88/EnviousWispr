@@ -4,9 +4,11 @@ import SwiftUI
 
 // MARK: - Parts
 
-/// The visible turns, one row each, keyed for View source and Follow playback. Each row is the
-/// shared `TurnDocumentView` row (speaker rename popover, "play from here"), so rename writes,
-/// failures and telemetry stay on `TranscriptCoordinator`. Compared on its data, player
+/// The visible turns grouped into contiguous speaker runs (#5740) with one continuous vertical
+/// speaker rail and a pinned speaker header per run, while keeping every turn's own `TurnRowKey`
+/// for View source, Follow playback, and Play from here. Reuses the shared `TurnSpeakerLabel`,
+/// `TurnTimeControl`, and `TurnPassageContent` parts from `TurnDocumentView`, so rename writes,
+/// failures, and telemetry stay on `TranscriptCoordinator`. Compared on its data, player
 /// identity and highlights, so a parent update with unchanged inputs skips turn preparation.
 struct MeetingAfterTurnList: View, Equatable {
   let rowID: UUID
@@ -33,6 +35,15 @@ struct MeetingAfterTurnList: View, Equatable {
       && TranscriptTurnsDocument.Inputs.sameTurns(a.turns, b.turns)
   }
 
+  private var playFromAction: ((Int) -> Void)? {
+    player.map { player in
+      { startMs in
+        player.seek(toMs: startMs)
+        player.play()
+      }
+    }
+  }
+
   var body: some View {
     let input =
       mode == .markedUp
@@ -42,40 +53,46 @@ struct MeetingAfterTurnList: View, Equatable {
         TranscriptTurnsDocument.DiffKey.sameInput(input, cached.0) ? cached.1 : nil
       }
     }
-    let rendered =
-      MeetingGapPresentation.localized(
-        TranscriptDocumentPresenter.render(
-          turns: turns, rawText: rawText, speakerNames: speakerNames,
-          mode: mode, timesOn: timesOn, documentFinished: true, diffLookup: { diffs?[$0.id] }))
+    let unlocalized =
+      TranscriptDocumentPresenter.render(
+        turns: turns, rawText: rawText, speakerNames: speakerNames,
+        mode: mode, timesOn: timesOn, documentFinished: true, diffLookup: { diffs?[$0.id] })
       ?? []
-    LazyVStack(alignment: .leading, spacing: DesignSpacing.md) {
-      // Speaker colors and "same speaker skips the name" are worked out over the whole
-      // meeting (#4611), since each turn below is its own one-turn document.
-      ForEach(TurnSpeakerStyle.rows(rendered), id: \.key) { row in
-        let key = row.key
-        let turn = row.turn
-        TurnDocumentView(
-          turns: [turn],
-          onRename: { speakerId, name in
-            await transcripts.renameSpeaker(
-              id: rowID, speakerId: speakerId, name: name, isMeeting: true)
-          },
-          onPlayFrom: player.map { player in
-            { startMs in
-              player.seek(toMs: startMs)
-              player.play()
-            }
-          },
-          renameSuggestions: renameSuggestions,
-          timeFont: .stHelper,
-          speakerLook: row.look,
-          fallback: { EmptyView() }
-        )
-        .padding(DesignSpacing.sm)
-        .background(
-          background(for: turn.turnID), in: RoundedRectangle(cornerRadius: DesignRadius.md)
-        )
-        .id(key)
+    // Detect gap markers before localization so non-English markers still break speaker runs.
+    let gapKeys = Set(
+      TurnSpeakerStyle.rows(unlocalized).compactMap { row -> TurnRowKey? in
+        guard case .plain(let text) = row.turn.content, MeetingGapMarker.containsGap(text) else {
+          return nil
+        }
+        return row.key
+      })
+    let rendered = MeetingGapPresentation.localized(unlocalized) ?? []
+    // Speaker colors and contiguous speaker runs are worked out over the whole meeting (#4611, #5740).
+    let runs = TurnSpeakerStyle.runs(
+      TurnSpeakerStyle.rows(rendered), breaksRun: { gapKeys.contains($0.key) })
+    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+      let lastRunID = runs.last?.id
+      ForEach(runs, id: \.id) { run in
+        let hasHeader = run.firstRow.turn.speakerId != SingleSpeakerParagraphs.speakerID
+        let accent = run.accent
+        let firstKey = run.firstRow.key
+        let lastKey = run.rows.last?.key
+        let isFinalRun = run.id == lastRunID
+        Section {
+          ForEach(run.rows, id: \.key) { row in
+            subTurnRow(
+              row,
+              isFirst: row.key == firstKey,
+              isLast: row.key == lastKey,
+              isFinalRun: isFinalRun,
+              accent: accent,
+              hasHeader: hasHeader)
+          }
+        } header: {
+          if hasHeader {
+            pinnedHeader(for: run, accent: accent)
+          }
+        }
       }
     }
     .task(id: TranscriptTurnsDocument.DiffKey(input: input, markedUp: mode == .markedUp)) {
@@ -84,6 +101,111 @@ struct MeetingAfterTurnList: View, Equatable {
       guard !Task.isCancelled else { return }
       diffCache = (input, computed)
     }
+  }
+
+  private func pinnedHeader(for run: TurnSpeakerStyle.Run, accent: Color?) -> some View {
+    let firstTurn = run.firstRow.turn
+    let highlight = background(for: firstTurn.turnID)
+    return HStack(spacing: DesignSpacing.sm) {
+      TurnSpeakerLabel(
+        turn: firstTurn, accent: accent,
+        onRename: { speakerId, name in
+          await transcripts.renameSpeaker(
+            id: rowID, speakerId: speakerId, name: name, isMeeting: true)
+        },
+        onRenameCancelled: {},
+        renameSuggestions: renameSuggestions)
+      TurnTimeControl(turn: firstTurn, onPlayFrom: playFromAction, timeFont: .stHelper)
+    }
+    .padding(.leading, accent == nil ? DesignSpacing.sm : DesignSpacing.sm + DesignSpacing.lg)
+    .padding(.trailing, DesignSpacing.sm)
+    .padding(.top, DesignSpacing.sm)
+    .padding(.bottom, DesignSpacing.xs)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background {
+      SunlitOpaqueCardFill(base: .stSectionBg)
+      if highlight != .clear {
+        UnevenRoundedRectangle(
+          topLeadingRadius: DesignRadius.md, bottomLeadingRadius: 0,
+          bottomTrailingRadius: 0, topTrailingRadius: DesignRadius.md
+        )
+        .fill(highlight)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      }
+    }
+    .overlay(alignment: .leading) {
+      if let accent {
+        // Rounded top cap at the speaker name; flat bottom meets the first row's rail segment.
+        UnevenRoundedRectangle(
+          topLeadingRadius: 1.5, bottomLeadingRadius: 0,
+          bottomTrailingRadius: 0, topTrailingRadius: 1.5,
+          style: .circular
+        )
+        .fill(accent)
+        .frame(width: 3)
+        .padding(.leading, DesignSpacing.sm)
+        .padding(.top, DesignSpacing.sm)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      }
+    }
+  }
+
+  private func subTurnRow(
+    _ row: TurnSpeakerStyle.Row, isFirst: Bool, isLast: Bool, isFinalRun: Bool,
+    accent: Color?, hasHeader: Bool
+  ) -> some View {
+    let turn = row.turn
+    let highlight = background(for: turn.turnID)
+    return VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+      if !isFirst || !hasHeader {
+        TurnTimeControl(
+          turn: turn, onPlayFrom: playFromAction, timeFont: .stHelper, quiet: hasHeader)
+      }
+      TurnPassageContent(turn: turn)
+    }
+    .padding(.leading, accent == nil ? DesignSpacing.sm : DesignSpacing.sm + DesignSpacing.lg)
+    .padding(.trailing, DesignSpacing.sm)
+    .padding(.top, isFirst && hasHeader ? 0 : DesignSpacing.xs)
+    .padding(.bottom, isLast ? DesignSpacing.sm : DesignSpacing.xs)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background {
+      if isFirst, hasHeader {
+        UnevenRoundedRectangle(
+          topLeadingRadius: 0, bottomLeadingRadius: DesignRadius.md,
+          bottomTrailingRadius: DesignRadius.md, topTrailingRadius: 0
+        )
+        .fill(highlight)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      } else {
+        RoundedRectangle(cornerRadius: DesignRadius.md).fill(highlight)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+    }
+    .overlay(alignment: .leading) {
+      if let accent {
+        // Per-row 3 pt rail segment preserves lazy materialization inside long speaker runs.
+        UnevenRoundedRectangle(
+          topLeadingRadius: (isFirst && !hasHeader) ? 1.5 : 0,
+          bottomLeadingRadius: isLast ? 1.5 : 0,
+          bottomTrailingRadius: isLast ? 1.5 : 0,
+          topTrailingRadius: (isFirst && !hasHeader) ? 1.5 : 0,
+          style: .circular
+        )
+        .fill(accent)
+        .frame(width: 3)
+        .padding(.leading, DesignSpacing.sm)
+        .padding(.bottom, isLast ? DesignSpacing.sm : 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      }
+    }
+    // Outer gap between distinct speaker runs sits strictly outside both highlight and rail.
+    .padding(.bottom, isLast && !isFinalRun ? DesignSpacing.md : 0)
+    .id(row.key)
   }
 
   private func background(for turnID: String) -> Color {
