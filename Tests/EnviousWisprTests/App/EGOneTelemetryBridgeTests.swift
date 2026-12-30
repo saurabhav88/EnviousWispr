@@ -73,6 +73,24 @@ struct EGOneTelemetryBridgeTests {
       #expect(unsized.stringProps["engine"] == LLMProvider.s1Mini.rawValue)
     }
 
+    // Without it a Mini or Micro rollout is counted as the full size's.
+    @Test("every upgrade row names the size it is about", arguments: EGOneSize.allCases)
+    func upgradeRowsCarryTheSize(size: EGOneSize) async throws {
+      let report = EGOneTelemetryBridge.upgradeHandler(size: size, selectedProvider: { true })
+      let eligible = try await captured("eg1.upgrade_eligible") {
+        report(
+          .upgradeEligible(
+            routing: .started, targetRevision: "rev-b", deliveryEnabled: true,
+            onboardingComplete: true))
+      }
+      #expect(eligible.stringProps["model_size"] == size.rawValue)
+      #expect(eligible.stringProps["target_revision"] == "rev-b")
+      let declined = try await captured("eg1.upgrade_declined") {
+        report(.upgradeDeclined(targetRevision: "rev-b"))
+      }
+      #expect(declined.stringProps["model_size"] == size.rawValue)
+    }
+
     @Test("a paused-install change carries the engine too")
     func pausedInstallCarriesEngine() async throws {
       let waiter = TelemetryEventWaiter()

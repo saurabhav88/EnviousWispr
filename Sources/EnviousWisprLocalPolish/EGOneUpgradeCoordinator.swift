@@ -3,12 +3,15 @@ import EnviousWisprCore
 import EnviousWisprModelDelivery
 import Foundation
 
-/// Owns one concern: **EG-1's installed bytes are superseded and a replacement is owed.**
+/// Owns one concern: **one EG-1 size's installed bytes are superseded and a replacement is owed.**
+/// Every size (#4473) has its own coordinator, keyed by its own `ModelIdentity`.
 ///
 /// That obligation has exactly two sources, and one response path serves both (#2096 §3b):
 ///
 /// 1. **An unsupported, app-owned monolith** — the original `eg-1-v1.gguf`. Detected by a pinned
 ///    size+digest, marked owed, then unlinked. This source, and only this source, deletes bytes.
+///    Full size only: Mini and Micro were never shipped that way, so their coordinators are
+///    built without a `TrustedArtifact` and never read, write or delete anything of it.
 /// 2. **A superseded revision** — a prior revision of the SAME model was admitted, its bytes are
 ///    still on disk, and the manifest this app ships names a different revision. Deletes nothing;
 ///    the shared promotion path orphan-cleans the old shards once the new set is admitted.
@@ -90,7 +93,9 @@ public final class EGOneUpgradeCoordinator {
 
   private let appSupportDirectory: URL
   private let defaults: UserDefaults
-  private let trustedArtifact: TrustedArtifact
+  /// The shipped monolith this size replaces; nil for a size that never had one (#4473). The
+  /// monolith's owed marker is one file for the whole app, so only its owner may touch it.
+  private let trustedArtifact: TrustedArtifact?
 
   /// The identity and install location of the manifest THIS app ships. Needed to recognise a
   /// marker belonging to a different revision of the same model, and to check whether that
@@ -207,7 +212,7 @@ public final class EGOneUpgradeCoordinator {
     installDirectory: URL,
     isOnboardingComplete: @escaping @MainActor @Sendable () -> Bool,
     defaults: UserDefaults? = nil,
-    trustedArtifact: TrustedArtifact = shippedLegacyArtifact
+    trustedArtifact: TrustedArtifact?
   ) {
     self.init(
       appSupportDirectory: appSupportDirectory,
@@ -245,7 +250,7 @@ public final class EGOneUpgradeCoordinator {
     identity: ModelIdentity,
     installDirectory: URL,
     defaults: UserDefaults,
-    trustedArtifact: TrustedArtifact,
+    trustedArtifact: TrustedArtifact?,
     isOnboardingComplete: @escaping @MainActor @Sendable () -> Bool = { true },
     ensureCurrentModel:
       @escaping @MainActor @Sendable (
@@ -274,8 +279,8 @@ public final class EGOneUpgradeCoordinator {
       "EnviousWispr/PolishModels", isDirectory: true)
   }
 
-  private var legacyArtifactURL: URL {
-    oldStoreDirectory.appendingPathComponent(trustedArtifact.name)
+  private func legacyURL(_ artifact: TrustedArtifact) -> URL {
+    oldStoreDirectory.appendingPathComponent(artifact.name)
   }
 
   private var metadataDirectory: URL {
@@ -288,7 +293,7 @@ public final class EGOneUpgradeCoordinator {
   }
 
   private var isReplacementOwed: Bool {
-    FileManager.default.fileExists(atPath: owedMarkerURL.path)
+    trustedArtifact != nil && FileManager.default.fileExists(atPath: owedMarkerURL.path)
   }
 
   /// Revision-scoped, so declining THIS model never suppresses the NEXT one. Keyed by
@@ -519,6 +524,9 @@ public final class EGOneUpgradeCoordinator {
 
     containmentRefused = false
 
+    // No monolith ever existed for this size: nothing to retire before its download.
+    guard let artifact = trustedArtifact else { return true }
+
     // C4 - Compare resolved candidate to a tree built from the resolved root.
     let resolvedRoot =
       appSupportDirectory.resolvingSymlinksInPath().standardizedFileURL
@@ -533,14 +541,14 @@ public final class EGOneUpgradeCoordinator {
       return true
     }
 
-    sweepExactRetiredSidecars()
+    sweepExactRetiredSidecars(of: artifact)
 
     if isReplacementOwed {
-      return await retireMarkerBackedArtifactIfNeeded()
+      return await retireMarkerBacked(artifact)
     }
 
     // C4 - Exact path + regular file + size + digest.
-    switch await fingerprintLegacyArtifact() {
+    switch await fingerprint(artifact) {
     case .absent, .mismatch:
       return true
 
@@ -559,7 +567,7 @@ public final class EGOneUpgradeCoordinator {
 
       do {
         // No suspension occurs between successful marker persistence and unlink.
-        try removeItem(legacyArtifactURL)
+        try removeItem(legacyURL(artifact))
       } catch {
         // C6 - Keep the marker and block the replacement.
         emit(.legacyRetirementFailed(reason: .delete))
@@ -567,27 +575,27 @@ public final class EGOneUpgradeCoordinator {
       }
 
       emit(.legacyRetired)
-      cleanRetiredStoreMetadataAfterProvenOwnership()
+      cleanRetiredStoreMetadataAfterProvenOwnership(of: artifact)
       return true
     }
   }
 
-  private func retireMarkerBackedArtifactIfNeeded() async -> Bool {
-    switch await fingerprintLegacyArtifact() {
+  private func retireMarkerBacked(_ artifact: TrustedArtifact) async -> Bool {
+    switch await fingerprint(artifact) {
     case .absent:
-      cleanRetiredStoreMetadataAfterProvenOwnership()
+      cleanRetiredStoreMetadataAfterProvenOwnership(of: artifact)
       return true
 
     case .match:
       emit(.legacyDetected)
       do {
-        try removeItem(legacyArtifactURL)
+        try removeItem(legacyURL(artifact))
       } catch {
         emit(.legacyRetirementFailed(reason: .delete))
         return false
       }
       emit(.legacyRetired)
-      cleanRetiredStoreMetadataAfterProvenOwnership()
+      cleanRetiredStoreMetadataAfterProvenOwnership(of: artifact)
       return true
 
     case .mismatch:
@@ -611,11 +619,11 @@ public final class EGOneUpgradeCoordinator {
   /// EG-1 exposes no cancellation path for its preparation task today, so this branch is
   /// unreachable from EG-1 — but it must stay honest rather than fold a cancel into
   /// `.unreadable`, which would write a permanent decline for a user who asked us to stop.
-  private func fingerprintLegacyArtifact() async -> Fingerprint {
+  private func fingerprint(_ artifact: TrustedArtifact) async -> Fingerprint {
     let file = LegacyRetirement.TrustedFile(
-      relativePath: trustedArtifact.name,
-      sizeBytes: trustedArtifact.sizeBytes,
-      sha256: trustedArtifact.sha256)
+      relativePath: artifact.name,
+      sizeBytes: artifact.sizeBytes,
+      sha256: artifact.sha256)
     do {
       let verdicts = try await LegacyRetirement.fingerprint(
         root: oldStoreDirectory, files: [file], hashFile: hashFile)
@@ -625,10 +633,10 @@ public final class EGOneUpgradeCoordinator {
     }
   }
 
-  private func sweepExactRetiredSidecars() {
+  private func sweepExactRetiredSidecars(of artifact: TrustedArtifact) {
     for name in [
-      "\(trustedArtifact.name).partial",
-      "\(trustedArtifact.name).resume.json",
+      "\(artifact.name).partial",
+      "\(artifact.name).resume.json",
     ] {
       let url = oldStoreDirectory.appendingPathComponent(name)
       if FileManager.default.fileExists(atPath: url.path) {
@@ -638,11 +646,11 @@ public final class EGOneUpgradeCoordinator {
     removeOldStoreIfEmpty()
   }
 
-  private func cleanRetiredStoreMetadataAfterProvenOwnership() {
+  private func cleanRetiredStoreMetadataAfterProvenOwnership(of artifact: TrustedArtifact) {
     for name in [
       "installed-manifest.json",
-      "\(trustedArtifact.name).partial",
-      "\(trustedArtifact.name).resume.json",
+      "\(artifact.name).partial",
+      "\(artifact.name).resume.json",
     ] {
       let url = oldStoreDirectory.appendingPathComponent(name)
       if FileManager.default.fileExists(atPath: url.path) {

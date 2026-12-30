@@ -3,7 +3,7 @@
   "identity": {
     "family": "eg_one",
     "name": "eg-1",
-    "revision": "eg1-1.3-intl-1c-20261109",
+    "revision": "eg1-1.4-m50",
     "variant": "mlx-q6",
     "runtimeABI": "enviousdecode-v1"
   },
@@ -70,50 +70,50 @@
     },
     {
       "path": "model-00001-of-00008.safetensors",
-      "sizeBytes": 436424624,
-      "sha256": "80c42d618761c8a1b5f4e8cd32d4d58ebfa17929323c7c3a2d9c4ea545bd1add",
+      "sizeBytes": 436424632,
+      "sha256": "01993c1ba6467aee8a9dd2a27c101f6fa2819eb4cdbb61bc166c4425aa7a81ba",
       "component": "model-00001-of-00008.safetensors"
     },
     {
       "path": "model-00002-of-00008.safetensors",
-      "sizeBytes": 447883752,
-      "sha256": "bdc71bc6a4448d5d6c29e26c8ba877e2f7e6ac50152740d9709d6393a3c9ad16",
+      "sizeBytes": 447883712,
+      "sha256": "1b8a171d2a17cc62d48caaeee32ff8a1ffa334c42992a3d5bfae1e4b59437676",
       "component": "model-00002-of-00008.safetensors"
     },
     {
       "path": "model-00003-of-00008.safetensors",
-      "sizeBytes": 442148200,
-      "sha256": "279cd0b1b67e7cfa8eb0b40b9e49d2e2829a6bfe89b73994bc2d9a2d66bc4857",
+      "sizeBytes": 442148168,
+      "sha256": "a1f14ecd1ce9f7d574718674fde0d66a7a651741f71a92dbce02f0a4b3ce7213",
       "component": "model-00003-of-00008.safetensors"
     },
     {
       "path": "model-00004-of-00008.safetensors",
-      "sizeBytes": 436063584,
-      "sha256": "4fb7ab915650dc156c8b2e257c72886303b13bd7aa3e647853a480fd20c56e50",
+      "sizeBytes": 436063512,
+      "sha256": "6036bdba32195b6d36ccab6cbeec0118a3acb9d4fabc11aa052357735305e36c",
       "component": "model-00004-of-00008.safetensors"
     },
     {
       "path": "model-00005-of-00008.safetensors",
-      "sizeBytes": 449103160,
-      "sha256": "c3100d4b8a21f8c57a3d278bb19421f79ae8eeff0d4198348f04452521f73639",
+      "sizeBytes": 449103120,
+      "sha256": "93779ddccfcd4d046ffde791aa323afee9a431953783e33d475c812dbc35b681",
       "component": "model-00005-of-00008.safetensors"
     },
     {
       "path": "model-00006-of-00008.safetensors",
-      "sizeBytes": 395273728,
-      "sha256": "c3e44e0ba4573c5823f8e7386e3f13e54d19cb768443f1ff7ac1ae2576c42575",
+      "sizeBytes": 395273672,
+      "sha256": "4f6f2eba93aa71cc1a6e11733c0fa60be9ab69f48e61fb0998a9b1668ce8e627",
       "component": "model-00006-of-00008.safetensors"
     },
     {
       "path": "model-00007-of-00008.safetensors",
       "sizeBytes": 476774552,
-      "sha256": "8a4718ae918c3228b4f9b8f797cce75e91be3296b6f7e5650c000703ac2274e9",
+      "sha256": "efd5e7d804963fd43289d7920bf5664dfed9be88ea1a5b6b9067e6e93591ff75",
       "component": "model-00007-of-00008.safetensors",
       "parts": [
         {
           "path": "model-00007-of-00008.safetensors.part1",
           "sizeBytes": 238387276,
-          "sha256": "2283ffde210f05f12a325471bcf9ee6f5753ebb0e9c2f402605d6ad845b9eed4"
+          "sha256": "550b2faa4101f2c0a973d45d715412557f00ae0f888e89ce2f58ea16dc8787e9"
         },
         {
           "path": "model-00007-of-00008.safetensors.part2",
@@ -124,8 +124,8 @@
     },
     {
       "path": "model-00008-of-00008.safetensors",
-      "sizeBytes": 334769616,
-      "sha256": "2af2f12f628fd0b75a134f6dad6e04d74fcaac949993001c7b10e964737bfa47",
+      "sizeBytes": 334769648,
+      "sha256": "356ddce7d172638afed2a63248c1c7e5a251b961fb15dc064ff30e4d95199fa8",
       "component": "model-00008-of-00008.safetensors"
     },
     {
@@ -148,11 +148,11 @@
     }
   ],
   "optionalFiles": [],
-  "totalBytes": 4707411269,
+  "totalBytes": 4707411069,
   "sources": [
     {
       "id": "our_copy",
-      "baseURL": "https://models.enviouswispr.com/eg1/eg1-1.3-intl-1c-20261109/",
+      "baseURL": "https://models.enviouswispr.com/eg1/eg1-1.4-m50/",
       "servesParts": true
     }
   ],
@@ -167,5 +167,5 @@
     "evictPreviousRevisions": true,
     "entrypointFile": "config.json"
   },
-  "manifestDigest": "baabe5aa20c1a7a8c36345b4afa50df013e1e63d7db2adbbf255b2e9ad66afb7"
+  "manifestDigest": "e8f4f718b42d9ba7c5eee67e33a1aca799862df58519f78fb9a8d785c9410cb0"
 }

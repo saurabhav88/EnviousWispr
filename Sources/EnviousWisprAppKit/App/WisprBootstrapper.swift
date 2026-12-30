@@ -759,46 +759,35 @@ package final class WisprBootstrapper {
       .micro, facts: "eg1-micro-manifest", delivery: "eg1-micro-delivery-manifest")
     let egOneMini = makeEGOne(
       .mini, facts: "eg1-mini-manifest", delivery: "eg1-mini-delivery-manifest")
-    /// The sizes other than full, which the upgrade coordinator below owns.
+    /// The sizes other than full.
     let egOneOtherSizes: [(size: EGOneSize, wiring: EGOneSizeWiring)] = [
       (.mini, egOneMini), (.micro, egOneMicro),
     ]
     let egOneRuntime = egOneFull.runtime
 
-    // The upgrade coordinator belongs to the FULL size, whatever size the user prefers: it
-    // replaces the installed llama EG-1 (and, before it, the one shipped monolith, #1386) with
-    // the full size's current revision in the same `Models/eg-1` home.
-    var egOneUpgrade: (registration: DeliveryRegistration, coordinator: EGOneUpgradeCoordinator)?
-    if let registration = egOneFull.registration, let adapter = egOneFull.adapter {
-      let coordinator = EGOneUpgradeCoordinator(
-        adapter: adapter,
-        appSupportDirectory: egOneAppSupport,
-        identity: registration.manifest.identity,
-        installDirectory: registration.installDirectory,
-        isOnboardingComplete: { [weak settings] in settings?.onboardingState == .completed })
-      // `selected_provider` attaches here (settings in scope); coordinator
-      // stays provider-ignorant.
-      coordinator.onEvent = EGOneTelemetryBridge.upgradeHandler(
-        selectedProvider: { [weak settings] in settings?.llmProvider == .egOne })
-      egOneUpgrade = (registration, coordinator)
+    // Every installed size moves to the revision this app ships, in its own `Models` folder; the
+    // full size also retires the one shipped monolith (#1386). The RUNTIME of the size decides
+    // if the completed replacement boots the server (PR #1500 P1).
+    let egOneSizes = [(size: EGOneSize.full, wiring: egOneFull)] + egOneOtherSizes
+    let egOneInstalls = egOneSizes.compactMap { size, wiring -> EGOneSizeUpgrades.Install? in
+      guard let registration = wiring.registration, let adapter = wiring.adapter else { return nil }
+      return EGOneSizeUpgrades.Install(
+        size: size, registration: registration, adapter: adapter,
+        activate: { wiring.runtime.activateAfterAutomaticReplacementIfNeeded() })
     }
-    if let egOneUpgrade {
-      // First-run baseline (#1348 §16.2) → legacy launch table → the RUNTIME
-      // decides if the completed replacement boots the server (PR #1500 P1).
-      let delivery = modelDelivery
-      Task {
-        await delivery.controller.sweepSupersededStaging(egOneUpgrade.registration)  // #2119
-        await delivery.recordFirstRunBaseline(for: egOneUpgrade.registration)
-        await egOneUpgrade.coordinator.runLaunch()
-        egOneRuntime.activateAfterAutomaticReplacementIfNeeded()
+    let egOneUpgrades = EGOneSizeUpgrades(
+      installs: egOneInstalls, appSupportDirectory: egOneAppSupport, settings: settings)
+    // Every size's stale staging (#2119) and first-run baseline (#1348 §16.2) come before any
+    // upgrade can admit one.
+    let egOneBaselines = egOneInstalls.map(\.registration).map { registration in
+      Task { [modelDelivery] in
+        await modelDelivery.controller.sweepSupersededStaging(registration)
+        await modelDelivery.recordFirstRunBaseline(for: registration)
       }
     }
-    for registration in egOneOtherSizes.compactMap(\.wiring.registration) {
-      let delivery = modelDelivery
-      Task {
-        await delivery.controller.sweepSupersededStaging(registration)
-        await delivery.recordFirstRunBaseline(for: registration)
-      }
+    Task {
+      for baseline in egOneBaselines { await baseline.value }
+      await egOneUpgrades.runLaunch()
     }
     // #2649: S1-mini's install path, built beside EG-1's and sharing its
     // SERVER COORDINATOR. Sharing that object is what makes one-model-at-a-time
@@ -1579,7 +1568,7 @@ package final class WisprBootstrapper {
     settings.onChange = {
       [
         weak settingsSync, weak settings, weak settingsChangeTelemetry,
-        bluetoothAwarenessPresenterHolder, weak egOneCoordinator = egOneUpgrade?.coordinator,
+        bluetoothAwarenessPresenterHolder, egOneUpgrades,
         weak learnFromEdits, weak appWindowCoordinator, polishSetupMonitorHolder,
         remoteDesktopDiscoveryHolder, menuBarControllerHolder, meetingBox, weak drivers,
         asrManager, weak translateKeyEligibility, weak chatGPTAccount
@@ -1664,10 +1653,7 @@ package final class WisprBootstrapper {
       // heart's model download owns the bandwidth. `runLaunch` fires once at bootstrap, so
       // without this the deferral would mean "never until relaunch" rather than "later".
       if key == .onboardingState, settings.onboardingState == .completed {
-        Task {
-          guard await egOneCoordinator?.onboardingDidComplete() == true else { return }
-          egOneRuntime.activateAfterAutomaticReplacementIfNeeded()
-        }
+        Task { await egOneUpgrades.onboardingDidComplete() }
         // #3546 E22: a held background Parakeet upgrade starts now.
         parakeetUpgrade.onboardingDidComplete()
         // #4845 LIFE-5: a download-complete pill held back during Setup can show now.

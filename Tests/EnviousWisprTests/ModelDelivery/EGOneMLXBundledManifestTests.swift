@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import Foundation
 import Testing
@@ -26,6 +27,8 @@ struct EGOneMLXBundledManifestTests {
     let size: EGOneSize
     let model: String
     let revision: String
+    /// The revision this one takes the place of on a Mac that updates.
+    let replaces: String
     let modelDigest: String
     let fileCount: Int
     let totalBytes: Int64
@@ -37,21 +40,21 @@ struct EGOneMLXBundledManifestTests {
   static let published = [
     Published(
       size: .full, model: "eg1-mlx-delivery-manifest",
-      revision: "eg1-1.3-intl-1c-20261109",
-      modelDigest: "baabe5aa20c1a7a8c36345b4afa50df013e1e63d7db2adbbf255b2e9ad66afb7",
-      fileCount: 21, totalBytes: 4_707_411_269,
+      revision: "eg1-1.4-m50", replaces: "eg1-1.3-intl-1c-20261109",
+      modelDigest: "e8f4f718b42d9ba7c5eee67e33a1aca799862df58519f78fb9a8d785c9410cb0",
+      fileCount: 21, totalBytes: 4_707_411_069,
       partedFiles: ["model-00007-of-00008.safetensors"]),
     Published(
       size: .micro, model: "eg1-micro-delivery-manifest",
-      revision: "eg1-micro-1.0-g3d",
-      modelDigest: "c7124d669db301629fa6e9e3a795c84ac9a178f34c258e1f263892f423856a58",
-      fileCount: 12, totalBytes: 805_133_748,
+      revision: "eg1-micro-1.1-j3q", replaces: "eg1-micro-1.0-g3d",
+      modelDigest: "16aa2379dceeb26325e58c880a5ad1675f62d0ea161578a0098d8658c9ffdd4a",
+      fileCount: 12, totalBytes: 805_133_860,
       partedFiles: []),
     Published(
       size: .mini, model: "eg1-mini-delivery-manifest",
-      revision: "eg1-mini-1.0-g3onestage",
-      modelDigest: "3824476c5c4f321d267024624754a3fdc9e28abcf1f3a9d07bbdc314d75ca235",
-      fileCount: 16, totalBytes: 2_074_163_194,
+      revision: "eg1-mini-1.1-m70", replaces: "eg1-mini-1.0-g3onestage",
+      modelDigest: "13495f56f58891541a139c03187d49ba2ee28fde0675ba24d0a6a1dd5df0c6e8",
+      fileCount: 16, totalBytes: 2_074_163_154,
       partedFiles: []),
   ]
 
@@ -107,6 +110,45 @@ struct EGOneMLXBundledManifestTests {
     #expect(folders.draft == registration.installDirectory.appendingPathComponent("helper", isDirectory: true))
     #expect(manifest.files.contains { $0.path == "helper/config.json" && $0.component == "helper" })
     #expect(manifest.files.contains { $0.path == "config.json" })
+  }
+
+  /// When this fails, an updated app asks for a revision the Mac does not have and never
+  /// fetches it, or fetches gigabytes for a size the user does not have.
+  @Test(
+    "a Mac holding the replaced revision is out of date; one without the size, or that removed it, is not",
+    arguments: published)
+  func theReplacedRevisionIsOutOfDate(_ item: Published) async throws {
+    typealias Seed = EGOneMLXDeliveryTests
+    let root = TestTemporaryDirectory.url.appendingPathComponent(
+      "eg1-replaced-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let shipped = try EGOneArtifactCatalog.modelRegistration(
+      item.size, manifest: Self.manifest(item.model), appSupport: root)
+    let installed = try EGOneArtifactCatalog.modelRegistration(
+      item.size,
+      manifest: Seed.modelManifest(
+        item.size, base: "https://unused.invalid/", revision: item.replaces),
+      appSupport: root)
+    func isOutOfDate() -> Bool {
+      PriorRevisionAdmission.supersededInstallSurvives(
+        identity: shipped.manifest.identity, metadataDirectory: shipped.metadataDirectory,
+        installDirectory: shipped.installDirectory)
+    }
+
+    #expect(!isOutOfDate(), "never installed")
+
+    try FileManager.default.createDirectory(
+      at: installed.metadataDirectory, withIntermediateDirectories: true)
+    try Seed.seedAdmitted(
+      installed.manifest.identity, files: Seed.modelFiles, install: installed.installDirectory,
+      metadata: installed.metadataDirectory)
+    #expect(isOutOfDate(), "holding \(item.replaces)")
+
+    // Remove, pressed in the app version that shipped the replaced revision.
+    let controller = ModelDeliveryController(
+      defaults: try #require(TestDefaults.suite("eg1-replaced-\(UUID().uuidString)")))
+    #expect(await controller.remove(installed) == .removed)
+    #expect(!isOutOfDate(), "removed before the update")
   }
 
   @Test func everyPublishedManifestIsAnAppResource() throws {

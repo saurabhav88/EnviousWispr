@@ -3,7 +3,7 @@
   "identity": {
     "family": "eg_one_mini",
     "name": "eg-1-mini",
-    "revision": "eg1-mini-1.0-g3onestage",
+    "revision": "eg1-mini-1.1-m70",
     "variant": "mlx-q6",
     "runtimeABI": "enviousdecode-v1"
   },
@@ -64,26 +64,26 @@
     },
     {
       "path": "model-00001-of-00004.safetensors",
-      "sizeBytes": 444859600,
-      "sha256": "945a884a71ed13711d0d45ed961c2624f63f4993cdc69a1334bc1adddf5d284f",
+      "sizeBytes": 444859616,
+      "sha256": "b84ad67589df6a92c8e5cb221f6829e82dd1454661863f94eb9ff7fe019b149f",
       "component": "model-00001-of-00004.safetensors"
     },
     {
       "path": "model-00002-of-00004.safetensors",
-      "sizeBytes": 448091208,
-      "sha256": "e49e43949a6e19b8a1bb681dcddd27f2c6251184e9b979f6df906dbb0fa630d8",
+      "sizeBytes": 448091144,
+      "sha256": "1108b33e23bd6b46e37be2802d9e11429b7458d6e23a0d2881629a79594b374e",
       "component": "model-00002-of-00004.safetensors"
     },
     {
       "path": "model-00003-of-00004.safetensors",
-      "sizeBytes": 449759768,
-      "sha256": "279ddd0c8c8ad5b3512a93a9468b9fe99b27a9f33a5fb64d122611fd8fbaed06",
+      "sizeBytes": 449759824,
+      "sha256": "8f45c050ef3ab642f12cafe28f473e67370ce5e450763a6093f6d3ac5933dea7",
       "component": "model-00003-of-00004.safetensors"
     },
     {
       "path": "model-00004-of-00004.safetensors",
-      "sizeBytes": 187017944,
-      "sha256": "193ea527e6df3db2f30597bcf9be32755bbd67334ab76b1e2089f93ae455003d",
+      "sizeBytes": 187017896,
+      "sha256": "4c9d431e5386669eeae07b5fc8ad83619b33a793b293ca10dc13401fa6801b01",
       "component": "model-00004-of-00004.safetensors"
     },
     {
@@ -106,11 +106,11 @@
     }
   ],
   "optionalFiles": [],
-  "totalBytes": 2074163194,
+  "totalBytes": 2074163154,
   "sources": [
     {
       "id": "our_copy",
-      "baseURL": "https://models.enviouswispr.com/eg1/eg1-mini-1.0-g3onestage/"
+      "baseURL": "https://models.enviouswispr.com/eg1/eg1-mini-1.1-m70/"
     }
   ],
   "license": {
@@ -124,5 +124,5 @@
     "evictPreviousRevisions": true,
     "entrypointFile": "config.json"
   },
-  "manifestDigest": "3824476c5c4f321d267024624754a3fdc9e28abcf1f3a9d07bbdc314d75ca235"
+  "manifestDigest": "13495f56f58891541a139c03187d49ba2ee28fde0675ba24d0a6a1dd5df0c6e8"
 }

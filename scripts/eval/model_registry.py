@@ -32,7 +32,7 @@ from pathlib import Path
 
 REGISTRY_PATH = Path(__file__).parent / "model-registry.json"
 ID_RE = re.compile(r"^eg1-[0-9]+\.[0-9]+-c[0-9]{3}$")
-# #4473 (plan section 14 Q1): three trained candidates were tagged outside the id format
+# #4473 (plan section 14 Q1): these trained candidates were tagged outside the id format
 # before they were chosen for packaging. An artifact id is never renamed, so they are kept
 # as they are. This is a CLOSED map of exactly those ids to the release each was aimed at;
 # it is not a second format. Any other id must match ID_RE and carry its release as prefix.
@@ -40,6 +40,9 @@ KEPT_CANDIDATE_IDS = {
     "eg1-1.3-intl-1c-20261109": "1.3",
     "eg1-mini-1.0-g3onestage": "1.0",
     "eg1-micro-1.0-g3d": "1.0",
+    "eg1-1.4-m50": "1.4",
+    "eg1-micro-1.1-j3q": "1.1",
+    "eg1-mini-1.1-m70": "1.1",
 }
 EXPORT_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 STATUSES = ("candidate", "rejected", "selected", "shipped", "superseded")

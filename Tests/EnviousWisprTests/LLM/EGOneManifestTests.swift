@@ -12,8 +12,8 @@ struct EGOneManifestTests {
   /// revision it belongs to. The revision is in the NAME deliberately: when
   /// the pin moves, this constant has to be renamed as well as revalued, so
   /// the pairing cannot be updated by half.
-  private static let shippedRevision = "eg1-1.3-intl-1c-20261109"
-  private static let expectedDisplayVersionForShippedRevision = "1.3"
+  private static let shippedRevision = "eg1-1.4-m50"
+  private static let expectedDisplayVersionForShippedRevision = "1.4"
   private static let expectedPromptTemplateForShippedRevision = "eg1-v2-named-language"
 
   static func makeManifest(
@@ -201,13 +201,13 @@ struct EGOneManifestTests {
     }
 
     let micro = try #require(manifests["eg1-micro-manifest.json"])
-    #expect(micro.version == "eg1-micro-1.0-g3d")
+    #expect(micro.version == "eg1-micro-1.1-j3q")
     #expect(micro.contextTokens == 8192)
-    #expect(micro.resolvedDisplayVersion == "1.0")
+    #expect(micro.resolvedDisplayVersion == "1.1")
 
     let mini = try #require(manifests["eg1-mini-manifest.json"])
-    #expect(mini.version == "eg1-mini-1.0-g3onestage")
+    #expect(mini.version == "eg1-mini-1.1-m70")
     #expect(mini.contextTokens == 16384)
-    #expect(mini.resolvedDisplayVersion == "1.0")
+    #expect(mini.resolvedDisplayVersion == "1.1")
   }
 }
