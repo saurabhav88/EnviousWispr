@@ -36,7 +36,13 @@ const POSTHOG_HOST = "https://us.posthog.com";
 // check below. 5000 is far above any realistic single-day population.
 const PER_USER_LIST_LIMIT = 5000;
 
-const ENV_ONLY = "properties.environment = 'production'";
+// The Mac app, production. The Android and Windows apps send the same event
+// names into the same PostHog project with their own `app` value, so without
+// the second condition their users are counted as Mac users. A row with NO
+// `app` value still counts: Mac versions from before 2026-09 are in daily use
+// and send none. No bare OR, so it is safe anywhere in an AND chain.
+const MAC_PRODUCTION_CLAUSE =
+  "properties.environment = 'production' AND coalesce(properties.app, 'enviouswispr') = 'enviouswispr'";
 
 // Retried (3 attempts total) only on this documented status class, and only
 // ever before any Discord post happens - unlike the deliberately-rejected
@@ -83,9 +89,19 @@ export function sqlIdList(ids) {
   return ids.map((id) => `'${String(id).replace(/'/g, "''")}'`).join(", ");
 }
 
+/** Appends the dev-tainted exclusion to a population clause, only if any dev
+ * ids exist: an empty list must not produce invalid `NOT IN ()` SQL (#1720).
+ * For a population other than the Mac app, which productionClauseFor owns. */
+export function excludingDevIds(clause, devIds) {
+  if (devIds.length === 0) return clause;
+  return `${clause}
+    AND distinct_id NOT IN (${sqlIdList(devIds)})`;
+}
+
 /** Converts a resolved dev-tainted distinct_id list (from resolveDevIds) into
- * the reusable production-filter predicate: environment = production, AND (only
- * if any dev ids exist) NOT IN that literal list.
+ * the reusable production-filter predicate: the Mac app in production (see
+ * MAC_PRODUCTION_CLAUSE), AND (only if any dev ids exist) NOT IN that literal
+ * list.
  *
  * Resolving the list ONCE per report run and threading the result through every
  * query replaces the old per-query inline dev-exclusion subquery, which
@@ -96,9 +112,7 @@ export function sqlIdList(ids) {
  * and must not produce invalid `NOT IN ()` SQL, hence the empty-list branch
  * (#1720). */
 export function productionClauseFor(devIds) {
-  if (devIds.length === 0) return ENV_ONLY;
-  return `${ENV_ONLY}
-    AND distinct_id NOT IN (${sqlIdList(devIds)})`;
+  return excludingDevIds(MAC_PRODUCTION_CLAUSE, devIds);
 }
 
 /** Resolves the whole-history dev-tainted distinct_id list ONCE per report run
@@ -320,4 +334,4 @@ export function windowClause(startUTC, endUTC) {
   return `timestamp >= '${sqlTimestamp(startUTC)}' AND timestamp < '${sqlTimestamp(endUTC)}'`;
 }
 
-export { ENV_ONLY, PER_USER_LIST_LIMIT, RETRYABLE_POSTHOG_STATUSES };
+export { MAC_PRODUCTION_CLAUSE, PER_USER_LIST_LIMIT, RETRYABLE_POSTHOG_STATUSES };

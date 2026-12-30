@@ -204,6 +204,9 @@ against an independently written oracle query.
 
 - **`properties.<name>`, never a bare name.** Bare event-property names do not
   resolve in PostHog HogQL. A regex test enforces this.
+- **The production predicate counts the Mac app only.** It excludes Android and
+  Windows, which send the same event names with their own `app` value. A row with
+  no `app` value counts as Mac: versions from before 2026-09 send none.
 - **The production predicate does not belong on website queries.**
   `productionClauseFor` always begins `properties.environment = 'production'`,
   and website events carry no environment property, so applying it returns
@@ -226,9 +229,16 @@ the daily report's per-day shape:
 
 ```
 160 people used EnviousWispr this week.
+3 Windows direct installs dictated this week.
 43 people began setting up.
 40 people finished setting up. Of those, 35 also dictated.
 ```
+
+Every number is the Mac app, except the Windows line. That line is its own query
+(`windowsDirectSql`): distinct installs with a successful dictation in the week,
+`app = 'enviouswispr-windows'`, `packaging = 'direct'`, production, dev machines
+excluded. It is left out when the count is 0, and says "temporarily unavailable"
+when its query fails.
 
 "Used" means at least one successful dictation, not a launch. Someone who opens
 the app and never dictates is not counted as a user.

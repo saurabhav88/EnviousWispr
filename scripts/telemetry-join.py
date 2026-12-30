@@ -919,9 +919,14 @@ class PostHogClient:
         )
 
     def environment_clause(self) -> str:
-        """The environment filter plus, for PRODUCTION only, the resolve-once
-        dev-taint exclusion. An empty dev list is legitimate and must not produce
-        `NOT IN ()`.
+        """The Mac app in the chosen environment plus, for PRODUCTION only, the
+        resolve-once dev-taint exclusion. An empty dev list is legitimate and must
+        not produce `NOT IN ()`.
+
+        The app condition applies to BOTH environments: the Android and Windows
+        apps send the same event names into the same project, in development too.
+        A row with no `app` value is kept, because Mac versions from before
+        2026-09 send none.
 
         The exclusion is deliberately NOT applied to a development query: in that
         mode the dev-tainted installs ARE the population, so excluding them would
@@ -930,7 +935,10 @@ class PostHogClient:
         """
         if self.environment not in ENVIRONMENTS:
             raise ConfigError(f"unknown environment {self.environment!r}")
-        clause = f"properties.environment = '{self.environment}'"
+        clause = (
+            f"properties.environment = '{self.environment}'"
+            " AND coalesce(properties.app, 'enviouswispr') = 'enviouswispr'"
+        )
         if self.environment == "production":
             if self.dev_ids is None:
                 raise IncompleteError("dev-tainted install ids were never resolved")
@@ -2941,7 +2949,11 @@ def run_self_test() -> int:
     resolved = ph.resolve_dev_ids()
     assert resolved == ("dev-install-1", "dev-install-2"), resolved
     clause = ph.environment_clause()
-    assert "properties.environment = 'production'" in clause, clause
+    assert clause.startswith(
+        "properties.environment = 'production'"
+        " AND coalesce(properties.app, 'enviouswispr') = 'enviouswispr'"
+    ), clause
+    assert " OR " not in clause, clause
     assert "distinct_id NOT IN ('dev-install-1', 'dev-install-2')" in clause, clause
     empty = PostHogClient(SENTINEL_POSTHOG_KEY, FixtureTransport([]), lambda _s: None)
     empty.dev_ids = ()
@@ -3108,7 +3120,10 @@ def run_self_test() -> int:
         SENTINEL_POSTHOG_KEY, FixtureTransport([]), lambda _s: None, environment="development"
     )
     dev_clause = dev_client.environment_clause()
-    assert "properties.environment = 'development'" in dev_clause, dev_clause
+    assert dev_clause == (
+        "properties.environment = 'development'"
+        " AND coalesce(properties.app, 'enviouswispr') = 'enviouswispr'"
+    ), dev_clause
     assert "NOT IN" not in dev_clause, dev_clause
     prod_client = PostHogClient(SENTINEL_POSTHOG_KEY, FixtureTransport([]), lambda _s: None)
     prod_client.dev_ids = ("dev-1",)

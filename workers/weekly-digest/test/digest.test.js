@@ -17,6 +17,8 @@ import worker, {
   fetchCloudflareStats,
   fetchGitHubDownloads,
   appUsageSql,
+  onboardActivateSql,
+  windowsDirectSql,
   websiteSql,
   downloadsSql,
   downloadSourcesSql,
@@ -36,6 +38,7 @@ import worker, {
   SOURCE_LABELS,
 } from "../src/index.js";
 import { SENTRY_CALLS_PER_DIGEST } from "../../reporting/sentry-section.js";
+import { productionClauseFor } from "../../shared/posthog.js";
 
 // Every event-property reference must be qualified as properties.<name>: a bare
 // name does not resolve in PostHog HogQL. This regex catches the regression
@@ -146,6 +149,7 @@ const POSTHOG_ROWS = {
   speaker_labels_load_check: { results: [[7, 1, 1]], columns: ["loaded", "failed", "failed_installs"] },
   speaker_labels_failed_machines: { results: [["MacBookAir10,1", 1]], columns: ["bucket", "n"] },
   speaker_labels_failed_os: { results: [["14.6.1", 1]], columns: ["bucket", "n"] },
+  windows_direct: { results: [[0]], columns: ["installs"] },
 };
 
 const CF_BODY = {
@@ -353,7 +357,7 @@ test("a clean run makes exactly 8 PostHog requests: 1 preflight + 7 metrics", as
   const h = harness();
   await h.run();
   // Equality, so both an added query and a silently dropped one fail.
-  assert.equal(h.state.posthogCalls, 13);
+  assert.equal(h.state.posthogCalls, 14);
   assert.equal(h.state.queryNames.filter((q) => q === "weekly_digest_dev_ids").length, 1);
 });
 
@@ -374,6 +378,7 @@ test("every query name carries the weekly_digest label, never daily_report", asy
     "weekly_digest_speaker_labels_failed_os",
     "weekly_digest_speaker_labels_load_check",
     "weekly_digest_website",
+    "weekly_digest_windows_direct",
   ]);
 });
 
@@ -1907,4 +1912,60 @@ test("cloud: fetch, parse and format work in isolation", async () => {
     date: "2026-08-03", run: "101", candidates: 2, added: 1, failed: 0, outcome: "success", result: "merged",
   });
   assert.deepEqual(await fetchCloudModelListStatus(ENV, NOW, { fetchFn: async () => { throw new Error("no"); } }), { enabled: false });
+});
+
+// ---- Mac-only populations, and the Windows direct-install line ----------------
+
+const MAC_ONLY = /coalesce\(properties\.app, 'enviouswispr'\) = 'enviouswispr'/;
+const windowsAnswer = (installs) => ({ windows_direct: () => ok({ results: [[installs]], columns: ["installs"] }) });
+
+test("the Mac clause reaches the app queries, the inner active-user subquery included", () => {
+  const prod = productionClauseFor(["dev-a"]);
+  const sql = onboardActivateSql(prod, "W");
+  const inner = sql.match(/distinct_id IN \(([\s\S]*?)\)\) AS activated/)?.[1];
+  assert.ok(inner, "inner subquery");
+  assert.match(inner, MAC_ONLY);
+  assert.match(appUsageSql(prod, "W"), MAC_ONLY);
+});
+
+test("the Windows query names the Windows direct population and never the Mac clause", async () => {
+  const sql = windowsDirectSql(["dev-a"], "W");
+  assert.match(sql, /event = 'dictation\.completed' AND properties\.result = 'success'/);
+  assert.match(sql, /properties\.environment = 'production'/);
+  assert.match(sql, /properties\.app = 'enviouswispr-windows'/);
+  assert.match(sql, /properties\.packaging = 'direct'/);
+  assert.match(sql, /distinct_id NOT IN \('dev-a'\)/);
+  assert.doesNotMatch(sql, MAC_ONLY);
+  assert.doesNotMatch(sql, BARE_PROP);
+  assert.doesNotMatch(windowsDirectSql([], "W"), /NOT IN/);
+  // The same week and the same dev exclusion as the Mac query, as sent.
+  const h = harness();
+  await h.run();
+  const sent = h.state.sql.find((q) => q.includes("enviouswispr-windows"));
+  assert.match(sent, /distinct_id NOT IN \('dev-a', 'dev-b'\)/);
+  assert.ok(sent.includes(resolveWeekWindow(NOW).win), sent);
+});
+
+test("the Windows line reads for 3 and for 1, and is absent for 0", async () => {
+  for (const [installs, line] of [
+    [3, "3 Windows direct installs dictated this week."],
+    [1, "1 Windows direct install dictated this week."],
+  ]) {
+    const h = harness({ posthog: windowsAnswer(installs) });
+    await h.run();
+    const text = h.state.posts[0].embeds[3].description;
+    assert.ok(text.includes(`189 people used EnviousWispr this week.\n${line}\n`), text);
+  }
+  const h = harness({ posthog: windowsAnswer(0) });
+  await h.run();
+  assert.doesNotMatch(h.state.posts[0].embeds[3].description, /Windows/);
+});
+
+test("a failed Windows query says so on its own line and the rest of the digest is sent", async () => {
+  const h = harness({ posthog: { windows_direct: () => fail(503) } });
+  await assert.rejects(() => h.run(), /windows_direct/);
+  assert.equal(h.state.posts.length, 1);
+  const text = h.state.posts[0].embeds[3].description;
+  assert.match(text, /^The number of Windows direct installs that dictated was temporarily unavailable\.$/m);
+  assert.match(text, /189 people used EnviousWispr this week\./);
 });

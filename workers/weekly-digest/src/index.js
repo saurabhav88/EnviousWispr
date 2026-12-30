@@ -34,7 +34,8 @@
  */
 
 import {
-  ENV_ONLY,
+  MAC_PRODUCTION_CLAUSE,
+  excludingDevIds,
   productionClauseFor,
   querySection,
   resolveDevIds,
@@ -635,10 +636,26 @@ export function appUsageSql(prod, win) {
     WHERE event IN ('dictation.completed', 'onboarding.started') AND ${prod} AND ${win}`;
 }
 
+/** Windows direct-download installs with at least one successful dictation in
+ * the week: one install is one distinct_id. A population of its own, so it
+ * names the Windows app itself and never uses the Mac clause. `packaging` is
+ * the Windows client's own stamp (PostHogTelemetryClient.cs): `direct` for the
+ * download from our site, `msix` for the Store. */
+export function windowsDirectSql(devIds, win) {
+  const population = excludingDevIds(
+    "properties.environment = 'production' AND properties.app = 'enviouswispr-windows' AND properties.packaging = 'direct'",
+    devIds
+  );
+  return `SELECT uniqExact(distinct_id) AS installs
+    FROM events
+    WHERE event = 'dictation.completed' AND properties.result = 'success'
+      AND ${population} AND ${win}`;
+}
+
 /** The week's active-user population (successful dictators), used ONCE as an
  * IN-membership test inside onboardActivateSql's `activated` column.
  *
- * Deliberately ${ENV_ONLY}, not the full production predicate. The argument is
+ * Deliberately ${MAC_PRODUCTION_CLAUSE}, not the full production predicate. The argument is
  * re-derived here rather than copied from the daily report's identical-looking
  * subquery, because that file states plainly that its version is local and a
  * new caller must not assume it: every row this set is tested against came from
@@ -653,7 +670,7 @@ export function appUsageSql(prod, win) {
 function activeUsersSubquery(win) {
   return `SELECT DISTINCT distinct_id FROM events
     WHERE event = 'dictation.completed' AND properties.result = 'success'
-      AND ${ENV_ONLY} AND ${win}`;
+      AND ${MAC_PRODUCTION_CLAUSE} AND ${win}`;
 }
 
 /** The onboarding funnel's second and third steps: who finished setup this
@@ -948,14 +965,20 @@ export function formatDownloads(gh, sources, botsExcluded) {
  * product decision, raised with the founder separately; the daily report counts
  * the same property the same way (adoption.js:109) and carries the same
  * overstatement, so this is not a weekly-digest defect to fix in isolation. */
-export function formatAppUsage(usage, funnel) {
-  if (!usage && !funnel) {
+export function formatAppUsage(usage, funnel, windows = { installs: 0 }) {
+  // `windows` null means its figure could not be read; a zero prints no line.
+  if (!usage && !funnel && !(windows?.installs > 0)) {
     return ["App usage", `App usage figures were ${UNAVAILABLE} when this digest ran.`];
   }
   const lines = ["App usage"];
   lines.push(usage
     ? `${n(usage.active)} people used EnviousWispr this week.`
     : `The number of people who used the app was ${UNAVAILABLE}.`);
+  if (!windows) {
+    lines.push(`The number of Windows direct installs that dictated was ${UNAVAILABLE}.`);
+  } else if (windows.installs > 0) {
+    lines.push(`${n(windows.installs)} Windows direct ${windows.installs === 1 ? "install" : "installs"} dictated this week.`);
+  }
   lines.push(usage
     ? `${n(usage.fresh)} people began setting up.`
     : `The number of people who began setting up was ${UNAVAILABLE}.`);
@@ -1288,9 +1311,11 @@ export async function runDigest(env, deps = {}) {
   // unbounded whole-history scan. Inheriting the fatal contract would discard
   // three working sections for an app-only dependency.
   let prod = null;
+  let devIds = null;
   const failures = [];
   try {
-    prod = productionClauseFor(await resolveDevIds(env, hogqlOpts));
+    devIds = await resolveDevIds(env, hogqlOpts);
+    prod = productionClauseFor(devIds);
   } catch (err) {
     failures.push(`dev_ids: ${err.message}`);
     console.log(`weekly_digest dev_ids failed, app usage unavailable: ${err.message}`);
@@ -1313,6 +1338,7 @@ export async function runDigest(env, deps = {}) {
     posthogTasks.push(() => querySection(env, speakerLabelsLoadCheckSql(prod, window.win), "speaker_labels_load_check", hogqlOpts));
     posthogTasks.push(() => querySection(env, speakerLabelsFailedMachinesSql(prod, window.win), "speaker_labels_failed_machines", hogqlOpts));
     posthogTasks.push(() => querySection(env, speakerLabelsFailedOsSql(prod, window.win), "speaker_labels_failed_os", hogqlOpts));
+    posthogTasks.push(() => querySection(env, windowsDirectSql(devIds, window.win), "windows_direct", hogqlOpts));
   }
 
   const [posthogOutcome, cfOutcome, ghOutcome, sentryOutcome, ollamaOutcome, cloudOutcome] = await Promise.allSettled([
@@ -1360,6 +1386,7 @@ export async function runDigest(env, deps = {}) {
   //
   //   PostHog rows      site.views/.visitors, downloads.intents/.bots_excluded,
   //                     usage.active/.fresh          readAggregate, finite numbers
+  //                     windowsDirect.installs       readAggregate, finite number
   //                     meetingEcho.* (9 columns)    readAggregate, finite numbers
   //                     meetingEchoReasons[].n/.bucket  readGrouped, as sources
   //                     liveSpeakers.* (12 columns), loadChecks.*  readAggregate, finite numbers
@@ -1480,7 +1507,7 @@ export async function runDigest(env, deps = {}) {
   };
 
   let site, downloads, sources, usage, funnel, meetingEcho, meetingEchoReasons;
-  let liveSpeakers, liveShares, loadChecks, failedMachines, failedOs;
+  let liveSpeakers, liveShares, loadChecks, failedMachines, failedOs, windowsDirect;
   try {
     site = readAggregate(0, "website", ["views", "visitors"]);
     downloads = readAggregate(1, "downloads", ["intents", "bots_excluded"]);
@@ -1507,6 +1534,7 @@ export async function runDigest(env, deps = {}) {
       : null;
     failedMachines = prod ? readGrouped(10, "speaker_labels_failed_machines", ["bucket", "n"]) : null;
     failedOs = prod ? readGrouped(11, "speaker_labels_failed_os", ["bucket", "n"]) : null;
+    windowsDirect = prod ? readAggregate(12, "windows_direct", ["installs"]) : null;
   } catch (err) {
     await postFailureNotice(env, label, { fetchFn });
     throw err;
@@ -1537,7 +1565,7 @@ export async function runDigest(env, deps = {}) {
       toEmbed(formatCloudflare(cf)),
       toEmbed(formatWebsite(site, downloads ? downloads.intents : null)),
       toEmbed(formatDownloads(gh, sources, downloads ? downloads.bots_excluded : null)),
-      toEmbed(formatAppUsage(usage, funnel)),
+      toEmbed(formatAppUsage(usage, funnel, windowsDirect)),
       toEmbed(formatMeetingEcho(meetingEcho, meetingEchoReasons)),
       toEmbed(formatLiveSpeakers(liveSpeakers, liveShares, loadChecks, failedMachines, failedOs)),
       toEmbed(formatOllamaList(ollama)),

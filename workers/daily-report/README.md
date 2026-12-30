@@ -18,6 +18,11 @@ Covers the previous **complete Eastern calendar day** (midnight to midnight
 `America/New_York`, computed via the JS `Intl` API — correctly DST-aware,
 never a UTC-day approximation).
 
+Every adoption and scorecard number is the **Mac app** in production. The shared
+predicate (`workers/shared/posthog.js`) excludes the Android and Windows apps,
+which send the same event names with their own `app` value, and keeps rows with
+no `app` value, because Mac versions from before 2026-09 send none.
+
 | Line | Definition |
 |---|---|
 | People who began setting up | Unique `distinct_id`s with `onboarding.started` that day. NOT `app.launched{is_fresh_install}` — that is a STATE (`onboardingState != .completed`) that stays true until setup finishes, so it re-counted unfinished onboarding as a new install every day (#1910). Says setup BEGAN that day, not that it was a first time: Diagnostics can restart onboarding. |

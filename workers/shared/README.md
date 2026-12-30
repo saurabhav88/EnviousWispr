@@ -61,6 +61,11 @@ Transport and protocol only:
 
 - `posthog.js` — HTTP transport, retry policy, the concurrency limiter, dev-ID
   resolution, the production predicate, SQL literal escaping, row conversion.
+  The production predicate is the **Mac app** in production
+  (`MAC_PRODUCTION_CLAUSE`): it excludes the Android and Windows apps, which send
+  the same event names into the same project with their own `app` value. A row
+  with no `app` value still counts, because Mac versions from before 2026-09 are
+  in daily use and send none.
 - `discord.js` — Discord's transport limits and the supported subset of its
   payload protocol, plus one-attempt delivery.
 - `sentry.js` — Sentry's HTTP, authentication, retryable-status set, bounded
