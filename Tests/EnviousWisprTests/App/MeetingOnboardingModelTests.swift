@@ -554,4 +554,45 @@ struct MeetingOnboardingModelTests {
     await Task.yield()
     #expect(model.microphone == .granted)
   }
+
+  @Test(
+    "optional Accessibility row observes cached grant, refreshes via production trigger, and never blocks Continue"
+  )
+  func optionalAccessibilityNeverBlocksContinue() throws {
+    let settings = SettingsManager(
+      defaults: try #require(TestDefaults.suite("ew.tests.5748.setup.ax.\(UUID().uuidString)")))
+    var axGranted: Bool? = false
+    var refreshCalls = 0
+    var requestCalls = 0
+    let model = MeetingOnboardingModel(
+      dependencies: .init(
+        microphoneStatus: { .authorized },
+        requestMicrophone: {},
+        callSoundStatus: { .granted },
+        requestCallSound: { .granted },
+        calendarStatus: { .granted },
+        requestCalendar: { .value(.granted) },
+        accessibilityGranted: { axGranted },
+        requestAccessibility: { requestCalls += 1 },
+        refreshAccessibilityStatus: { refreshCalls += 1 },
+        openCallSoundSettings: {}, openCalendarSettings: {},
+        callSoundSupported: { true },
+        settings: settings,
+        emit: { _ in },
+        requestSpeakerLabelsModel: {}))
+    model.begin()
+    #expect(refreshCalls == 1)
+    #expect(model.accessibility == .notAsked)
+    #expect(model.canContinue)
+
+    model.allowAccessibility()
+    #expect(requestCalls == 1)
+    #expect(model.accessibility == .requested)
+    #expect(model.canContinue)
+
+    axGranted = true
+    model.refresh()
+    #expect(model.accessibility == .granted)
+    #expect(model.unresolved.isEmpty)
+  }
 }

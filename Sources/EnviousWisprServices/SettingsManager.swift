@@ -57,8 +57,9 @@ public final class SettingsManager {
     case meetingCallAppsOff
     /// #5750: user-added custom call-app bundle identifiers (Ask-only, never auto-start).
     case meetingCustomCallApps
-    /// #4012 D6: how many times the user answered No, per app, and whether the first tip showed.
-    case meetingCallNoCounts
+    /// #4012 D6, #5748: rolling 14-day wall-clock dismissal timestamps per app switch, and whether
+    /// the first tip showed.
+    case meetingCallNoTimestamps
     case meetingCallFirstTipShown
     /// #3973 (decision 16): the language EnviousMeet transcribes in; its own, never dictation's.
     case meetingLanguageMode
@@ -209,8 +210,9 @@ public final class SettingsManager {
     "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
     "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingSummaryUserName",
     "meetingSummaryUserContext", "meetingCallDetection",
-    "meetingCallAppsOff", "meetingCustomCallApps", "meetingCallNoCounts",
+    "meetingCallAppsOff", "meetingCustomCallApps", "meetingCallNoTimestamps",
     "meetingCallFirstTipShown", "meetingLanguageMode",
+    egmUpgradeNudgeDismissedKey,
     "meetingTranscriptEngine", "meetingLiveWordsEngine", "meetingLiveWordsLanguage",
     "hotkeyEnabled", "vadAutoStop", "vadSilenceTimeout",
     "vadSensitivity", "vadEnergyGate", "silentMicWarnings", "onboardingState",
@@ -1220,10 +1222,28 @@ public final class SettingsManager {
     }
   }
 
+  // MARK: - EG-M upgrade nudge (#5748)
+
+  private nonisolated static let egmUpgradeNudgeDismissedKey = "meetingEGMUpgradeNudgeDismissed"
+  /// True once the user dismissed the 16 GB+ Apple Intelligence to EG-M upgrade card.
+  public private(set) var egmUpgradeNudgeDismissed = false
+
+  /// Permanently hides the EG-M upgrade card on this Mac.
+  public func dismissEGMUpgradeNudge() {
+    guard !egmUpgradeNudgeDismissed else { return }
+    egmUpgradeNudgeDismissed = true
+    defaults.set(true, forKey: Self.egmUpgradeNudgeDismissedKey)
+  }
+
   /// #4017 O1: true once the user finished EnviousMeet's setup (consent and permissions). Every
   /// meeting Start is refused until then (`MeetingStartFlow`). Never reset by the app.
   public var meetingOnboardingComplete: Bool {
     didSet {
+      // #5748: persist the fresh-install FaceTime-off default BEFORE writing completion, matching
+      // #5076's `defaultPolishProvider` hand-off so the next launch never flips FaceTime back on.
+      if meetingOnboardingComplete, defaults.object(forKey: "meetingCallAppsOff") == nil {
+        defaults.set(meetingCallAppsOff, forKey: "meetingCallAppsOff")
+      }
       defaults.set(meetingOnboardingComplete, forKey: "meetingOnboardingComplete")
       onChange?(.meetingOnboardingComplete)
     }
@@ -1295,11 +1315,28 @@ public final class SettingsManager {
     }
   }
 
-  /// #4012 D6: No answers per app switch ("zoom=2,slack=1"), for the last-reminder tip.
-  public var meetingCallNoCounts: String {
+  /// #4012 D6, #5748: rolling 14-day wall-clock dismissal timestamps per app switch
+  /// ("zoom=1735500000|1735550000,browser=1735600000"). Replaces dateless `meetingCallNoCounts`.
+  public var meetingCallNoTimestamps: String {
     didSet {
-      defaults.set(meetingCallNoCounts, forKey: "meetingCallNoCounts")
-      onChange?(.meetingCallNoCounts)
+      defaults.set(meetingCallNoTimestamps, forKey: "meetingCallNoTimestamps")
+      onChange?(.meetingCallNoTimestamps)
+    }
+  }
+
+  /// #5748: single owner for updating a per-app call-detection switch and clearing its rolling
+  /// dismissal history when re-enabled or explicitly cleared (prompt mute, custom-app removal).
+  public func setCallAppEnabled(_ switchID: String, enabled: Bool, clearDismissals: Bool = false) {
+    var off = CallAppCatalog.appsOff(from: meetingCallAppsOff)
+    let changedOff = enabled ? (off.remove(switchID) != nil) : off.insert(switchID).inserted
+    if enabled || clearDismissals {
+      let cleaned = CallDismissalWindow.removing(switchID: switchID, from: meetingCallNoTimestamps)
+      if cleaned != meetingCallNoTimestamps {
+        meetingCallNoTimestamps = cleaned
+      }
+    }
+    if changedOff {
+      meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
     }
   }
 
@@ -1447,6 +1484,12 @@ public final class SettingsManager {
       {
         defaults.set(llmProvider.rawValue, forKey: "llmProvider")
       }
+      if onboardingState == .completed,
+        !defaults.bool(forKey: Self.onboardingEverCompletedKey),
+        defaults.object(forKey: "meetingCallAppsOff") == nil
+      {
+        defaults.set(meetingCallAppsOff, forKey: "meetingCallAppsOff")
+      }
       defaults.set(onboardingState.rawValue, forKey: "onboardingState")
       // Keep legacy key in sync so any existing observers see the right value.
       defaults.set(onboardingState == .completed, forKey: "hasCompletedOnboarding")
@@ -1511,6 +1554,20 @@ public final class SettingsManager {
       && onboardingStateRaw != OnboardingState.completed.rawValue
     return isFreshInstall
       ? SetupAdvice.recommendedPolishProvider() : SettingsDefaultValues.llmProvider
+  }
+
+  /// #5748: fresh installs default FaceTime call prompts OFF ("facetime"); existing installs
+  /// that already completed general onboarding or EnviousMeet setup keep FaceTime ON ("").
+  static func defaultMeetingCallAppsOff(
+    keyAbsent: Bool, everCompletedOnboarding: Bool, onboardingStateRaw: String?,
+    meetingOnboardingComplete: Bool
+  ) -> String {
+    let isFreshInstall =
+      keyAbsent && !everCompletedOnboarding
+      && onboardingStateRaw != OnboardingState.completed.rawValue
+      && !meetingOnboardingComplete
+    return isFreshInstall
+      ? CallAppFamily.facetime.rawValue : SettingsDefaultValues.meetingCallAppsOff
   }
 
   /// #1176: true once the user has EVER finished onboarding (durable; survives a
@@ -2685,9 +2742,10 @@ public final class SettingsManager {
     meetingFollowsCallMute =
       defaults.object(forKey: "meetingFollowsCallMute") as? Bool
       ?? SettingsDefaultValues.meetingFollowsCallMute
-    meetingOnboardingComplete =
+    let resolvedMeetingOnboardingComplete =
       defaults.object(forKey: "meetingOnboardingComplete") as? Bool
       ?? SettingsDefaultValues.meetingOnboardingComplete
+    meetingOnboardingComplete = resolvedMeetingOnboardingComplete
     meetingUseCalendarForNames =
       defaults.object(forKey: "meetingUseCalendarForNames") as? Bool
       ?? SettingsDefaultValues.meetingUseCalendarForNames
@@ -2700,12 +2758,19 @@ public final class SettingsManager {
     meetingCallDetection =
       defaults.string(forKey: "meetingCallDetection") ?? SettingsDefaultValues.meetingCallDetection
     meetingCallAppsOff =
-      defaults.string(forKey: "meetingCallAppsOff") ?? SettingsDefaultValues.meetingCallAppsOff
+      defaults.string(forKey: "meetingCallAppsOff")
+      ?? Self.defaultMeetingCallAppsOff(
+        keyAbsent: defaults.object(forKey: "meetingCallAppsOff") == nil,
+        everCompletedOnboarding: defaults.bool(forKey: Self.onboardingEverCompletedKey),
+        onboardingStateRaw: defaults.string(forKey: "onboardingState"),
+        meetingOnboardingComplete: resolvedMeetingOnboardingComplete)
     meetingCustomCallApps =
       defaults.stringArray(forKey: "meetingCustomCallApps")
       ?? SettingsDefaultValues.meetingCustomCallApps
-    meetingCallNoCounts =
-      defaults.string(forKey: "meetingCallNoCounts") ?? SettingsDefaultValues.meetingCallNoCounts
+    meetingCallNoTimestamps =
+      defaults.string(forKey: "meetingCallNoTimestamps")
+      ?? SettingsDefaultValues.meetingCallNoTimestamps
+    egmUpgradeNudgeDismissed = defaults.bool(forKey: Self.egmUpgradeNudgeDismissedKey)
     meetingCallFirstTipShown =
       defaults.object(forKey: "meetingCallFirstTipShown") as? Bool
       ?? SettingsDefaultValues.meetingCallFirstTipShown

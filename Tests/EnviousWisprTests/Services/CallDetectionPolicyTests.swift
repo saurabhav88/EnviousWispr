@@ -3473,4 +3473,45 @@ struct CallDetectionPolicyTests {
     #expect(props["call_app"] as? String == "custom")
   }
 
+  @Test(
+    "CallDismissalWindow keeps 4 newest wall-clock entries within 14 days and recovers from corrupt input"
+  )
+  func dismissalWindowPrunesAndCaps() {
+    let now = Date(timeIntervalSince1970: 2_000_000)
+    let expired = now.timeIntervalSince1970 - CallDismissalWindow.windowSeconds - 1
+    let inside = now.timeIntervalSince1970 - 1_000
+    let decoded = CallDismissalWindow.decode(
+      "zoom=\(Int64(expired))|\(Int64(inside))|\(Int64(inside + 10))|\(Int64(inside + 20))|\(Int64(inside + 30)),bad_entry,slack=abc"
+    )
+    let counts = CallDismissalWindow.counts(decoded, now: now)
+    #expect(counts == ["zoom": 4])
+    let recorded = CallDismissalWindow.record(switchID: "zoom", in: decoded, now: now)
+    #expect(recorded["zoom"]?.count == 4)
+    #expect(recorded["zoom"]?.last == now.timeIntervalSince1970)
+    let removed = CallDismissalWindow.removing(
+      switchID: "zoom", from: CallDismissalWindow.encode(recorded))
+    #expect(removed.isEmpty)
+  }
+
+  @Test("disableApp on Ask emits no and disableApp command; on lastTip emits disableApp command")
+  func disableAppCommands() {
+    var askStory = Story()
+    askStory.firstTipShown = true
+    askStory.ready([Self.zoom(.active)])
+    askStory.press(.disableApp)
+    #expect(askStory.interaction == .none)
+    #expect(askStory.commands.contains(.disableApp(switchID: "zoom")))
+    #expect(askStory.commands.contains(.emit(family: .zoom, answer: .no)))
+
+    var tipStory = Story()
+    tipStory.firstTipShown = true
+    tipStory.noCounts = ["zoom": 2]
+    tipStory.ready([Self.zoom(.active)])
+    tipStory.press(.no)
+    #expect(note(tipStory.interaction) == .lastTip(rule: .callWindow(.zoom), family: .zoom))
+    tipStory.press(.disableApp)
+    #expect(tipStory.interaction == .none)
+    #expect(tipStory.commands.contains(.disableApp(switchID: "zoom")))
+  }
+
 }

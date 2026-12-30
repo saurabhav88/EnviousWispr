@@ -20,7 +20,8 @@
         id: "askTeams", title: "Offer to record (Microsoft Teams app)",
         content: .ask(.app(.teams, bundleID: nil))),
       .init(
-        id: "askZoom", title: "Offer to record (Zoom app)", content: .ask(.app(.zoom, bundleID: nil))),
+        id: "askZoom", title: "Offer to record (Zoom app)",
+        content: .ask(.app(.zoom, bundleID: nil))),
       .init(
         id: "askMeetChrome", title: "Offer to record (Google Meet in Chrome)",
         content: .ask(.web(.googleMeet, browserBundleID: chrome))),
@@ -37,9 +38,11 @@
       .init(
         id: "endConfirmation", title: "Did your call end? (Google Meet in Chrome)",
         content: .endConfirmation(.web(.googleMeet, browserBundleID: chrome))),
-      .init(id: "notesWriting", title: "Meeting recorded, Writing your notes", content: .notesWriting),
       .init(
-        id: "notesReady", title: "Your notes are ready", content: .notesReady(meetingID: previewMeeting)),
+        id: "notesWriting", title: "Meeting recorded, Writing your notes", content: .notesWriting),
+      .init(
+        id: "notesReady", title: "Your notes are ready",
+        content: .notesReady(meetingID: previewMeeting)),
       .init(
         id: "manualStartZoom", title: "Started from the menu bar (Zoom call)",
         content: .manualStart(.app(.zoom, bundleID: nil))),
@@ -222,7 +225,8 @@
     ) {
       generation += 1
       let lifetime =
-        chained ? CallPopupPreviewCatalog.chainedWritingLength
+        chained
+        ? CallPopupPreviewCatalog.chainedWritingLength
         : CallPopupPreviewCatalog.lifetime(of: content)
       playing = Playing(
         entry: entry, content: content,
@@ -268,7 +272,9 @@
         yes: press("Start recording"), no: press("Not now"),
         stopRecording: press("Stop recording"), keepRecording: press("Keep recording"),
         endRecording: press("End recording"), startNewRecording: press("Start recording"),
-        openSettings: press("Open settings"), open: press("Open"), dismiss: press("Close"))
+        openSettings: press("Open settings"),
+        disableApp: press("Turn off call detection for this app"),
+        open: press("Open"), dismiss: press("Close"))
     }
   }
 #endif

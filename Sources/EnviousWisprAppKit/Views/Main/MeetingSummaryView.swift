@@ -44,6 +44,7 @@ struct MeetingSummaryView: View {
   let writePreview: (HistoryPolishChoice) -> Void
   /// #4611: the More menu's "Write summary again with" items, for the out-of-date notice.
   let refreshItems: () -> [HistoryMenuItem]
+  var physicalMemoryBytes: UInt64 = ProcessInfo.processInfo.physicalMemory
   @Environment(MeetingCoordinator.self) private var meetings
   @Environment(SettingsManager.self) private var settings
   @Environment(HistoryRepolishRunner.self) private var historyRepolish
@@ -188,13 +189,30 @@ struct MeetingSummaryView: View {
         }
       }
 
+      let showsEGMUpgrade = MeetingEGMUpgradeCard.shouldShow(
+        settings: settings, modelDelivery: modelDelivery,
+        physicalMemoryBytes: physicalMemoryBytes)
+
       if let text = documents.summary(meetingID) {
         MeetingSummaryStaleNotice(meetingID: meetingID, refreshItems: refreshItems)
-        if MeetingSummaryLongMeetingHint.shows(
+        let writtenInParts = MeetingSummaryLongMeetingHint.shows(
           writtenInParts: documents.manifest(meetingID)?.summary?.writtenInParts,
           summaryProviderID: documents.manifest(meetingID)?.summary?.inputs?.providerID,
           settings: settings)
-        {
+        if showsEGMUpgrade {
+          if writtenInParts {
+            Text(
+              "Long meeting: this summary was written in parts.",
+              comment:
+                "History, a meeting summarized in parts by Apple Intelligence when the EG-M upgrade card replaces the recommendation."
+            )
+            .font(.stHelper)
+            .foregroundStyle(.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("history.meeting.summaryLongMeeting")
+          }
+          MeetingEGMUpgradeCard(physicalMemoryBytes: physicalMemoryBytes)
+        } else if writtenInParts {
           MeetingSummaryLongMeetingHint()
         }
         TextEditor(
@@ -259,6 +277,9 @@ struct MeetingSummaryView: View {
       // ("Write summary again with") and in the out-of-date notice, and copying in the page
       // header; edit mode has no buttons under the text.
       if documents.summary(meetingID) == nil {
+        if showsEGMUpgrade {
+          MeetingEGMUpgradeCard(physicalMemoryBytes: physicalMemoryBytes)
+        }
         // The model that will write it is on the button, so it is known before the first summary
         // (founder 2026-11-19). A long model name is shortened in the middle; hover shows it whole.
         Button {

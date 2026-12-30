@@ -247,7 +247,9 @@ public struct CallDetectionPolicy: Sendable {
   }
 
   public enum Button: String, Sendable, CaseIterable {
-    case yes, no, close, keepRecording, stopRecording, endRecording, startNewRecording, openSettings
+    case yes, no, close, keepRecording, stopRecording, endRecording, startNewRecording,
+      openSettings,
+      disableApp
   }
 
   /// A start's result, as the coordinator maps `MeetingStartFlow.Outcome`.
@@ -282,6 +284,7 @@ public struct CallDetectionPolicy: Sendable {
     case stop(operation: Int, meetingID: UUID, reason: MeetingEndedTelemetry.StopReason)
     case emit(family: CallAppFamily, answer: MeetingCallPromptTelemetry.Answer)
     case countNo(switchID: String)
+    case disableApp(switchID: String)
     case markFirstTipShown
     case openMeetingPage
     /// #4578: the no-engine card's Open Settings goes to EnviousMeet > Models.
@@ -1962,6 +1965,15 @@ public struct CallDetectionPolicy: Sendable {
       set(.none)
       out.append(.emit(family: family, answer: .no))
       if let episode = episode(e) { tipAfterNo(episode, c, &out) }
+    case (.ask(let e, let family, _), .disableApp):
+      set(.none)
+      out.append(.emit(family: family, answer: .no))
+      if let episode = episode(e) {
+        out.append(.disableApp(switchID: CallAppCatalog.switchID(for: episode.rule)))
+      }
+    case (.note(.lastTip(let rule, _), _), .disableApp):
+      set(.none)
+      out.append(.disableApp(switchID: CallAppCatalog.switchID(for: rule)))
     case (.switchCall(_, let family, _, _), .no):
       set(.none)
       out.append(.emit(family: family, answer: .switchNo))
@@ -2312,5 +2324,76 @@ public struct CallDetectionPolicy: Sendable {
       if episode(e) == nil { set(.none) }
     default: break
     }
+  }
+}
+
+/// #5748: rolling 14-day wall-clock history of explicit call-prompt dismissals per switch ID.
+/// Caps stored entries at the 4 newest in-window timestamps per switch so counts 0, 1, 2, 3, >=4
+/// remain distinguishable while storage stays bounded. Never uses monotonic uptime (`systemUptime`).
+public enum CallDismissalWindow {
+  public static let windowSeconds: TimeInterval = 14 * 24 * 60 * 60
+  public static let maxStoredPerSwitch = 4
+  /// Tolerates small wall-clock jumps forward/back when validating stored timestamps.
+  private static let futureSkewSeconds: TimeInterval = 300
+
+  /// Decodes `"zoom=1735500000|1735550000,browser=1735600000"`. Malformed entries are ignored.
+  public static func decode(_ raw: String) -> [String: [TimeInterval]] {
+    var result: [String: [TimeInterval]] = [:]
+    for entry in raw.split(separator: ",") {
+      let parts = entry.split(separator: "=", maxSplits: 1)
+      guard parts.count == 2 else { continue }
+      let switchID = String(parts[0]).trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !switchID.isEmpty else { continue }
+      let timestamps = parts[1].split(separator: "|").compactMap { token -> TimeInterval? in
+        guard let value = TimeInterval(token), value.isFinite, value > 0 else { return nil }
+        return value
+      }
+      if !timestamps.isEmpty {
+        result[switchID, default: []].append(contentsOf: timestamps)
+      }
+    }
+    return result
+  }
+
+  public static func encode(_ map: [String: [TimeInterval]]) -> String {
+    map.keys.sorted().compactMap { key -> String? in
+      let values = (map[key] ?? []).sorted().suffix(maxStoredPerSwitch)
+      guard !values.isEmpty else { return nil }
+      let formatted = values.map { String(Int64($0.rounded(.towardZero))) }.joined(separator: "|")
+      return "\(key)=\(formatted)"
+    }.joined(separator: ",")
+  }
+
+  public static func pruned(_ map: [String: [TimeInterval]], now: Date) -> [String: [TimeInterval]]
+  {
+    let current = now.timeIntervalSince1970
+    var result: [String: [TimeInterval]] = [:]
+    for (switchID, timestamps) in map {
+      let kept = timestamps.filter {
+        $0.isFinite && current - $0 <= windowSeconds && $0 <= current + futureSkewSeconds
+      }.sorted().suffix(maxStoredPerSwitch)
+      if !kept.isEmpty { result[switchID] = Array(kept) }
+    }
+    return result
+  }
+
+  public static func counts(_ map: [String: [TimeInterval]], now: Date) -> [String: Int] {
+    pruned(map, now: now).mapValues(\.count)
+  }
+
+  public static func record(
+    switchID: String, in map: [String: [TimeInterval]], now: Date
+  ) -> [String: [TimeInterval]] {
+    var updated = pruned(map, now: now)
+    var entries = updated[switchID] ?? []
+    entries.append(now.timeIntervalSince1970)
+    updated[switchID] = Array(entries.sorted().suffix(maxStoredPerSwitch))
+    return updated
+  }
+
+  public static func removing(switchID: String, from raw: String) -> String {
+    var map = decode(raw)
+    guard map.removeValue(forKey: switchID) != nil else { return raw }
+    return encode(map)
   }
 }

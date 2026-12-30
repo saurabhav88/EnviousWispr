@@ -176,4 +176,12 @@ struct CallingSiteDetectionTests {
     #expect(CallAppCatalog.rule(forBundleID: "kontur.talk.helper") == .callApp(.ktalk))
     #expect(CallAppCatalog.rule(forBundleID: "kontur.talk.helper.renderer") == .callApp(.ktalk))
   }
+
+  @Test("Slack web remains huddle-verified only")
+  func slackNonHuddleRefused() {
+    #expect(CallMeetingURL.classify("https://app.slack.com/client/T123/C456") == nil)
+    #expect(CallMeetingURL.classify("https://team.slack.com/archives/C123") == nil)
+    #expect(
+      CallMeetingURL.classify("https://app.slack.com/huddle/T123/C456")?.family == .slack)
+  }
 }

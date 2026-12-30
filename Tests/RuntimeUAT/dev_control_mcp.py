@@ -685,7 +685,7 @@ def build_server():
     def ew_call_simulate(
         holders: list[dict[str, Any]] | None = None,
         press: Literal["yes", "no", "keepRecording", "stopRecording", "endRecording",
-                       "startNewRecording", "openSettings", "open", "close"] | None = None,
+                       "startNewRecording", "openSettings", "disableApp", "open", "close"] | None = None,
         clear: bool = False) -> CallToolResult:
         """Fake call apps holding the microphone (holders: {bundleID, input, evidence, url?,
         pid?}), press a call-panel button, or clear back to the real microphone. Give one; with

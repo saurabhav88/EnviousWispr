@@ -40,11 +40,11 @@ struct MeetingOnboardingView: View {
 
 /// The setup's type sizes: a step title inside the page's panel, then the settings pages'
 /// reading sizes (14-point floor).
-private extension Font {
-  static let setupTitle = Font.system(size: 22, weight: .bold)
-  static let setupLead = Font.system(size: 16, weight: .regular)
-  static let setupRowTitle = Font.system(size: 15, weight: .semibold)
-  static let setupRowLine = Font.system(size: 14, weight: .regular)
+extension Font {
+  fileprivate static let setupTitle = Font.system(size: 22, weight: .bold)
+  fileprivate static let setupLead = Font.system(size: 16, weight: .regular)
+  fileprivate static let setupRowTitle = Font.system(size: 15, weight: .semibold)
+  fileprivate static let setupRowLine = Font.system(size: 14, weight: .regular)
 }
 
 /// Four dots, the current one long: where the user is in setup. Decoration only; each screen's
@@ -63,15 +63,23 @@ private struct MeetingSetupStepDots: View {
   }
 
   var body: some View {
-    HStack(spacing: 8) {
-      ForEach(0..<4, id: \.self) { dot in
-        Capsule()
-          .fill(dot <= index ? Color.obButtonFill : Color.obTextTertiary.opacity(0.35))
-          .frame(width: dot == index ? 28 : 6, height: 6)
+    HStack(spacing: DesignSpacing.md) {
+      HStack(spacing: DesignSpacing.sm) {
+        ForEach(0..<4, id: \.self) { dot in
+          Capsule()
+            .fill(dot <= index ? Color.obButtonFill : Color.obTextTertiary.opacity(0.35))
+            .frame(width: dot == index ? 28 : 6, height: 6)
+        }
       }
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: index)
+      .accessibilityHidden(true)
+      Text(
+        "Step \(index + 1) of 4",
+        comment: "EnviousMeet setup: accessible progress counter beside the step dots."
+      )
+      .font(.stHelper)
+      .foregroundStyle(Color.obTextSecondary)
     }
-    .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: index)
-    .accessibilityHidden(true)
   }
 }
 
@@ -81,6 +89,7 @@ private struct MeetingSetupStepDots: View {
 /// is the founder-approved preview's (issue #4346, 2026-11-02), checked against the app by Codex.
 private struct MeetingSetupWelcome: View {
   @Environment(MeetingOnboardingModel.self) private var model
+  @Environment(NavigationCoordinator.self) private var navigation
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var appeared = false
 
@@ -113,58 +122,26 @@ private struct MeetingSetupWelcome: View {
         "Offline with a model on your Mac, or with your own cloud account.",
         comment: "EnviousMeet setup: welcome tile line under Summaries your way.")),
     Tile(
-      icon: "waveform",
-      title: LocalizedStringResource(
-        "Live transcript", comment: "EnviousMeet setup: welcome tile title."),
-      line: LocalizedStringResource(
-        "Watch the words appear while people talk.",
-        comment: "EnviousMeet setup: welcome tile line under Live transcript.")),
-    Tile(
       icon: "person.text.rectangle",
       title: LocalizedStringResource(
         "Real speaker names", comment: "EnviousMeet setup: welcome tile title."),
       line: LocalizedStringResource(
         "Names from Zoom, Teams and Meet calls, when available.",
-        comment: "EnviousMeet setup: welcome tile line under Real speaker names. App names are not translated.")),
-    Tile(
-      icon: "phone",
-      title: LocalizedStringResource(
-        "Notices your calls", comment: "EnviousMeet setup: welcome tile title."),
-      line: LocalizedStringResource(
-        "It can offer to record your calls. When it detects a call ending, it counts down to stop or asks whether to keep recording.",
-        comment: "EnviousMeet setup: welcome tile line under Notices your calls.")),
-    Tile(
-      icon: "play.circle",
-      title: LocalizedStringResource(
-        "Play back any moment", comment: "EnviousMeet setup: welcome tile title."),
-      line: LocalizedStringResource(
-        "Play back the audio, with a timestamp on every passage.",
-        comment: "EnviousMeet setup: welcome tile line under Play back any moment.")),
-    Tile(
-      icon: "arrow.clockwise",
-      title: LocalizedStringResource(
-        "Transcribe again", comment: "EnviousMeet setup: welcome tile title."),
-      line: LocalizedStringResource(
-        "Keep the recording and run it again with another engine.",
-        comment: "EnviousMeet setup: welcome tile line under Transcribe again.")),
-    Tile(
-      icon: "heart",
-      title: LocalizedStringResource(
-        "Free and open source", comment: "EnviousMeet setup: welcome tile title."),
-      line: LocalizedStringResource(
-        "No account, no subscription. The code is public (GPLv3).",
-        comment: "EnviousMeet setup: welcome tile line under Free and open source. GPLv3 is a license name.")),
+        comment:
+          "EnviousMeet setup: welcome tile line under Real speaker names. App names are not translated."
+      )),
   ]
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(
-        "Meeting notes, transcribed on your Mac.", comment: "EnviousMeet setup: welcome title.")
-        .font(.setupTitle)
-        .foregroundStyle(Color.obTextPrimary)
-        .kerning(-0.3)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 8)
+        "Meeting notes, transcribed on your Mac.", comment: "EnviousMeet setup: welcome title."
+      )
+      .font(.setupTitle)
+      .foregroundStyle(Color.obTextPrimary)
+      .kerning(-0.3)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.bottom, 8)
       Text(
         "A premium meeting notetaker, with summaries that can run offline on your Mac.",
         comment: "EnviousMeet setup: welcome line under the title."
@@ -174,18 +151,33 @@ private struct MeetingSetupWelcome: View {
       .fixedSize(horizontal: false, vertical: true)
       .padding(.bottom, 18)
 
-      Button {
-        model.getStarted()
-      } label: {
-        Text("Get Started", comment: "EnviousMeet setup: the welcome screen's button.")
+      HStack(spacing: DesignSpacing.lg) {
+        Button {
+          model.getStarted()
+        } label: {
+          Text("Get Started", comment: "EnviousMeet setup: the welcome screen's button.")
+        }
+        .buttonStyle(OnboardingButtonStyle())
+        .keyboardShortcut(.defaultAction)
+        .accessibilityIdentifier("meetings.setup.getStarted")
+
+        Button {
+          navigation.request(.history)
+        } label: {
+          Text(
+            "Not now",
+            comment: "EnviousMeet setup: leaves setup for History without turning it on.")
+        }
+        .buttonStyle(.link)
+        .accessibilityIdentifier("meetings.setup.skip")
       }
-      .buttonStyle(OnboardingButtonStyle())
-      .keyboardShortcut(.defaultAction)
-      .accessibilityIdentifier("meetings.setup.getStarted")
       .padding(.bottom, 24)
 
       LazyVGrid(
-        columns: [GridItem(.adaptive(minimum: 220), spacing: 12, alignment: .top)],
+        columns: [
+          GridItem(.flexible(minimum: 220), spacing: 12, alignment: .top),
+          GridItem(.flexible(minimum: 220), spacing: 12, alignment: .top),
+        ],
         alignment: .leading, spacing: 12
       ) {
         ForEach(Array(Self.tiles.enumerated()), id: \.offset) { index, tile in
@@ -228,7 +220,8 @@ private struct MeetingSetupFeatureTile: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(Color.obTextTertiary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
     .overlay(
-      RoundedRectangle(cornerRadius: 12).strokeBorder(Color.obTextTertiary.opacity(0.18), lineWidth: 1)
+      RoundedRectangle(cornerRadius: 12).strokeBorder(
+        Color.obTextTertiary.opacity(0.18), lineWidth: 1)
     )
     .accessibilityElement(children: .combine)
   }
@@ -240,32 +233,35 @@ private struct MeetingSetupFeatureTile: View {
 private struct MeetingSetupConsent: View {
   @Environment(MeetingOnboardingModel.self) private var model
 
-  private static let rows: [(icon: String, title: LocalizedStringResource, line: LocalizedStringResource)] = [
-    (
-      "bubble.left",
-      LocalizedStringResource("Ask first.", comment: "EnviousMeet setup: consent row title."),
-      LocalizedStringResource(
-        "Say you are recording when the call starts.",
-        comment: "EnviousMeet setup: consent row line under Ask first.")
-    ),
-    (
-      "globe",
-      LocalizedStringResource(
-        "Rules change by place.", comment: "EnviousMeet setup: consent row title."),
-      LocalizedStringResource(
-        "Some places need everyone in the call to agree.",
-        comment: "EnviousMeet setup: consent row line under Rules change by place.")
-    ),
-    (
-      "checkmark",
-      LocalizedStringResource(
-        "Your call, your choice.",
-        comment: "EnviousMeet setup: consent row title; a play on words (call = phone call and decision)."),
-      LocalizedStringResource(
-        "You get consent where the law needs it.",
-        comment: "EnviousMeet setup: consent row line under Your call, your choice.")
-    ),
-  ]
+  private static let rows:
+    [(icon: String, title: LocalizedStringResource, line: LocalizedStringResource)] = [
+      (
+        "bubble.left",
+        LocalizedStringResource("Ask first.", comment: "EnviousMeet setup: consent row title."),
+        LocalizedStringResource(
+          "Say you are recording when the call starts.",
+          comment: "EnviousMeet setup: consent row line under Ask first.")
+      ),
+      (
+        "globe",
+        LocalizedStringResource(
+          "Rules change by place.", comment: "EnviousMeet setup: consent row title."),
+        LocalizedStringResource(
+          "Some places need everyone in the call to agree.",
+          comment: "EnviousMeet setup: consent row line under Rules change by place.")
+      ),
+      (
+        "checkmark",
+        LocalizedStringResource(
+          "Your call, your choice.",
+          comment:
+            "EnviousMeet setup: consent row title; a play on words (call = phone call and decision)."
+        ),
+        LocalizedStringResource(
+          "You get consent where the law needs it.",
+          comment: "EnviousMeet setup: consent row line under Your call, your choice.")
+      ),
+    ]
 
   var body: some View {
     @Bindable var model = model
@@ -385,7 +381,7 @@ private struct MeetingSetupPermissions: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(
-        "Almost there. Three quick permissions.", comment: "EnviousMeet setup: permissions title."
+        "Almost there. A few quick permissions.", comment: "EnviousMeet setup: permissions title."
       )
       .font(.setupTitle)
       .foregroundStyle(Color.obTextPrimary)
@@ -394,12 +390,14 @@ private struct MeetingSetupPermissions: View {
       Group {
         if model.callSoundRequired {
           Text(
-            "EnviousMeet needs the microphone and call sound to record. Calendar is optional.",
+            "EnviousMeet needs the microphone and call sound to record. Calendar and speaker names are optional.",
             comment: "EnviousMeet setup: the line under the permissions title.")
         } else {
           Text(
-            "EnviousMeet needs the microphone to record. Calendar is optional.",
-            comment: "EnviousMeet setup: the line under the permissions title on a Mac that cannot record the call sound (below macOS 14.2).")
+            "EnviousMeet needs the microphone to record. Calendar and speaker names are optional.",
+            comment:
+              "EnviousMeet setup: the line under the permissions title on a Mac that cannot record the call sound (below macOS 14.2)."
+          )
         }
       }
       .font(.setupLead)
@@ -414,7 +412,8 @@ private struct MeetingSetupPermissions: View {
           line: LocalizedStringResource(
             "To hear your voice.", comment: "EnviousMeet setup: why the microphone."),
           state: model.microphone, busy: model.asking,
-          allow: { Task { await model.allowMicrophone() } }, skip: nil, openSettings: { Task { await model.allowMicrophone() } })
+          allow: { Task { await model.allowMicrophone() } }, skip: nil,
+          openSettings: { Task { await model.allowMicrophone() } })
         if model.callSoundRequired {
           // #4346: required, so no Not now.
           MeetingSetupPermissionRow(
@@ -440,6 +439,17 @@ private struct MeetingSetupPermissions: View {
           state: model.calendar, busy: model.asking,
           allow: { Task { await model.allowCalendar() } }, skip: { model.skipCalendar() },
           openSettings: { model.openCalendarSettings() })
+        MeetingSetupPermissionRow(
+          icon: "person.text.rectangle",
+          title: LocalizedStringResource(
+            "See who's speaking", comment: "EnviousMeet setup: optional Accessibility row title."),
+          line: LocalizedStringResource(
+            "Optional. Lets EnviousMeet show who's speaking in Zoom, Teams and Meet.",
+            comment:
+              "EnviousMeet setup: why Accessibility helps. App names are not translated."),
+          state: model.accessibility, busy: model.asking,
+          allow: { model.allowAccessibility() }, skip: { model.skipAccessibility() },
+          openSettings: { model.openAccessibilitySettings() })
       }
       .overlay(alignment: .bottom) { Divider().opacity(0.6) }
       .padding(.bottom, 28)
@@ -505,10 +515,11 @@ private struct MeetingSetupOlderMacNote: View {
         .accessibilityHidden(true)
       Text(
         "Noticing calls needs macOS 14.2 or later. You can still start recordings from the menu bar.",
-        comment: "EnviousMeet setup: in place of the call-sound row below macOS 14.2.")
-        .font(.setupRowLine)
-        .foregroundStyle(Color.obTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
+        comment: "EnviousMeet setup: in place of the call-sound row below macOS 14.2."
+      )
+      .font(.setupRowLine)
+      .foregroundStyle(Color.obTextSecondary)
+      .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 8)
     }
     .padding(.vertical, 16)
@@ -637,6 +648,10 @@ private struct MeetingSetupPermissionRow: View {
 private struct MeetingSetupDone: View {
   @Environment(MeetingOnboardingModel.self) private var model
   @Environment(MeetingSpeakerLabelsModel.self) private var speakerLabels
+  @Environment(MeetingStartFlow.self) private var startFlow
+  @Environment(TranscriptCoordinator.self) private var transcripts
+  @Environment(NavigationCoordinator.self) private var navigation
+  @State private var startingTestMeeting = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -661,7 +676,8 @@ private struct MeetingSetupDone: View {
       if model.callSoundMayAskLater {
         Text(
           "macOS may ask about call sound the first time you record.",
-          comment: "EnviousMeet setup: last screen, when macOS could not confirm the call-sound answer yet."
+          comment:
+            "EnviousMeet setup: last screen, when macOS could not confirm the call-sound answer yet."
         )
         .font(.setupRowLine)
         .foregroundStyle(Color.obTextSecondary)
@@ -688,16 +704,40 @@ private struct MeetingSetupDone: View {
           .padding(.bottom, DesignSpacing.xl)
       }
 
-      Button {
-        model.finish()
-      } label: {
-        Text(
-          "Open EnviousMeet", comment: "EnviousMeet setup: finishes setup and shows its settings."
-        )
+      HStack(spacing: DesignSpacing.lg) {
+        Button {
+          guard !startingTestMeeting else { return }
+          startingTestMeeting = true
+          model.finish()
+          transcripts.browser.showMeetings()
+          navigation.request(.history)
+          Task {
+            let outcome = await startFlow.requestStart(from: .history)
+            transcripts.handleMeetingStartOutcome(outcome)
+            startingTestMeeting = false
+          }
+        } label: {
+          Text(
+            "Record a quick test meeting",
+            comment: "EnviousMeet setup: finishes setup and starts a first test recording."
+          )
+        }
+        .buttonStyle(OnboardingButtonStyle())
+        .keyboardShortcut(.defaultAction)
+        .disabled(startingTestMeeting)
+        .accessibilityIdentifier("meetings.setup.recordTestMeeting")
+
+        Button {
+          model.finish()
+        } label: {
+          Text(
+            "Open EnviousMeet settings",
+            comment: "EnviousMeet setup: finishes setup and stays on EnviousMeet settings."
+          )
+        }
+        .buttonStyle(.link)
+        .accessibilityIdentifier("meetings.setup.finish")
       }
-      .buttonStyle(OnboardingButtonStyle())
-      .keyboardShortcut(.defaultAction)
-      .accessibilityIdentifier("meetings.setup.finish")
     }
     .frame(maxWidth: 760, alignment: .leading)
   }

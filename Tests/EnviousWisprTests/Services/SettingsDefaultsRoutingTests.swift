@@ -25,7 +25,9 @@ struct SettingsDefaultsRoutingTests {
   /// #5005 §3.4: the Record and translate key's language keeps the v2.6.2 key. Absent and
   /// invalid read English and write nothing; a stored language survives; English chosen on purpose
   /// is stored.
-  @Test("The translate key's language reads English when absent or invalid, keeps a stored language, and stores an explicit English")
+  @Test(
+    "The translate key's language reads English when absent or invalid, keeps a stored language, and stores an explicit English"
+  )
   func translateKeyTargetReadsStoresAndKeeps() {
     let key = "dictationTranslationTarget"
     #expect(SettingsManager.unifiedDefaultsKeys.contains(key))
@@ -53,7 +55,9 @@ struct SettingsDefaultsRoutingTests {
 
   /// #5005 §3.4: the translation-moved banner's cohort is decided once from the language stored
   /// before translation moved, and its dismissal is stored separately.
-  @Test("Only an install with a stored translation language joins the moved-notice cohort, once; dismissal is separate")
+  @Test(
+    "Only an install with a stored translation language joins the moved-notice cohort, once; dismissal is separate"
+  )
   func translationMovedNoticeCohortIsStampedOnce() {
     let key = "dictationTranslationTarget"
     let upgrade = Self.freshSuite()
@@ -64,7 +68,8 @@ struct SettingsDefaultsRoutingTests {
     #expect(!upgraded.showsTranslationMovedNotice)
     let relaunched = SettingsManager(defaults: upgrade)
     #expect(relaunched.isTranslationMovedNoticeCohort, "the cohort outlives the dismissal")
-    #expect(relaunched.translationMovedNoticeAcknowledged && !relaunched.showsTranslationMovedNotice)
+    #expect(
+      relaunched.translationMovedNoticeAcknowledged && !relaunched.showsTranslationMovedNotice)
 
     let invalid = Self.freshSuite()
     invalid.set("unknown", forKey: key)
@@ -112,6 +117,8 @@ struct SettingsDefaultsRoutingTests {
     // #4017: EnviousMeet starts locked, calendar names off.
     #expect(settings.meetingOnboardingComplete == false)
     #expect(settings.meetingUseCalendarForNames == false)
+    // #5748: fresh installs default FaceTime call prompts OFF until toggled back on.
+    #expect(settings.meetingCallAppsOff == CallAppFamily.facetime.rawValue)
     #expect(settings.restoreClipboardAfterPaste == true)
     // Smart insertion ships ON: the repair only fires where it is positively
     // safe, and an unrecognised word keeps today's behaviour, so the default
@@ -153,9 +160,41 @@ struct SettingsDefaultsRoutingTests {
     #expect(settings.ollamaModel == "someones-own-finetune:13b")
   }
 
+  @Test(
+    "#5748: fresh install defaults FaceTime off across onboarding completion and preserves explicit empty override"
+  )
+  func freshInstallFaceTimeOffPersistsAcrossCompletionAndExplicitOverride() {
+    let viaGeneral = Self.freshSuite()
+    let generalSettings = SettingsManager(defaults: viaGeneral)
+    #expect(generalSettings.meetingCallAppsOff == CallAppFamily.facetime.rawValue)
+    #expect(viaGeneral.object(forKey: "meetingCallAppsOff") == nil)
+    generalSettings.onboardingState = .completed
+    #expect(viaGeneral.string(forKey: "meetingCallAppsOff") == CallAppFamily.facetime.rawValue)
+    #expect(
+      SettingsManager(defaults: viaGeneral).meetingCallAppsOff == CallAppFamily.facetime.rawValue)
+
+    let viaMeeting = Self.freshSuite()
+    let meetingSettings = SettingsManager(defaults: viaMeeting)
+    #expect(meetingSettings.meetingCallAppsOff == CallAppFamily.facetime.rawValue)
+    meetingSettings.meetingOnboardingComplete = true
+    #expect(viaMeeting.string(forKey: "meetingCallAppsOff") == CallAppFamily.facetime.rawValue)
+    #expect(
+      SettingsManager(defaults: viaMeeting).meetingCallAppsOff == CallAppFamily.facetime.rawValue)
+
+    let explicitOn = Self.freshSuite()
+    explicitOn.set("", forKey: "meetingCallAppsOff")
+    let explicitSettings = SettingsManager(defaults: explicitOn)
+    #expect(explicitSettings.meetingCallAppsOff == "")
+    explicitSettings.onboardingState = .completed
+    explicitSettings.meetingOnboardingComplete = true
+    #expect(SettingsManager(defaults: explicitOn).meetingCallAppsOff == "")
+  }
+
   // MARK: - Routing
 
-  @Test("#3672: keeping dictations out of clipboard history apps is OFF on a fresh install, persists ON, and is unified")
+  @Test(
+    "#3672: keeping dictations out of clipboard history apps is OFF on a fresh install, persists ON, and is unified"
+  )
   func keepOutOfClipboardHistoryDefaultsOffAndPersistsOn() {
     let suite = Self.freshSuite()
     let settings = SettingsManager(defaults: suite)
@@ -171,7 +210,9 @@ struct SettingsDefaultsRoutingTests {
         .count == 1)
   }
 
-  @Test("#4069: Turn off dictation during meetings is OFF on a fresh install, persists both ways, notifies once, and is unified")
+  @Test(
+    "#4069: Turn off dictation during meetings is OFF on a fresh install, persists both ways, notifies once, and is unified"
+  )
   func meetingTurnsOffDictationDefaultsOffAndPersists() {
     let suite = Self.freshSuite()
     let settings = SettingsManager(defaults: suite)
@@ -191,7 +232,9 @@ struct SettingsDefaultsRoutingTests {
       SettingsManager.unifiedDefaultsKeys.filter { $0 == "meetingTurnsOffDictation" }.count == 1)
   }
 
-  @Test("#4248: Leave my voice out when I'm muted is ON on a fresh install without seeding, persists OFF across a reload, notifies once, and is unified")
+  @Test(
+    "#4248: Leave my voice out when I'm muted is ON on a fresh install without seeding, persists OFF across a reload, notifies once, and is unified"
+  )
   func meetingFollowsCallMuteDefaultsOnAndPersists() {
     let suite = Self.freshSuite()
     let settings = SettingsManager(defaults: suite)
@@ -204,7 +247,9 @@ struct SettingsDefaultsRoutingTests {
 
     #expect(seen == [.meetingFollowsCallMute])
     #expect(suite.object(forKey: "meetingFollowsCallMute") as? Bool == false)
-    #expect(SettingsManager(defaults: suite).meetingFollowsCallMute == false, "a stored off survives reload")
+    #expect(
+      SettingsManager(defaults: suite).meetingFollowsCallMute == false,
+      "a stored off survives reload")
     settings.meetingFollowsCallMute = true
     #expect(SettingsManager(defaults: suite).meetingFollowsCallMute == true)
     #expect(
@@ -237,7 +282,9 @@ struct SettingsDefaultsRoutingTests {
     #expect(seen == [.keepDictationsOutOfClipboardHistory])
   }
 
-  @Test("#1070: Remote desktop paste defaults to off, persists valid choices, falls back on unknown values, notifies once, and is unified")
+  @Test(
+    "#1070: Remote desktop paste defaults to off, persists valid choices, falls back on unknown values, notifies once, and is unified"
+  )
   func remoteDesktopPasteModeDefaultsOffAndPersists() {
     let suite = Self.freshSuite()
     let settings = SettingsManager(defaults: suite)
@@ -1034,12 +1081,14 @@ struct SettingsDefaultsRoutingTests {
   // by name; Release uses its own (identical) standard domain; every other bundle stays on its
   // own standard domain, so a test runner or a renamed measurement copy never touches the
   // production preferences.
-  @Test("only the dev bundle opens the shared domain by name", arguments: [
-    ("com.enviouswispr.app.dev", "com.enviouswispr.app"),
-    ("com.enviouswispr.app", nil),
-    ("com.enviouswispr.app.historyspeed", nil),
-    ("com.apple.dt.xctest.tool", nil),
-  ] as [(String, String?)])
+  @Test(
+    "only the dev bundle opens the shared domain by name",
+    arguments: [
+      ("com.enviouswispr.app.dev", "com.enviouswispr.app"),
+      ("com.enviouswispr.app", nil),
+      ("com.enviouswispr.app.historyspeed", nil),
+      ("com.apple.dt.xctest.tool", nil),
+    ] as [(String, String?)])
   func domainRouting(bundle: String, expected: String?) {
     #expect(SettingsDefaults.domainName(forBundle: bundle) == expected)
   }

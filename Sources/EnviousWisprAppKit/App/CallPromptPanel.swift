@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What the call panel under the menu bar shows (#4012 D2, D3, D6, D10; #4232 redesign).
 enum CallPromptContent: Equatable {
-  case ask(CallAppIdentity)
+  case ask(CallAppIdentity, disableAppName: String? = nil)
   case switchMeeting(CallAppIdentity)
   /// The call ended; the recording stops when the seconds run out. Nil identity: the call is no
   /// longer tracked by then.
@@ -63,6 +63,7 @@ struct CallPromptActions {
   var endRecording: @MainActor () -> Void = {}
   var startNewRecording: @MainActor () -> Void = {}
   var openSettings: @MainActor () -> Void = {}
+  var disableApp: @MainActor () -> Void = {}
   var open: @MainActor () -> Void = {}
   /// The × on every card that has one.
   var dismiss: @MainActor () -> Void = {}
@@ -84,6 +85,7 @@ extension CallPromptActions {
       ("openSettings", .noTranscriptionEngine),
       ("openSettings", .firstTip), ("openSettings", .lastTip):
       openSettings
+    case ("disableApp", .ask(_, .some)), ("disableApp", .lastTip): disableApp
     case ("open", .notesReady), ("open", .fileReady), ("open", .fileNeedsAttention): open
     case ("close", let content) where content.closes: dismiss
     default: nil

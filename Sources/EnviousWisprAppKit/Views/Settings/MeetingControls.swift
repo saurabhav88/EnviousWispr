@@ -13,6 +13,7 @@ import SwiftUI
 
 /// Shown before the first Start that records the call sound, before macOS asks.
 struct MeetingCallSoundExplainer: View {
+  var onOutcome: (@MainActor (MeetingStartFlow.Outcome) -> Void)? = nil
   @Environment(MeetingStartFlow.self) private var startFlow
 
   var body: some View {
@@ -27,7 +28,10 @@ struct MeetingCallSoundExplainer: View {
       .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 10) {
         Button {
-          Task { await startFlow.continueAfterExplainer() }
+          Task {
+            let outcome = await startFlow.continueAfterExplainer()
+            onOutcome?(outcome)
+          }
         } label: {
           EnviousButtonLabel(
             LocalizedStringResource(
@@ -939,9 +943,7 @@ struct MeetingCallAppsRow: View {
         isOn: Binding(
           get: { !CallAppCatalog.appsOff(from: settings.meetingCallAppsOff).contains(id) },
           set: { on in
-            var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
-            if on { off.remove(id) } else { off.insert(id) }
-            settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
+            settings.setCallAppEnabled(id, enabled: on)
           })
       )
       .labelsHidden()
@@ -1079,10 +1081,7 @@ struct MeetingCallAppsRow: View {
       settings.meetingCustomCallApps = updated
     }
     let switchID = CallAppCatalog.customSwitchID(for: id)
-    var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
-    if off.remove(switchID) != nil {
-      settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
-    }
+    settings.setCallAppEnabled(switchID, enabled: true)
   }
 
   private func removeCustomApp(_ bundleID: String) {
@@ -1091,13 +1090,6 @@ struct MeetingCallAppsRow: View {
     settings.meetingCustomCallApps = settings.meetingCustomCallApps.filter {
       $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != id
     }
-    var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
-    if off.remove(switchID) != nil {
-      settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
-    }
-    var counts = CallDetectionCoordinator.counts(settings.meetingCallNoCounts)
-    if counts.removeValue(forKey: switchID) != nil {
-      settings.meetingCallNoCounts = CallDetectionCoordinator.encode(counts)
-    }
+    settings.setCallAppEnabled(switchID, enabled: true, clearDismissals: true)
   }
 }

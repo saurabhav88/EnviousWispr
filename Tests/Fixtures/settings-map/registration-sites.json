@@ -111,6 +111,7 @@
  "MeetingSummariesTab.swift | SettingsRow | exempt .statusLine",
  "MeetingSummariesTab.swift | SettingsSummaryCard | map .id(.meetingSummaryEngine)",
  "MeetingSummariesTab.swift | settingsMapExemptScope | .meetingSummarySetup, true",
+ "MeetingSummariesTab.swift | settingsMapExemptScope | .meetingSummarySetup, true",
  "MeetingSummariesTab.swift | settingsMapRegistration | entry.meetingSummaryMapID",
  "MeetingsView.swift | SettingsRow | exempt .statusLine",
  "MeetingsView.swift | SettingsRow | exempt .statusLine",

@@ -1644,7 +1644,7 @@ package final class WisprBootstrapper {
       if key == .meetingCustomCallApps {
         meetingBox.callDetection?.customCallAppsChanged()
       } else if key == .meetingOnboardingComplete || key == .meetingCallDetection
-        || key == .meetingCallAppsOff || key == .meetingCallNoCounts
+        || key == .meetingCallAppsOff || key == .meetingCallNoTimestamps
         || key == .meetingCallFirstTipShown
       {
         meetingBox.callDetection?.settingsChanged()
@@ -3961,6 +3961,18 @@ package final class WisprBootstrapper {
         },
         refreshCalendarStatus: { [permissions] in
           _ = await permissions.refreshCalendarStatusAsync()
+        },
+        accessibilityGranted: { [permissions] in permissions.resolvedAccessibilityGranted },
+        requestAccessibility: { [permissions] in
+          _ = permissions.requestAccessibilityAccess()
+          permissions.startMonitoring()
+        },
+        openAccessibilitySettings: { [permissions] in
+          permissions.openAccessibilitySettings()
+          permissions.startMonitoring()
+        },
+        refreshAccessibilityStatus: { [permissions] in
+          permissions.refreshAccessibilityStatus()
         },
         openCallSoundSettings: { [permissions] in permissions.openSystemAudioRecordingSettings() },
         openCalendarSettings: { [permissions] in permissions.openCalendarSettings() },

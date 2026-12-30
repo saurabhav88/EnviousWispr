@@ -95,24 +95,24 @@ private struct CallPromptCard: View {
 
   private var closeButton: some View {
     Button(action: actions.dismiss) {
-        Image(systemName: "xmark")
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(Color.stTextTertiary)
-          .frame(width: 24, height: 24)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(
-        Text(
-          resource(
-            content.hasTimer
-              ? LocalizedStringResource(
-                "Hide",
-                comment:
-                  "EnviousMeet: VoiceOver name of the x on a card with a running timer; it only hides the card and the timer goes on."
-              )
-              : LocalizedStringResource("Close", comment: "EnviousMeet: closes the call panel."))
-        ))
+      Image(systemName: "xmark")
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(Color.stTextTertiary)
+        .frame(width: 24, height: 24)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(
+      Text(
+        resource(
+          content.hasTimer
+            ? LocalizedStringResource(
+              "Hide",
+              comment:
+                "EnviousMeet: VoiceOver name of the x on a card with a running timer; it only hides the card and the timer goes on."
+            )
+            : LocalizedStringResource("Close", comment: "EnviousMeet: closes the call panel."))
+      ))
   }
 
   @ViewBuilder private var picture: some View {
@@ -121,7 +121,7 @@ private struct CallPromptCard: View {
       CallNotesLips(size: 40, animated: !reduceMotion)
     case .notesReady, .fileReady, .fileNeedsAttention:
       CallNotesLips(size: 40, animated: false)
-    case .ask(let identity), .switchMeeting(let identity), .endConfirmation(let identity),
+    case .ask(let identity, _), .switchMeeting(let identity), .endConfirmation(let identity),
       .switchNotConfirmed(let identity), .manualStart(let identity), .countdown(let identity?, _):
       CallAppIdentityTile(identity: identity, size: 40)
     case .countdown(nil, _), .needsAttention, .couldNotStart, .noTranscriptionEngine, .firstTip,
@@ -155,12 +155,12 @@ private struct CallPromptCard: View {
 
   private var title: LocalizedStringResource {
     switch content {
-    case .ask(let identity) where identity.family == .slack:
+    case .ask(let identity, _) where identity.family == .slack:
       LocalizedStringResource(
         "Take notes on this Slack huddle?",
         comment:
           "EnviousMeet: a Slack huddle uses the microphone; recording is offered, not started.")
-    case .ask(let identity):
+    case .ask(let identity, _):
       LocalizedStringResource(
         "Take notes on this \(identity.shortName) call?",
         comment:
@@ -236,13 +236,16 @@ private struct CallPromptCard: View {
         comment: "EnviousMeet: shown once after the first No to Record this call?")
     case .lastTip(let app):
       LocalizedStringResource(
-        "You said No to \(app) a few times. Last reminder: you can turn off \(app) in EnviousMeet settings.",
-        comment: "EnviousMeet: shown once after the third No for one app; the app's name twice.")
+        "You skipped \(app) 3 times in the last 14 days. Turning off call detection for \(app) also stops automatic recording for it.",
+        comment:
+          "EnviousMeet: shown after the third Not now for one app within 14 days; the app's name twice. Explains automatic recording stops too."
+      )
     case .stillInMeeting:
       LocalizedStringResource(
         "Still in a meeting?",
         comment:
-          "EnviousMeet: no words were heard for 10 minutes; the recording stops soon unless the user keeps it.")
+          "EnviousMeet: no words were heard for 10 minutes; the recording stops soon unless the user keeps it."
+      )
     case .fileReady: FileImportFinishedCard.title(.ready)
     case .fileNeedsAttention: FileImportFinishedCard.title(.needsAttention)
     }
@@ -278,7 +281,29 @@ private struct CallPromptCard: View {
 
   @ViewBuilder private var buttons: some View {
     switch content {
-    case .ask, .switchMeeting:
+    case .ask(_, let disableAppName):
+      VStack(alignment: .leading, spacing: DesignSpacing.sm) {
+        HStack(spacing: DesignSpacing.md) {
+          startButton(actions.yes)
+          notNowButton(actions.no)
+        }
+        if let disableAppName {
+          Button(action: actions.disableApp) {
+            Text(
+              resource(
+                Self.disableAppLabel(disableAppName))
+            )
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityIdentifier("callPrompt.disableApp")
+        }
+      }
+    case .switchMeeting:
       HStack(spacing: 8) {
         startButton(actions.yes)
         notNowButton(actions.no)
@@ -321,14 +346,32 @@ private struct CallPromptCard: View {
           "Open", comment: "EnviousMeet: opens the recorded meeting in History."),
         primary: true, action: actions.open)
     // #4578: the no-engine card's button opens EnviousMeet > Models (the policy picks the tab).
-    case .needsAttention, .couldNotStart, .noTranscriptionEngine, .firstTip, .lastTip:
+    case .needsAttention, .couldNotStart, .noTranscriptionEngine, .firstTip:
       button(
         LocalizedStringResource(
           "Open settings", comment: "EnviousMeet: opens the EnviousMeet settings page."),
         primary: true, action: actions.openSettings)
+    case .lastTip(let app):
+      VStack(alignment: .leading, spacing: DesignSpacing.sm) {
+        button(
+          Self.disableAppLabel(app),
+          primary: true, allowWrap: true, action: actions.disableApp)
+        button(
+          LocalizedStringResource(
+            "Open settings", comment: "EnviousMeet: opens the EnviousMeet settings page."),
+          primary: false, action: actions.openSettings)
+      }
     case .notesWriting, .manualStart:
       EmptyView()
     }
+  }
+
+  private static func disableAppLabel(_ app: String) -> LocalizedStringResource {
+    LocalizedStringResource(
+      "Turn off call detection for \(app)",
+      comment:
+        "EnviousMeet: turns off call detection (including automatic recording) for the named app switch."
+    )
   }
 
   private func startButton(_ action: @escaping @MainActor () -> Void) -> some View {
@@ -349,7 +392,7 @@ private struct CallPromptCard: View {
   }
 
   private func button(
-    _ title: LocalizedStringResource, primary: Bool, dot: Bool = false,
+    _ title: LocalizedStringResource, primary: Bool, dot: Bool = false, allowWrap: Bool = false,
     action: @escaping @MainActor () -> Void
   ) -> some View {
     Button(action: action) {
@@ -360,13 +403,22 @@ private struct CallPromptCard: View {
             .frame(width: 8, height: 8)
             .accessibilityHidden(true)
         }
-        Text(resource(title))
-          .font(.system(size: 14, weight: .semibold))
-          .lineLimit(1)
-          .minimumScaleFactor(0.85)
+        Group {
+          if allowWrap {
+            Text(resource(title))
+              .multilineTextAlignment(.center)
+              .fixedSize(horizontal: false, vertical: true)
+          } else {
+            Text(resource(title))
+              .lineLimit(1)
+              .minimumScaleFactor(0.85)
+          }
+        }
+        .font(.system(size: 14, weight: .semibold))
       }
       .foregroundStyle(primary ? Color.white : Color.stTextPrimary)
       .padding(.horizontal, primary ? 12 : 16)
+      .padding(.vertical, allowWrap ? DesignSpacing.sm : 0)
       .frame(maxWidth: primary ? .infinity : nil, minHeight: 36)
       .background(
         primary ? Color.stAccentSolid : Color.clear, in: RoundedRectangle(cornerRadius: 10)

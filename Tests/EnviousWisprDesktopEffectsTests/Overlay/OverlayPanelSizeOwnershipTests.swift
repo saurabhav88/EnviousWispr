@@ -2,8 +2,8 @@ import AppKit
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprDesktopEffects
-import Testing
 import SwiftUI
+import Testing
 
 @testable import EnviousWisprAppKit
 
@@ -78,7 +78,8 @@ struct OverlayPanelSizeOwnershipTests {
     host.resizeCurrentPresentation(to: grown)
     CATransaction.flush()
     let view = try #require(panel.contentView?.subviews.first, "the pill's view left the panel")
-    #expect(panel.frame.size == grown, "the host asked for \(grown); the window is \(panel.frame.size)")
+    #expect(
+      panel.frame.size == grown, "the host asked for \(grown); the window is \(panel.frame.size)")
     #expect(
       view.frame.size == grown,
       "the window grew to \(grown) and the pill's view stayed \(view.frame.size)")
@@ -100,39 +101,55 @@ struct OverlayPanelSizeOwnershipTests {
     prompt.show(.ask(zoom), actions: .init())
     let panel = try #require(panels.first?.underlyingPanel, "the actual call panel was not built")
     let initialWidth = panel.frame.width
-    #expect(initialWidth >= 340 && initialWidth <= 400,
-      "D2 needs its approved readable card width; this is not a claim of a historical geometry failure")
+    #expect(
+      initialWidth >= 340 && initialWidth <= 400,
+      "D2 needs its approved readable card width; this is not a claim of a historical geometry failure"
+    )
     var shortHeight: CGFloat = 0
     var countdownID: Int?
     var initialPresentationID: Int?
     let contents: [CallPromptContent] = [
-      .ask(zoom), .countdown(zoom, secondsLeft: 10), .countdown(zoom, secondsLeft: 9),
+      .ask(zoom), .ask(zoom, disableAppName: "Zoom"),
+      .ask(meet, disableAppName: "Réunions dans un navigateur"),
+      .countdown(zoom, secondsLeft: 10),
+      .countdown(zoom, secondsLeft: 9),
       .lastTip(appName: "Microsoft Teams (Geschäfts- oder Schulkonto)"), .endConfirmation(meet),
       .notesWriting, .notesReady(meetingID: UUID()), .manualStart(.microphone(withCallSound: true)),
     ]
     for content in contents {
       prompt.show(content, actions: .init())
       let placed = panel.frame
-      #expect(placed.width.isFinite && placed.height.isFinite && placed.width > 0 && placed.height > 0)
+      #expect(
+        placed.width.isFinite && placed.height.isFinite && placed.width > 0 && placed.height > 0)
       CATransaction.flush()
       #expect(panel.frame == placed, "the view changed the host-assigned frame after window layout")
       let container = try #require(panel.contentView)
-      let hosted = (container as? NSHostingView<CallPromptView>)
+      let hosted =
+        (container as? NSHostingView<CallPromptView>)
         ?? container.subviews.compactMap { $0 as? NSHostingView<CallPromptView> }.first
       let view = try #require(hosted, "the actual call card left its host")
       #expect(view.frame.size == container.bounds.size, "the card must follow its window")
       let identity = view.rootView.model.presentationID
       switch content {
-      case .ask:
-        shortHeight = placed.height
-        initialPresentationID = identity
-        prompt.show(content, actions: .init())
-        #expect(view.rootView.model.presentationID == identity, "action refreshes do not replay entrance")
+      case .ask(_, let disableAppName):
+        if disableAppName == nil {
+          shortHeight = placed.height
+          initialPresentationID = identity
+          prompt.show(content, actions: .init())
+          #expect(
+            view.rootView.model.presentationID == identity,
+            "action refreshes do not replay entrance")
+        } else if disableAppName == "Réunions dans un navigateur" {
+          #expect(
+            placed.height > shortHeight,
+            "long wrapped mute label grows before the host places the card")
+        }
       case .countdown(_, secondsLeft: 10): countdownID = identity
       case .countdown(_, secondsLeft: 9):
         #expect(identity == countdownID, "countdown ticks do not recreate entrance motion")
       case .lastTip:
-        #expect(placed.height > shortHeight, "long readable copy grows before the host places the card")
+        #expect(
+          placed.height > shortHeight, "long readable copy grows before the host places the card")
       default: break
       }
       #expect(panel.frame.width == initialWidth, "long copy wraps without widening the card")
@@ -146,12 +163,13 @@ struct OverlayPanelSizeOwnershipTests {
     #expect(panel.isVisible && panel.frame == shownAgain)
     #expect(!panel.isKeyWindow, "the call card must not claim keyboard focus on presentation")
     let container = try #require(panel.contentView)
-    let host = try #require(container.subviews.compactMap { $0 as? NSHostingView<CallPromptView> }.first)
-    #expect(host.rootView.model.presentationID > (initialPresentationID ?? 0),
+    let host = try #require(
+      container.subviews.compactMap { $0 as? NSHostingView<CallPromptView> }.first)
+    #expect(
+      host.rootView.model.presentationID > (initialPresentationID ?? 0),
       "showing a new prompt after hide gets a new finite presentation lifetime")
     try Self.writeStandaloneRendersIfRequested()
   }
-
 
   /// Bounded opt-in export of the actual view, following the existing hosting/bitmap route.
   /// This proves explicit app-catalog lookup in an unhosted test, not general module reuse.
@@ -160,9 +178,11 @@ struct OverlayPanelSizeOwnershipTests {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
       .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     let app = root.appending(path: ".derivedData/L10n/Build/Products/Release/EnviousWispr.app")
-    try #require(FileManager.default.fileExists(atPath: app.appending(path: "Contents/Info.plist").path),
+    try #require(
+      FileManager.default.fileExists(atPath: app.appending(path: "Contents/Info.plist").path),
       "build the actual app's reviewed catalog through the compiler-only Release route first")
-    let data = try Data(contentsOf: root.appending(path: "Sources/EnviousWispr/Resources/Localizable.xcstrings"))
+    let data = try Data(
+      contentsOf: root.appending(path: "Sources/EnviousWispr/Resources/Localizable.xcstrings"))
     let catalog = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     let strings = try #require(catalog["strings"] as? [String: Any])
     func german(_ key: String) throws -> String {
@@ -170,29 +190,39 @@ struct OverlayPanelSizeOwnershipTests {
       let languages = try #require(entry["localizations"] as? [String: Any])
       let language = try #require(languages["de"] as? [String: Any])
       let unit = try #require(language["stringUnit"] as? [String: Any])
-      try #require(unit["state"] as? String == "translated", "review German before accepting renders")
+      try #require(
+        unit["state"] as? String == "translated", "review German before accepting renders")
       return try #require(unit["value"] as? String)
     }
-    func transform(_ resource: LocalizedStringResource, language: String) -> LocalizedStringResource {
-      let value = LocalizedStringResource(resource.defaultValue, table: resource.table,
+    func transform(_ resource: LocalizedStringResource, language: String) -> LocalizedStringResource
+    {
+      let value = LocalizedStringResource(
+        resource.defaultValue, table: resource.table,
         locale: Locale(identifier: language), bundle: .atURL(app))
-      #expect(value.key == resource.key,
+      #expect(
+        value.key == resource.key,
         "this render route supports current key-and-value resources, not different explicit keys")
       return value
     }
     let appName = "Teams"
     let body = LocalizedStringResource("Take notes on this \(appName) call?")
     let bodyExpected = try german(body.key).replacingOccurrences(of: "%@", with: appName)
-    #expect(String(localized: transform(body, language: "de")) == bodyExpected,
+    #expect(
+      String(localized: transform(body, language: "de")) == bodyExpected,
       "German lookup must preserve the real app-name interpolation, not fall back to English")
     let seconds = 9
     let countdown = LocalizedStringResource("Recording stops in \(seconds) seconds")
-    let countdownExpected = String(format: try german(countdown.key), locale: Locale(identifier: "de"), Int64(seconds))
-    #expect(String(localized: transform(countdown, language: "de")) == countdownExpected,
+    let countdownExpected = String(
+      format: try german(countdown.key), locale: Locale(identifier: "de"), Int64(seconds))
+    #expect(
+      String(localized: transform(countdown, language: "de")) == countdownExpected,
       "German countdown lookup must preserve integer interpolation")
-    for key in ["Start recording", "Not now", "Stop recording", "Keep recording", "End recording",
-      "Did your call end?", "I'll keep recording unless you choose Stop recording.", "Meeting recorded",
-      "Writing your notes…", "Your notes are ready", "Open"] {
+    for key in [
+      "Start recording", "Not now", "Stop recording", "Keep recording", "End recording",
+      "Did your call end?", "I'll keep recording unless you choose Stop recording.",
+      "Meeting recorded",
+      "Writing your notes…", "Your notes are ready", "Open",
+    ] {
       let original = LocalizedStringResource(String.LocalizationValue(stringLiteral: key))
       #expect(String(localized: transform(original, language: "de")) == (try german(key)))
     }
@@ -203,8 +233,14 @@ struct OverlayPanelSizeOwnershipTests {
       ("en", true, .ask(.app(.zoom, bundleID: nil)), "ask"),
       ("de", false, .ask(.app(.teams, bundleID: nil)), "ask"),
       ("de", true, .countdown(.app(.teams, bundleID: nil), secondsLeft: 9), "countdown"),
-      ("en", false, .endConfirmation(.web(.googleMeet, browserBundleID: "com.google.chrome")), "end-confirmation"),
-      ("de", true, .endConfirmation(.web(.googleMeet, browserBundleID: "com.google.chrome")), "end-confirmation"),
+      (
+        "en", false, .endConfirmation(.web(.googleMeet, browserBundleID: "com.google.chrome")),
+        "end-confirmation"
+      ),
+      (
+        "de", true, .endConfirmation(.web(.googleMeet, browserBundleID: "com.google.chrome")),
+        "end-confirmation"
+      ),
       ("en", true, .notesWriting, "notes-writing"),
       ("de", false, .notesReady(meetingID: UUID()), "notes-ready"),
       ("de", true, .manualStart(.microphone(withCallSound: true)), "manual-start"),
@@ -213,14 +249,17 @@ struct OverlayPanelSizeOwnershipTests {
     for (language, dark, content, name) in cases {
       let model = CallPromptModel()
       model.content = content
-      let view = CallPromptView(model: model,
-        resourceTransform: { transform($0, language: language) }, reduceMotionOverride: true)
-        .environment(\.locale, Locale(identifier: language))
-        .environment(\.colorScheme, dark ? .dark : .light)
+      let view = CallPromptView(
+        model: model,
+        resourceTransform: { transform($0, language: language) }, reduceMotionOverride: true
+      )
+      .environment(\.locale, Locale(identifier: language))
+      .environment(\.colorScheme, dark ? .dark : .light)
       let host = NSHostingView(rootView: AnyView(view))
       host.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
       host.frame = CGRect(x: 0, y: 0, width: 380, height: 600)
-      let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+      let window = NSWindow(
+        contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
       window.isReleasedWhenClosed = false
       window.appearance = host.appearance
       let container = NSView(frame: host.frame)

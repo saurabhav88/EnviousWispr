@@ -267,6 +267,8 @@ struct SettingsMapRenderingTests {
       "meetings.summaries.openAI",
       // #4443: EG-M is selectable across all Macs; its setup shows Download vs Ready + Remove.
       "meetings.summaries.egM", "meetings.summaries.egM.installed",
+      // #5748: eligible Apple Intelligence state shows the exempt EG-M upgrade card.
+      "meetings.summaries.appleIntelligence",
       // #4320: the Models tab with a live engine chosen, which shows the Live Preview language row.
       "meetings.models.universal",
     ]
@@ -368,7 +370,8 @@ struct SettingsMapRenderingTests {
     ],
     .microphone: [
       .sectionMicrophone, .inputDevice, .micReadiness, .mediaDuringDictation, .silentMicWarning,
-      .sectionBluetooth, .fastBluetoothMode, .showBluetoothTips, .bluetoothGuide, .bluetoothGuideLearnMore,
+      .sectionBluetooth, .fastBluetoothMode, .showBluetoothTips, .bluetoothGuide,
+      .bluetoothGuideLearnMore,
     ],
     .livePreview: [
       .sectionLivePreview, .livePreview, .sectionPreviewEngine, .previewEngine,
@@ -603,7 +606,8 @@ struct SettingsMapRenderingTests {
       .aiPolishWhyUseS1Mini, .localModelDownload, .s1Tone, .s1Structure, .s1Context,
     ],
     .openAI: [
-      .aiPolishWhyUseOpenAI, .aiPolishLinkOpenAIRateLimits, .openAIAuthMode, .apiKeyOpenAI, .apiKeySave,
+      .aiPolishWhyUseOpenAI, .aiPolishLinkOpenAIRateLimits, .openAIAuthMode, .apiKeyOpenAI,
+      .apiKeySave,
       .apiKeyGetKeyLink, .polishModel, .polishModelRefresh,
     ],
     .gemini: [

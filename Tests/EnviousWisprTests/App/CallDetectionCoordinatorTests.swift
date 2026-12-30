@@ -303,7 +303,7 @@
       func wireSettingsCallbacks() {
         settings.onChange = { [weak coordinator] key in
           if key == .meetingOnboardingComplete || key == .meetingCallDetection
-            || key == .meetingCallAppsOff || key == .meetingCallNoCounts
+            || key == .meetingCallAppsOff || key == .meetingCallNoTimestamps
             || key == .meetingCallFirstTipShown
           {
             coordinator?.settingsChanged()
@@ -1731,7 +1731,10 @@
       #expect(rig.settings.meetingCallFirstTipShown)
       #expect(rig.press("openSettings"))
       #expect(rig.pageShown == 1)
-      #expect(rig.settings.meetingCallNoCounts == "zoom=1")
+      #expect(
+        CallDismissalWindow.counts(
+          CallDismissalWindow.decode(rig.settings.meetingCallNoTimestamps), now: rig.clock)
+          == ["zoom": 1])
     }
 
     @Test("an unanswered tip closes by itself after 15 seconds")
@@ -1751,6 +1754,7 @@
     @Test("the third No for one app shows the last reminder naming it, and nothing turns off")
     func thirdNoShowsTheLastReminder() async throws {
       let rig = try Rig()
+      let initialAppsOff = rig.settings.meetingCallAppsOff
       for call in 0..<3 {
         await rig.ongoingZoom()
         #expect(rig.panel.content.testName == "ask:Zoom", "call \(call)")
@@ -1763,7 +1767,7 @@
       #expect(rig.panel.shown.filter { $0 == .firstTip }.count == 1)
       #expect(rig.panel.content == nil || rig.panel.content == .lastTip(appName: "Zoom"))
       #expect(rig.panel.shown.contains(.lastTip(appName: "Zoom")))
-      #expect(rig.settings.meetingCallAppsOff.isEmpty)
+      #expect(rig.settings.meetingCallAppsOff == initialAppsOff)
       #expect(rig.starts.isEmpty)
     }
 
@@ -3275,7 +3279,8 @@
     func browserLastTipNamesTheSwitch() throws {
       let rig = try Rig()
       rig.settings.meetingCallFirstTipShown = true
-      rig.settings.meetingCallNoCounts = "browser=2"
+      let t = Int64(rig.clock.timeIntervalSince1970)
+      rig.settings.meetingCallNoTimestamps = "browser=\(t - 100)|\(t - 50)"
       rig.coordinator.simulate([
         .init(
           holder: .init(pid: 900_101, bundleID: "com.google.chrome", input: .active),
@@ -3283,9 +3288,62 @@
       ])
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
+      #expect(
+        rig.panel.content
+          == .ask(
+            .web(.googleMeet, browserBundleID: "com.google.chrome"),
+            disableAppName: "Meetings in a browser"))
       #expect(rig.press("no"))
       #expect(rig.panel.content == .lastTip(appName: "Meetings in a browser"))
-      #expect(rig.settings.meetingCallNoCounts == "browser=3")
+      #expect(
+        CallDismissalWindow.counts(
+          CallDismissalWindow.decode(rig.settings.meetingCallNoTimestamps), now: rig.clock)
+          == ["browser": 3])
+      #expect(rig.press("disableApp"))
+      #expect(CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains("browser"))
+      #expect(rig.settings.meetingCallNoTimestamps.isEmpty)
+      #expect(rig.panel.content == nil)
+    }
+
+    @Test("Ask card exposes disableApp after 2 dismissals in 14 days and mutes on press")
+    func askCardMuteAfterTwoDismissals() throws {
+      let rig = try Rig()
+      rig.settings.meetingCallFirstTipShown = true
+      let t = Int64(rig.clock.timeIntervalSince1970)
+      rig.settings.meetingCallNoTimestamps = "zoom=\(t - 120)|\(t - 60)"
+      rig.zoomReady()
+      guard case .ask(_, let disableName) = rig.panel.content else {
+        Issue.record("expected ask panel")
+        return
+      }
+      #expect(disableName == "Zoom")
+      #expect(rig.press("disableApp"))
+      #expect(CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains("zoom"))
+      #expect(rig.settings.meetingCallNoTimestamps.isEmpty)
+      #expect(rig.panel.content == nil)
+      #expect(rig.events.map(\.answer) == [.no])
+    }
+
+    @Test("re-enabling a call-app switch via SettingsManager clears its rolling dismissal history")
+    func setCallAppEnabledClearsDismissalHistory() throws {
+      let rig = try Rig()
+      let switchID = CallAppCatalog.customSwitchID(for: "com.example.ktalk")
+      let t = Int64(rig.clock.timeIntervalSince1970)
+      rig.settings.meetingCallNoTimestamps = "\(switchID)=\(t - 120)|\(t - 60)"
+      rig.settings.setCallAppEnabled(switchID, enabled: false)
+      #expect(CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains(switchID))
+      #expect(
+        !rig.settings.meetingCallNoTimestamps.isEmpty,
+        "manual off leaves history until re-enabled")
+
+      rig.settings.setCallAppEnabled(switchID, enabled: true)
+      #expect(!CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains(switchID))
+      #expect(rig.settings.meetingCallNoTimestamps.isEmpty)
+
+      rig.settings.meetingCallNoTimestamps = "\(switchID)=\(t - 30)"
+      rig.settings.setCallAppEnabled(switchID, enabled: false, clearDismissals: true)
+      #expect(CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains(switchID))
+      #expect(rig.settings.meetingCallNoTimestamps.isEmpty)
     }
 
     @Test("a switch whose new call goes unknown after the stop says so and offers a Start")
@@ -3745,7 +3803,7 @@
     /// A stable name for assertions: the card kind and the call's product name (#4232).
     @MainActor var testName: String {
       switch self {
-      case .ask(let identity): "ask:\(identity.displayName)"
+      case .ask(let identity, _): "ask:\(identity.displayName)"
       case .switchMeeting(let identity): "switchMeeting:\(identity.displayName)"
       case .countdown(_, let seconds): "countdown:\(seconds)"
       case .endConfirmation: "endConfirmation"
