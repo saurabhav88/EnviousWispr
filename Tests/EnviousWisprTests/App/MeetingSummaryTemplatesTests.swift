@@ -1,6 +1,7 @@
 import EnviousWisprAppKitTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
@@ -254,7 +255,7 @@ struct MeetingSummaryTemplatesTests {
       templateFingerprint: salesSpec.fingerprintSHA256,
       text: "## Overview\nSales summary.", inputs: salesInputs, writtenInParts: false,
       writer: .model, references: nil)
-    #expect(saved)
+    if case .saved? = saved {} else { Issue.record("Expected .saved") }
     #expect(FileManager.default.fileExists(atPath: store.summaryTemplatesURL(for: id).path))
 
     let cache = try store.loadSummaryTemplateCache(meeting: id)
@@ -330,12 +331,12 @@ struct MeetingSummaryTemplatesTests {
     let salesSpec = MeetingSummaryTemplateBuiltIn.clientSales.spec!
     let salesInputs = sampleInputs(
       templateKey: salesSpec.key, templateFingerprint: salesSpec.fingerprintSHA256)
-    #expect(
-      await docs.saveTemplateSummary(
+    if case .saved? = await docs.saveTemplateSummary(
         id, templateKey: salesSpec.key, templateName: salesSpec.name,
         templateFingerprint: salesSpec.fingerprintSHA256,
         text: "## Overview\nCustomer wants fast rollout.", inputs: salesInputs,
-        writtenInParts: false, writer: .model, references: nil))
+        writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
 
     // Switch back to Auto -> references restored
     #expect(await docs.switchSummaryTemplate(id, to: "auto"))
@@ -402,11 +403,11 @@ struct MeetingSummaryTemplatesTests {
       "## Overview\nAuto base.", inputs: sampleInputs(), writtenInParts: false, writer: .model,
       approvedUserEdit: nil, meeting: id)
     #expect(await docs.load(id))
-    #expect(
-      await docs.saveTemplateSummary(
+    if case .saved? = await docs.saveTemplateSummary(
         id, templateKey: v1Spec.key, templateName: v1Spec.name,
         templateFingerprint: v1Spec.fingerprintSHA256, text: v1Text, inputs: v1Inputs,
-        writtenInParts: false, writer: .model, references: nil))
+        writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
 
     let owner = makeOwner(
       documents: docs, customTemplates: { customs },
@@ -431,7 +432,7 @@ struct MeetingSummaryTemplatesTests {
       templateFingerprint: customs[0].spec.fingerprintSHA256,
       text: "## Overview\nShould not overwrite.", inputs: v1Inputs, writtenInParts: false,
       writer: .model, references: nil, approvedUserEdit: nil)
-    #expect(!refused)
+    #expect(refused == .userEditKept)
     #expect(docs.summary(id) == "## Overview\nMy manual QBR edit.")
 
     // Delete custom template -> saved name remains visible; regeneration refuses safely
@@ -461,12 +462,12 @@ struct MeetingSummaryTemplatesTests {
     let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
     let syncInputs = sampleInputs(
       templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
-    #expect(
-      await docs.saveTemplateSummary(
+    if case .saved? = await docs.saveTemplateSummary(
         id, templateKey: syncSpec.key, templateName: syncSpec.name,
         templateFingerprint: syncSpec.fingerprintSHA256,
         text: "## Overview\nTeam Sync text.", inputs: syncInputs,
-        writtenInParts: false, writer: .model, references: nil))
+        writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
     #expect(await docs.switchSummaryTemplate(id, to: "auto"))
 
     let editedAuto = "## Overview\nExternally edited Auto."
@@ -499,12 +500,12 @@ struct MeetingSummaryTemplatesTests {
     let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
     let syncInputs = sampleInputs(
       templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
-    #expect(
-      await docs.saveTemplateSummary(
+    if case .saved? = await docs.saveTemplateSummary(
         id, templateKey: syncSpec.key, templateName: syncSpec.name,
         templateFingerprint: syncSpec.fingerprintSHA256,
         text: "## Overview\nTeam Sync version.", inputs: syncInputs,
-        writtenInParts: false, writer: .model, references: nil))
+        writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
 
     let activeSyncSummary = try store.loadDocuments(meeting: id).manifest.summary
     let outcome = try store.saveGeneratedSummary(
@@ -520,5 +521,222 @@ struct MeetingSummaryTemplatesTests {
     #expect(cache?.activeTemplateKey == syncSpec.key)
     #expect(cache?.entries["auto"]?.markdown == editedAuto)
     #expect(cache?.entries["auto"]?.origin == .userEdited)
+  }
+
+  // MARK: - Independent Refuter Regressions (Round-3 Root-Cause Suite)
+
+  @Test("Auto-only meeting + external edit preserves edit and disk refs on first alternate template save")
+  func autoOnlyExternalEditAndRefsPreservedOnFirstTemplateSave() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoText = "## Overview\nOriginal Auto."
+    let autoInputs = sampleInputs()
+    let autoDoc = sampleDocument(markdown: autoText, inputs: autoInputs)
+    _ = try store.saveGeneratedSummary(
+      autoText, inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    try store.saveSummaryReferences(JSONEncoder().encode(autoDoc), meeting: id)
+    #expect(await docs.load(id))
+
+    // Externally edit Auto's summary.md after docs.load
+    let extEdit = "## Overview\nBudget approved at $12,000."
+    try extEdit.write(to: store.summaryURL(for: id), atomically: true, encoding: .utf8)
+
+    let salesSpec = MeetingSummaryTemplateBuiltIn.clientSales.spec!
+    let salesInputs = sampleInputs(
+      templateKey: salesSpec.key, templateFingerprint: salesSpec.fingerprintSHA256)
+    let res = await docs.saveTemplateSummary(
+      id, templateKey: salesSpec.key, templateName: salesSpec.name,
+      templateFingerprint: salesSpec.fingerprintSHA256,
+      text: "## Overview\nSales view.", inputs: salesInputs,
+      writtenInParts: false, writer: .model, references: nil)
+    if case .saved? = res {} else { Issue.record("Expected .saved") }
+
+    let cache = try store.loadSummaryTemplateCache(meeting: id)
+    #expect(cache?.entries["auto"]?.markdown == extEdit)
+    #expect(cache?.entries["auto"]?.origin == .userEdited)
+    #expect(cache?.entries["auto"]?.checkboxesBaselineSHA256 == nil)
+    #expect(cache?.entries["auto"]?.references == nil)
+  }
+
+  @Test("Cached meeting + external edit refuses unapproved/stale regeneration via saveTemplateSummary")
+  func cachedExternalEditRefusesStaleApproval() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoText = "## Overview\nOriginal Auto."
+    let staleSHA = MeetingDocumentHash.sha256(autoText)
+    let autoInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      autoText, inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+    let salesSpec = MeetingSummaryTemplateBuiltIn.clientSales.spec!
+    let salesInputs = sampleInputs(
+      templateKey: salesSpec.key, templateFingerprint: salesSpec.fingerprintSHA256)
+    if case .saved? = await docs.saveTemplateSummary(
+      id, templateKey: salesSpec.key, templateName: salesSpec.name,
+      templateFingerprint: salesSpec.fingerprintSHA256,
+      text: "## Overview\nSales v1.", inputs: salesInputs,
+      writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
+    #expect(await docs.switchSummaryTemplate(id, to: "auto"))
+
+    let extEdit = "## Overview\nUser external edit to Auto."
+    try extEdit.write(to: store.summaryURL(for: id), atomically: true, encoding: .utf8)
+
+    let r1 = await docs.saveTemplateSummary(
+      id, templateKey: "auto", templateName: "Auto", templateFingerprint: nil,
+      text: "## Overview\nOverwritten.", inputs: autoInputs,
+      writtenInParts: false, writer: .model, references: nil, approvedUserEdit: staleSHA)
+    #expect(r1 == .userEditKept)
+    let r2 = await docs.saveTemplateSummary(
+      id, templateKey: "auto", templateName: "Auto", templateFingerprint: nil,
+      text: "## Overview\nOverwritten.", inputs: autoInputs,
+      writtenInParts: false, writer: .model, references: nil, approvedUserEdit: nil)
+    #expect(r2 == .userEditKept)
+    #expect(try String(contentsOf: store.summaryURL(for: id), encoding: .utf8) == extEdit)
+  }
+
+  @Test("Interrupted projection repairs summary.md before saveDraftNotes and early notesChanged")
+  func interruptedProjectionRepairedOnDraftNotesAndEarlyReturn() throws {
+    let (store, _, id) = try makeRig()
+    let oldText = "## Overview\nOld Auto."
+    let newText = "## Overview\nCommitted Team Sync."
+    let oldInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      oldText, inputs: oldInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    let cache = MeetingSummaryTemplateCache(
+      activeTemplateKey: syncSpec.key,
+      priorProjectedSHA256: MeetingDocumentHash.sha256(oldText),
+      entries: [
+        "auto": .init(
+          templateKey: "auto", templateName: "Auto", markdown: oldText,
+          origin: .generated, inputs: oldInputs, writtenInParts: false, writer: .model),
+        syncSpec.key: .init(
+          templateKey: syncSpec.key, templateName: syncSpec.name,
+          templateFingerprint: syncSpec.fingerprintSHA256, markdown: newText,
+          origin: .generated, inputs: syncInputs, writtenInParts: false, writer: .model),
+      ])
+    try JSONEncoder().encode(cache).write(to: store.summaryTemplatesURL(for: id), options: .atomic)
+
+    // saveDraftNotes must repair summary.md BEFORE writing documents.json
+    let noteDoc = MeetingNotesDocument(blocks: [MeetingNoteBlock(kind: .text, text: "New note")])
+    let saved = try store.saveDraftNotes(noteDoc, edits: 1, meeting: id)
+    #expect(saved.summary == newText)
+    #expect(try String(contentsOf: store.summaryURL(for: id), encoding: .utf8) == newText)
+    let reloaded = try store.loadDocuments(meeting: id)
+    #expect(reloaded.summary == newText)
+    #expect(reloaded.manifest.summary?.origin == .generated)
+  }
+
+  @Test("switchSummaryTemplate to already-active key preserves external edit")
+  func switchToSameKeyPreservesExternalEdit() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nOriginal.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    if case .saved? = await docs.saveTemplateSummary(
+      id, templateKey: syncSpec.key, templateName: syncSpec.name,
+      templateFingerprint: syncSpec.fingerprintSHA256,
+      text: "## Overview\nTeam Sync.", inputs: syncInputs,
+      writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
+
+    let edited = "## Overview\nEdited Team Sync externally."
+    try edited.write(to: store.summaryURL(for: id), atomically: true, encoding: .utf8)
+    #expect(await docs.switchSummaryTemplate(id, to: syncSpec.key))
+    #expect(docs.summary(id) == edited)
+    #expect(try String(contentsOf: store.summaryURL(for: id), encoding: .utf8) == edited)
+  }
+
+  @Test("saveEditedTemplateSummary switches activeTemplateKey when disk differs and preserves other edit")
+  func saveEditedTemplateSummaryActivatesEditedKey() throws {
+    let (store, _, id) = try makeRig()
+    let autoInputs = sampleInputs()
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nAuto.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    let syncEntry = MeetingSummaryTemplateCache.CachedSummary(
+      templateKey: syncSpec.key, templateName: syncSpec.name,
+      templateFingerprint: syncSpec.fingerprintSHA256, markdown: "## Overview\nSync.",
+      origin: .generated, inputs: syncInputs, writtenInParts: false, writer: .model)
+    guard case .saved = try store.saveTemplateSummaryEntry(syncEntry, approvedUserEdit: nil, meeting: id)
+    else { Issue.record("Expected .saved"); return }
+
+    // Externally edit Team Sync while Auto is edited from caller
+    let extSync = "## Overview\nExternal Sync edit."
+    try extSync.write(to: store.summaryURL(for: id), atomically: true, encoding: .utf8)
+    let committed = try store.saveEditedTemplateSummary(
+      "## Overview\nEdited Auto.", templateKey: "auto", checkboxesBaselineSHA256: nil, meeting: id)
+    #expect(committed?.cache.activeTemplateKey == "auto")
+    #expect(committed?.cache.entries["auto"]?.markdown == "## Overview\nEdited Auto.")
+    #expect(committed?.cache.entries[syncSpec.key]?.markdown == extSync)
+    #expect(committed?.cache.entries[syncSpec.key]?.origin == .userEdited)
+  }
+
+  @Test("saveSummaryReferences attaches doc to matching inactive entry and never clobbers active template")
+  func saveSummaryReferencesTargetsMatchingEntry() throws {
+    let (store, _, id) = try makeRig()
+    let autoText = "## Action items\n- [ ] Send pricing deck"
+    let autoInputs = sampleInputs()
+    let autoDoc = sampleDocument(markdown: autoText, inputs: autoInputs)
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncText = "## Overview\nSync text."
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    let syncDoc = sampleDocument(markdown: syncText, inputs: syncInputs)
+    _ = try store.saveGeneratedSummary(
+      autoText, inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    let syncEntry = MeetingSummaryTemplateCache.CachedSummary(
+      templateKey: syncSpec.key, templateName: syncSpec.name,
+      templateFingerprint: syncSpec.fingerprintSHA256, markdown: syncText,
+      origin: .generated, inputs: syncInputs, writtenInParts: false, writer: .model,
+      references: syncDoc)
+    guard case .saved = try store.saveTemplateSummaryEntry(syncEntry, approvedUserEdit: nil, meeting: id)
+    else { Issue.record("Expected .saved"); return }
+
+    // Late nil clear for Auto must NOT wipe Team Sync's references
+    try store.saveSummaryReferences(
+      nil, expectedSummarySHA256: MeetingDocumentHash.sha256(autoText), meeting: id)
+    #expect(try store.loadSummaryTemplateCache(meeting: id)?.entries[syncSpec.key]?.references == syncDoc)
+
+    // Late Auto doc attaches to Auto without switching active away from Team Sync
+    try store.saveSummaryReferences(JSONEncoder().encode(autoDoc), meeting: id)
+    let after = try store.loadSummaryTemplateCache(meeting: id)
+    #expect(after?.activeTemplateKey == syncSpec.key)
+    #expect(after?.entries[syncSpec.key]?.references == syncDoc)
+    #expect(after?.entries["auto"]?.references == autoDoc)
+  }
+
+  @Test("selectOrGenerateTemplate auto on Auto-only meeting is a no-op and never creates cache file")
+  func selectAutoOnAutoOnlyMeetingIsNoOp() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoText = "## Overview\nAuto summary."
+    _ = try store.saveGeneratedSummary(
+      autoText, inputs: sampleInputs(), writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+
+    let writeCount = OSAllocatedUnfairLock(initialState: 0)
+    let owner = makeOwner(
+      documents: docs, customTemplates: { [] },
+      writeOverride: { _, _, _, _, _, _, _, _ in
+        writeCount.withLock { $0 += 1 }
+        return MeetingSummary.Written(text: "## Overview\nNew.", inParts: false)
+      })
+    #expect(await owner.selectOrGenerateTemplate(id, templateKey: "auto"))
+    #expect(writeCount.withLock { $0 } == 0)
+    #expect(!FileManager.default.fileExists(atPath: store.summaryTemplatesURL(for: id).path))
   }
 }

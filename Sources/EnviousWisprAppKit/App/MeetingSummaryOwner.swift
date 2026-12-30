@@ -374,21 +374,24 @@ final class MeetingSummaryOwner {
   /// "Write again": a new attempt. `replacing` is the SHA-256 of the user's own summary the
   /// user confirmed replacing; nil keeps any user-edited summary.
   /// Audit Fix 3: regenerates using the active template's CURRENT definition if non-Auto.
-  func writeAgain(_ meetingID: UUID, replacing approvedUserEdit: String?) {
+  private func resolveActiveTemplateRequest(_ meetingID: UUID) -> (ok: Bool, req: TemplateRequest?) {
     let activeKey = documents.activeSummaryTemplateKey(meetingID)
-    var req: TemplateRequest? = nil
-    if activeKey != MeetingSummaryTemplateBuiltIn.auto.rawValue {
-      if let resolved = MeetingSummaryTemplatesCodec.resolve(
-        key: activeKey, customTemplates: deps.customTemplates())
-      {
-        req = TemplateRequest(key: activeKey, name: resolved.name, spec: resolved.spec)
-      } else {
-        templateError[meetingID] = String(
-          localized: "That custom template was deleted. Your previous summary is unchanged.",
-          comment: "History meeting summary: deleted custom template cannot regenerate.")
-        return
-      }
+    guard activeKey != MeetingSummaryTemplateBuiltIn.auto.rawValue else { return (true, nil) }
+    guard let resolved = MeetingSummaryTemplatesCodec.resolve(
+      key: activeKey, customTemplates: deps.customTemplates())
+    else {
+      templateError[meetingID] = String(
+        localized: "That custom template was deleted. Your previous summary is unchanged.",
+        comment: "History meeting summary: deleted custom template cannot regenerate.")
+      return (false, nil)
     }
+    return (true, TemplateRequest(key: activeKey, name: resolved.name, spec: resolved.spec))
+  }
+
+  func writeAgain(_ meetingID: UUID, replacing approvedUserEdit: String?) {
+    templateError[meetingID] = nil
+    let (ok, req) = resolveActiveTemplateRequest(meetingID)
+    guard ok else { return }
     start(
       meetingID, approvedUserEdit: approvedUserEdit, owedAlready: false, templateRequest: req)
   }
@@ -403,11 +406,21 @@ final class MeetingSummaryOwner {
   /// disturbing the active summary on failure or Highlights fallback.
   @discardableResult
   func selectOrGenerateTemplate(
-    _ meetingID: UUID, templateKey: String, regenerate: Bool = false
+    _ meetingID: UUID, templateKey: String, regenerate: Bool = false,
+    approvedUserEdit: String? = nil
   ) async -> Bool {
+    guard currentAttempt[meetingID] == nil, !requesting.contains(meetingID) else { return false }
     templateError[meetingID] = nil
-    if !regenerate, documents.summaryTemplateCache(meetingID)?.entries[templateKey] != nil {
-      return await documents.switchSummaryTemplate(meetingID, to: templateKey)
+    if !regenerate {
+      if documents.activeSummaryTemplateKey(meetingID) == templateKey,
+        documents.summary(meetingID) != nil
+      {
+        return true
+      }
+      if documents.summaryTemplateCache(meetingID)?.entries[templateKey] != nil {
+        if case .comparing = previews[meetingID] { discardPreview(meetingID) }
+        return await documents.switchSummaryTemplate(meetingID, to: templateKey)
+      }
     }
     guard let resolved = MeetingSummaryTemplatesCodec.resolve(
       key: templateKey, customTemplates: deps.customTemplates())
@@ -417,10 +430,13 @@ final class MeetingSummaryOwner {
         comment: "History meeting summary: deleted custom template cannot regenerate.")
       return false
     }
-    guard currentAttempt[meetingID] == nil else { return false }
+    let req: TemplateRequest? =
+      templateKey == MeetingSummaryTemplateBuiltIn.auto.rawValue
+      && documents.summaryTemplateCache(meetingID) == nil
+      ? nil
+      : TemplateRequest(key: templateKey, name: resolved.name, spec: resolved.spec)
     start(
-      meetingID, approvedUserEdit: nil, owedAlready: false,
-      templateRequest: TemplateRequest(key: templateKey, name: resolved.name, spec: resolved.spec))
+      meetingID, approvedUserEdit: approvedUserEdit, owedAlready: false, templateRequest: req)
     return true
   }
 
@@ -554,6 +570,7 @@ final class MeetingSummaryOwner {
     fileprivate let base: MeetingDocumentsManifest.Summary?
     fileprivate let inputs: Inputs
     fileprivate let answer: MeetingSummary.Written
+    fileprivate let templateRequest: TemplateRequest?
 
     /// The meeting had no saved summary when this one was written, so there is nothing to
     /// compare it with: it is kept at once instead of opening the comparison (founder
@@ -575,8 +592,12 @@ final class MeetingSummaryOwner {
     guard currentAttempt[meetingID] == nil, !requesting.contains(meetingID), !terminating,
       choice.provider != .none, choice.provider != .s1Mini
     else { return }
+    templateError[meetingID] = nil
+    let (ok, req) = resolveActiveTemplateRequest(meetingID)
+    guard ok else { return }
     firstSaveRefused.remove(meetingID)
-    start(meetingID, approvedUserEdit: nil, owedAlready: false, preview: choice)
+    start(
+      meetingID, approvedUserEdit: nil, owedAlready: false, preview: choice, templateRequest: req)
   }
 
   func defaultPreviewChoice(in choices: [HistoryPolishChoice]) -> HistoryPolishChoice? {
@@ -654,7 +675,9 @@ final class MeetingSummaryOwner {
       recovery != nil ? .highlights : nil
     let selection = (provider: candidate.choice.provider, model: candidate.choice.model)
     guard !documents.hasUnsavedNotes(meetingID), !documents.hasUnsavedSummary(meetingID),
-      currentInputs(meetingID, selection: selection, override: candidate.choice, withSources: true)
+      currentInputs(
+        meetingID, selection: selection, override: candidate.choice, withSources: true,
+        template: candidate.templateRequest?.spec)
         == candidate.inputs
     else {
       previews[meetingID] = nil
@@ -663,6 +686,46 @@ final class MeetingSummaryOwner {
         kind: candidate.providerKind, provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
       return false
+    }
+    if let templateRequest = candidate.templateRequest {
+      let matchingDoc = candidate.answer.document.flatMap {
+        MeetingDocumentHash.sameBytes(
+          $0.renderedMarkdownSHA256, MeetingDocumentHash.sha256(candidate.text))
+          ? $0 : nil
+      }
+      let result = await documents.saveTemplateSummary(
+        meetingID, templateKey: templateRequest.key, templateName: templateRequest.name,
+        templateFingerprint: templateRequest.spec?.fingerprintSHA256, text: candidate.text,
+        inputs: candidate.inputs.summaryInputs, writtenInParts: candidate.answer.inParts,
+        writer: candidate.answer.writer, references: matchingDoc,
+        approvedUserEdit: candidate.base?.sha256)
+      if case .comparing(let current) = previews[meetingID], current.id == candidateID {
+        previews[meetingID] = nil
+      }
+      switch result {
+      case .saved?:
+        let unchanged =
+          currentInputs(
+            meetingID, selection: selection, override: candidate.choice, withSources: true,
+            template: templateRequest.spec) == candidate.inputs
+        let end: End =
+          documents.isForgotten(meetingID) ? .cancelled : (unchanged ? .written : .stale)
+        emitAndLogFinished(
+          end: end, kind: candidate.providerKind, provider: candidate.choice.provider,
+          fallback: recoveryFallback, failureReason: recovery)
+        return true
+      case .userEditKept?, .notesChanged?:
+        emitAndLogFinished(
+          end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
+          fallback: recoveryFallback, failureReason: recovery)
+        return false
+      case nil:
+        emitAndLogFinished(
+          end: documents.isForgotten(meetingID) ? .cancelled : .problem(.storageFailed),
+          kind: candidate.providerKind, provider: candidate.choice.provider,
+          fallback: recoveryFallback, failureReason: recovery)
+        return false
+      }
     }
     let saved = await documents.publishGeneratedSummary(
       meetingID, text: candidate.text, inputs: candidate.inputs.summaryInputs,
@@ -818,7 +881,8 @@ final class MeetingSummaryOwner {
             documents.manifest(meetingID)?.summary == written.base
             && !documents.hasUnsavedSummary(meetingID)
             && currentInputs(
-              meetingID, selection: selection, override: written.choice, withSources: true)
+              meetingID, selection: selection, override: written.choice, withSources: true,
+              template: written.templateRequest?.spec)
               == written.inputs
           previews[meetingID] = unchanged ? .comparing(written) : .failed
           if !unchanged {
@@ -1238,7 +1302,8 @@ final class MeetingSummaryOwner {
       // still writing while the model cleans up.
       pendingCandidates[attempt] = Candidate(
         id: attempt, current: currentSummary, text: text, choice: preview,
-        providerKind: local ? .local : .hosted, base: baseSummary, inputs: inputs, answer: answer)
+        providerKind: local ? .local : .hosted, base: baseSummary, inputs: inputs, answer: answer,
+        templateRequest: templateRequest)
       return Ending(end: .preview)
     }
     // Every answer of the checked save also ends the owed mark. The save holds a relaunch.
@@ -1249,12 +1314,13 @@ final class MeetingSummaryOwner {
         MeetingDocumentHash.sameBytes($0.renderedMarkdownSHA256, MeetingDocumentHash.sha256(text))
           ? $0 : nil
       }
-      let saved = await documents.saveTemplateSummary(
+      switch await documents.saveTemplateSummary(
         meetingID, templateKey: templateRequest.key, templateName: templateRequest.name,
         templateFingerprint: templateRequest.spec?.fingerprintSHA256,
         text: text, inputs: inputs.summaryInputs, writtenInParts: answer.inParts,
         writer: answer.writer, references: matchingDoc, approvedUserEdit: approvedUserEdit)
-      if saved {
+      {
+      case .saved?:
         templateError[meetingID] = nil
         let unchanged =
           currentInputs(
@@ -1263,11 +1329,15 @@ final class MeetingSummaryOwner {
         return Ending(
           end: unchanged ? .written : .stale, savedMark: true,
           failureReason: recovery, fallback: recoveryFallback)
+      case .userEditKept?, .notesChanged?:
+        return Ending(
+          end: .stale, savedMark: true, failureReason: recovery, fallback: recoveryFallback)
+      case nil:
+        templateError[meetingID] = String(
+          localized: "Couldn't save this template summary. Your previous summary is unchanged.",
+          comment: "History meeting summary: saving template cache failed.")
+        return Ending(end: .problem(.storageFailed), savedMark: true)
       }
-      templateError[meetingID] = String(
-        localized: "Couldn't save this template summary. Your previous summary is unchanged.",
-        comment: "History meeting summary: saving template cache failed.")
-      return Ending(end: .problem(.storageFailed), savedMark: true)
     }
     switch await documents.publishGeneratedSummary(
       meetingID, text: text, inputs: inputs.summaryInputs, writtenInParts: answer.inParts,
@@ -1300,9 +1370,14 @@ final class MeetingSummaryOwner {
   private func publishReferences(_ meetingID: UUID, answer: MeetingSummary.Written, text: String)
     async
   {
+    let textSHA = MeetingDocumentHash.sha256(text)
     let document = answer.document.flatMap {
-      MeetingDocumentHash.sameBytes($0.renderedMarkdownSHA256, MeetingDocumentHash.sha256(text))
-        ? $0 : nil
+      MeetingDocumentHash.sameBytes($0.renderedMarkdownSHA256, textSHA) ? $0 : nil
+    }
+    if document == nil {
+      guard let current = documents.summary(meetingID),
+        MeetingDocumentHash.sameBytes(MeetingDocumentHash.sha256(current), textSHA)
+      else { return }
     }
     if !(await deps.saveReferences(meetingID, document)) {
       deps.log("meeting summary references not saved")
@@ -1501,11 +1576,21 @@ final class MeetingSummaryOwner {
         provider: provider, model: manual.model, egOneSize: manual.egOneSize.flatMap(EGOneSize.init)
       )
     }
+    let isDeletedCustom =
+      recorded.templateKey.map {
+        MeetingSummaryTemplatesCodec.resolve(key: $0, customTemplates: deps.customTemplates()) == nil
+      } ?? false
     let activeTemplateSpec = recorded.templateKey.flatMap {
       MeetingSummaryTemplatesCodec.resolve(key: $0, customTemplates: deps.customTemplates())?.spec
     }
-    let current = currentInputs(
+    var current = currentInputs(
       meetingID, selection: selection, override: choice, template: activeTemplateSpec)?.summaryInputs
+    if isDeletedCustom, var adjusted = current {
+      adjusted.configurationSHA256 = recorded.configurationSHA256
+      adjusted.templateKey = recorded.templateKey
+      adjusted.templateFingerprint = recorded.templateFingerprint
+      current = adjusted
+    }
     let unsaved = documents.hasUnsavedNotes(meetingID)
     guard
       Self.noticeShows(
@@ -1604,7 +1689,7 @@ final class MeetingSummaryOwner {
       return .needsConfirmation(summary.sha256)
     }
     writeAgain(meetingID, replacing: nil)
-    return .started
+    return currentAttempt[meetingID] != nil ? .started : .refused
   }
 
   /// #4353 D9: what a refused request means for the attempt that got it, read with its own

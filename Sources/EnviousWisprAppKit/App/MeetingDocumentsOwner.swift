@@ -274,13 +274,15 @@ final class MeetingDocumentsOwner {
     await deps.afterDocumentsRead()
     guard generation(meetingID) == gen, var entry = entries[meetingID] else { return }
     let result: Result<MeetingStore.LoadedDocuments, any Error>
+    var loadedRefs: MeetingSummaryDocument? = nil
+    var loadedCache: MeetingSummaryTemplateCache? = nil
     switch read {
     case .failure(let error):
       result = .failure(error)
     case .success(let (documents, context, references, templateCache)):
       result = documents
-      entry.summaryReferences = references.flatMap(MeetingSummaryReferences.decode)
-      entry.summaryTemplateCache = templateCache
+      loadedRefs = references.flatMap(MeetingSummaryReferences.decode)
+      loadedCache = templateCache
       // A fact save that finished while this read was on its way already holds the newest
       // saved facts (it rereads the file after appending): never replace them with this read.
       if entry.context == nil { adopt(context, into: &entry) }
@@ -291,6 +293,8 @@ final class MeetingDocumentsOwner {
       entry.load = .failed
       entries[meetingID] = entry
     case .success(let loaded):
+      entry.summaryReferences = loadedRefs
+      entry.summaryTemplateCache = loadedCache
       entry.manifest = loaded.manifest
       if entry.unsavedSummaryEdits == 0 { entry.summary = loaded.summary }
       if entry.unsavedEdits == 0 {
@@ -424,17 +428,23 @@ final class MeetingDocumentsOwner {
     let edits = entry.unsavedEdits
     let gen = generation(meetingID)
     /// The manifest the save wrote, and the documents as read when the save read them first.
-    let result: Result<(MeetingDocumentsManifest, MeetingStore.LoadedDocuments?), Error>
+    let result:
+      Result<
+        (MeetingDocumentsManifest, MeetingStore.LoadedDocuments?, Data?, MeetingSummaryTemplateCache?),
+        Error
+      >
     switch entry.load {
     case .loaded:
       let revision = Self.revision(after: entry, edits: edits)
       result = await perform(meetingID) {
-        (try $0.saveNotes(document, revision: revision, meeting: meetingID), nil)
+        (try $0.saveNotes(document, revision: revision, meeting: meetingID), nil, nil, nil)
       }
     case .failed, .notLoaded:
       result = await perform(meetingID) {
         let saved = try $0.saveDraftNotes(document, edits: edits, meeting: meetingID)
-        return (saved.manifest, saved)
+        let refs = (try? $0.loadSummaryReferences(meeting: meetingID)) ?? nil
+        let cache = (try? $0.loadSummaryTemplateCache(meeting: meetingID)) ?? nil
+        return (saved.manifest, saved, refs, cache)
       }
     case .loading:
       return
@@ -446,10 +456,12 @@ final class MeetingDocumentsOwner {
       deps.log("meeting notes save failed error=\(type(of: error))")
       current.notesSaveFailed = true
       entries[meetingID] = current
-    case .success(let (manifest, read)):
+    case .success(let (manifest, read, refs, cache)):
       if let read {
         // The save read the documents: the entry is now fully loaded from that read.
         current.manifest = manifest
+        current.summaryReferences = refs.flatMap(MeetingSummaryReferences.decode)
+        current.summaryTemplateCache = cache
         if current.unsavedSummaryEdits == 0 { current.summary = read.summary }
         current.load = .loaded
       } else {
@@ -548,10 +560,13 @@ final class MeetingDocumentsOwner {
       current.manifest.summaryPending = manifest.summaryPending
       current.manifest.summaryMissed = manifest.summaryMissed
       current.manifest.summaryNoticeDismissed = manifest.summaryNoticeDismissed
+      current.unsavedSummaryEdits = max(0, current.unsavedSummaryEdits - edits)
       if let committedCache {
         current.summaryTemplateCache = committedCache
+        if current.unsavedSummaryEdits == 0 {
+          current.summaryReferences = committedCache.activeEntry?.references
+        }
       }
-      current.unsavedSummaryEdits = max(0, current.unsavedSummaryEdits - edits)
       if current.unsavedSummaryEdits == 0 { current.pendingCheckboxBaselineSHA256 = nil }
       current.summarySaveFailed =
         current.summarySaveFailed && current.unsavedSummaryEdits > 0
@@ -602,6 +617,7 @@ final class MeetingDocumentsOwner {
     if hasUnsavedSummary(meetingID) {
       guard await flushSummary(meetingID) else { return false }
     }
+    let editRevision = entries[meetingID]?.summaryEditRevision ?? 0
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
       try $0.switchSummaryTemplate(to: templateKey, meeting: meetingID)
@@ -614,13 +630,15 @@ final class MeetingDocumentsOwner {
     case .success(let committed):
       guard let committed, let active = committed.cache.activeEntry else { return false }
       updated.summaryTemplateCache = committed.cache
-      updated.summary = active.markdown
-      updated.summaryReferences = active.references
-      updated.manifest.summary = committed.manifest.summary
-      updated.manifest.summaryNoticeDismissed = committed.manifest.summaryNoticeDismissed
-      updated.summaryEditRevision += 1
-      updated.pendingCheckboxBaselineSHA256 = nil
-      updated.summarySaveFailed = false
+      if updated.summaryEditRevision == editRevision {
+        updated.summary = active.markdown
+        updated.summaryReferences = active.references
+        updated.manifest.summary = committed.manifest.summary
+        updated.manifest.summaryNoticeDismissed = committed.manifest.summaryNoticeDismissed
+        updated.summaryEditRevision += 1
+        updated.pendingCheckboxBaselineSHA256 = nil
+        updated.summarySaveFailed = false
+      }
       entries[meetingID] = updated
       return true
     }
@@ -634,56 +652,43 @@ final class MeetingDocumentsOwner {
     text: String, inputs: SummaryInputs, writtenInParts: Bool,
     writer: MeetingDocumentsManifest.Writer, references: MeetingSummaryDocument?,
     approvedUserEdit: String? = nil
-  ) async -> Bool {
+  ) async -> MeetingStore.TemplateSaveResult? {
     guard !forgotten.contains(meetingID), let entry = entries[meetingID], entry.load == .loaded
-    else { return false }
+    else { return nil }
     if hasUnsavedSummary(meetingID) {
-      guard await flushSummary(meetingID) else { return false }
+      guard await flushSummary(meetingID) else { return nil }
     }
-    let fallbackExisting: MeetingSummaryTemplateCache.CachedSummary? = {
-      guard let existingText = entries[meetingID]?.summary,
-        let existingSummary = entries[meetingID]?.manifest.summary
-      else { return nil }
-      let existingKey =
-        existingSummary.inputs?.templateKey ?? MeetingSummaryTemplateBuiltIn.auto.rawValue
-      let existingName =
-        MeetingSummaryTemplateBuiltIn(rawValue: existingKey)?.displayName ?? existingKey
-      return MeetingSummaryTemplateCache.CachedSummary(
-        templateKey: existingKey, templateName: existingName,
-        templateFingerprint: existingSummary.inputs?.templateFingerprint,
-        markdown: existingText, origin: existingSummary.origin, inputs: existingSummary.inputs,
-        writtenInParts: existingSummary.writtenInParts, writer: existingSummary.writer,
-        checkboxesBaselineSHA256: existingSummary.checkboxesBaselineSHA256,
-        references: entries[meetingID]?.summaryReferences, updatedAt: Date())
-    }()
     let newEntry = MeetingSummaryTemplateCache.CachedSummary(
       templateKey: templateKey, templateName: templateName,
       templateFingerprint: templateFingerprint, markdown: text, origin: .generated,
       inputs: inputs, writtenInParts: writtenInParts, writer: writer,
       checkboxesBaselineSHA256: nil, references: references, updatedAt: Date())
+    let editRevision = entries[meetingID]?.summaryEditRevision ?? 0
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
       try $0.saveTemplateSummaryEntry(
-        newEntry, fallbackExisting: fallbackExisting, approvedUserEdit: approvedUserEdit,
-        meeting: meetingID)
+        newEntry, approvedUserEdit: approvedUserEdit, meeting: meetingID)
     }
-    guard generation(meetingID) == gen, var updated = entries[meetingID] else { return false }
+    guard generation(meetingID) == gen, var updated = entries[meetingID] else { return nil }
     switch result {
     case .failure(let error):
       deps.log("meeting summary template save failed error=\(type(of: error))")
-      return false
-    case .success(let committed):
-      guard let committed, let active = committed.cache.activeEntry else { return false }
-      updated.summaryTemplateCache = committed.cache
-      updated.summary = active.markdown
-      updated.summaryReferences = active.references
-      updated.manifest.summary = committed.manifest.summary
-      updated.manifest.summaryNoticeDismissed = committed.manifest.summaryNoticeDismissed
-      updated.summaryEditRevision += 1
-      updated.pendingCheckboxBaselineSHA256 = nil
-      updated.summarySaveFailed = false
-      entries[meetingID] = updated
-      return true
+      return nil
+    case .success(let outcome):
+      if case .saved(let committed) = outcome, let active = committed.cache.activeEntry {
+        updated.summaryTemplateCache = committed.cache
+        if updated.summaryEditRevision == editRevision {
+          updated.summary = active.markdown
+          updated.summaryReferences = active.references
+          updated.manifest.summary = committed.manifest.summary
+          updated.manifest.summaryNoticeDismissed = committed.manifest.summaryNoticeDismissed
+          updated.summaryEditRevision += 1
+          updated.pendingCheckboxBaselineSHA256 = nil
+          updated.summarySaveFailed = false
+        }
+        entries[meetingID] = updated
+      }
+      return outcome
     }
   }
 
@@ -755,8 +760,10 @@ final class MeetingDocumentsOwner {
   /// #3147 PR4A (D5): saves the reference document of the generated summary just saved, or
   /// removes an older one (nil). False when the meeting was deleted or the write failed: the
   /// summary stays readable with no links.
-  func saveSummaryReferences(_ meetingID: UUID, _ document: MeetingSummaryDocument?) async -> Bool
-  {
+  func saveSummaryReferences(
+    _ meetingID: UUID, _ document: MeetingSummaryDocument?,
+    expectedSummarySHA256: String? = nil
+  ) async -> Bool {
     guard !forgotten.contains(meetingID) else { return false }
     let data: Data?
     if let document {
@@ -767,20 +774,28 @@ final class MeetingDocumentsOwner {
     }
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
-      try $0.saveSummaryReferences(data, meeting: meetingID)
+      try $0.saveSummaryReferences(
+        data, expectedSummarySHA256: expectedSummarySHA256, meeting: meetingID)
+      return try? $0.loadSummaryTemplateCache(meeting: meetingID)
     }
     guard generation(meetingID) == gen else { return false }
     switch result {
     case .failure(let error):
       deps.log("meeting summary references save failed error=\(type(of: error))")
       return false
-    case .success:
+    case .success(let committedCache):
       if var entry = entries[meetingID] {
-        entry.summaryReferences = document
-        if var cache = entry.summaryTemplateCache, var active = cache.activeEntry {
-          active.references = document
-          cache.entries[cache.activeTemplateKey] = active
-          entry.summaryTemplateCache = cache
+        if let committedCache {
+          entry.summaryTemplateCache = committedCache
+          entry.summaryReferences = committedCache.activeEntry?.references
+        } else if let expected = expectedSummarySHA256 {
+          if let current = entry.summary,
+            MeetingDocumentHash.sameBytes(MeetingDocumentHash.sha256(current), expected)
+          {
+            entry.summaryReferences = document
+          }
+        } else {
+          entry.summaryReferences = document
         }
         entries[meetingID] = entry
       }

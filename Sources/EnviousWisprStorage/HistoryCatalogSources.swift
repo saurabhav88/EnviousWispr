@@ -266,6 +266,7 @@ package struct HistoryCatalogSources: Sendable {
     let inputs = [
       rowURL, meetings.transcriptReplacementURL(for: id), meetings.documentsURL(for: id), meetings.notesURL(for: id),
       meetings.notesDocumentURL(for: id), meetings.summaryURL(for: id), meetings.contextURL(for: id),
+      meetings.summaryTemplatesURL(for: id),
     ]
     let proofs = [recordVersion] + (try inputs.map(HistoryCatalog.SourceVersion.read))
     // The receipt can still settle or roll back while the meeting reads ready. Wait
