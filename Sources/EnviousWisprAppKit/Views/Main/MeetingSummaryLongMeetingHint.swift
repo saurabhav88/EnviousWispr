@@ -2,11 +2,13 @@ import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 
-/// Advice above a summary Apple Intelligence wrote in parts (#4044).
-/// Says some cloud models plan in a much larger window. #4353 D2: there are no cloud defaults to
-/// name, so it claims only "some", bound to known examples in `MeetingSummaryTests`.
-/// It only informs; nothing switches by itself.
+/// Advice above a summary Apple Intelligence wrote in parts (#4044, #5743).
+/// Says local EG-M (on 16 GB+ Macs) or some cloud models plan in a much larger window. #4353 D2:
+/// there are no cloud defaults to name, so it claims only "some", bound to known examples in
+/// `MeetingSummaryTests`. It only informs; nothing switches or downloads by itself.
 struct MeetingSummaryLongMeetingHint: View {
+  var supportsEGM: Bool = LLMProvider.isEGMSupported()
+
   /// Shown only for a summary saved as written in parts by Apple Intelligence while the summary
   /// engine (#4287: EnviousMeet's own choice, not dictation's AI Polish) is still Apple
   /// Intelligence. A summary without the record (written before #4044, or by the user) never
@@ -27,17 +29,31 @@ struct MeetingSummaryLongMeetingHint: View {
       && currentProvider == .appleIntelligence
   }
 
-  var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      Text(
-        "Long meeting: this summary was written in parts. Some cloud models can fit longer meetings in one piece.",
+  static func hintMessage(supportsEGM: Bool) -> String {
+    if supportsEGM {
+      String(
+        localized:
+          "Long meeting: this summary was written in parts. Local EG-M or some cloud models can fit longer meetings in one piece.",
+        comment:
+          "History, a meeting summarized in parts by Apple Intelligence on a 16 GB or larger Mac. Explains that local EG-M or some cloud AI models (OpenAI, Gemini, Claude) can summarize longer meetings in a single pass. Says some, not all, and does not promise unlimited meeting length."
+      )
+    } else {
+      String(
+        localized:
+          "Long meeting: this summary was written in parts. Some cloud models can fit longer meetings in one piece.",
         comment:
           "History, a meeting summarized in parts by Apple Intelligence. Explains that some cloud AI models (OpenAI, Gemini, Claude) can summarize longer meetings in a single pass. Says some, not all, and does not promise unlimited meeting length."
       )
-      .font(.stHelper)
-      .foregroundStyle(.stTextSecondary)
-      .fixedSize(horizontal: false, vertical: true)
-      .accessibilityIdentifier("history.meeting.summaryLongMeeting")
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(verbatim: Self.hintMessage(supportsEGM: supportsEGM))
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("history.meeting.summaryLongMeeting")
 
       MeetingSummarySettingsLink()
     }
