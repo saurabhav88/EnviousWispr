@@ -103,6 +103,8 @@ struct HistoryMeetingAfterView: View {
   @State private var copiedPane: PaneCopy?
   @State private var copiedPaneAt: Date?
   @State private var relatedSourceFeedback: (rowKey: String, message: String, isMatch: Bool)?
+  @State private var showTemplatesSheet = false
+  @State private var pendingTemplateRewriteSHA256: String?
   @State private var openedDuringRecording: UUID?
 
   // Actions
@@ -274,6 +276,7 @@ struct HistoryMeetingAfterView: View {
       orphanRowID = nil
       completedTranscriptRead = nil
       relatedSourceFeedback = nil
+      pendingTemplateRewriteSHA256 = nil
     }
     .onChange(of: meetings.documents.summary(meetingID)) { _, _ in
       relatedSourceFeedback = nil
@@ -350,6 +353,33 @@ struct HistoryMeetingAfterView: View {
       Button(String(localized: "OK", comment: "EnviousMeet: closes the Save error.")) {}
     } message: {
       Text(verbatim: commands.saveError ?? "")
+    }
+    .sheet(isPresented: $showTemplatesSheet) {
+      MeetingSummaryTemplatesSheet()
+        .environment(settings)
+    }
+    .confirmationDialog(
+      Text(
+        "Replace your edited summary?",
+        comment: "History meeting summary: confirms replacing a user-edited summary with the updated template."
+      ),
+      isPresented: Binding(
+        get: { pendingTemplateRewriteSHA256 != nil },
+        set: { if !$0 { pendingTemplateRewriteSHA256 = nil } }),
+      presenting: pendingTemplateRewriteSHA256
+    ) { sha in
+      Button(role: .destructive) {
+        pendingTemplateRewriteSHA256 = nil
+        meetings.summaries?.writeAgain(meetingID, replacing: sha)
+      } label: {
+        Text(
+          "Replace summary",
+          comment: "History meeting summary: confirms regenerating over user edits.")
+      }
+    } message: { _ in
+      Text(
+        "Your manual edits to this summary version will be replaced.",
+        comment: "History meeting summary: explains what Replace summary does.")
     }
   }
 
@@ -1313,48 +1343,25 @@ struct HistoryMeetingAfterView: View {
           let progress = summaries.writeProgress[meetingID]
           let providerName =
             summaries.writingProvider(for: meetingID)?.displayName ?? "EG-M"
-          InsetNotice(
-            verbatim: waiting
-              ? P.summaryWaitsForTurnLine
-              : first
-                ? String(
-                  localized: "It shows here when it's ready.",
-                  comment:
-                    "History meeting: under Writing a summary, for a meeting with no summary yet."
-                )
-                : String(
-                  localized: "Your current summary stays until you pick.",
-                  comment: "History meeting: under Writing a new summary; nothing is replaced yet."),
-            title: waiting
-              ? nil
-              : progress.map { MeetingSummaryProgressCopy.line($0, providerName: providerName) }
-                ?? (first
-                  ? String(
-                    localized: "Writing a summary…",
-                    comment: "History meeting: the first summary of a meeting is being written.")
-                  : String(
-                    localized: "Writing a new summary…",
-                    comment: "History meeting: a new summary is being written for comparison.")),
-            busy: true
-          ) {
-            VStack(alignment: .leading, spacing: DesignSpacing.sm) {
-              if !waiting, let progress {
-                ProgressView(value: progress.fraction)
-                  .progressViewStyle(.linear)
-                  .tint(.stAccent)
-                  .frame(maxWidth: 240)
-              }
-              Button {
-                summaryEdit.discardPreview(meetingID, summaries: summaries)
-              } label: {
-                EnviousButtonLabel(
-                  LocalizedStringResource(
-                    "Cancel", comment: "History meeting: stops writing the new summary."),
-                  size: .medium)
-              }
-              .settingsButton(.quiet, size: .medium, isEnabled: true)
-            }
-          }
+          summaryProgressNotice(
+            waiting: waiting, progress: progress, providerName: providerName,
+            detail: first
+              ? String(
+                localized: "It shows here when it's ready.",
+                comment:
+                  "History meeting: under Writing a summary, for a meeting with no summary yet."
+              )
+              : String(
+                localized: "Your current summary stays until you pick.",
+                comment: "History meeting: under Writing a new summary; nothing is replaced yet."),
+            fallbackTitle: first
+              ? String(
+                localized: "Writing a summary…",
+                comment: "History meeting: the first summary of a meeting is being written.")
+              : String(
+                localized: "Writing a new summary…",
+                comment: "History meeting: a new summary is being written for comparison."),
+            cancel: { summaryEdit.discardPreview(meetingID, summaries: summaries) })
         case .comparing:
           EmptyView()
         case .modelLimit(let limit):
@@ -1385,6 +1392,38 @@ struct HistoryMeetingAfterView: View {
             summaryEdit.dismissKeepFailure(meetingID)
             summaries.dismissFirstSaveRefusal(meetingID)
           })
+      }
+    }
+  }
+
+  private func summaryProgressNotice(
+    waiting: Bool, progress: SummaryWriteProgress?, providerName: String,
+    detail: String, fallbackTitle: String, cancelAccessibilityID: String? = nil,
+    cancel: @escaping () -> Void
+  ) -> some View {
+    InsetNotice(
+      verbatim: waiting ? P.summaryWaitsForTurnLine : detail,
+      title: waiting
+        ? nil
+        : progress.map { MeetingSummaryProgressCopy.line($0, providerName: providerName) }
+          ?? fallbackTitle,
+      busy: true
+    ) {
+      VStack(alignment: .leading, spacing: DesignSpacing.sm) {
+        if !waiting, let progress {
+          ProgressView(value: progress.fraction)
+            .progressViewStyle(.linear)
+            .tint(.stAccent)
+            .frame(maxWidth: 240)
+        }
+        Button(action: cancel) {
+          EnviousButtonLabel(
+            LocalizedStringResource(
+              "Cancel", comment: "History meeting: stops writing the new summary."),
+            size: .medium)
+        }
+        .settingsButton(.quiet, size: .medium, isEnabled: true)
+        .accessibilityIdentifier(cancelAccessibilityID ?? "")
       }
     }
   }
@@ -1770,6 +1809,11 @@ extension HistoryMeetingAfterView {
           }
         }
       }
+      if notesPane.leftPane == .summary, !summaryEdit.editingSummary,
+        meetings.documents.summary(meetingID) != nil
+      {
+        summaryTemplateBar
+      }
       if notesPane.leftPane == .summary, summaryEdit.editingSummary {
         HStack(alignment: .center, spacing: DesignSpacing.md) {
           Text(
@@ -1967,6 +2011,172 @@ extension HistoryMeetingAfterView {
   }
 
   @ViewBuilder
+  fileprivate var summaryTemplateBar: some View {
+    let activeKey = meetings.documents.activeSummaryTemplateKey(meetingID)
+    let activeName = meetings.summaries?.activeTemplateName(meetingID)
+      ?? MeetingSummaryTemplateBuiltIn.auto.displayName
+    let isBusy =
+      meetings.summaries?.isWriting(meetingID) == true
+      || meetings.summaries?.requesting.contains(meetingID) == true
+      || summaryEdit.isKeeping(meetingID)
+      || meetings.summaries?.savingFirst.contains(meetingID) == true
+      || {
+        if case .generating? = meetings.summaries?.previews[meetingID] { return true }
+        return false
+      }()
+    let customTemplates = settings.meetingSummaryCustomTemplates
+    let cachedDeletedCustoms = deletedCustomTemplates(
+      activeKey: activeKey, activeName: activeName, liveCustomKeys: Set(customTemplates.map(\.key)))
+    let definitionChanged = meetings.summaries?.isTemplateDefinitionChanged(meetingID) == true
+    HStack(alignment: .center, spacing: DesignSpacing.sm) {
+      Menu {
+        ForEach(MeetingSummaryTemplateBuiltIn.allCases) { builtIn in
+          Button {
+            selectTemplate(builtIn.rawValue)
+          } label: {
+            if activeKey == builtIn.rawValue {
+              Label(builtIn.displayName, systemImage: "checkmark")
+            } else {
+              Text(verbatim: builtIn.displayName)
+            }
+          }
+        }
+        if !cachedDeletedCustoms.isEmpty || !customTemplates.isEmpty {
+          Divider()
+          ForEach(cachedDeletedCustoms, id: \.key) { item in
+            Button {
+              selectTemplate(item.key)
+            } label: {
+              if activeKey == item.key {
+                Label(item.name, systemImage: "checkmark")
+              } else {
+                Text(verbatim: item.name)
+              }
+            }
+          }
+          ForEach(customTemplates) { template in
+            Button {
+              selectTemplate(template.key)
+            } label: {
+              if activeKey == template.key {
+                Label(template.name, systemImage: "checkmark")
+              } else {
+                Text(verbatim: template.name)
+              }
+            }
+          }
+        }
+        Divider()
+        Button {
+          showTemplatesSheet = true
+        } label: {
+          Label(
+            String(
+              localized: "Custom templates...",
+              comment: "History meeting summary: opens the custom summary templates editor."),
+            systemImage: "slider.horizontal.3")
+        }
+      } label: {
+        HStack(spacing: DesignSpacing.xxs) {
+          Text(verbatim: activeName)
+            .font(.stHelper)
+            .lineLimit(1)
+          Image(systemName: "chevron.up.chevron.down")
+            .font(.stHelper)
+            .imageScale(.small)
+        }
+        .foregroundStyle(.stTextSecondary)
+        .padding(.horizontal, DesignSpacing.sm)
+        .padding(.vertical, 3)
+        .background(
+          Capsule().fill(Color.stTextSecondary.opacity(0.10))
+        )
+      }
+      .menuStyle(.borderlessButton)
+      .fixedSize()
+      .disabled(isBusy)
+      .help(
+        Text(
+          "Summary template",
+          comment: "History meeting summary: tooltip for the template picker menu."))
+      .accessibilityLabel(
+        Text(
+          "Summary template: \(activeName)",
+          comment: "History meeting summary: VoiceOver label for the template picker menu."))
+      .accessibilityIdentifier("history.meeting.summaryTemplate")
+
+      if definitionChanged {
+        Text(
+          "Template changed",
+          comment: "History meeting summary: chip shown when the active template was edited.")
+          .font(.stHelper)
+          .foregroundStyle(.stWarning)
+          .padding(.horizontal, DesignSpacing.xs)
+          .padding(.vertical, 2)
+          .background(
+            Capsule().fill(Color.stWarning.opacity(0.14))
+          )
+          .accessibilityIdentifier("history.meeting.templateChanged")
+        Button {
+          rewriteWithCurrentTemplate()
+        } label: {
+          EnviousButtonLabel(
+            LocalizedStringResource(
+              "Write again",
+              comment: "History meeting summary: regenerates with the updated template definition."),
+            size: .medium)
+        }
+        .settingsButton(.quiet, size: .medium, isEnabled: !isBusy)
+        .disabled(isBusy)
+        .accessibilityIdentifier("history.meeting.templateWriteAgain")
+      }
+      Spacer(minLength: 0)
+    }
+  }
+
+  private func deletedCustomTemplates(
+    activeKey: String, activeName: String, liveCustomKeys: Set<String>
+  ) -> [(key: String, name: String)] {
+    var deletedByKey: [String: String] = [:]
+    if let entries = meetings.documents.summaryTemplateCache(meetingID)?.entries.values {
+      for entry in entries where MeetingSummaryTemplateBuiltIn(rawValue: entry.templateKey) == nil
+        && !liveCustomKeys.contains(entry.templateKey)
+      {
+        deletedByKey[entry.templateKey] = entry.templateName
+      }
+    }
+    if MeetingSummaryTemplateBuiltIn(rawValue: activeKey) == nil,
+      !liveCustomKeys.contains(activeKey), deletedByKey[activeKey] == nil
+    {
+      deletedByKey[activeKey] = activeName
+    }
+    return deletedByKey.map { (key: $0.key, name: $0.value) }.sorted {
+      $0.name.localizedStandardCompare($1.name) == .orderedAscending
+    }
+  }
+
+  private func selectTemplate(_ key: String) {
+    Task {
+      _ = await meetings.summaries?.selectOrGenerateTemplate(meetingID, templateKey: key)
+    }
+  }
+
+  private func rewriteWithCurrentTemplate() {
+    let shown = presentation
+    let targetMeetingID = meetingID
+    Task {
+      guard let summaries = meetings.summaries else { return }
+      switch await summaries.requestWrite(targetMeetingID) {
+      case .needsConfirmation(let sha):
+        guard shown == presentation, targetMeetingID == meetingID else { return }
+        pendingTemplateRewriteSHA256 = sha
+      case .started, .refused:
+        break
+      }
+    }
+  }
+
+  @ViewBuilder
   fileprivate var summaryProviderCreditLine: some View {
     if let credit = P.summaryProviderCredit(
       summary: meetings.documents.manifest(meetingID)?.summary,
@@ -1991,6 +2201,52 @@ extension HistoryMeetingAfterView {
         activity: summaries.activity[meetingID], configuration: summaries.configurationProblem())
     {
       MeetingSummaryView.problemView(.modelLimit(limit))
+    }
+    if !summaryEdit.editingSummary, meetings.documents.summary(meetingID) != nil,
+      let summaries = meetings.summaries, summaries.previews[meetingID] == nil,
+      summaries.isWriting(meetingID)
+    {
+      let waiting = summaries.waitsForLocalTurn(meetingID)
+      let progress = summaries.writeProgress[meetingID]
+      let providerName = summaries.writingProvider(for: meetingID)?.displayName ?? "EG-M"
+      summaryProgressNotice(
+        waiting: waiting, progress: progress, providerName: providerName,
+        detail: String(
+          localized: "Your current summary stays until the new version is ready.",
+          comment: "History meeting summary: shown while an alternate template generates."),
+        fallbackTitle: String(
+          localized: "Writing summary…",
+          comment: "Meeting summary progress: generating summary text."),
+        cancelAccessibilityID: "history.meeting.templateProgress.cancel",
+        cancel: { Task { await summaries.cancelAndWait(meetingID) } })
+      .accessibilityIdentifier("history.meeting.templateProgress")
+    }
+    if let error = meetings.summaries?.templateError[meetingID], !summaryEdit.editingSummary {
+      HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+        Image(systemName: "exclamationmark.triangle")
+          .foregroundStyle(.stWarning)
+          .accessibilityHidden(true)
+        Text(verbatim: error)
+          .font(.stHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Button {
+          meetings.summaries?.clearTemplateError(meetingID)
+        } label: {
+          EnviousButtonLabel(
+            LocalizedStringResource(
+              "Dismiss", comment: "History meeting: hides the failed new summary message."),
+            size: .medium)
+        }
+        .settingsButton(.quiet, size: .medium, isEnabled: true)
+      }
+      .padding(DesignSpacing.sm)
+      .background(
+        RoundedRectangle(cornerRadius: DesignRadius.md)
+          .fill(Color.stWarning.opacity(0.10))
+      )
+      .accessibilityIdentifier("history.meeting.templateError")
     }
     let structuredDocument = !summaryEdit.editingSummary ? references.document(for: meetingID) : nil
     let summaryText = !summaryEdit.editingSummary ? meetings.documents.summary(meetingID) : nil

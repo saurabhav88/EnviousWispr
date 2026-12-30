@@ -960,4 +960,84 @@ struct MeetingSummaryTemplatesTests {
     #expect(res == .baseChanged)
     #expect(!FileManager.default.fileExists(atPath: store.summaryTemplatesURL(for: id).path))
   }
+
+  // MARK: - PR 2B Codex R1 Regressions
+
+  @Test("Alternate template request while EG-M is downloading reports templateError instead of vanishing")
+  func templateRequestWhileEGMDownloadingReportsError() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoText = "## Overview\nSaved Auto."
+    _ = try store.saveGeneratedSummary(
+      autoText, inputs: sampleInputs(providerID: "egM"), writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+
+    let lane = MeetingLocalModelLane()
+    let owner = MeetingSummaryOwner(
+      dependencies: .init(
+        isEnabled: { true },
+        customTemplates: { [] },
+        selection: { (.egM, "eg-m") },
+        cloudModelList: { nil },
+        prepare: { _, _, _ in .failure(.notReady) },
+        visibleTranscript: { _ in
+          .init(text: "You: Hello", speakerNames: [:], transcriptAttemptID: nil)
+        },
+        hasNoWords: { _ in false },
+        promptFacts: { _ in nil },
+        isLocalTurn: { _ in false },
+        wakes: nil,
+        emitFinished: { _ in },
+        log: { _ in },
+        presentLimit: { _, _ in },
+        assignTitle: { _, _ in },
+        contentReady: { _ in },
+        referenceSources: { _ in nil },
+        writesReferences: { _, _ in false },
+        saveReferences: { _, _ in true },
+        artifactRevision: { _ in nil },
+        isEGMWaitingForDownload: { true },
+        physicalMemoryBytes: { 16 * (1 << 30) }),
+      documents: docs, lane: lane)
+
+    #expect(await owner.selectOrGenerateTemplate(id, templateKey: "clientSales"))
+    await MeetingSummaryOwnerTests.eventually("templateError shown") {
+      owner.templateError[id] != nil && !owner.isWriting(id)
+    }
+    #expect(owner.activity[id] == nil)
+    #expect(docs.summary(id) == autoText)
+  }
+
+  @Test("Starting an alternate template write or cached switch clears settled failed preview")
+  func templateSwitchAndStartClearSettledFailedPreview() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nAuto.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    if case .saved? = await docs.saveTemplateSummary(
+      id, templateKey: syncSpec.key, templateName: syncSpec.name,
+      templateFingerprint: syncSpec.fingerprintSHA256,
+      text: "## Overview\nSync.", inputs: syncInputs,
+      writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
+
+    let owner = makeOwner(
+      documents: docs, customTemplates: { [] },
+      writeOverride: { _, _, _, _, _, _, _, _ in
+        throw NSError(domain: "MeetingSummaryTemplatesTests", code: 1)
+      })
+    // Induce a settled .failed preview first
+    owner.startPreview(id, with: HistoryPolishChoice(provider: .openAI, model: "gpt-4o-mini"))
+    await MeetingSummaryOwnerTests.eventually("preview failed") {
+      if case .failed? = owner.previews[id] { return true }
+      return false
+    }
+    #expect(await owner.selectOrGenerateTemplate(id, templateKey: "auto"))
+    #expect(owner.previews[id] == nil)
+  }
 }

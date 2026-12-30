@@ -401,6 +401,13 @@ final class MeetingSummaryOwner {
     templateError[meetingID] = nil
   }
 
+  private func clearSettledPreview(_ meetingID: UUID) {
+    switch previews[meetingID] {
+    case .failed?, .modelLimit?: previews[meetingID] = nil
+    case .generating?, .comparing?, nil: break
+    }
+  }
+
   /// #5747: switches immediately if `templateKey` is already cached (and `!regenerate`),
   /// otherwise resolves the template definition once and generates it atomically without
   /// disturbing the active summary on failure or Highlights fallback.
@@ -419,7 +426,9 @@ final class MeetingSummaryOwner {
       }
       if documents.summaryTemplateCache(meetingID)?.entries[templateKey] != nil {
         if case .comparing = previews[meetingID] { discardPreview(meetingID) }
-        return await documents.switchSummaryTemplate(meetingID, to: templateKey)
+        let switched = await documents.switchSummaryTemplate(meetingID, to: templateKey)
+        if switched { clearSettledPreview(meetingID) }
+        return switched
       }
     }
     guard let resolved = MeetingSummaryTemplatesCodec.resolve(
@@ -784,6 +793,8 @@ final class MeetingSummaryOwner {
     if preview != nil {
       cancelComparingPreviewIfNeeded(meetingID)
       previews[meetingID] = .generating(attempt)
+    } else if templateRequest != nil {
+      clearSettledPreview(meetingID)
     } else if case .modelLimit? = previews[meetingID] {
       previews[meetingID] = nil
     }
@@ -1011,7 +1022,9 @@ final class MeetingSummaryOwner {
       case .noProvider: return Ending(end: .problem(.noProvider))
       case .notForSummaries: return Ending(end: .problem(.notForSummaries))
       case .notReady:
-        if preview == nil, selection.provider == .egM, deps.isEGMWaitingForDownload() {
+        if preview == nil, templateRequest == nil, selection.provider == .egM,
+          deps.isEGMWaitingForDownload()
+        {
           return Ending(end: .waitingForModelDownload, savedMark: true)
         }
         return Ending(end: .problem(.notReady))
