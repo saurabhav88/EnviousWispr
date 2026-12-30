@@ -23,6 +23,8 @@ export default {
   lead: 'There is no Dragon app for the Mac today. Compare EnviousWispr on Mac, Windows and Android with Dragon on a Windows PC across pricing, accuracy, and daily workflow.',
   answer:
     'Choose EnviousWispr if you want free dictation on a Mac or a Windows 11 PC, with AI polish and your audio kept on your computer. Choose Dragon if you want to edit and run commands by voice on a Windows PC, or need its legal or medical products.',
+  // This page also speaks to Windows readers, and this button downloads the Mac app.
+  downloadLabel: 'Download for Mac',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [

@@ -27,8 +27,8 @@ EnviousWispr opens when the installer is done. You also find it in the Start men
 4. When you see **Downloading your models**, press **Continue**. The downloads keep running while you finish the other steps.
 5. Allow the microphone.
 6. Keep **Ctrl + Win** as your dictation key, or choose another one.
-7. Try a practice sentence. Hold the key, speak, and let go. Then press **Start using EnviousWispr**.
+7. Try a practice sentence. Hold the key, speak, and let go. Press **Continue**, then **Start using EnviousWispr**.
 
 ### Dictate
 
-Click where you want the text. Hold **Ctrl + Win**, speak, and let go. Press **Space** while you hold the keys to keep recording with your hands free. If an app does not accept the paste, your text waits on the clipboard, so press **Ctrl + V**.
+Click where you want the text. Hold **Ctrl + Win**, speak, and let go. Press **Space** while you hold the keys to keep recording with your hands free. If EnviousWispr says it copied your text, press **Ctrl + V** to paste it.

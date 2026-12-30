@@ -17,13 +17,15 @@ Your recordings, History, Dictionary, snippets, meetings and settings are saved 
 
 ### What cloud polish sends
 
-Cloud polish is off until you choose a provider. That provider then gets the text to polish, our cleanup instructions, your language or translation setting, and the name of the program you were dictating into. It does not get your audio, your snippets, your word list, or what the app read from your screen.
+Cloud polish is off until you choose a provider. That provider then gets the text to polish, our cleanup instructions, the name of the model, and your language or translation setting. It can also get the name of the program you were dictating into. This happens when you dictate, when a dictation is recovered, when you polish a History entry again, and when you transcribe a file with polish on. A hosted Ollama model gets the text through the Ollama app on your PC.
+
+The provider does not get your audio, your word list, or what the app read from your screen. The text of your snippets is hidden from it.
 
 ### What we receive
 
 - **Usage metrics:** counts, timings and settings, with a random ID.
 - **Crash reports:** crashes and certain errors, with where in the code they happened, and app and system facts.
-- **Feedback:** your message, your email address if you type one, and app and system facts if you leave that option on.
+- **Feedback:** your message and your email address if you type one. If you leave that option on, it also sends app and system facts, some setting choices and recent event codes. The app removes email addresses, user names in file paths and keys that it recognizes from the message.
 
 None of the automatic reports contain your audio or your words. Both reports are on by default. Turn either one off in **App Settings** under **Privacy**. **Share usage metrics** stops at once. **Send crash reports** stops after you restart the app.
 

@@ -24,7 +24,7 @@ Download the installer again from [EnviousWispr for Windows](/windows/) and run 
 
 ### Remove the app
 
-1. If you want your data gone too, open **App Settings**, go to **Backup**, and choose **Delete all EnviousWispr data** first. This removes your History, recordings, meetings, settings, words, snippets, keys and the models EnviousWispr downloaded. Models kept by Ollama and files you exported stay.
+1. If you want your data gone too, open **App Settings**, go to **Backup**, and choose **Delete all EnviousWispr data** first. Confirm it, and the app closes. This removes your History, recordings, meetings, settings, words, snippets, keys and the models EnviousWispr downloaded. Models kept by Ollama and files you exported stay. To check that nothing was left, open EnviousWispr once more. It tells you if something could not be removed.
 2. Open Windows **Settings**, then **Apps**, then **Installed apps**. Find **EnviousWispr** and choose **Uninstall**.
 
 Without step 1, your data stays on your PC, and a new install finds it again.
