@@ -765,8 +765,12 @@ final class MeetingSummaryOwner {
         provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
+      let unchangedForTitle =
+        currentInputs(
+          meetingID, selection: selection, override: candidate.choice, withSources: true)
+        == candidate.inputs
       await assignTitleIfWanted(
-        meetingID, title: candidate.title, unchanged: unchanged,
+        meetingID, title: candidate.title, unchanged: unchangedForTitle,
         allowed: candidate.replacesNoSummary, writer: candidate.answer.writer)
       return true
     case .userEditKept, .notesChanged, .baseChanged:

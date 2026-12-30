@@ -3136,4 +3136,26 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.summaryOnDisk(id) == "## Overview\nDiscussed relocating in May.")
     #expect(rig.world.titles.isEmpty)
   }
+
+  @Test("#5745: input changes during reference publish suppress stale preview AI naming")
+  func inputChangeDuringReferencePublishSuppressesPreviewTitle() async throws {
+    let rig = try Rig()
+    let refGate = MeetingDocumentsOwnerTests.DebounceGate()
+    defer { refGate.open() }
+    rig.world.beforeSaveReferences = { await refGate.wait() }
+    rig.world.answer = "Title: Moving to Boston\n\n## Overview\nDiscussed relocating in May."
+    let id = try rig.readyMeeting()
+    let choice = HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true)
+    rig.owner.startPreview(id, with: choice)
+    await Self.eventually("parked inside saveReferences") { refGate.waiting == 1 }
+    // Speaker rename during reference persistence makes the preview inputs stale before title assignment.
+    rig.world.speakerNames = ["mic:you": "Priya"]
+    refGate.open()
+    await Self.eventually("keep drained") {
+      !rig.owner.savingFirst.contains(id) && !rig.owner.isWriting(id)
+    }
+    #expect(rig.summaryOnDisk(id) == "## Overview\nDiscussed relocating in May.")
+    #expect(rig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
+    #expect(rig.world.titles.isEmpty)
+  }
 }
