@@ -318,7 +318,8 @@ import EnviousWisprAppKitTestSupport
       identity: registration.manifest.identity,
       installDirectory: registration.installDirectory,
       isOnboardingComplete: { true },
-      defaults: store)
+      defaults: store,
+      trustedArtifact: EGOneUpgradeCoordinator.shippedLegacyArtifact)
     let events = EventBox()
     coordinator.onEvent = { [events] event in
       events.events.append(event)

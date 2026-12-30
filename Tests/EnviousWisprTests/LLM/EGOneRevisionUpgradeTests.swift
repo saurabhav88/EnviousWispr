@@ -21,10 +21,15 @@ import EnviousWisprAppKitTestSupport
   static let currentRevision = "v3-eg2"
   static let priorRevision = "v2-sharded"
 
-  static func identity(revision: String = currentRevision) -> ModelIdentity {
+  static func identity(
+    revision: String = currentRevision, name: String = "eg-1", family: ModelFamily = .egOne
+  ) -> ModelIdentity {
     ModelIdentity(
-      family: .egOne, name: "eg-1", revision: revision, variant: "q5km", runtimeABI: "test")
+      family: family, name: name, revision: revision, variant: "q5km", runtimeABI: "test")
   }
+
+  static let mini = identity(name: "eg-1-mini", family: .egOneMini)
+  static let micro = identity(name: "eg-1-micro", family: .egOneMicro)
 
   @MainActor
   private final class Probe {
@@ -69,6 +74,7 @@ import EnviousWisprAppKitTestSupport
   private func stagePriorAdmission(
     root: URL,
     revision: String = priorRevision,
+    of current: ModelIdentity = identity(),
     fileNames: [String] = ["eg-1-v1-00001-of-00008.gguf", "eg-1-v1-00002-of-00008.gguf"],
     createFiles: Bool = true
   ) throws -> URL {
@@ -86,8 +92,9 @@ import EnviousWisprAppKitTestSupport
 
     let marker = CacheAdmission.AdmissionMarker(
       manifestDigest: "prior-digest", admittedAt: Date(timeIntervalSince1970: 1), files: stamps)
+    let prior = Self.identity(revision: revision, name: current.name, family: current.family)
     let url = metadata.appendingPathComponent(
-      "\(Self.identity(revision: revision).cacheKey).admission.json")
+      "\(prior.cacheKey).admission.json")
     try JSONEncoder().encode(marker).write(to: url)
     return url
   }
@@ -794,6 +801,59 @@ import EnviousWisprAppKitTestSupport
   @MainActor
   private final class CancelBox {
     var coordinator: EGOneUpgradeCoordinator?
+  }
+
+  /// #4473: Mini and Micro take the same policy, each with its own Cancel, and never touch the
+  /// single-file EG-1 that only the full size replaces. A shared one would let Mini delete the
+  /// full size's old file, or cancel the full size's owed replacement.
+  @MainActor
+  @Test(arguments: [(Self.mini, Self.micro), (Self.micro, Self.mini)])
+  func aSmallerSizeKeepsItsOwnCancelAndLeavesTheSingleFileAlone(
+    size: ModelIdentity, other: ModelIdentity
+  ) async throws {
+    let root = try makeRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let (store, suite) = try defaults()
+    defer { store.removePersistentDomain(forName: suite) }
+
+    let oldStore = root.appendingPathComponent("EnviousWispr/PolishModels", isDirectory: true)
+    try FileManager.default.createDirectory(at: oldStore, withIntermediateDirectories: true)
+    let singleFile = oldStore.appendingPathComponent("eg-1-v1.gguf")
+    let sidecar = oldStore.appendingPathComponent("eg-1-v1.gguf.partial")
+    let owed = metadataDirectory(root).appendingPathComponent("eg1-v1-replacement-owed")
+    for installed in [size, other] { try stagePriorAdmission(root: root, of: installed) }
+    for url in [singleFile, sidecar, owed] { try Data("trusted".utf8).write(to: url) }
+
+    let box = CancelBox()
+    func launch(_ identity: ModelIdentity, cancel: Bool) async -> Probe {
+      let probe = Probe()
+      let subject = EGOneUpgradeCoordinator(
+        appSupportDirectory: root, identity: identity, installDirectory: installDirectory(root),
+        defaults: store, trustedArtifact: nil,
+        ensureCurrentModel: { onWillRequestFetch, onFetchDecision in
+          probe.ensureCount += 1
+          onWillRequestFetch()
+          onFetchDecision(.started)
+          guard cancel else { return .admitted }
+          #expect(box.coordinator?.recordUserDecline(source: .cancel) == true)
+          return .cancelled(resumable: true)
+        },
+        currentModelIsAdmitted: { false })
+      subject.onEvent = { probe.events.append($0) }
+      box.coordinator = subject
+      await subject.runLaunch()
+      return probe
+    }
+
+    let cancelled = await launch(size, cancel: true)
+    #expect(cancelled.ensureCount == 1)
+    #expect(cancelled.events.last == .upgradeDeclined(targetRevision: Self.currentRevision))
+    // A new coordinator is the next app launch: this size stays cancelled, the other is untouched.
+    #expect(await launch(size, cancel: false).ensureCount == 0)
+    #expect(await launch(other, cancel: false).ensureCount == 1)
+    for url in [singleFile, sidecar, owed] {
+      #expect(FileManager.default.fileExists(atPath: url.path), "\(url.lastPathComponent) is gone")
+    }
   }
 
   /// Pressing Download or Try Again is the clearest possible statement of intent, so it clears a

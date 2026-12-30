@@ -83,8 +83,10 @@ enum EGOneTelemetryBridge {
   /// Legacy-monolith events retain their existing keys; revision upgrades add
   /// `upgrade_eligible` and `upgrade_declined`. Download progress and failure remain
   /// on the shared `model_delivery.*` funnel, so this path never duplicates them.
+  /// Every row names the EG-1 size it is about as `model_size` (#4473). Rows from older builds
+  /// carry none: only the full size was upgraded then.
   static func upgradeHandler(
-    selectedProvider: @escaping @MainActor @Sendable () -> Bool
+    size: EGOneSize, selectedProvider: @escaping @MainActor @Sendable () -> Bool
   ) -> @MainActor @Sendable (EGOneUpgradeCoordinator.Event) -> Void {
     { event in
       let name: String
@@ -137,7 +139,7 @@ enum EGOneTelemetryBridge {
 
       TelemetryService.shared.egOneDownloadEvent(
         name: name,
-        properties: properties)
+        properties: properties.merging(["model_size": size.rawValue]) { current, _ in current })
     }
   }
 }
