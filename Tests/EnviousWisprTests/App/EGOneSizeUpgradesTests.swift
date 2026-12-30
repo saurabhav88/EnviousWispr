@@ -15,11 +15,16 @@ import Testing
 /// When this fails, an updated app names a revision the Mac does not have, so polish on that
 /// size stops until the user finds the size card and presses Finish upgrade. Rig: the real
 /// controller, adapters and coordinators; the new revision's small files are already in place
-/// beside the older revision's record, so no network is used.
+/// beside the older revision's record, or served by the delivery suites' URL stub, which refuses
+/// the connection until a test serves a size. No public address and no real wait is used.
 @MainActor
 @Suite(
   "Every installed EG-1 size is upgraded, the size in use first (#4473)", .tags(.productOutcome))
 struct EGOneSizeUpgradesTests {
+  init() {
+    ChunkAppendDelegate.protocolClassesForTesting = [DeliveryStubProtocol.self]
+  }
+
   /// Each size's first attempt and its admission, in the order the controller published them.
   private final class DeliveryLog: @unchecked Sendable {
     private let lock = NSLock()
@@ -37,6 +42,37 @@ struct EGOneSizeUpgradesTests {
     }
   }
 
+  /// The waits between retries. A test sees each one begin and ends it itself.
+  @MainActor
+  private final class RetryWaits {
+    private var current: (length: Duration, timer: AsyncStream<Void>.Continuation)?
+    private var watcher: BoundedTestSignal?
+
+    func sleep(_ length: Duration) async throws {
+      let (elapsed, timer) = AsyncStream.makeStream(of: Void.self)
+      current = (length, timer)
+      watcher?.fire()
+      for await _ in elapsed {}
+      try Task.checkCancellation()
+    }
+
+    /// The length of the wait that is running, or of the next one to begin; nil if none does.
+    func next() async -> Duration? {
+      if current == nil {
+        let begun = BoundedTestSignal()
+        watcher = begun
+        _ = await begun.wait()
+      }
+      return current?.length
+    }
+
+    func end() {
+      let timer = current?.timer
+      current = nil
+      timer?.finish()
+    }
+  }
+
   private final class Mac {
     let root = TestTemporaryDirectory.url.appendingPathComponent(
       "eg1-size-upgrades-\(UUID().uuidString)", isDirectory: true)
@@ -44,21 +80,26 @@ struct EGOneSizeUpgradesTests {
     let settings: SettingsManager
     let controller: ModelDeliveryController
     let log = DeliveryLog()
+    let scope = "/eg1-size-upgrades-\(UUID().uuidString)/"
+    let retryWaits: RetryWaits
     var installs: [EGOneSizeUpgrades.Install] = []
     var activated: [EGOneSize] = []
     var onActivate: (EGOneSize) -> Void = { _ in }
 
     @MainActor
     init(onboarding: OnboardingState = .completed) async throws {
+      retryWaits = RetryWaits()
       let suite = "eg1-size-upgrades-\(UUID().uuidString)"
       store = try #require(TestDefaults.suite(suite))
       controller = ModelDeliveryController(defaults: TestDefaults.suite(suite)!)
       settings = SettingsManager(defaults: store)
       settings.onboardingState = onboarding
+      DeliveryStubProtocol.beginScope(pathPrefix: scope)
+      await controller.setBackoffSleepForTesting { _ in }
       for size in EGOneSize.allCases {
         let registration = try EGOneArtifactCatalog.modelRegistration(
           size,
-          manifest: EGOneMLXDeliveryTests.modelManifest(size, base: "https://unused.invalid/"),
+          manifest: EGOneMLXDeliveryTests.modelManifest(size, base: base(size)),
           appSupport: root)
         installs.append(
           .init(
@@ -77,7 +118,34 @@ struct EGOneSizeUpgradesTests {
     @MainActor
     func launch() -> EGOneSizeUpgrades {
       EGOneSizeUpgrades(
-        installs: installs, appSupportDirectory: root, settings: settings, defaults: store)
+        installs: installs, appSupportDirectory: root, settings: settings, defaults: store,
+        sleep: { [retryWaits] in try await retryWaits.sleep($0) })
+    }
+
+    private func base(_ size: EGOneSize) -> String {
+      "https://mirror.invalid.example\(scope)\(size.rawValue)/"
+    }
+
+    /// From now on this size's files can be downloaded, once. `config` holds its first file back.
+    func serve(_ size: EGOneSize, config gate: StubGate? = nil) {
+      for (path, body) in [
+        ("config.json", EGOneMLXDeliveryTests.config),
+        ("model-00001-of-00002.safetensors.part1", EGOneMLXDeliveryTests.parts[0]),
+        ("model-00001-of-00002.safetensors.part2", EGOneMLXDeliveryTests.parts[1]),
+        ("model-00002-of-00002.safetensors", EGOneMLXDeliveryTests.shardTwo),
+        ("helper/config.json", EGOneMLXDeliveryTests.draftConfig),
+        ("helper/model.safetensors", EGOneMLXDeliveryTests.draftWeights),
+      ] {
+        DeliveryStubProtocol.enqueue(
+          url: base(size) + path,
+          .init(
+            status: 200, headers: ["Content-Length": String(body.count)], body: body,
+            gate: path == "config.json" ? gate : nil))
+      }
+    }
+
+    func requests(_ size: EGOneSize) -> Int {
+      DeliveryStubProtocol.requests(in: scope).filter { $0.contains(base(size)) }.count
     }
 
     @MainActor
@@ -87,10 +155,11 @@ struct EGOneSizeUpgradesTests {
 
     /// An older revision was admitted: its record, and a file the new revision does not have.
     @MainActor
-    func putOlderRevision(_ sizes: EGOneSize...) throws {
+    func putOlderRevision(_ sizes: EGOneSize..., newFilesInPlace: Bool = true) throws {
       for size in sizes {
         let registration = try install(size).registration
-        let files = EGOneMLXDeliveryTests.modelFiles.map { ($0.path, $0.content) }
+        let files =
+          newFilesInPlace ? EGOneMLXDeliveryTests.modelFiles.map { ($0.path, $0.content) } : []
         for (path, content) in files + [("older.safetensors", Data("older".utf8))] {
           let url = registration.installDirectory.appendingPathComponent(path)
           try FileManager.default.createDirectory(
@@ -194,5 +263,131 @@ struct EGOneSizeUpgradesTests {
 
     #expect(mac.log.lines == Self.steps([.full]))
     #expect(await mac.admitted() == [.full])
+  }
+
+  // MARK: - A failed download is asked again
+
+  @Test("sizes whose download was refused are finished when the network is back, no relaunch")
+  func networkBackFinishesTheSwap() async throws {
+    let mac = try await Mac()
+    defer { try? FileManager.default.removeItem(at: mac.root) }
+    try mac.putOlderRevision(.full, .mini, newFilesInPlace: false)
+    mac.settings.selectEGOneSize(.mini)
+    let upgrades = mac.launch()
+    await upgrades.runLaunch()
+    #expect(await mac.admitted().isEmpty, "precondition: the server refused both sizes")
+    #expect(mac.requests(.full) > 0 && mac.requests(.mini) > 0)
+
+    mac.activated = []
+    mac.serve(.full)
+    mac.serve(.mini)
+    await upgrades.networkDidReturn()
+
+    #expect(await mac.admitted() == [.full, .mini])
+    #expect(mac.activated == [.mini, .full], "the size in use first, each runtime asked once")
+  }
+
+  @Test("a server that keeps refusing is asked after 1, 5 and 15 minutes, then every 30")
+  func slowTimerFinishesTheSwap() async throws {
+    let mac = try await Mac()
+    defer { try? FileManager.default.removeItem(at: mac.root) }
+    try mac.putOlderRevision(.mini, newFilesInPlace: false)
+    let upgrades = mac.launch()
+    await upgrades.runLaunch()
+
+    var asked = 0
+    for minutes in [1, 5, 15, 30, 30] {
+      #expect(await mac.retryWaits.next() == .seconds(minutes * 60))
+      #expect(mac.requests(.mini) > asked, "each wait follows a real attempt")
+      asked = mac.requests(.mini)
+      mac.retryWaits.end()
+    }
+    #expect(await mac.retryWaits.next() == .seconds(30 * 60))
+    #expect(await mac.admitted().isEmpty)
+
+    let finished = BoundedTestSignal()
+    mac.onActivate = { if $0 == .mini { finished.fire() } }
+    mac.serve(.mini)
+    mac.retryWaits.end()
+
+    #expect(await finished.wait())
+    #expect(await mac.admitted() == [.mini])
+  }
+
+  enum Refusal: CaseIterable { case cancel, remove }
+
+  @Test(
+    "a size cancelled or removed while it waits is not asked again", arguments: Refusal.allCases)
+  func refusalDuringTheWaitEndsTheRetry(_ refusal: Refusal) async throws {
+    let mac = try await Mac()
+    defer { try? FileManager.default.removeItem(at: mac.root) }
+    try mac.putOlderRevision(.full, .mini, newFilesInPlace: false)
+    let upgrades = mac.launch()
+    await upgrades.runLaunch()
+    let mini = try mac.install(.mini)
+
+    switch refusal {
+    case .cancel: await mini.adapter.cancel()
+    case .remove: _ = await mini.adapter.remove()
+    }
+    let asked = mac.requests(.mini)
+    mac.serve(.full)
+    mac.serve(.mini)
+    await upgrades.networkDidReturn()
+
+    #expect(await mac.admitted() == [.full], "control: the size nobody refused is finished")
+    #expect(mac.requests(.mini) == asked)
+  }
+
+  @Test("the network coming back while a pass runs starts no second one")
+  func neverTwoPasses() async throws {
+    let mac = try await Mac()
+    defer { try? FileManager.default.removeItem(at: mac.root) }
+    try mac.putOlderRevision(.full, .mini, newFilesInPlace: false)
+    mac.settings.selectEGOneSize(.full)
+    let gate = StubGate(parks: true)
+    mac.serve(.mini, config: gate)
+    let upgrades = mac.launch()
+    let launch = Task { await upgrades.runLaunch() }
+    // The full size was refused; Mini is downloading now.
+    try #require(await gate.wait { !$0.parked.isEmpty })
+    let asked = mac.requests(.full)
+    mac.serve(.full)
+
+    #expect(await BoundedTestSignal.awaitBounded { await upgrades.networkDidReturn() })
+
+    #expect(mac.requests(.full) == asked, "the full size waits for the running pass to end")
+    let parked = try #require(gate.snapshot.parked.first)
+    gate.release(path: parked)
+    await launch.value
+    #expect(await mac.admitted() == [.mini])
+
+    // Control: the full size was still owed, and the pass's own end arranged its retry.
+    let finished = BoundedTestSignal()
+    mac.onActivate = { if $0 == .full { finished.fire() } }
+    #expect(await mac.retryWaits.next() == .seconds(60))
+    mac.retryWaits.end()
+    #expect(await finished.wait())
+    #expect(await mac.admitted() == [.full, .mini])
+  }
+
+  @Test("Setup completing during the launch pass resumes the held size after that pass")
+  func setupCompletingDuringLaunchTakesItsTurn() async throws {
+    let mac = try await Mac(onboarding: .settingUp)
+    defer { try? FileManager.default.removeItem(at: mac.root) }
+    try mac.putOlderRevision(.full, .mini, .micro)
+    mac.settings.selectEGOneSize(.full)
+    let upgrades = mac.launch()
+    var resumed: Task<Void, Never>?
+    mac.onActivate = { [settings = mac.settings] _ in
+      guard resumed == nil else { return }
+      settings.onboardingState = .completed
+      resumed = Task { await upgrades.onboardingDidComplete() }
+    }
+
+    await upgrades.runLaunch()
+    await resumed?.value
+
+    #expect(mac.log.lines == Self.steps([.mini, .micro, .full]))
   }
 }

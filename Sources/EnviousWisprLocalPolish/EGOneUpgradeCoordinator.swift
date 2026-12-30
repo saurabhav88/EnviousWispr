@@ -202,6 +202,11 @@ public final class EGOneUpgradeCoordinator {
   private let writeMarker: @MainActor @Sendable (URL) -> Bool
   private let removeItem: @MainActor @Sendable (URL) throws -> Void
 
+  /// This size's automatic download failed at the network and is still owed, so asking again
+  /// later can finish it. Cleared by a new attempt, by the files arriving through any door, and by
+  /// the user's Cancel or Remove.
+  public private(set) var awaitsRetry = false
+
   private var preparationTask: Task<Bool, Never>?
   private var containmentRefused = false
 
@@ -382,10 +387,14 @@ public final class EGOneUpgradeCoordinator {
     // upgrade that never begins is the exact failure this path exists to prevent, so that shape
     // would have reported success while hiding it. Reading admission while the kill switch is off
     // is a read, never a mutation, and matches what `adoptIfPresent` already does when disabled.
+    //
+    // A retry is the same owed upgrade, already counted when it first failed.
+    let isRetry = awaitsRetry
+    awaitsRetry = false
     let admitted = await currentModelIsAdmitted()
     let deliveryEnabled = isEnabled
     let onboardingComplete = isOnboardingComplete()
-    if !admitted, hasSupersededInstall {
+    if !isRetry, !admitted, hasSupersededInstall {
       emit(
         .upgradeEligible(
           routing: currentRouting(
@@ -463,8 +472,21 @@ public final class EGOneUpgradeCoordinator {
       })
     automaticFetchDecisions.removeValue(forKey: attemptID)
 
-    if case .admitted = outcome {
-      handleAdmission()
+    switch outcome {
+    case .admitted: handleAdmission()
+    case .failed(let failure): awaitsRetry = Self.waitingCanCure(failure.reason)
+    case .cancelled: break
+    }
+  }
+
+  /// The server or the way to it failed: no verified byte is lost, and it can work later. The rest
+  /// needs the user (disk, permission) or would download the same bytes again (verification).
+  private static func waitingCanCure(_ reason: DeliveryFailureClass) -> Bool {
+    switch reason {
+    case .sourceUnreachable, .sourceTimeout, .source5xx, .source4xx: true
+    case .integrityMismatch, .insufficientDisk, .permissionDenied, .cacheRepairFailed, .cancelled,
+      .unknown:
+      false
     }
   }
 
@@ -676,6 +698,7 @@ public final class EGOneUpgradeCoordinator {
   // C8 - Admission clears the marker only while model delivery is enabled and
   // preparation did not refuse the old-store topology.
   private func handleAdmission() {
+    awaitsRetry = false
     guard isEnabled else { return }
 
     // C12 - A successful admission settles the REVISION decline regardless of legacy
@@ -736,6 +759,7 @@ public final class EGOneUpgradeCoordinator {
       }
     }
     guard !declinesRevision || writeRevisionDecline() else { return false }
+    awaitsRetry = false
     // Emitted only after the decline is DURABLE. An event for a refusal that failed to persist
     // would report an outcome the next launch is about to contradict.
     if declinesRevision { emit(.upgradeDeclined(targetRevision: identity.revision)) }

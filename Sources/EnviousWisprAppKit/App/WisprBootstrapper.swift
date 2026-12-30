@@ -1806,6 +1806,7 @@ package final class WisprBootstrapper {
     let updateTriggerCoordinator = UpdateTriggerCoordinator(
       onTrigger: { [weak sparkleUpdateController] trigger in
         sparkleUpdateController?.updateCoordinator?.checkForUpdatesProactively(trigger: trigger)
+        Task { await egOneUpgrades.networkDidReturn() }
       })
 
     let liveRecordingState = LiveRecordingState(
