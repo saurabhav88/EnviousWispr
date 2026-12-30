@@ -372,7 +372,10 @@ public enum MeetingSummaryReferences {
   /// and item texts, in order, by bytes), so a document can never link an item the summary
   /// does not show.
   /// Item ids must be unique too: a link is chosen by id.
-  public static func describes(_ document: MeetingSummaryDocument, markdown: String) -> Bool {
+  public static func describes(
+    _ document: MeetingSummaryDocument, markdown: String,
+    allowCheckboxMarkerVariance: Bool = false
+  ) -> Bool {
     let itemIDs = document.sections.flatMap(\.items).map(\.id)
     guard Set(itemIDs).count == itemIDs.count else { return false }
     guard
@@ -384,8 +387,13 @@ public enum MeetingSummaryReferences {
     return zip(parsed.sections, document.sections).allSatisfy { expected, actual in
       MeetingDocumentHash.sameBytes(expected.title, actual.title)
         && expected.items.count == actual.items.count
-        && zip(expected.items, actual.items).allSatisfy {
-          MeetingDocumentHash.sameBytes($0.0.text, $0.1.text)
+        && zip(expected.items, actual.items).allSatisfy { lhs, rhs in
+          if allowCheckboxMarkerVariance {
+            return MeetingDocumentHash.sameBytes(
+              MeetingSummaryCheckboxes.normalizingItemTaskMarker(lhs.text),
+              MeetingSummaryCheckboxes.normalizingItemTaskMarker(rhs.text))
+          }
+          return MeetingDocumentHash.sameBytes(lhs.text, rhs.text)
         }
     }
   }

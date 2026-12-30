@@ -188,4 +188,30 @@ struct ObsidianNoteTextTests {
   func noMarker(_ text: String) {
     #expect(ObsidianNoteText.marker(in: text) == nil)
   }
+
+  @Test("toggled AI summary checkboxes sync checked state and move sourceHash (#5747)")
+  func summaryCheckboxSyncAndSourceHash() throws {
+    let parts = NoteParts(summary: true, ownNotes: false, transcript: false)
+    let headings = NoteHeadings(
+      people: "People", invited: "Invited", myNotes: "Notes", transcript: "Transcript")
+    let openSummary = "## Action items\n- [ ] Send deck\n- [ ] Book room"
+    let doneSummary = try #require(MeetingSummaryCheckboxes.toggle(in: openSummary, lineIndex: 1))
+    let openSource = MeetingNoteSource(
+      title: "Review", date: Self.date, summary: openSummary)
+    let doneSource = MeetingNoteSource(
+      title: "Review", date: Self.date, summary: doneSummary)
+
+    let openNote = try #require(MeetingNoteBuilder.note(from: openSource, parts: parts, headings: headings))
+    let doneNote = try #require(MeetingNoteBuilder.note(from: doneSource, parts: parts, headings: headings))
+    let openText = ObsidianNoteText.text(of: openNote, marker: Self.id, timeZone: Self.utc)
+    let doneText = ObsidianNoteText.text(of: doneNote, marker: Self.id, timeZone: Self.utc)
+
+    #expect(openText.contains("- [ ] Send deck"))
+    #expect(openText.contains("- [ ] Book room"))
+    #expect(doneText.contains("- [x] Send deck"))
+    #expect(doneText.contains("- [ ] Book room"))
+    #expect(
+      MeetingNoteBuilder.sourceHash(of: openSource, parts: parts)
+        != MeetingNoteBuilder.sourceHash(of: doneSource, parts: parts))
+  }
 }

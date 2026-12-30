@@ -172,4 +172,33 @@ struct NotionNoteTextTests {
       note.components(separatedBy: "\n\n")
         == ["December 23, 2026"] + lines + ["EnviousMeet 3F2A91C4"])
   }
+
+  @Test("toggled AI summary checkboxes sync checked state and move sourceHash (#5747)")
+  func summaryCheckboxSyncAndSourceHash() throws {
+    let parts = NoteParts(summary: true, ownNotes: false, transcript: false)
+    let headings = NoteHeadings(
+      people: "People", invited: "Invited", myNotes: "Notes", transcript: "Transcript")
+    let date = Date(timeIntervalSince1970: 1_798_000_000)
+    let openSummary = "## Action items\n- [ ] Send quote\n- [ ] Book room"
+    let doneSummary = try #require(MeetingSummaryCheckboxes.toggle(in: openSummary, lineIndex: 2))
+    let openSource = MeetingNoteSource(
+      title: "Review", date: date, summary: openSummary)
+    let doneSource = MeetingNoteSource(
+      title: "Review", date: date, summary: doneSummary)
+
+    let openNote = try #require(MeetingNoteBuilder.note(from: openSource, parts: parts, headings: headings))
+    let doneNote = try #require(MeetingNoteBuilder.note(from: doneSource, parts: parts, headings: headings))
+    let openText = NotionNoteText.text(
+      of: openNote, marker: Self.marker, locale: Locale(identifier: "en_US"), timeZone: .gmt)
+    let doneText = NotionNoteText.text(
+      of: doneNote, marker: Self.marker, locale: Locale(identifier: "en_US"), timeZone: .gmt)
+
+    #expect(openText.contains("- [ ] Send quote"))
+    #expect(openText.contains("- [ ] Book room"))
+    #expect(doneText.contains("- [ ] Send quote"))
+    #expect(doneText.contains("- [x] Book room"))
+    #expect(
+      MeetingNoteBuilder.sourceHash(of: openSource, parts: parts)
+        != MeetingNoteBuilder.sourceHash(of: doneSource, parts: parts))
+  }
 }

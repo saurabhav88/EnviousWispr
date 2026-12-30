@@ -78,10 +78,10 @@ struct HistoryMeetingAfterViewTests {
     #expect(
       MeetingReadableSummary.readableBlocks(markdown) == [
         .paragraph("[ ] Plain paragraph"),
-        .task(done: false, "Send **report**"),
-        .task(done: true, "Approve budget"),
-        .task(done: true, "Ship v2"),
-        .task(done: true, "Double space"),
+        .task(done: false, "Send **report**", lineIndex: 1),
+        .task(done: true, "Approve budget", lineIndex: 2),
+        .task(done: true, "Ship v2", lineIndex: 3),
+        .task(done: true, "Double space", lineIndex: 4),
         .bullet("[note] Keep bullet"),
         .bullet("[ ]nospace"),
       ])

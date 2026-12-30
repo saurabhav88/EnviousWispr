@@ -57,14 +57,29 @@ final class MeetingSummaryReferenceValidator: MeetingSummaryReferencing {
     guard let document = deps.storedDocument(meetingID),
       document.version == MeetingSummaryDocument.currentVersion,
       document.inputs.promptVersion == MeetingSummaryReferences.promptVersion,
-      let saved = deps.savedSummary(meetingID), saved.origin == .generated,
+      let saved = deps.savedSummary(meetingID),
       saved.inputs == document.inputs,
-      MeetingDocumentHash.sameBytes(saved.sha256, document.renderedMarkdownSHA256),
       let shown = deps.shownSummary(meetingID),
+      !deps.isOutOfDate(meetingID)
+    else { return nil }
+    let shownHash = MeetingDocumentHash.sha256(shown)
+    if saved.origin == .generated {
+      guard MeetingDocumentHash.sameBytes(saved.sha256, document.renderedMarkdownSHA256),
+        MeetingDocumentHash.sameBytes(shownHash, document.renderedMarkdownSHA256),
+        MeetingSummaryReferences.describes(document, markdown: shown)
+      else { return nil }
+      return document
+    }
+    // #5747: preserve validated links across checkbox-only toggles.
+    guard saved.origin == .userEdited,
+      saved.checkboxesOnlyEdit == true,
+      let baseline = saved.checkboxesBaselineSHA256,
+      MeetingDocumentHash.sameBytes(saved.sha256, shownHash),
       MeetingDocumentHash.sameBytes(
-        MeetingDocumentHash.sha256(shown), document.renderedMarkdownSHA256),
-      !deps.isOutOfDate(meetingID),
-      MeetingSummaryReferences.describes(document, markdown: shown)
+        MeetingDocumentHash.sha256(MeetingSummaryCheckboxes.normalizingTaskMarkers(shown)),
+        baseline),
+      MeetingSummaryReferences.describes(
+        document, markdown: shown, allowCheckboxMarkerVariance: true)
     else { return nil }
     return document
   }

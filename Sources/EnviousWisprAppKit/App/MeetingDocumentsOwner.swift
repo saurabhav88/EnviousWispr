@@ -509,7 +509,8 @@ final class MeetingDocumentsOwner {
     let result = await perform(meetingID) {
       try $0.saveSummary(
         text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-        writer: summaryWriter, meeting: meetingID)
+        writer: summaryWriter, checkboxesOnlyEdit: nil, checkboxesBaselineSHA256: nil,
+        meeting: meetingID)
     }
     await deps.afterEditWrite()
     guard generation(meetingID) == gen, var current = entries[meetingID] else { return }
@@ -527,6 +528,80 @@ final class MeetingDocumentsOwner {
       current.summarySaveFailed =
         current.summarySaveFailed && current.unsavedSummaryEdits > 0
       entries[meetingID] = current
+    }
+  }
+
+  /// #5747: toggles one task checkbox by its exact 0-based raw line index in `summary.md`,
+  /// saves immediately, keeps `inputs` unchanged (no false stale banner), and preserves
+  /// validated reference links when ONLY task-marker state changed.
+  @discardableResult
+  func toggleSummaryCheckbox(_ meetingID: UUID, lineIndex: Int) async -> Bool {
+    guard !forgotten.contains(meetingID), let loadedEntry = entries[meetingID],
+      loadedEntry.load == .loaded
+    else { return false }
+    // Flush any pending summary text edit first so provenance matches the text on screen.
+    if hasUnsavedSummary(meetingID) {
+      guard await flushSummary(meetingID) else { return false }
+    }
+    guard !forgotten.contains(meetingID), var entry = entries[meetingID],
+      entry.load == .loaded, let current = entry.summary,
+      let nextText = MeetingSummaryCheckboxes.toggle(in: current, lineIndex: lineIndex)
+    else { return false }
+    summaryDebounceTasks.removeValue(forKey: meetingID)?.cancel()
+    let prevSummary = entry.summary
+    let prevManifestSummary = entry.manifest.summary
+    let onlyCheckboxes: Bool?
+    let baselineSHA: String?
+    if let saved = prevManifestSummary, saved.origin == .generated,
+      let refs = entry.summaryReferences,
+      MeetingDocumentHash.sameBytes(saved.sha256, refs.renderedMarkdownSHA256)
+    {
+      onlyCheckboxes = true
+      baselineSHA = MeetingDocumentHash.sha256(
+        MeetingSummaryCheckboxes.normalizingTaskMarkers(current))
+    } else if let saved = prevManifestSummary, saved.checkboxesOnlyEdit == true,
+      let existingBaseline = saved.checkboxesBaselineSHA256
+    {
+      onlyCheckboxes = true
+      baselineSHA = existingBaseline
+    } else {
+      onlyCheckboxes = nil
+      baselineSHA = nil
+    }
+    let inputs = prevManifestSummary?.inputs
+    let writtenInParts = prevManifestSummary?.writtenInParts
+    let summaryWriter = prevManifestSummary?.writer
+    entry.summary = nextText
+    entry.summaryEditRevision += 1
+    entry.unsavedSummaryEdits += 1
+    entries[meetingID] = entry
+    let gen = generation(meetingID)
+    var savedResult: Result<MeetingDocumentsManifest, Error> = .failure(
+      MeetingStore.DocumentError.meetingMissing)
+    await enqueueSave(meetingID) { owner in
+      savedResult = await owner.perform(meetingID) { store in
+        try store.saveSummary(
+          nextText, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
+          writer: summaryWriter, checkboxesOnlyEdit: onlyCheckboxes,
+          checkboxesBaselineSHA256: baselineSHA, meeting: meetingID)
+      }
+    }
+    guard generation(meetingID) == gen, var updated = entries[meetingID] else { return false }
+    switch savedResult {
+    case .failure(let error):
+      deps.log("meeting summary checkbox save failed error=\(type(of: error))")
+      updated.summary = prevSummary
+      updated.manifest.summary = prevManifestSummary
+      updated.unsavedSummaryEdits = max(0, updated.unsavedSummaryEdits - 1)
+      updated.summarySaveFailed = true
+      entries[meetingID] = updated
+      return false
+    case .success(let manifest):
+      updated.manifest.summary = manifest.summary
+      updated.unsavedSummaryEdits = max(0, updated.unsavedSummaryEdits - 1)
+      updated.summarySaveFailed = false
+      entries[meetingID] = updated
+      return true
     }
   }
 
@@ -685,7 +760,8 @@ final class MeetingDocumentsOwner {
         {
           _ = try $0.saveSummary(
             text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-            writer: summaryWriter, meeting: meetingID)
+            writer: summaryWriter, checkboxesOnlyEdit: nil, checkboxesBaselineSHA256: nil,
+            meeting: meetingID)
         },
         late: { _ in })
       if case .finished(.failure(let error)) = outcome {
