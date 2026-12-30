@@ -1966,3 +1966,11 @@ test("a failed Windows query says so on its own line and the rest of the digest 
   assert.match(text, /^The number of Windows direct installs that dictated was temporarily unavailable\.$/m);
   assert.match(text, /189 people used EnviousWispr this week\./);
 });
+
+test("a failed Mac dev-id lookup does not hide the Windows line", async () => {
+  const h = harness({ posthog: { ...windowsAnswer(3), dev_ids: () => fail(503) } });
+  await assert.rejects(() => h.run(), /dev_ids/);
+  const text = h.state.posts[0].embeds[3].description;
+  assert.match(text, /The number of people who used the app was temporarily unavailable\./);
+  assert.ok(text.endsWith("3 Windows direct installs dictated this week, our own test PCs included."), text);
+});

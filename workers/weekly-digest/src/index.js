@@ -1336,8 +1336,10 @@ export async function runDigest(env, deps = {}) {
     posthogTasks.push(() => querySection(env, speakerLabelsLoadCheckSql(prod, window.win), "speaker_labels_load_check", hogqlOpts));
     posthogTasks.push(() => querySection(env, speakerLabelsFailedMachinesSql(prod, window.win), "speaker_labels_failed_machines", hogqlOpts));
     posthogTasks.push(() => querySection(env, speakerLabelsFailedOsSql(prod, window.win), "speaker_labels_failed_os", hogqlOpts));
-    posthogTasks.push(() => querySection(env, windowsDirectSql(window.win), "windows_direct", hogqlOpts));
   }
+  // Outside the block: it needs no Mac dev-id list, so a failed lookup costs the Mac figures only.
+  const windowsDirectIndex = posthogTasks.length;
+  posthogTasks.push(() => querySection(env, windowsDirectSql(window.win), "windows_direct", hogqlOpts));
 
   const [posthogOutcome, cfOutcome, ghOutcome, sentryOutcome, ollamaOutcome, cloudOutcome] = await Promise.allSettled([
     runLimited(posthogTasks.map((task) => async () => {
@@ -1532,7 +1534,7 @@ export async function runDigest(env, deps = {}) {
       : null;
     failedMachines = prod ? readGrouped(10, "speaker_labels_failed_machines", ["bucket", "n"]) : null;
     failedOs = prod ? readGrouped(11, "speaker_labels_failed_os", ["bucket", "n"]) : null;
-    windowsDirect = prod ? readAggregate(12, "windows_direct", ["installs"]) : null;
+    windowsDirect = readAggregate(windowsDirectIndex, "windows_direct", ["installs"]);
   } catch (err) {
     await postFailureNotice(env, label, { fetchFn });
     throw err;
