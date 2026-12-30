@@ -33,4 +33,12 @@ struct MeetingNotesPaneStateTests {
     first.chooseLeftPane(.notes)
     #expect(MeetingNotesPaneState(remembered: remembered).leftPane == .notes)
   }
+
+  @Test("empty notes hint explains that notes steer the AI summary")
+  func emptyNotesHintExplainsSummary() {
+    let hint = String(localized: MeetingAfterNotesPane.emptySummaryHint)
+    #expect(hint.contains("AI summary"))
+    #expect(hint.contains("\u{2014}") == false)
+    #expect(hint.contains("\u{2013}") == false)
+  }
 }

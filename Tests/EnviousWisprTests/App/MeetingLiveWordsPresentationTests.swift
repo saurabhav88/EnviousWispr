@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
@@ -214,5 +215,42 @@ struct MeetingLiveWordsPresentationTests {
         #expect(!line.contains("when the meeting ends"), "\(status): \(line)")
       }
     }
+  }
+
+  @Test("speaker rails map You and remote voices consistently and keep light-mode headers readable")
+  func speakerRailAndHeaderColors() {
+    typealias V = MeetingLiveWordsView
+    #expect(V.speakerColorIndex(for: .you) == 0)
+    #expect(V.speakerColorIndex(for: .remote("1")) == 1)
+    #expect(V.speakerColorIndex(for: .remote("6")) == 6)
+    #expect(V.speakerColorIndex(for: .remote("0")) == nil)
+    #expect(V.speakerColorIndex(for: .remote("-1")) == nil)
+    #expect(V.speakerColorIndex(for: .remote("call")) == nil)
+    #expect(V.speakerColorIndex(for: .unresolved) == nil)
+
+    #expect(V.speakerRailColor(for: .you) != nil)
+    #expect(V.speakerRailColor(for: .unresolved) == nil)
+    #expect(V.speakerNameColor(for: .you, colorScheme: .dark) == Color.speakerColor(forIndex: 0))
+    #expect(V.speakerNameColor(for: .you, colorScheme: .light) == .stTextPrimary)
+    #expect(V.speakerNameColor(for: .remote("2"), colorScheme: .dark) == Color.speakerColor(forIndex: 2))
+    #expect(V.speakerNameColor(for: .remote("2"), colorScheme: .light) == .stTextPrimary)
+    #expect(V.speakerNameColor(for: .unresolved, colorScheme: .dark) == .stTextSecondary)
+    #expect(V.speakerNameColor(for: .you, colorScheme: .dark, superseded: true) == .stTextSecondary)
+
+    let firstRun = P.LiveBlock.Run(
+      id: "l1#0", lineID: "l1", text: "Hello", kind: .confirmed, speaker: .you, startMs: 0)
+    let secondRun = P.LiveBlock.Run(
+      id: "l1#1", lineID: "l1", text: "Hi", kind: .confirmed, speaker: .remote("1"), startMs: 500)
+    let singleRow = P.LiveRow(
+      id: "l1", kind: .confirmed, header: .init(speaker: .you, startMs: 0),
+      segments: [.init(header: nil, run: firstRun)])
+    let mixedRow = P.LiveRow(
+      id: "l1", kind: .confirmed, header: .init(speaker: .you, startMs: 0),
+      segments: [
+        .init(header: nil, run: firstRun),
+        .init(header: .init(speaker: .remote("1"), startMs: 500), run: secondRun),
+      ])
+    #expect(V.rowRailColor(for: singleRow, superseded: true) != nil)
+    #expect(V.rowRailColor(for: mixedRow, superseded: true) == nil)
   }
 }

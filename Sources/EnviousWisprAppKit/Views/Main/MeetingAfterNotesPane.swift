@@ -72,6 +72,11 @@ struct MeetingAfterNotesPane: View {
     .disabled(!snapshot.canEdit)
   }
 
+  static let emptySummaryHint = LocalizedStringResource(
+    "Notes you jot down steer the AI summary toward what matters most.",
+    comment:
+      "History meeting: helper copy under the empty notes message explaining how notes guide the AI summary.")
+
   private var reader: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.md) {
       saveLine
@@ -81,12 +86,18 @@ struct MeetingAfterNotesPane: View {
       if blocks.isEmpty, snapshot.saveState != .loading {
         // #4611 D16: Write notes starts writing, as Write summary does for the summary.
         VStack(alignment: .leading, spacing: DesignSpacing.md) {
-          Text(
-            "No notes for this meeting.",
-            comment: "History meeting: the notes pane of a meeting without notes."
-          )
-          .font(.stCardText)
-          .foregroundStyle(.stTextSecondary)
+          VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+            Text(
+              "No notes for this meeting.",
+              comment: "History meeting: the notes pane of a meeting without notes."
+            )
+            .font(.stCardText)
+            .foregroundStyle(.stTextSecondary)
+            Text(Self.emptySummaryHint)
+              .font(.stHelper)
+              .foregroundStyle(.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
           if snapshot.canEdit {
             Button {
               editing = true

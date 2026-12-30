@@ -452,8 +452,59 @@ struct MeetingLiveWordsView: View {
   var addQuote: ((MeetingsPresentation.LiveBlock.Run) -> Void)?
   @State private var followsLive = true
   @State private var liveEnd = UUID()
+  @State private var hoveredSegmentID: String?
+  @FocusState private var focusedQuoteID: String?
   @Environment(SettingsManager.self) private var settings
   @Environment(LiveRecordingState.self) private var dictation
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.enviousButtonShape) private var buttonShape
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  /// Maps a live speaker key to its `DESIGN.md` speaker color index (`Color.speakerColor(forIndex:)`).
+  /// You stays on 0 (`stSpeaker1`), remote Speaker N takes index N (wrapping mod 6 in `speakerColor`),
+  /// and unresolved call words carry no rail (`nil`).
+  static func speakerColorIndex(for speaker: LiveWordsAssembler.LiveSpeakerKey) -> Int? {
+    switch speaker {
+    case .you:
+      return 0
+    case .remote(let number):
+      guard let value = Int(number), value >= 1 else { return nil }
+      return value
+    case .unresolved:
+      return nil
+    }
+  }
+
+  static func speakerRailColor(
+    for speaker: LiveWordsAssembler.LiveSpeakerKey, superseded: Bool = false
+  ) -> Color? {
+    speakerColorIndex(for: speaker).map {
+      Color.speakerColor(forIndex: $0).opacity(superseded ? 0.45 : 1)
+    }
+  }
+
+  /// Rail color for a compact (`addQuote == nil`) live row. Only single-speaker rows carry a
+  /// rail so one speaker's color never runs beside another speaker's words after a mid-line switch.
+  static func rowRailColor(
+    for row: MeetingsPresentation.LiveRow, superseded: Bool = false
+  ) -> Color? {
+    guard row.segments.count == 1, let speaker = row.segments.first?.run.speaker else { return nil }
+    return speakerRailColor(for: speaker, superseded: superseded)
+  }
+
+  /// Speaker header color per `DESIGN.md`: dark mode uses the speaker color, while light mode
+  /// keeps `stTextPrimary` for 4.5:1 contrast on Sunlit cards (#5452).
+  static func speakerNameColor(
+    for speaker: LiveWordsAssembler.LiveSpeakerKey, colorScheme: ColorScheme,
+    superseded: Bool = false
+  ) -> Color {
+    guard !superseded, let index = speakerColorIndex(for: speaker) else { return .stTextSecondary }
+    return colorScheme == .dark ? Color.speakerColor(forIndex: index) : .stTextPrimary
+  }
+
+  private func showsQuoteButton(for segmentID: String) -> Bool {
+    hoveredSegmentID == segmentID || focusedQuoteID == segmentID
+  }
 
   private var catchingUp: Bool {
     addQuote != nil && transcript.usesUniversal
@@ -462,8 +513,18 @@ struct MeetingLiveWordsView: View {
         settings: settings, dictationActive: dictation.isDictationActive)
   }
 
-  private func liveHeader(_ header: MeetingsPresentation.LiveRow.Header) -> String {
-    "\(MeetingsPresentation.liveSpeakerHeader(header.speaker, names: transcript.speakerLabels.names)) · \(MeetingsPresentation.clock(ms: header.startMs))"
+  private func liveHeaderText(_ header: MeetingsPresentation.LiveRow.Header) -> Text {
+    let speaker = MeetingsPresentation.liveSpeakerHeader(
+      header.speaker, names: transcript.speakerLabels.names)
+    let time = MeetingsPresentation.clock(ms: header.startMs)
+    return Text(verbatim: speaker)
+      .font(.stRowLabel)
+      .foregroundColor(
+        Self.speakerNameColor(
+          for: header.speaker, colorScheme: colorScheme, superseded: superseded))
+      + Text(verbatim: " · \(time)")
+      .font(.stHelper.monospacedDigit())
+      .foregroundColor(.stTextSecondary)
   }
 
   /// One line's text; a speaker change inside it starts a new paragraph under its own header.
@@ -472,9 +533,8 @@ struct MeetingLiveWordsView: View {
       let (index, segment) = item
       guard index > 0 else { return text + Text(segment.text) }
       guard let header = segment.header else { return text + Text(" " + segment.text) }
-      return text + Text(verbatim: "\n\n")
-          + Text(verbatim: liveHeader(header)).font(.stRowLabel)
-          .foregroundColor(.stTextSecondary) + Text(verbatim: "\n") + Text(segment.text)
+      return text + Text(verbatim: "\n\n") + liveHeaderText(header) + Text(verbatim: "\n")
+        + Text(segment.text)
     }
   }
 
@@ -483,20 +543,9 @@ struct MeetingLiveWordsView: View {
       MeetingsPresentation.liveBlocks(transcript.lines, labels: transcript.speakerLabels))
     VStack(alignment: .leading, spacing: 8) {
       if addQuote != nil {
-        HStack {
-          Text("Live transcript")
-            .font(.stRowTitle)
-            .accessibilityAddTraits(.isHeader)
-          Spacer()
-          if !followsLive {
-            Button {
-              followsLive = true
-            } label: {
-              EnviousButtonLabel("Jump to live", size: .medium, systemImage: "arrow.down")
-            }
-            .settingsButton(.quiet, size: .medium, isEnabled: true)
-          }
-        }
+        Text("Live transcript")
+          .font(.stRowTitle)
+          .accessibilityAddTraits(.isHeader)
       }
       if catchingUp {
         Text("Live transcript catching up")
@@ -523,48 +572,43 @@ struct MeetingLiveWordsView: View {
       } else {
         ScrollViewReader { proxy in
           ScrollView {
-          LazyVStack(alignment: .leading, spacing: DesignSpacing.xxs) {
-            // #4355 PR C: speaker blocks, after each piece was assigned, drawn as one row per
-            // live line keyed by the line's identity. Regrouping changes headers only: a line's
-            // text is never removed or reparented, so selection and focus stay with it. A
-            // speaker change inside a line is a header inside that line's text.
-            ForEach(rows) {
-              row in
-              VStack(alignment: .leading, spacing: 2) {
-                if let header = row.header {
-                  Text(verbatim: liveHeader(header))
-                    .font(.stRowLabel)
-                    .foregroundStyle(.stTextSecondary)
-                    .accessibilityAddTraits(.isHeader)
-                }
+            LazyVStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+              // #4355 PR C: speaker blocks, after each piece was assigned, drawn as one row per
+              // live line keyed by the line's identity. Regrouping changes headers only: a line's
+              // text is never removed or reparented, so selection and focus stay with it. A
+              // speaker change inside a line is a header inside that line's text.
+              ForEach(rows) { row in
                 if let addQuote {
-                  ForEach(row.segments, id: \.run.id) { segment in
-                    if let header = segment.header {
-                      Text(verbatim: liveHeader(header))
-                        .font(.stRowLabel)
-                        .foregroundStyle(.stTextSecondary)
-                        .accessibilityAddTraits(.isHeader)
-                    }
-                    styledLiveText(Text(verbatim: segment.text), kind: row.kind)
-                    if let quote = segment.quote {
-                      Button {
-                        addQuote(quote)
-                      } label: {
-                        EnviousButtonLabel("Add quote", size: .medium, systemImage: "quote.bubble")
-                      }
-                      .settingsButton(.quiet, size: .medium, isEnabled: true)
+                  VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+                    ForEach(row.segments, id: \.run.id) { segment in
+                      let segmentHeader =
+                        segment.header
+                        ?? (segment.run.id == row.segments.first?.run.id ? row.header : nil)
+                      liveSegmentRow(
+                        segment, header: segmentHeader, kind: row.kind, addQuote: addQuote,
+                        topPadding: segmentHeader != nil ? 8 : 0)
                     }
                   }
                 } else {
-                  styledLiveText(liveText(row), kind: row.kind)
+                  let railColor = Self.rowRailColor(for: row, superseded: superseded)
+                  VStack(alignment: .leading, spacing: 2) {
+                    if let header = row.header {
+                      liveHeaderText(header)
+                        .accessibilityAddTraits(.isHeader)
+                    }
+                    styledLiveText(liveText(row), kind: row.kind)
+                  }
+                  .padding(.leading, railColor == nil ? 0 : DesignSpacing.lg)
+                  .overlay(alignment: .leading) {
+                    speakerRail(railColor)
+                  }
+                  // The gap between blocks the nested layout had (10 points around a 2-point run gap).
+                  .padding(.top, row.header != nil ? 8 : 0)
                 }
               }
-              // The gap between blocks the nested layout had (10 points around a 2-point run gap).
-              .padding(.top, row.header != nil ? 8 : 0)
+              Color.clear.frame(height: 1).id(liveEnd).accessibilityHidden(true)
             }
-            Color.clear.frame(height: 1).id(liveEnd).accessibilityHidden(true)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
           }
           .meetingUserScroll {
             if addQuote != nil { followsLive = false }
@@ -575,6 +619,10 @@ struct MeetingLiveWordsView: View {
           .onChange(of: followsLive) {
             if followsLive { proxy.scrollTo(liveEnd, anchor: .bottom) }
           }
+          .safeAreaInset(edge: .bottom, spacing: 0) {
+            jumpToLiveOverlay
+          }
+          .animation(reduceMotion ? nil : DesignMotion.quick, value: followsLive)
         }
         .frame(minHeight: 160, maxHeight: addQuote == nil ? 420 : .infinity)
       }
@@ -586,6 +634,96 @@ struct MeetingLiveWordsView: View {
     .onChange(of: transcript.speakerLabels.revision) { old, new in
       guard new > old, !superseded else { return }
       AccessibilityNotification.Announcement(MeetingsPresentation.liveSpeakersUpdated).post()
+    }
+  }
+
+  @ViewBuilder
+  private var jumpToLiveOverlay: some View {
+    if addQuote != nil, !followsLive {
+      withFloatingSurface(
+        Button {
+          followsLive = true
+        } label: {
+          EnviousButtonLabel("Jump to live", size: .medium, systemImage: "arrow.down")
+        }
+        .settingsButton(.quiet, size: .medium, isEnabled: true)
+        .fixedSize()
+      )
+      .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+      .padding(.top, DesignSpacing.sm)
+      .padding(.bottom, DesignSpacing.xs)
+      .allowsHitTesting(true)
+      .transition(.opacity)
+    }
+  }
+
+  @ViewBuilder
+  private func liveSegmentRow(
+    _ segment: MeetingsPresentation.LiveRow.Segment,
+    header: MeetingsPresentation.LiveRow.Header?,
+    kind: LiveWordsAssembler.Line.Kind,
+    addQuote: @escaping (MeetingsPresentation.LiveBlock.Run) -> Void,
+    topPadding: CGFloat
+  ) -> some View {
+    let railColor = Self.speakerRailColor(for: segment.run.speaker, superseded: superseded)
+    let showsQuote = showsQuoteButton(for: segment.run.id)
+    HStack(alignment: .top, spacing: DesignSpacing.sm) {
+      VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+        if let header {
+          liveHeaderText(header)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+        }
+        styledLiveText(Text(verbatim: segment.text), kind: kind)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if let quote = segment.quote {
+        Button {
+          addQuote(quote)
+        } label: {
+          EnviousButtonLabel("Add quote", size: .regular, systemImage: "quote.bubble")
+        }
+        .settingsButton(.quiet, size: .regular, isEnabled: true)
+        .fixedSize()
+        .focused($focusedQuoteID, equals: segment.run.id)
+        .opacity(showsQuote ? 1 : 0)
+        .allowsHitTesting(showsQuote)
+      }
+    }
+    .padding(.leading, railColor == nil ? 0 : DesignSpacing.lg)
+    .padding(.vertical, DesignSpacing.xxs)
+    .overlay(alignment: .leading) {
+      speakerRail(railColor)
+    }
+    .padding(.top, topPadding)
+    .contentShape(Rectangle())
+    .onHover { hovering in
+      if hovering {
+        hoveredSegmentID = segment.run.id
+      } else if hoveredSegmentID == segment.run.id {
+        hoveredSegmentID = nil
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func speakerRail(_ color: Color?) -> some View {
+    if let color {
+      Capsule()
+        .fill(color)
+        .frame(width: 3)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+  }
+
+  @ViewBuilder
+  private func withFloatingSurface<Content: View>(_ content: Content) -> some View {
+    switch buttonShape {
+    case .capsule:
+      content.background(Color.stSectionBg, in: Capsule())
+    case .roundedRect:
+      content.background(Color.stSectionBg, in: EnviousButtonFace.roundedRectangle)
     }
   }
 
