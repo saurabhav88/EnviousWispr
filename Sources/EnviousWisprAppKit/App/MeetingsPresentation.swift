@@ -64,7 +64,11 @@ enum MeetingsPresentation {
     _ lines: [LiveWordsAssembler.Line], labels: MeetingLiveSpeakerLabels
   ) -> [LiveBlock] {
     var blocks: [LiveBlock] = []
-    for line in lines {
+    // #5749: partition before assigning speaker headers so trailing provisional rows always keep
+    // their own header when concurrent mic and call speech interleave.
+    let orderedLines =
+      lines.filter { $0.kind != .provisional } + lines.filter { $0.kind == .provisional }
+    for line in orderedLines {
       var runStart = 0
       var current: (key: LiveWordsAssembler.LiveSpeakerKey, text: String, startMs: Int)?
       func flush() {
@@ -132,7 +136,8 @@ enum MeetingsPresentation {
     }
     for block in blocks {
       for (index, run) in block.runs.enumerated() {
-        let opens = index == 0 ? LiveRow.Header(speaker: block.speaker, startMs: block.startMs) : nil
+        let opens =
+          index == 0 ? LiveRow.Header(speaker: block.speaker, startMs: block.startMs) : nil
         if run.lineID != lineID {
           flush()
           lineID = run.lineID
@@ -151,8 +156,7 @@ enum MeetingsPresentation {
   /// When a run starts: its first piece's written audio position, so a later speaker in a long
   /// line is not stamped with the line's start. Never before the line's own start (written
   /// positions can trail the meeting clock after a capture gap); untimed pieces use the line's.
-  private static func runStartMs(_ piece: MeetingTimedPiece, line: LiveWordsAssembler.Line) -> Int
-  {
+  private static func runStartMs(_ piece: MeetingTimedPiece, line: LiveWordsAssembler.Line) -> Int {
     guard let span = piece.span else { return line.startMs }
     return max(line.startMs, MeetingTranscriptionJob.ms(span.startSample))
   }
@@ -170,12 +174,14 @@ enum MeetingsPresentation {
       return String(
         localized: "Speaker \(number)",
         comment:
-          "History, Live Preview of a recording meeting: header of words one separated call voice said, numbered by first appearance, such as Speaker 2.")
+          "History, Live Preview of a recording meeting: header of words one separated call voice said, numbered by first appearance, such as Speaker 2."
+      )
     case .unresolved:
       return String(
         localized: "Speaker",
         comment:
-          "History, Live Preview of a recording meeting: header of call words not yet given to one voice.")
+          "History, Live Preview of a recording meeting: header of call words not yet given to one voice."
+      )
     }
   }
 
@@ -184,7 +190,8 @@ enum MeetingsPresentation {
     String(
       localized: "Speaker labels updated.",
       comment:
-        "VoiceOver announcement while a meeting records: some live call text was just placed under its speaker's header.")
+        "VoiceOver announcement while a meeting records: some live call text was just placed under its speaker's header."
+    )
   }
 
   /// The live words' label: the microphone is the user, the call track is the call.
@@ -195,7 +202,8 @@ enum MeetingsPresentation {
     case .callSound:
       return String(
         localized: "Call",
-        comment: "History, Live Preview of a recording meeting: words heard in the sound the Mac plays.")
+        comment:
+          "History, Live Preview of a recording meeting: words heard in the sound the Mac plays.")
     }
   }
 
@@ -214,8 +222,10 @@ enum MeetingsPresentation {
     var lines = [
       recordingEnded
         ? String(
-          localized: "Live Preview text from the recording. The full transcript replaces it when it is ready.",
-          comment: "History, a stopped meeting: the Live Preview kept until its transcript is ready.")
+          localized:
+            "Live Preview text from the recording. The full transcript replaces it when it is ready.",
+          comment:
+            "History, a stopped meeting: the Live Preview kept until its transcript is ready.")
         : String(
           localized: "Live Preview, as people speak. The full transcript comes after the meeting.",
           comment: "History, a recording meeting: what the Live Preview are.")
@@ -224,11 +234,16 @@ enum MeetingsPresentation {
       lines.append(
         recordingEnded
           ? String(
-            localized: "Apple showed Live Preview because the Universal engine was not downloaded yet.",
-            comment: "History, a stopped meeting: Universal was chosen for Live Preview but not downloaded, so Apple's speech recognition showed the words instead.")
+            localized:
+              "Apple showed Live Preview because the Universal engine was not downloaded yet.",
+            comment:
+              "History, a stopped meeting: Universal was chosen for Live Preview but not downloaded, so Apple's speech recognition showed the words instead."
+          )
           : String(
             localized: "Apple is showing Live Preview until the Universal engine is downloaded.",
-            comment: "History, a recording meeting: Universal is chosen for Live Preview but not downloaded yet, so Apple's speech recognition shows the words meanwhile."))
+            comment:
+              "History, a recording meeting: Universal is chosen for Live Preview but not downloaded yet, so Apple's speech recognition shows the words meanwhile."
+          ))
     }
     for track in MeetingTrackKind.allCases {
       guard let state = live.tracks[track],
@@ -240,7 +255,8 @@ enum MeetingsPresentation {
     if live.tracks.values.contains(where: \.droppedAudio) {
       lines.append(
         String(
-          localized: "Some Live Preview text was skipped. The full transcript comes after the meeting.",
+          localized:
+            "Some Live Preview text was skipped. The full transcript comes after the meeting.",
           comment: "History, a meeting: some audio did not reach the Live Preview."))
     }
     return lines
@@ -282,25 +298,34 @@ enum MeetingsPresentation {
       return String(
         localized:
           "Live Preview is not set up. Choose an engine in EnviousMeet settings, Transcription, Live Preview.",
-        comment: "History, a recording meeting: no Live Preview engine and language are chosen yet.")
+        comment: "History, a recording meeting: no Live Preview engine and language are chosen yet."
+      )
     case .off(.engineNotDownloaded(.apple, let language)) where recordingEnded:
       return String(
         localized: "Live Preview needed Apple's \(language) model, which was not downloaded.",
-        comment: "History, a stopped meeting: Apple's meeting speech model for the chosen language was missing. The placeholder is a language name.")
+        comment:
+          "History, a stopped meeting: Apple's meeting speech model for the chosen language was missing. The placeholder is a language name."
+      )
     case .off(.engineNotDownloaded(.apple, let language)):
       return String(
         localized:
           "Live Preview needs Apple's \(language) model. Download it in EnviousMeet settings, Transcription, Live Preview.",
-        comment: "History, a recording meeting: Apple's meeting speech model for the chosen language is not downloaded. The placeholder is a language name.")
+        comment:
+          "History, a recording meeting: Apple's meeting speech model for the chosen language is not downloaded. The placeholder is a language name."
+      )
     case .off(.engineNotDownloaded(.universal, _)) where recordingEnded:
       return String(
         localized: "Live Preview needed the Universal engine, which was not downloaded.",
-        comment: "History, a stopped meeting: the Universal engine chosen for Live Preview was not downloaded.")
+        comment:
+          "History, a stopped meeting: the Universal engine chosen for Live Preview was not downloaded."
+      )
     case .off(.engineNotDownloaded(.universal, _)):
       return String(
         localized:
           "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Transcription, Live Preview.",
-        comment: "History, a recording meeting: the Universal engine chosen for Live Preview is not downloaded.")
+        comment:
+          "History, a recording meeting: the Universal engine chosen for Live Preview is not downloaded."
+      )
     case .off(.previousStillClosing) where recordingEnded:
       return String(
         localized: "Live Preview was not available for this meeting.",
@@ -308,7 +333,8 @@ enum MeetingsPresentation {
     case .off(.previousStillClosing):
       return String(
         localized: "Live Preview is off for this meeting while the last one finishes closing.",
-        comment: "History, a recording meeting: the previous meeting's Live Preview are still closing.")
+        comment:
+          "History, a recording meeting: the previous meeting's Live Preview are still closing.")
     case .off(.couldNotStart), .off(.unavailable):
       return String(
         localized: "Live Preview is not available for this meeting.",
@@ -317,18 +343,26 @@ enum MeetingsPresentation {
       return recordingEnded
         ? String(
           localized: "Live Preview stopped while the Universal engine was being removed.",
-          comment: "History, a stopped meeting: Live Preview stopped because the Universal engine was being removed in Dictation Settings.")
+          comment:
+            "History, a stopped meeting: Live Preview stopped because the Universal engine was being removed in Dictation Settings."
+        )
         : String(
           localized: "Live Preview stopped while the Universal engine is being removed.",
-          comment: "History, a recording meeting: Live Preview stopped because the Universal engine is being removed in Dictation Settings.")
+          comment:
+            "History, a recording meeting: Live Preview stopped because the Universal engine is being removed in Dictation Settings."
+        )
     case .stopped:
       return recordingEnded
         ? String(
           localized: "Live Preview stopped for \(name) before the recording ended.",
-          comment: "History, a stopped meeting: one track's Live Preview stopped early; the placeholder is You or Call.")
+          comment:
+            "History, a stopped meeting: one track's Live Preview stopped early; the placeholder is You or Call."
+        )
         : String(
           localized: "Live Preview stopped for \(name). The recording continues.",
-          comment: "History, a recording meeting: one track's Live Preview stopped; the placeholder is You or Call.")
+          comment:
+            "History, a recording meeting: one track's Live Preview stopped; the placeholder is You or Call."
+        )
     }
   }
 
@@ -379,7 +413,8 @@ enum MeetingsPresentation {
       return String(
         localized: "You're muted in \(callApp.displayName). Your voice is left out of the notes.",
         comment:
-          "EnviousMeet, while recording: the call app shows the user muted. The placeholder is the app's product name, for example Zoom or Google Meet.")
+          "EnviousMeet, while recording: the call app shows the user muted. The placeholder is the app's product name, for example Zoom or Google Meet."
+      )
     case .checking?:
       return String(
         localized: "Checking your mute button. Your voice is being recorded.",
@@ -532,7 +567,8 @@ enum MeetingsPresentation {
       return String(
         localized: "\(app) call, \(date)",
         comment:
-          "EnviousMeet: a detected call's default name: the app's name (Zoom, Microsoft Teams) and the date and time it started.")
+          "EnviousMeet: a detected call's default name: the app's name (Zoom, Microsoft Teams) and the date and time it started."
+      )
     }
     return String(
       localized: "Meeting, \(date)",
@@ -561,7 +597,8 @@ enum MeetingsPresentation {
     if record.state == .notesOnly {
       return String(
         localized: "The recording failed. Your notes are kept.",
-        comment: "EnviousMeet detail: nothing was recorded, but the notes the user typed are saved.")
+        comment: "EnviousMeet detail: nothing was recorded, but the notes the user typed are saved."
+      )
     }
     guard record.state == .failed else { return nil }
     switch record.failureCode {
@@ -575,7 +612,8 @@ enum MeetingsPresentation {
         localized:
           "No speech engine was downloaded. Download one in Settings, then use Transcribe again.",
         comment:
-          "EnviousMeet detail: why a meeting has no transcript: neither Parakeet nor Whisper is on this Mac.")
+          "EnviousMeet detail: why a meeting has no transcript: neither Parakeet nor Whisper is on this Mac."
+      )
     case "audio_deleted"?:
       return String(
         localized: "The audio was deleted before it was transcribed.",
@@ -718,7 +756,8 @@ enum MeetingsPresentation {
     if let processing = facts.processing {
       items.append(
         MenuItem(
-          kind: .processing, title: processingLine(processing, waitingOnSummary: facts.waitingOnSummary),
+          kind: .processing,
+          title: processingLine(processing, waitingOnSummary: facts.waitingOnSummary),
           action: .none, isEnabled: false))
       items.append(
         MenuItem(
@@ -800,7 +839,9 @@ enum MeetingsPresentation {
     let percent = fraction.formatted(.percent.precision(.fractionLength(0)))
     return String(
       localized: "\(stage) (\(percent))",
-      comment: "Menu bar menu: a stopped meeting's transcript work and how far it is, e.g. Writing the transcript (42%).")
+      comment:
+        "Menu bar menu: a stopped meeting's transcript work and how far it is, e.g. Writing the transcript (42%)."
+    )
   }
 }
 
@@ -827,7 +868,8 @@ enum MeetingExport {
     }
     guard let live = transcripts.currentRow(id: rowID),
       let text = MeetingHistoryPresentation.deliveryText(
-        live, projection: transcripts.meetingPresenter.meetingProjection(of: live), timesOn: timesOn, mode: mode)
+        live, projection: transcripts.meetingPresenter.meetingProjection(of: live),
+        timesOn: timesOn, mode: mode)
     else { return .nothingToDeliver }
     let notes = documents.notes(meetingID).trimmingCharacters(in: .whitespacesAndNewlines)
     return .document(MeetingsPresentation.exportDocument(transcript: text, notes: notes))

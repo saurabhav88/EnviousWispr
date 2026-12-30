@@ -1158,7 +1158,8 @@ struct TranscribeCppRollingSessionTests {
   }
 
   /// When this fails, a long meeting's live words show text from the wrong moment, or stop.
-  @Test("a provider that drops released audio decodes exactly the windows the whole recording would")
+  @Test(
+    "a provider that drops released audio decodes exactly the windows the whole recording would")
   func trimmedProviderDecodesTheSameWindows() async {
     // Position-dependent audio, so a window cut from the wrong offset cannot match.
     let full = (0..<(60 * 16_000)).map { Float(sin(Double($0) * 0.0123)) * 0.2 }
@@ -1346,7 +1347,11 @@ struct TranscribeCppRollingSessionTests {
     let s = Self.transcriptSession(Self.noDecode, events: events)
     await s.apply([Self.seg(0, 31, " unstable words")], realAudioEnd: 31)
     #expect(await s.discardedUnstableAudioForTests, "control: the advance was forced")
-    #expect(events.all == [.update(finalized: MeetingTimedPiece.untimed(""), inProgress: " unstable words"), .discontinuity])
+    #expect(
+      events.all == [
+        .update(finalized: MeetingTimedPiece.untimed(""), inProgress: " unstable words"),
+        .discontinuity,
+      ])
   }
 
   @Test("a genuine commit in the same decode arrives once before the forced advance")
@@ -1364,7 +1369,8 @@ struct TranscribeCppRollingSessionTests {
     #expect(
       events.all == [
         .update(finalized: MeetingTimedPiece.untimed(""), inProgress: " Yes. and then"),
-        .update(finalized: MeetingTimedPiece.untimed(" Yes."), inProgress: " and then something long"),
+        .update(
+          finalized: MeetingTimedPiece.untimed(" Yes."), inProgress: " and then something long"),
         .discontinuity,
       ])
   }
@@ -1495,7 +1501,8 @@ struct TranscribeCppRollingSessionTests {
     #expect(await s.bufferStartForTests == 14)
   }
 
-  @Test("in a pause live words trim at the last committed end, so final speech is not decoded again")
+  @Test(
+    "in a pause live words trim at the last committed end, so final speech is not decoded again")
   func trimInAPauseTakesTheLastEnd() async {
     let s = Self.transcriptSession(Self.noDecode, events: Events())
     let committed = [Self.seg(0, 6, " One."), Self.seg(6, 11, " Two.")]
@@ -1540,5 +1547,70 @@ struct TranscribeCppRollingSessionTests {
     await s.apply(segments, realAudioEnd: 2)
     await s.apply(segments, realAudioEnd: 2.5)
     #expect(events.finalized == "今日はいい天気です。")
+  }
+
+  @Test(
+    "meeting wake stream wakes promptly instead of sleeping 10 s, preserves 1 s gate and exits cleanly"
+  )
+  func wakeStreamWakesPromptlyAndRespectsGate() async {
+    let d = ScriptedDecoder([[Self.native(0, 1200, " Hello")]])
+    let audio = Audio()
+    let (stream, continuation) = AsyncStream<Void>.makeStream(
+      of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    let s = TranscribeCppRollingSession(
+      decode: d.decode, cadence: .seconds(10),
+      publication: .init(
+        retentionLimit: 2_000, onHypothesis: { _ in }, onAudioReleased: { _ in },
+        onTranscript: { _ in }),
+      audioAvailable: stream)
+    let clock = ContinuousClock()
+    let started = clock.now
+    audio.set(Self.voiced(0.4))
+    audio.startHolding()
+    await s.start(audioSamplesProvider: audio.provider)
+    // Short chunk under 16,000 samples must NOT decode even when woken.
+    continuation.yield(())
+    await Self.within("short pull reached provider") { await audio.heldPulls(reach: 1) }
+    audio.stopHolding()
+    // Now >= 1.0 s arrives: wake triggers decode well below the 10 s cadence.
+    audio.set(Self.voiced(1.2))
+    continuation.yield(())
+    await Self.within("wake decode") { await s.cyclesCompleted(reach: 1) }
+    #expect(await s.decodeCountForTests == 1)
+    let elapsed = clock.now - started
+    #expect(elapsed < .seconds(2), "expected prompt wake, took \(elapsed)")
+    continuation.finish()
+    await s.cancel()
+  }
+
+  @Test("wake arriving during decode triggers next cycle after 200 ms floor")
+  func wakeDuringDecodeIsRetainedWithFloor() async {
+    let d = ScriptedDecoder([
+      [Self.native(0, 1200, " One")], [Self.native(0, 2400, " One two")],
+    ])
+    d.hold(call: 0)
+    let audio = Audio()
+    audio.set(Self.voiced(1.2))
+    let (stream, continuation) = AsyncStream<Void>.makeStream(
+      of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    let s = TranscribeCppRollingSession(
+      decode: d.decode, cadence: .seconds(10),
+      publication: .init(
+        retentionLimit: 2_000, onHypothesis: { _ in }, onAudioReleased: { _ in },
+        onTranscript: { _ in }),
+      audioAvailable: stream)
+    await s.start(audioSamplesProvider: audio.provider)
+    continuation.yield(())
+    await Self.within("first decode entered") { await d.calls(reach: 1) }
+    audio.set(Self.voiced(2.5))
+    continuation.yield(())
+    let released = ContinuousClock.now
+    d.release()
+    await Self.within("second decode finished") { await s.cyclesCompleted(reach: 2) }
+    let elapsed = ContinuousClock.now - released
+    #expect(elapsed < .seconds(2), "buffered wake should run promptly, took \(elapsed)")
+    #expect(await s.decodeCountForTests == 2)
+    continuation.finish()
+    await s.cancel()
   }
 }

@@ -617,10 +617,8 @@ struct MeetingLiveWordsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
           }
-          .meetingUserScroll {
-            if addQuote != nil { followsLive = false }
-          }
-          .onChange(of: transcript.lines.last, initial: true) {
+          .meetingLiveStickyScroll(enabled: addQuote != nil, followsLive: $followsLive)
+          .onChange(of: transcript.lines, initial: true) {
             if followsLive { proxy.scrollTo(liveEnd, anchor: .bottom) }
           }
           .onChange(of: followsLive) {

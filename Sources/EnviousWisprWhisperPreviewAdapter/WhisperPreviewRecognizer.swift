@@ -197,7 +197,9 @@ package actor WhisperPreviewRecognizer: LivePreviewEngine {
         onTranscript: handle.publish,
         admitDecode: admitTranscriptDecode,
         // #4254: meeting live words skip native work on confirmed silence.
-        liveSpeechDetector: liveSpeechDetector)
+        liveSpeechDetector: liveSpeechDetector,
+        // #5749: wake the rolling loop promptly when new meeting audio arrives.
+        audioAvailable: handle.audioAvailable)
     } catch {
       // Never handed to the owner: no events, not even a terminal; the queue's task ends.
       await handle.discard()

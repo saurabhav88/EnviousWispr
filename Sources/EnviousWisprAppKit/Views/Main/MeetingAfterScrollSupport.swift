@@ -2,6 +2,18 @@ import AppKit
 import EnviousWisprServices
 import SwiftUI
 
+enum MeetingScrollPolicy {
+  /// #5749: within this distance from the bottom, the live transcript stays sticky-scrolled
+  /// (FluidVoice / Wispr Flow pattern); scrolling further up pauses auto-scroll.
+  static let liveStickyBottomThreshold: CGFloat = 80
+
+  static func shouldFollowLive(
+    distanceFromBottom: CGFloat, threshold: CGFloat = liveStickyBottomThreshold
+  ) -> Bool {
+    distanceFromBottom <= threshold
+  }
+}
+
 extension View {
   /// #3147 PR4A: a deliberate user scroll (trackpad, wheel, scroller) suspends Follow playback.
   /// Programmatic scrolls do not count, and neither does a gesture that moves nothing: on a
@@ -10,21 +22,44 @@ extension View {
   @ViewBuilder
   func meetingUserScroll(_ action: @escaping () -> Void) -> some View {
     if #available(macOS 15.0, *) {
-      modifier(MeetingScrollPhaseObserver(action: action))
+      modifier(MeetingScrollPhaseObserver(onMovement: { _ in action() }))
     } else {
       modifier(MeetingWheelScrollObserver(action: action))
+    }
+  }
+
+  /// #5749: sticky live-transcript auto-scroll with an 80 pt bottom threshold. Re-attaches
+  /// automatically when the user scrolls back near the bottom; ignores transcript growth and
+  /// safe-area inset changes so layout shifts never flip follow state.
+  @ViewBuilder
+  func meetingLiveStickyScroll(
+    enabled: Bool,
+    threshold: CGFloat = MeetingScrollPolicy.liveStickyBottomThreshold,
+    followsLive: Binding<Bool>
+  ) -> some View {
+    if !enabled {
+      self
+    } else if #available(macOS 15.0, *) {
+      modifier(
+        MeetingScrollPhaseObserver(onMovement: { distanceFromBottom in
+          followsLive.wrappedValue = MeetingScrollPolicy.shouldFollowLive(
+            distanceFromBottom: distanceFromBottom, threshold: threshold)
+        }))
+    } else {
+      modifier(MeetingWheelScrollObserver(action: { followsLive.wrappedValue = false }))
     }
   }
 }
 
 /// macOS 15+: the user's gesture (`.interacting`, then `.decelerating` for its momentum) counts
 /// as a scroll only once the content really moves by 1 pt in all, summed over the gesture's
-/// updates (a slow drag moves less than that per update). The offset is clamped to the scrollable
-/// range, so a rubber-band bounce (also on content that fits its pane) moves nothing; a change of
-/// the content, pane or insets size starts the sum again rather than counting as movement.
+/// updates (a slow drag moves less than that per update). Reports the current distance from the
+/// bottom. The offset is clamped to the scrollable range, so a rubber-band bounce (also on
+/// content that fits its pane) moves nothing; a change of the content, pane or insets size starts
+/// the sum again rather than counting as movement.
 @available(macOS 15.0, *)
 private struct MeetingScrollPhaseObserver: ViewModifier {
-  let action: () -> Void
+  let onMovement: (CGFloat) -> Void
   @State private var userDriven = false
   @State private var distance: CGFloat = 0
 
@@ -42,21 +77,26 @@ private struct MeetingScrollPhaseObserver: ViewModifier {
           distance = 0
           return
         }
-        distance += abs(Self.clampedOffset(new) - Self.clampedOffset(old))
+        let oldOffset = Self.clampedOffset(old)
+        let newOffset = Self.clampedOffset(new)
+        distance += abs(newOffset - oldOffset)
         if distance >= 1 {
           distance = 0
-          action()
+          onMovement(max(0, Self.scrollableRange(new) - newOffset))
         }
       }
   }
 
+  nonisolated private static func scrollableRange(_ geometry: ScrollGeometry) -> CGFloat {
+    max(
+      0,
+      geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
+        - geometry.containerSize.height)
+  }
+
   nonisolated private static func clampedOffset(_ geometry: ScrollGeometry) -> CGFloat {
     let top = geometry.contentInsets.top
-    let range = max(
-      0,
-      geometry.contentSize.height + top + geometry.contentInsets.bottom
-        - geometry.containerSize.height)
-    return min(max(geometry.contentOffset.y + top, 0), range)
+    return min(max(geometry.contentOffset.y + top, 0), scrollableRange(geometry))
   }
 }
 
