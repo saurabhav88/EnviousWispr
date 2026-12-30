@@ -548,11 +548,23 @@ public enum EGMSummaryRecipe {
     return selected.joined(separator: "\n")
   }
 
-  private static func buildV52mSystemPrompt(langCode: String, hasNotes: Bool) -> String {
+  private static func templateHeadingList(_ template: MeetingSummaryTemplateSpec) -> String {
+    template.markdownHeadings.map { "`\($0)`" }.joined(separator: ", ")
+  }
+
+  private static func templateFocusSuffix(_ template: MeetingSummaryTemplateSpec?) -> String {
+    guard let template, !template.guidance.isEmpty else { return "" }
+    return "\nTEMPLATE FOCUS (\(template.name), subordinate to rules 1-9 above): \(template.guidance)"
+  }
+
+  static func buildV52mSystemPrompt(
+    langCode: String, hasNotes: Bool, template: MeetingSummaryTemplateSpec? = nil
+  ) -> String {
     let langName = languageName(for: langCode)
+    let actionHeadingLabel = template.map { $0.actionSectionTitle.map { "`## \($0)`" } ?? "a future-tasks section" } ?? "`## Action items`"
     let notesClause =
       hasNotes
-      ? "USER NOTES PROTECTION & CLASSIFICATION: 'User's personal notes' were typed by You in first person ('I', 'me', 'my', or short subjectless lines). Preserve EVERY substantive note item accurately, keeping exact numbers, status ('[ ]' open vs '[x]' done, NEVER emit '[x]' unless '[x]' appears in [N#]), and gating conditions (e.g., 'finance ok', 'no commit'). Put a note under `## Action items` ONLY if it is a concrete FUTURE follow-up task (or explicitly marked `[ ]` to-do). Past-tense events, personal impressions, or logistics remarks (such as 'Joined early', 'Was told I am a tough one', 'Finished generic questions') are NEVER action items: weave substantive personal facts into `## Key points` attributed to 'You' (NEVER attribute them to the other speaker) and drop trivial logistics remarks."
+      ? "USER NOTES PROTECTION & CLASSIFICATION: 'User's personal notes' were typed by You in first person ('I', 'me', 'my', or short subjectless lines). Preserve EVERY substantive note item accurately, keeping exact numbers, status ('[ ]' open vs '[x]' done, NEVER emit '[x]' unless '[x]' appears in [N#]), and gating conditions (e.g., 'finance ok', 'no commit'). Put a note under \(actionHeadingLabel) ONLY if it is a concrete FUTURE follow-up task (or explicitly marked `[ ]` to-do). Past-tense events, personal impressions, or logistics remarks (such as 'Joined early', 'Was told I am a tough one', 'Finished generic questions') are NEVER action items: weave substantive personal facts into `## Key points` attributed to 'You' (NEVER attribute them to the other speaker) and drop trivial logistics remarks."
       : "This meeting has no user-typed notes."
     return
       "You summarize meeting transcripts strictly accurately in \(langName). "
@@ -566,12 +578,19 @@ public enum EGMSummaryRecipe {
       + "4. NUMBER & QUALIFIER GATE: Include a number, date, percentage, or currency ONLY if BOTH its exact digits AND exact qualifier are verified (e.g., 'target 96%', 'currency conversion £16-17', 'deadline 20 Oct', 'exception 30 min'). "
       + "If speakers cite conflicting dates or numbers (e.g., 15 vs 20 Oct) without resolving which is final, state the conflict explicitly or omit the figure; NEVER guess one as settled. Omit any uncertain figure.\n"
       + "5. \(notesClause)\n"
-      + "6. OUTPUT CONTRACT: Write Title and ALL prose strictly in pure \(langName) native script. Start with `Title: ` and use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded'). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
+      + (template.map { spec in
+        let actionNote =
+          spec.actionSectionTitle.map { " Under `## \($0)`, use `- [ ]` ONLY for genuine FUTURE follow-up tasks (never emit `- [x]` unless `[x]` appears in [N#])." }
+          ?? " Omit empty sections."
+        return "6. OUTPUT CONTRACT: Write Title and ALL prose strictly in pure \(langName) native script. Start with `Title: ` and use ONLY these \(spec.sections.count) section headings (\(templateHeadingList(spec))), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded').\(actionNote) Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
+      } ?? "6. OUTPUT CONTRACT: Write Title and ALL prose strictly in pure \(langName) native script. Start with `Title: ` and use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded'). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary.")
       + miniExtraRules
+      + templateFocusSuffix(template)
   }
 
-  private static func buildV51OnePassPrompt(
-    cleanTx: String, factsBlock: String, taggedNotes: String, langCode: String, txToks: Int
+  static func buildV51OnePassPrompt(
+    cleanTx: String, factsBlock: String, taggedNotes: String, langCode: String, txToks: Int,
+    template: MeetingSummaryTemplateSpec? = nil
   ) -> String {
     let langName = languageName(for: langCode)
     let hasNotes = !taggedNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -592,12 +611,23 @@ public enum EGMSummaryRecipe {
     } else {
       wordGuide = "~300-400 words total"
     }
-    let notesReq =
-      hasNotes
-      ? " Classify every [N#] personal note accurately: put real FUTURE follow-ups under `## Action items`, substantive observations/context (by You) under `## Key points` or `## Overview`, and omit trivial call-logistics remarks."
-      : ""
+    let notesReq: String
+    if !hasNotes {
+      notesReq = ""
+    } else if let spec = template {
+      let actionLabel = spec.actionSectionTitle.map { "`## \($0)`" } ?? "a future-tasks section"
+      notesReq = " Classify every [N#] personal note accurately: put real FUTURE follow-ups under \(actionLabel), substantive observations/context (by You) under the matching topic section or `## Overview`, and omit trivial call-logistics remarks."
+    } else {
+      notesReq = " Classify every [N#] personal note accurately: put real FUTURE follow-ups under `## Action items`, substantive observations/context (by You) under `## Key points` or `## Overview`, and omit trivial call-logistics remarks."
+    }
+    let sectionSpec =
+      template.map { spec in
+        let actionPart = spec.actionSectionTitle.map { " (use '- [ ]' ONLY on concrete FUTURE tasks under `## \($0)`; NEVER output '- [x]' unless '[x]' is in User's personal notes)" } ?? ""
+        return "ONLY \(templateHeadingList(spec))\(actionPart) (OMIT any empty section)"
+      }
+      ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section—never output filler like 'No decisions recorded')"
     var parts = [
-      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (\(wordGuide)) using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section—never output filler like 'No decisions recorded').\n"
+      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (\(wordGuide)) using \(sectionSpec).\n"
         + "Verify carefully: (a) open `## Overview` naturally without 'No firm decision' boilerplate and omit `## Decisions` if none were finalized, (b) check late-meeting reversals and discard superseded options, "
         + "(c) address the user directly as 'You' (never 'the interviewer' or 'the host') and leave uncertain action owners unassigned, (d) double-check every digit and qualifier verbatim against the transcript."
         + notesReq
@@ -616,19 +646,31 @@ public enum EGMSummaryRecipe {
     return parts.joined(separator: "\n\n")
   }
 
-  private static func buildV51ReducePrompt(
-    joinedExtracts: String, factsBlock: String, taggedNotes: String, langCode: String
+  static func buildV51ReducePrompt(
+    joinedExtracts: String, factsBlock: String, taggedNotes: String, langCode: String,
+    template: MeetingSummaryTemplateSpec? = nil
   ) -> String {
     let langName = languageName(for: langCode)
     let hasNotes = !taggedNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     let cbHint =
       "use '- [ ]' ONLY on concrete FUTURE tasks under `## Action items`; NEVER output '- [x]' unless '[x]' is in User's personal notes"
-    let notesReq =
-      hasNotes
-      ? " Classify every [N#] personal note accurately (FUTURE follow-ups -> `## Action items`, substantive remarks -> `## Key points` attributed to You, never add `## User Notes`)."
-      : ""
+    let notesReq: String
+    if !hasNotes {
+      notesReq = ""
+    } else if let spec = template {
+      let actionLabel = spec.actionSectionTitle.map { "`## \($0)`" } ?? "a future-tasks section"
+      notesReq = " Classify every [N#] personal note accurately (FUTURE follow-ups -> \(actionLabel), substantive remarks -> the matching topic section attributed to You, never add `## User Notes`)."
+    } else {
+      notesReq = " Classify every [N#] personal note accurately (FUTURE follow-ups -> `## Action items`, substantive remarks -> `## Key points` attributed to You, never add `## User Notes`)."
+    }
+    let reduceSectionSpec =
+      template.map { spec in
+        let actionPart = spec.actionSectionTitle.map { " (use '- [ ]' ONLY on concrete FUTURE tasks under `## \($0)`; NEVER output '- [x]' unless '[x]' is in User's personal notes)" } ?? ""
+        return "ONLY \(templateHeadingList(spec))\(actionPart) (OMIT any empty section)"
+      }
+      ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section)"
     var parts = [
-      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (~280-390 words) using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section).\n"
+      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (~280-390 words) using \(reduceSectionSpec).\n"
         + "Accuracy strictly overrides completeness: open `## Overview` naturally; whenever a later part reverses an earlier option, keep ONLY the final state and omit superseded items; "
         + "omit unfinalized proposals from `## Decisions`; address the user directly as 'You' (never 'the interviewer'); omit unconfirmed action owners; and preserve exact qualifiers on all digits."
         + notesReq
@@ -649,7 +691,8 @@ public enum EGMSummaryRecipe {
 
   private static func buildIndependentAuditorMessages(
     draft: String, cleanTx: String, factsBlock: String, taggedNotes: String, langCode: String,
-    txToks: Int, flaggedNumbers: [String], missingNotes: [String]
+    txToks: Int, flaggedNumbers: [String], missingNotes: [String],
+    template: MeetingSummaryTemplateSpec? = nil
   ) -> [Message] {
     let langName = languageName(for: langCode)
     let hasNotes = !taggedNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -683,13 +726,18 @@ public enum EGMSummaryRecipe {
       + "Accuracy STRICTLY overrides completeness: deleting or softening an unverified claim is ALWAYS right; "
       + "letting a factual mistake survive is a failure. "
       + "Output ONLY the corrected clean summary starting with 'Title: ' in pure \(langName) native script, "
-      + "using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions` (omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags)."
+      + (template.map { spec in
+        let actionKeep = spec.actionSectionTitle.map { " Keep `- [ ]` task markers ONLY under `## \($0)` for genuine future tasks." } ?? ""
+        return "using ONLY \(templateHeadingList(spec)) (omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags).\(actionKeep)"
+      } ?? "using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions` (omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags).")
       + miniExtraRules
+      + templateFocusSuffix(template)
 
+    let auditActionLabel = template.map { $0.actionSectionTitle.map { "`## \($0)`" } ?? "future tasks" } ?? "`## Action items`"
     let notesReq =
       hasNotes
-      ? "5. USER NOTES `[N#]` & ACTION ITEMS: Personal notes were written by 'You'. Remove any past-tense events or personal observations wrongly placed in `## Action items` (move substantive ones to `## Key points` attributed to 'You'). Verify every genuine future task and condition is kept cleanly without emitting `- [x]` unless `[x]` was in User's notes.\n"
-      : "5. REAL ACTION ITEMS ONLY: Ensure `## Action items` contains only genuine future follow-up tasks (remove any past-tense events, observations, or empty checkboxes).\n"
+      ? "5. USER NOTES `[N#]` & ACTION ITEMS: Personal notes were written by 'You'. Remove any past-tense events or personal observations wrongly placed in \(auditActionLabel) (move substantive ones to `## Key points` attributed to 'You'). Verify every genuine future task and condition is kept cleanly without emitting `- [x]` unless `[x]` was in User's notes.\n"
+      : "5. REAL ACTION ITEMS ONLY: Ensure \(auditActionLabel) contains only genuine future follow-up tasks (remove any past-tense events, observations, or empty checkboxes).\n"
 
     var userParts = [
       "AUDIT TASK: Verify EVERY claim in the DRAFT SUMMARY below against the source transcript and metadata, then output the corrected final summary.\n"
@@ -938,7 +986,9 @@ public enum EGMSummaryRecipe {
       .trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
-  static func scrubEmptyPlaceholderSections(_ text: String) -> String {
+  static func scrubEmptyPlaceholderSections(
+    _ text: String, template: MeetingSummaryTemplateSpec? = nil
+  ) -> String {
     let lines = text.components(separatedBy: .newlines)
     var sections: [(heading: String?, body: [String])] = []
     var currentHeading: String? = nil
@@ -975,8 +1025,9 @@ public enum EGMSummaryRecipe {
       if let heading {
         let lowerHeading = heading.lowercased()
         let isOptionalSection =
-          lowerHeading == "## decisions" || lowerHeading == "## action items"
-          || lowerHeading == "## open questions"
+          template.map { $0.optionalLowercasedHeadings.contains(lowerHeading) }
+          ?? (lowerHeading == "## decisions" || lowerHeading == "## action items"
+            || lowerHeading == "## open questions")
         let nonEmpty = trimmedBody.filter {
           !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
@@ -995,10 +1046,16 @@ public enum EGMSummaryRecipe {
           if !stripped.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             bodyText = stripped
           }
+          if template != nil {
+            bodyText = replace(inlineCheckboxPrefixRegex, in: bodyText, with: "$1")
+          }
           keptBlocks.append("\(heading)\n\(bodyText)")
           continue
         }
-        if lowerHeading != "## action items" {
+        let actionHeading =
+          template.map { $0.actionSectionTitle.map { "## \($0.lowercased())" } ?? "" }
+          ?? "## action items"
+        if lowerHeading != actionHeading {
           let normalized = trimmedBody.map {
             replace(inlineCheckboxPrefixRegex, in: $0, with: "$1")
           }
@@ -1027,12 +1084,17 @@ public enum EGMSummaryRecipe {
     let factsBlock = renderGroundedFactsBlock(
       rawFacts: facts, cleanTx: cleanTx, customVocabularyHint: window.customVocabularyHint)
     let hasNotes = !taggedNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    let system = buildV52mSystemPrompt(langCode: lang, hasNotes: hasNotes)
+    let template = window.template
+    let system = buildV52mSystemPrompt(langCode: lang, hasNotes: hasNotes, template: template)
+    let templatePromptOverhead =
+      template.map { spec in
+        estimateGemmaTokens(spec.markdownHeadings.joined(separator: " ") + " " + spec.guidance)
+      } ?? 0
 
     let headroom = 3584
     let overhead =
       estimateGemmaTokens(system) + estimateGemmaTokens(factsBlock)
-      + estimateGemmaTokens(taggedNotes) + headroom + 3600
+      + estimateGemmaTokens(taggedNotes) + templatePromptOverhead + headroom + 3600
     let singleLimit = min(max(4_000, window.contextTokens - overhead), 40_000)
     let txToks = estimateGemmaTokens(cleanTx)
     var calls = 0
@@ -1089,7 +1151,8 @@ public enum EGMSummaryRecipe {
       if shouldAudit {
         let auditMsgs = buildIndependentAuditorMessages(
           draft: draft, cleanTx: sourceTx, factsBlock: factsBlock, taggedNotes: taggedNotes,
-          langCode: lang, txToks: txToks, flaggedNumbers: flaggedNums, missingNotes: missingNotes)
+          langCode: lang, txToks: txToks, flaggedNumbers: flaggedNums, missingNotes: missingNotes,
+          template: template)
         auditRan = true
         do {
           let audited = try await invokeCompactRetry(
@@ -1107,7 +1170,7 @@ public enum EGMSummaryRecipe {
       }
       let sanitized = sanitizeCheckboxes(finalOut, taggedNotes: taggedNotes)
       let scrubbedEmpty = scrubEmptyCheckboxes(sanitized)
-      let scrubbed = scrubEmptyPlaceholderSections(scrubbedEmpty)
+      let scrubbed = scrubEmptyPlaceholderSections(scrubbedEmpty, template: template)
       return (scrubbed, auditRan)
     }
 
@@ -1167,7 +1230,8 @@ public enum EGMSummaryRecipe {
         .map { "Part \($0.offset + 1) Evidence:\n\($0.element)" }
         .joined(separator: "\n\n")
       let rp = buildV51ReducePrompt(
-        joinedExtracts: joined, factsBlock: factsBlock, taggedNotes: taggedNotes, langCode: lang)
+        joinedExtracts: joined, factsBlock: factsBlock, taggedNotes: taggedNotes, langCode: lang,
+        template: template)
       let draft = try await invokeCompactRetry(
         [Message(role: "system", content: system), Message(role: "user", content: rp)],
         stage: "pass1_reduce", compactPrefix: "KEEP CONCISE UNDER 320 WORDS.\n\n")
@@ -1178,7 +1242,7 @@ public enum EGMSummaryRecipe {
     if txToks <= singleLimit {
       let p1 = buildV51OnePassPrompt(
         cleanTx: cleanTx, factsBlock: factsBlock, taggedNotes: taggedNotes, langCode: lang,
-        txToks: txToks)
+        txToks: txToks, template: template)
       do {
         let draft = try await invokeCompactRetry(
           [Message(role: "system", content: system), Message(role: "user", content: p1)],

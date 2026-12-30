@@ -34,6 +34,8 @@ final class MeetingSummaryOwner {
   struct Dependencies {
     /// "Write a summary when a meeting ends".
     var isEnabled: @MainActor () -> Bool
+    /// #5747: user-defined custom summary templates.
+    var customTemplates: @MainActor () -> [MeetingSummaryCustomTemplate] = { [] }
     /// The AI Polish provider and the model it uses now.
     var selection: @MainActor () -> (provider: LLMProvider, model: String)
     /// #4353 D6: the cloud model list in use now. Read once per attempt, beside `selection`,
@@ -172,6 +174,8 @@ final class MeetingSummaryOwner {
   private(set) var activity: [UUID: Activity] = [:]
   private(set) var previews: [UUID: Preview] = [:]
   private(set) var writeProgress: [UUID: SummaryWriteProgress] = [:]
+  /// #5747: inline error when an alternate-template run fails (prior summary stays active).
+  private(set) var templateError: [UUID: String] = [:]
   private var activeProgressAttempt: [UUID: UUID] = [:]
 
   private let deps: Dependencies
@@ -360,10 +364,90 @@ final class MeetingSummaryOwner {
     summaryWorkEnded(meetingID)
   }
 
+  /// #5747: resolved template instructions for a single generation attempt.
+  struct TemplateRequest: Equatable, Sendable {
+    let key: String
+    let name: String
+    let spec: MeetingSummaryTemplateSpec?
+  }
+
   /// "Write again": a new attempt. `replacing` is the SHA-256 of the user's own summary the
   /// user confirmed replacing; nil keeps any user-edited summary.
+  /// Audit Fix 3: regenerates using the active template's CURRENT definition if non-Auto.
   func writeAgain(_ meetingID: UUID, replacing approvedUserEdit: String?) {
-    start(meetingID, approvedUserEdit: approvedUserEdit, owedAlready: false)
+    let activeKey = documents.activeSummaryTemplateKey(meetingID)
+    var req: TemplateRequest? = nil
+    if activeKey != MeetingSummaryTemplateBuiltIn.auto.rawValue {
+      if let resolved = MeetingSummaryTemplatesCodec.resolve(
+        key: activeKey, customTemplates: deps.customTemplates())
+      {
+        req = TemplateRequest(key: activeKey, name: resolved.name, spec: resolved.spec)
+      } else {
+        templateError[meetingID] = String(
+          localized: "That custom template was deleted. Your previous summary is unchanged.",
+          comment: "History meeting summary: deleted custom template cannot regenerate.")
+        return
+      }
+    }
+    start(
+      meetingID, approvedUserEdit: approvedUserEdit, owedAlready: false, templateRequest: req)
+  }
+
+  /// #5747: clears any inline template-switch error banner for `meetingID`.
+  func clearTemplateError(_ meetingID: UUID) {
+    templateError[meetingID] = nil
+  }
+
+  /// #5747: switches immediately if `templateKey` is already cached (and `!regenerate`),
+  /// otherwise resolves the template definition once and generates it atomically without
+  /// disturbing the active summary on failure or Highlights fallback.
+  @discardableResult
+  func selectOrGenerateTemplate(
+    _ meetingID: UUID, templateKey: String, regenerate: Bool = false
+  ) async -> Bool {
+    templateError[meetingID] = nil
+    if !regenerate, documents.summaryTemplateCache(meetingID)?.entries[templateKey] != nil {
+      return await documents.switchSummaryTemplate(meetingID, to: templateKey)
+    }
+    guard let resolved = MeetingSummaryTemplatesCodec.resolve(
+      key: templateKey, customTemplates: deps.customTemplates())
+    else {
+      templateError[meetingID] = String(
+        localized: "That custom template was deleted. Your previous summary is unchanged.",
+        comment: "History meeting summary: deleted custom template cannot regenerate.")
+      return false
+    }
+    guard currentAttempt[meetingID] == nil else { return false }
+    start(
+      meetingID, approvedUserEdit: nil, owedAlready: false,
+      templateRequest: TemplateRequest(key: templateKey, name: resolved.name, spec: resolved.spec))
+    return true
+  }
+
+  /// #5747: true when the active summary came from a template whose current definition was
+  /// edited since this version was generated.
+  func isTemplateDefinitionChanged(_ meetingID: UUID) -> Bool {
+    guard let inputs = documents.manifest(meetingID)?.summary?.inputs,
+      let key = inputs.templateKey, let recordedFP = inputs.templateFingerprint,
+      let resolved = MeetingSummaryTemplatesCodec.resolve(
+        key: key, customTemplates: deps.customTemplates()),
+      let currentSpec = resolved.spec
+    else { return false }
+    return currentSpec.fingerprintSHA256 != recordedFP
+  }
+
+  /// #5747: display name of the active summary's template (preserves deleted custom names).
+  func activeTemplateName(_ meetingID: UUID) -> String {
+    let activeKey = documents.activeSummaryTemplateKey(meetingID)
+    if let cached = documents.summaryTemplateCache(meetingID)?.entries[activeKey] {
+      return cached.templateName
+    }
+    if let resolved = MeetingSummaryTemplatesCodec.resolve(
+      key: activeKey, customTemplates: deps.customTemplates())
+    {
+      return resolved.name
+    }
+    return MeetingSummaryTemplateBuiltIn.auto.displayName
   }
 
   /// At launch: finishes the summaries still owed, for these ready meetings.
@@ -408,6 +492,7 @@ final class MeetingSummaryOwner {
     cancelComparingPreviewIfNeeded(meetingID)
     previews[meetingID] = nil
     activity[meetingID] = nil
+    templateError[meetingID] = nil
     let mine = attempts.values.filter { $0.meetingID == meetingID }
     for running in mine { running.task.cancel() }
     for running in mine { await running.task.value }
@@ -620,7 +705,7 @@ final class MeetingSummaryOwner {
 
   private func start(
     _ meetingID: UUID, approvedUserEdit: String?, owedAlready: Bool,
-    preview: HistoryPolishChoice? = nil
+    preview: HistoryPolishChoice? = nil, templateRequest: TemplateRequest? = nil
   ) {
     guard !terminating else { return }
     waitingForModelDownload.remove(meetingID)
@@ -643,7 +728,7 @@ final class MeetingSummaryOwner {
       guard let self else { return }
       await self.run(
         meetingID, attempt: attempt, selection: selection, approvedUserEdit: approvedUserEdit,
-        owedAlready: owedAlready, preview: preview)
+        owedAlready: owedAlready, preview: preview, templateRequest: templateRequest)
     }
     attempts[attempt] = Running(
       meetingID: meetingID, task: task, provider: selection.provider,
@@ -688,7 +773,8 @@ final class MeetingSummaryOwner {
 
   private func run(
     _ meetingID: UUID, attempt: UUID, selection: (provider: LLMProvider, model: String),
-    approvedUserEdit: String?, owedAlready: Bool, preview: HistoryPolishChoice?
+    approvedUserEdit: String?, owedAlready: Bool, preview: HistoryPolishChoice?,
+    templateRequest: TemplateRequest? = nil
   ) async {
     // Where the model runs is known from the selection before anything can fail, so every row
     // pairs `none` with `noProvider` only (R57). No provider ends the attempt at once. The
@@ -704,7 +790,8 @@ final class MeetingSummaryOwner {
     } else {
       ending = await attemptOnce(
         meetingID, attempt: attempt, selection: selection, cloudModelList: cloudModelList,
-        approvedUserEdit: approvedUserEdit, owedAlready: owedAlready, preview: preview, kind: &kind)
+        approvedUserEdit: approvedUserEdit, owedAlready: owedAlready, preview: preview,
+        templateRequest: templateRequest, kind: &kind)
     }
     defer {
       busy.remove(attempt)
@@ -789,8 +876,8 @@ final class MeetingSummaryOwner {
     // A quit leaves the attempt owed and unsettled: the relaunch finishes it.
     let quit = terminating && ending.end == .cancelled
     var settled = !quit
-    // A replaced attempt leaves the mark to the attempt that replaced it.
-    if settled, !ending.savedMark, currentAttempt[meetingID] == attempt,
+    // A replaced attempt (or an alternate-template run) leaves the mark alone.
+    if settled, !ending.savedMark, templateRequest == nil, currentAttempt[meetingID] == attempt,
       !documents.isForgotten(meetingID)
     {
       // The mark goes with the attempt; if it cannot, the attempt stays owed and unsettled, so
@@ -802,6 +889,28 @@ final class MeetingSummaryOwner {
       if !settled, currentAttempt[meetingID] != attempt { settled = true }
     }
     // Read after that wait: a newer attempt may have replaced this one meanwhile.
+    // Audit Fix 3: on a failed alternate-template attempt, keep the previous summary active
+    // and surface templateError instead of sticking activity in .failed.
+    let isTemplateFailure = templateRequest != nil && {
+      if case .problem = ending.end { return true }
+      return ending.end == .stale
+    }()
+    if isTemplateFailure, currentAttempt[meetingID] == attempt, !documents.isForgotten(meetingID) {
+      if templateError[meetingID] == nil {
+        templateError[meetingID] = String(
+          localized: "Couldn't write this summary with the selected template. Your previous summary is unchanged.",
+          comment: "History meeting summary: alternate template run failed.")
+      }
+      currentAttempt[meetingID] = nil
+      activity[meetingID] = nil
+      if settled {
+        emitAndLogFinished(
+          end: ending.end, kind: kind, provider: selection.provider,
+          fallback: ending.fallback, failureReason: ending.failureReason)
+      }
+      summaryWorkEnded(meetingID)
+      return
+    }
     finish(
       meetingID, end: settled ? ending.end : .problem(.storageFailed),
       kind: kind, provider: selection.provider,
@@ -813,10 +922,10 @@ final class MeetingSummaryOwner {
   private func attemptOnce(
     _ meetingID: UUID, attempt: UUID, selection: (provider: LLMProvider, model: String),
     cloudModelList: CloudModelList?, approvedUserEdit: String?, owedAlready: Bool,
-    preview: HistoryPolishChoice?,
+    preview: HistoryPolishChoice?, templateRequest: TemplateRequest? = nil,
     kind: inout MeetingSummaryFinishedTelemetry.ProviderKind
   ) async -> Ending {
-    if !owedAlready, preview == nil {
+    if !owedAlready, preview == nil, templateRequest == nil {
       // No mark was written, so there is none to clear: the attempt settles at once.
       guard await documents.setSummaryPending(meetingID, true) else {
         return Ending(
@@ -856,7 +965,7 @@ final class MeetingSummaryOwner {
     guard prepared.execution == .local else {
       let ending = await write(
         meetingID, attempt: attempt, selection: selection, prepared: prepared,
-        approvedUserEdit: approvedUserEdit, preview: preview)
+        approvedUserEdit: approvedUserEdit, preview: preview, templateRequest: templateRequest)
       await prepared.finish()
       return ending
     }
@@ -884,7 +993,7 @@ final class MeetingSummaryOwner {
       }
       let ending = await self.write(
         meetingID, attempt: attempt, selection: selection, prepared: prepared,
-        approvedUserEdit: approvedUserEdit, preview: preview)
+        approvedUserEdit: approvedUserEdit, preview: preview, templateRequest: templateRequest)
       await prepared.finish()
       return ending
     }
@@ -945,7 +1054,7 @@ final class MeetingSummaryOwner {
   private func write(
     _ meetingID: UUID, attempt: UUID, selection: (provider: LLMProvider, model: String),
     prepared: MeetingSummaryProviders.Prepared, approvedUserEdit: String?,
-    preview: HistoryPolishChoice?
+    preview: HistoryPolishChoice?, templateRequest: TemplateRequest? = nil
   ) async -> Ending {
     if Task.isCancelled { return Ending(end: .cancelled) }
     // Notes are saved first, so the summary names the revision it read.
@@ -972,7 +1081,7 @@ final class MeetingSummaryOwner {
         // The attempt's own captured revision when its preparation carries one (EG-1); a
         // provider whose preparation carries none is read as before.
         attemptRevision: prepared.artifactRevision.map { Optional($0) },
-        override: preview, withSources: true)
+        override: preview, withSources: true, template: templateRequest?.spec)
     else {
       return Ending(end: deps.hasNoWords(meetingID) ? .nothingToSummarize : .cancelled)
     }
@@ -1011,7 +1120,7 @@ final class MeetingSummaryOwner {
 
     // R11: an AI title only when "Write a summary when a meeting ends" is on, here and again
     // after the save; a Write again with it off writes the summary alone.
-    let titleWanted = preview == nil && deps.isEnabled()
+    let titleWanted = preview == nil && templateRequest == nil && deps.isEnabled()
     // #3147 PR4A (D5): on a qualified route the model reads tagged turns and note blocks; the
     // notes are tagged only when their blocks are known, so no notes are lost.
     let references = inputs.sources.map {
@@ -1032,6 +1141,19 @@ final class MeetingSummaryOwner {
     prepared.registerProgress?(emitProgress)
     var window = prepared.window
     window.onProgress = emitProgress
+    if let spec = templateRequest?.spec {
+      window = MeetingSummary.Window(
+        contextTokens: window.contextTokens,
+        outputReserveTokens: window.outputReserveTokens,
+        listTarget: window.listTarget,
+        endReminder: window.endReminder,
+        recovery: .none,
+        abandonsTimedOutCall: window.abandonsTimedOutCall,
+        usesEGMRecipe: window.usesEGMRecipe,
+        customVocabularyHint: window.customVocabularyHint,
+        template: spec,
+        onProgress: emitProgress)
+    }
     do {
       let callTimeout =
         local
@@ -1080,6 +1202,13 @@ final class MeetingSummaryOwner {
       releaseUnstartedLocalCall(attempt)
     }
     if Task.isCancelled { return Ending(end: .cancelled) }
+    // #5747: reject fallback Highlights (.excerpts) as a failed alternate-template attempt.
+    if templateRequest?.spec != nil, answer.writer == .excerpts {
+      templateError[meetingID] = String(
+        localized: "Couldn't write this summary with the selected template. Your previous summary is unchanged.",
+        comment: "History meeting summary: alternate template run failed.")
+      return Ending(end: .problem(.providerFailed), failureReason: answer.recoveryReason ?? .providerFailed)
+    }
     // The title line is never part of the saved summary, usable or not (R6).
     let (title, text) = MeetingSummary.splitTitle(answer.text)
     // An answer that was only a title is no summary: the one saved before stays (review r4 F5).
@@ -1095,7 +1224,8 @@ final class MeetingSummaryOwner {
     let latestSelection = preview == nil ? deps.selection() : selection
     guard
       currentInputs(
-        meetingID, selection: latestSelection, override: preview, withSources: true) == inputs
+        meetingID, selection: latestSelection, override: preview, withSources: true,
+        template: templateRequest?.spec) == inputs
     else {
       return Ending(end: .stale, failureReason: recovery, fallback: recoveryFallback)
     }
@@ -1114,6 +1244,31 @@ final class MeetingSummaryOwner {
     // Every answer of the checked save also ends the owed mark. The save holds a relaunch.
     busy.insert(attempt)
     defer { busy.remove(attempt) }
+    if let templateRequest {
+      let matchingDoc = answer.document.flatMap {
+        MeetingDocumentHash.sameBytes($0.renderedMarkdownSHA256, MeetingDocumentHash.sha256(text))
+          ? $0 : nil
+      }
+      let saved = await documents.saveTemplateSummary(
+        meetingID, templateKey: templateRequest.key, templateName: templateRequest.name,
+        templateFingerprint: templateRequest.spec?.fingerprintSHA256,
+        text: text, inputs: inputs.summaryInputs, writtenInParts: answer.inParts,
+        writer: answer.writer, references: matchingDoc, approvedUserEdit: approvedUserEdit)
+      if saved {
+        templateError[meetingID] = nil
+        let unchanged =
+          currentInputs(
+            meetingID, selection: deps.selection(), withSources: true,
+            template: templateRequest.spec) == inputs
+        return Ending(
+          end: unchanged ? .written : .stale, savedMark: true,
+          failureReason: recovery, fallback: recoveryFallback)
+      }
+      templateError[meetingID] = String(
+        localized: "Couldn't save this template summary. Your previous summary is unchanged.",
+        comment: "History meeting summary: saving template cache failed.")
+      return Ending(end: .problem(.storageFailed), savedMark: true)
+    }
     switch await documents.publishGeneratedSummary(
       meetingID, text: text, inputs: inputs.summaryInputs, writtenInParts: answer.inParts,
       writer: answer.writer, approvedUserEdit: approvedUserEdit)
@@ -1226,7 +1381,8 @@ final class MeetingSummaryOwner {
   /// which the recorded summary inputs alone decide.
   private func currentInputs(
     _ meetingID: UUID, selection: (provider: LLMProvider, model: String),
-    attemptRevision: String?? = nil, override: HistoryPolishChoice? = nil, withSources: Bool = false
+    attemptRevision: String?? = nil, override: HistoryPolishChoice? = nil,
+    withSources: Bool = false, template: MeetingSummaryTemplateSpec? = nil
   ) -> Inputs? {
     guard let transcript = deps.visibleTranscript(meetingID) else {
       fingerprints[meetingID] = nil
@@ -1259,9 +1415,11 @@ final class MeetingSummaryOwner {
         providerID: selection.provider.rawValue,
         configurationSHA256: MeetingSummary.configurationFingerprint(
           provider: selection.provider, model: selection.model,
-          artifactRevision: attemptRevision ?? revision),
+          artifactRevision: attemptRevision ?? revision, template: template),
         transcriptAttemptID: transcript.transcriptAttemptID, contextSHA256: factsHash,
-        modelOverride: override.map { .init(model: $0.model, egOneSize: $0.egOneSize?.rawValue) }),
+        modelOverride: override.map { .init(model: $0.model, egOneSize: $0.egOneSize?.rawValue) },
+        templateKey: template?.key,
+        templateFingerprint: template?.fingerprintSHA256),
       sources: sources)
   }
 
@@ -1287,9 +1445,26 @@ final class MeetingSummaryOwner {
         provider: provider, model: manual.model, egOneSize: manual.egOneSize.flatMap(EGOneSize.init)
       )
     }
-    guard let current = currentInputs(meetingID, selection: selection, override: choice) else {
-      return true
+    var activeTemplateSpec: MeetingSummaryTemplateSpec? = nil
+    if let key = recorded.templateKey {
+      guard let resolved = MeetingSummaryTemplatesCodec.resolve(
+        key: key, customTemplates: deps.customTemplates())
+      else {
+        guard let current = currentInputs(meetingID, selection: selection, override: choice) else {
+          return true
+        }
+        return recorded.transcriptSHA256 != current.summaryInputs.transcriptSHA256
+          || recorded.notesRevision != current.summaryInputs.notesRevision
+          || recorded.speakerNamesSHA256 != current.summaryInputs.speakerNamesSHA256
+          || recorded.transcriptAttemptID != current.summaryInputs.transcriptAttemptID
+          || recorded.contextSHA256 != current.summaryInputs.contextSHA256
+          || documents.hasUnsavedNotes(meetingID)
+      }
+      activeTemplateSpec = resolved.spec
     }
+    guard let current = currentInputs(
+      meetingID, selection: selection, override: choice, template: activeTemplateSpec)
+    else { return true }
     return recorded != current.summaryInputs || documents.hasUnsavedNotes(meetingID)
   }
 
@@ -1326,7 +1501,11 @@ final class MeetingSummaryOwner {
         provider: provider, model: manual.model, egOneSize: manual.egOneSize.flatMap(EGOneSize.init)
       )
     }
-    let current = currentInputs(meetingID, selection: selection, override: choice)?.summaryInputs
+    let activeTemplateSpec = recorded.templateKey.flatMap {
+      MeetingSummaryTemplatesCodec.resolve(key: $0, customTemplates: deps.customTemplates())?.spec
+    }
+    let current = currentInputs(
+      meetingID, selection: selection, override: choice, template: activeTemplateSpec)?.summaryInputs
     let unsaved = documents.hasUnsavedNotes(meetingID)
     guard
       Self.noticeShows(

@@ -27,6 +27,9 @@ extension MeetingStore {
   /// #3147 PR4A (D5): the summary's reference document, beside `summary.md`. Delete audio keeps
   /// it; Delete meeting removes it with the folder.
   public static let summaryReferencesFileName = "summary-references.json"
+  /// #5747: authoritative per-template summary cache, created only when a meeting saves or
+  /// switches to a non-Auto template.
+  public static let summaryTemplatesFileName = "summary-templates.json"
 
   public enum DocumentError: Error, Equatable {
     /// The meeting's folder or `meeting.json` is gone.
@@ -68,6 +71,10 @@ extension MeetingStore {
     folder(for: id).appendingPathComponent(Self.notesDocumentFileName)
   }
 
+  public func summaryTemplatesURL(for id: UUID) -> URL {
+    folder(for: id).appendingPathComponent(Self.summaryTemplatesFileName)
+  }
+
   /// Reads the documents and reconciles them (#3972 R53). Notes whose projection's hash
   /// disagrees with the manifest are the newest notes: their revision goes up, which makes a
   /// summary written from older notes out of date. A summary whose hash disagrees counts as the
@@ -103,13 +110,20 @@ extension MeetingStore {
     var projectionStale: Bool
     /// `documents.json` on disk is absent or older than this build's format.
     var manifestFormatOld: Bool
+    /// #5747: template cache repairs when `summary-templates.json` exists.
+    var summaryProjectionText: String? = nil
+    var summaryReferencesRepair: (update: Bool, data: Data?) = (false, nil)
+    var templateCacheRepair: MeetingSummaryTemplateCache? = nil
   }
 
   private func readDocuments(meeting id: UUID) throws -> DocumentsRead {
     let (base, manifestFormatOld) = try currentManifestAndAge(id)
     var manifest = base
     let markdown = try Self.readText(notesURL(for: id))
-    let summary = try Self.readText(summaryURL(for: id))
+    var summary = try Self.readText(summaryURL(for: id))
+    var summaryProjectionText: String? = nil
+    var summaryReferencesRepair: (update: Bool, data: Data?) = (false, nil)
+    var templateCacheRepair: MeetingSummaryTemplateCache? = nil
     let document: MeetingNotesDocument
     let migrated: Bool
     if let data = try Self.readData(notesDocumentURL(for: id)) {
@@ -131,7 +145,50 @@ extension MeetingStore {
       repaired = true
     }
 
-    if let summary {
+    if var cache = try loadSummaryTemplateCache(meeting: id), let active = cache.activeEntry {
+      let activeHash = MeetingDocumentHash.sha256(active.markdown)
+      let diskHash = summary.map(MeetingDocumentHash.sha256)
+      // Audit Fix 1: only treat priorProjectedSHA256 as interrupted when documents.json has NOT
+      // yet recorded activeHash, so a post-commit external edit back to old text is preserved.
+      let isInterrupted =
+        summary == nil
+        || (base.summary?.sha256 != activeHash
+          && diskHash == cache.priorProjectedSHA256 && diskHash != activeHash)
+      if isInterrupted {
+        summary = active.markdown
+        summaryProjectionText = active.markdown
+        manifest.summary = active.manifestSummary
+        let expectedRefs = try active.references.map { try Self.encodeSummaryReferences($0) }
+        summaryReferencesRepair = (true, expectedRefs)
+        repaired = true
+      } else if diskHash == activeHash {
+        if manifest.summary != active.manifestSummary {
+          manifest.summary = active.manifestSummary
+          repaired = true
+        }
+        let diskRefs = try Self.readData(summaryReferencesURL(for: id))
+        let expectedRefs = try active.references.map { try Self.encodeSummaryReferences($0) }
+        if diskRefs != expectedRefs {
+          summaryReferencesRepair = (true, expectedRefs)
+          repaired = true
+        }
+      } else if let editedText = summary, let editedHash = diskHash {
+        manifest.summary = MeetingDocumentsManifest.Summary(
+          sha256: editedHash, origin: .userEdited, inputs: active.inputs,
+          writtenInParts: active.inputs == nil ? nil : active.writtenInParts,
+          writer: active.inputs == nil ? nil : active.writer,
+          checkboxesBaselineSHA256: nil)
+        var updatedActive = active
+        updatedActive.markdown = editedText
+        updatedActive.origin = .userEdited
+        updatedActive.checkboxesBaselineSHA256 = nil
+        updatedActive.updatedAt = Date()
+        cache.entries[cache.activeTemplateKey] = updatedActive
+        cache.priorProjectedSHA256 = editedHash
+        templateCacheRepair = cache
+        repaired = true
+      }
+    } else if let summary {
       let summaryHash = MeetingDocumentHash.sha256(summary)
       if manifest.summary?.sha256 != summaryHash {
         manifest.summary = MeetingDocumentsManifest.Summary(
@@ -148,7 +205,10 @@ extension MeetingStore {
       loaded: LoadedDocuments(
         notes: projection, notesDocument: document, summary: summary, manifest: manifest,
         repaired: repaired),
-      migrated: migrated, projectionStale: projectionStale, manifestFormatOld: manifestFormatOld)
+      migrated: migrated, projectionStale: projectionStale, manifestFormatOld: manifestFormatOld,
+      summaryProjectionText: summaryProjectionText,
+      summaryReferencesRepair: summaryReferencesRepair,
+      templateCacheRepair: templateCacheRepair)
   }
 
   /// Writes what `read` found out of step, in the notes save's order.
@@ -161,6 +221,15 @@ extension MeetingStore {
           try Self.encoder.encode(read.loaded.notesDocument), to: notesDocumentURL(for: id))
       }
       try writeProjection(read.loaded.notes, meeting: id)
+    }
+    if let cacheRepair = read.templateCacheRepair {
+      try Self.atomicWrite(try Self.encoder.encode(cacheRepair), to: summaryTemplatesURL(for: id))
+    }
+    if let projectionText = read.summaryProjectionText {
+      try Self.atomicWrite(Data(projectionText.utf8), to: summaryURL(for: id))
+    }
+    if read.summaryReferencesRepair.update {
+      try writeSummaryReferencesRaw(read.summaryReferencesRepair.data, meeting: id)
     }
     try writeManifest(read.loaded.manifest, meeting: id)
   }
@@ -286,13 +355,90 @@ extension MeetingStore {
   /// older one when `data` is nil. Refused like every document write (meeting gone, being
   /// deleted, newer build). The reader checks the document against the shown summary, so a
   /// document left from an older summary only ever means no links.
-  public func saveSummaryReferences(_ data: Data?, meeting id: UUID) throws {
+  /// #5747: reads `summary-templates.json` when present and decoded at the current version.
+  public func loadSummaryTemplateCache(meeting id: UUID) throws -> MeetingSummaryTemplateCache? {
+    guard let data = try Self.readData(summaryTemplatesURL(for: id)),
+      let cache = try? Self.decoder.decode(MeetingSummaryTemplateCache.self, from: data),
+      cache.version == MeetingSummaryTemplateCache.currentVersion
+    else { return nil }
+    return cache
+  }
+
+  /// #5747: single atomic commit point for template-using meetings. Preserves any external
+  /// edit to the previous active entry when switching away, records `priorProjectedSHA256`,
+  /// writes `summary-templates.json` FIRST, then projects `summary.md`, `summary-references.json`,
+  /// and `documents.json`.
+  public func commitSummaryTemplateCache(
+    _ cache: MeetingSummaryTemplateCache, meeting id: UUID
+  ) throws -> MeetingDocumentsManifest {
+    historyChanges?.begin()
+    defer { historyChanges?.finish(.meeting(id)) }
     try refuseDocumentWrite(id)
+    var stored = cache
+    let diskText = try Self.readText(summaryURL(for: id))
+    let diskHash = diskText.map(MeetingDocumentHash.sha256)
+    if let existing = try loadSummaryTemplateCache(meeting: id),
+      stored.activeTemplateKey != existing.activeTemplateKey,
+      var prevActive = existing.activeEntry,
+      let editedText = diskText, let editedHash = diskHash,
+      editedHash != MeetingDocumentHash.sha256(prevActive.markdown),
+      editedHash != existing.priorProjectedSHA256
+    {
+      prevActive.markdown = editedText
+      prevActive.origin = .userEdited
+      prevActive.checkboxesBaselineSHA256 = nil
+      prevActive.updatedAt = Date()
+      stored.entries[existing.activeTemplateKey] = prevActive
+    }
+    stored.version = MeetingSummaryTemplateCache.currentVersion
+    stored.priorProjectedSHA256 = diskHash
+    try Self.atomicWrite(try Self.encoder.encode(stored), to: summaryTemplatesURL(for: id))
+    var next = try currentManifest(id)
+    if let active = stored.activeEntry {
+      let projected = active.manifestSummary
+      if next.summary?.inputs != projected.inputs { next.summaryNoticeDismissed = nil }
+      next.summary = projected
+      try Self.atomicWrite(Data(active.markdown.utf8), to: summaryURL(for: id))
+      let refData = try active.references.map { try Self.encodeSummaryReferences($0) }
+      try writeSummaryReferencesRaw(refData, meeting: id)
+    } else {
+      next.summary = nil
+      if FileManager.default.fileExists(atPath: summaryURL(for: id).path) {
+        try FileManager.default.removeItem(at: summaryURL(for: id))
+      }
+      try writeSummaryReferencesRaw(nil, meeting: id)
+    }
+    try writeManifest(next, meeting: id)
+    return next
+  }
+
+  private static func encodeSummaryReferences(_ document: MeetingSummaryDocument) throws -> Data {
+    let enc = JSONEncoder()
+    enc.outputFormatting = [.sortedKeys]
+    return try enc.encode(document)
+  }
+
+  private func writeSummaryReferencesRaw(_ data: Data?, meeting id: UUID) throws {
     let url = summaryReferencesURL(for: id)
     if let data {
       try Self.atomicWrite(data, to: url)
     } else if FileManager.default.fileExists(atPath: url.path) {
       try FileManager.default.removeItem(at: url)
+    }
+  }
+
+  public func saveSummaryReferences(_ data: Data?, meeting id: UUID) throws {
+    try refuseDocumentWrite(id)
+    try writeSummaryReferencesRaw(data, meeting: id)
+    if var cache = try loadSummaryTemplateCache(meeting: id),
+      var active = cache.activeEntry
+    {
+      let decoded = data.flatMap { try? JSONDecoder().decode(MeetingSummaryDocument.self, from: $0) }
+      if active.references != decoded {
+        active.references = decoded
+        cache.entries[cache.activeTemplateKey] = active
+        try Self.atomicWrite(try Self.encoder.encode(cache), to: summaryTemplatesURL(for: id))
+      }
     }
   }
 
@@ -354,6 +500,20 @@ extension MeetingStore {
     manifest.summary = MeetingDocumentsManifest.Summary(
       sha256: MeetingDocumentHash.sha256(text), origin: .generated, inputs: inputs,
       writtenInParts: writtenInParts, writer: writer)
+    if var cache = try loadSummaryTemplateCache(meeting: id) {
+      let key = inputs.templateKey ?? MeetingSummaryTemplateBuiltIn.auto.rawValue
+      let name =
+        cache.entries[key]?.templateName
+        ?? MeetingSummaryTemplateBuiltIn(rawValue: key)?.displayName
+        ?? key
+      cache.activeTemplateKey = key
+      cache.priorProjectedSHA256 = try Self.readText(summaryURL(for: id)).map(MeetingDocumentHash.sha256)
+      cache.entries[key] = MeetingSummaryTemplateCache.CachedSummary(
+        templateKey: key, templateName: name, templateFingerprint: inputs.templateFingerprint,
+        markdown: text, origin: .generated, inputs: inputs, writtenInParts: writtenInParts,
+        writer: writer, checkboxesBaselineSHA256: nil, references: nil, updatedAt: Date())
+      try Self.atomicWrite(try Self.encoder.encode(cache), to: summaryTemplatesURL(for: id))
+    }
     try Self.atomicWrite(Data(text.utf8), to: summaryURL(for: id))
     try writeManifest(manifest, meeting: id)
     return .saved(manifest)

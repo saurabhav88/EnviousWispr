@@ -88,6 +88,8 @@ final class MeetingDocumentsOwner {
     var summaryReferences: MeetingSummaryDocument?
     /// #5747: baseline hash for a pending checkbox-only edit; cleared on any regular text edit.
     var pendingCheckboxBaselineSHA256: String?
+    /// #5747: authoritative per-template cache when present on disk.
+    var summaryTemplateCache: MeetingSummaryTemplateCache?
   }
 
   /// What `ensureNotesDurable` found.
@@ -142,6 +144,14 @@ final class MeetingDocumentsOwner {
   /// #3147 PR4A (D5): the saved reference document, unchecked (see `Entry.summaryReferences`).
   func summaryReferences(_ meetingID: UUID) -> MeetingSummaryDocument? {
     entries[meetingID]?.summaryReferences
+  }
+  func summaryTemplateCache(_ meetingID: UUID) -> MeetingSummaryTemplateCache? {
+    entries[meetingID]?.summaryTemplateCache
+  }
+  func activeSummaryTemplateKey(_ meetingID: UUID) -> String {
+    entries[meetingID]?.summaryTemplateCache?.activeTemplateKey
+      ?? entries[meetingID]?.manifest.summary?.inputs?.templateKey
+      ?? MeetingSummaryTemplateBuiltIn.auto.rawValue
   }
   func manifest(_ meetingID: UUID) -> MeetingDocumentsManifest? { entries[meetingID]?.manifest }
   func loadState(_ meetingID: UUID) -> LoadState { entries[meetingID]?.load ?? .notLoaded }
@@ -252,13 +262,14 @@ final class MeetingDocumentsOwner {
     // `context.json` never fails the documents.
     let read = await perform(meetingID, counted: false) {
       store -> (
-        Result<MeetingStore.LoadedDocuments, any Error>, MeetingStore.MeetingContextLoad, Data?
+        Result<MeetingStore.LoadedDocuments, any Error>, MeetingStore.MeetingContextLoad,
+        Data?, MeetingSummaryTemplateCache?
       ) in
       let context = store.loadContext(meeting: meetingID)
-      // #3147 PR4A (D5): an unreadable reference file reads as none: no links, never a
-      // failed load.
+      let docResult = Result { try store.loadDocuments(meeting: meetingID) }
       let references = (try? store.loadSummaryReferences(meeting: meetingID)) ?? nil
-      return (Result { try store.loadDocuments(meeting: meetingID) }, context, references)
+      let templateCache = (try? store.loadSummaryTemplateCache(meeting: meetingID)) ?? nil
+      return (docResult, context, references, templateCache)
     }
     await deps.afterDocumentsRead()
     guard generation(meetingID) == gen, var entry = entries[meetingID] else { return }
@@ -266,9 +277,10 @@ final class MeetingDocumentsOwner {
     switch read {
     case .failure(let error):
       result = .failure(error)
-    case .success(let (documents, context, references)):
+    case .success(let (documents, context, references, templateCache)):
       result = documents
       entry.summaryReferences = references.flatMap(MeetingSummaryReferences.decode)
+      entry.summaryTemplateCache = templateCache
       // A fact save that finished while this read was on its way already holds the newest
       // saved facts (it rereads the file after appending): never replace them with this read.
       if entry.context == nil { adopt(context, into: &entry) }
@@ -509,9 +521,19 @@ final class MeetingDocumentsOwner {
     let writtenInParts = entry.manifest.summary?.writtenInParts
     let summaryWriter = entry.manifest.summary?.writer
     let baselineSHA = entry.pendingCheckboxBaselineSHA256
+    let existingCache = entry.summaryTemplateCache
+    let savedTemplateKey = existingCache?.activeTemplateKey
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
-      try $0.saveSummary(
+      if var cache = existingCache, let key = savedTemplateKey, var active = cache.entries[key] {
+        active.markdown = text
+        active.origin = .userEdited
+        active.checkboxesBaselineSHA256 = baselineSHA
+        active.updatedAt = Date()
+        cache.entries[key] = active
+        return try $0.commitSummaryTemplateCache(cache, meeting: meetingID)
+      }
+      return try $0.saveSummary(
         text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
         writer: summaryWriter, checkboxesBaselineSHA256: baselineSHA, meeting: meetingID)
     }
@@ -527,6 +549,16 @@ final class MeetingDocumentsOwner {
       current.manifest.summaryPending = manifest.summaryPending
       current.manifest.summaryMissed = manifest.summaryMissed
       current.manifest.summaryNoticeDismissed = manifest.summaryNoticeDismissed
+      if var cache = current.summaryTemplateCache, let key = savedTemplateKey,
+        var active = cache.entries[key]
+      {
+        active.markdown = text
+        active.origin = .userEdited
+        active.checkboxesBaselineSHA256 = baselineSHA
+        active.updatedAt = Date()
+        cache.entries[key] = active
+        current.summaryTemplateCache = cache
+      }
       current.unsavedSummaryEdits = max(0, current.unsavedSummaryEdits - edits)
       if current.unsavedSummaryEdits == 0 { current.pendingCheckboxBaselineSHA256 = nil }
       current.summarySaveFailed =
@@ -567,6 +599,109 @@ final class MeetingDocumentsOwner {
     entry.unsavedSummaryEdits += 1
     entries[meetingID] = entry
     return await flushSummary(meetingID)
+  }
+
+  /// #5747: atomically switches to an already-cached summary template version.
+  @discardableResult
+  func switchSummaryTemplate(_ meetingID: UUID, to templateKey: String) async -> Bool {
+    guard !forgotten.contains(meetingID), let entry = entries[meetingID], entry.load == .loaded,
+      var cache = entry.summaryTemplateCache, let target = cache.entries[templateKey]
+    else { return false }
+    if hasUnsavedSummary(meetingID) {
+      guard await flushSummary(meetingID) else { return false }
+      if let refreshed = entries[meetingID]?.summaryTemplateCache { cache = refreshed }
+    }
+    cache.activeTemplateKey = templateKey
+    let snapshot = cache
+    let resolvedTarget = snapshot.entries[templateKey] ?? target
+    let gen = generation(meetingID)
+    let result = await perform(meetingID) {
+      try $0.commitSummaryTemplateCache(snapshot, meeting: meetingID)
+    }
+    guard generation(meetingID) == gen, var updated = entries[meetingID] else { return false }
+    switch result {
+    case .failure(let error):
+      deps.log("meeting summary template switch failed error=\(type(of: error))")
+      return false
+    case .success(let manifest):
+      updated.summaryTemplateCache = snapshot
+      updated.summary = resolvedTarget.markdown
+      updated.summaryReferences = resolvedTarget.references
+      updated.manifest.summary = manifest.summary
+      updated.manifest.summaryNoticeDismissed = manifest.summaryNoticeDismissed
+      updated.summaryEditRevision += 1
+      updated.pendingCheckboxBaselineSHA256 = nil
+      updated.summarySaveFailed = false
+      entries[meetingID] = updated
+      return true
+    }
+  }
+
+  /// #5747: commits a generated template summary atomically via `summary-templates.json`.
+  /// Preserves the existing Auto summary in `entries["auto"]` the first time a meeting adds
+  /// an alternate template so switching back to Auto is instant.
+  @discardableResult
+  func saveTemplateSummary(
+    _ meetingID: UUID, templateKey: String, templateName: String, templateFingerprint: String?,
+    text: String, inputs: SummaryInputs, writtenInParts: Bool,
+    writer: MeetingDocumentsManifest.Writer, references: MeetingSummaryDocument?,
+    approvedUserEdit: String? = nil
+  ) async -> Bool {
+    guard !forgotten.contains(meetingID), let entry = entries[meetingID], entry.load == .loaded
+    else { return false }
+    if hasUnsavedSummary(meetingID) {
+      guard await flushSummary(meetingID) else { return false }
+    }
+    var cache = entries[meetingID]?.summaryTemplateCache ?? MeetingSummaryTemplateCache()
+    if entries[meetingID]?.summaryTemplateCache == nil,
+      let existingText = entries[meetingID]?.summary,
+      let existingSummary = entries[meetingID]?.manifest.summary
+    {
+      let existingKey =
+        existingSummary.inputs?.templateKey ?? MeetingSummaryTemplateBuiltIn.auto.rawValue
+      let existingName =
+        MeetingSummaryTemplateBuiltIn(rawValue: existingKey)?.displayName ?? existingKey
+      cache.entries[existingKey] = MeetingSummaryTemplateCache.CachedSummary(
+        templateKey: existingKey, templateName: existingName,
+        templateFingerprint: existingSummary.inputs?.templateFingerprint,
+        markdown: existingText, origin: existingSummary.origin, inputs: existingSummary.inputs,
+        writtenInParts: existingSummary.writtenInParts, writer: existingSummary.writer,
+        checkboxesBaselineSHA256: existingSummary.checkboxesBaselineSHA256,
+        references: entries[meetingID]?.summaryReferences, updatedAt: Date())
+    }
+    if let existing = cache.entries[templateKey], existing.origin == .userEdited,
+      existing.manifestSummary.sha256 != approvedUserEdit
+    {
+      return false
+    }
+    cache.entries[templateKey] = MeetingSummaryTemplateCache.CachedSummary(
+      templateKey: templateKey, templateName: templateName,
+      templateFingerprint: templateFingerprint, markdown: text, origin: .generated,
+      inputs: inputs, writtenInParts: writtenInParts, writer: writer,
+      checkboxesBaselineSHA256: nil, references: references, updatedAt: Date())
+    cache.activeTemplateKey = templateKey
+    let snapshot = cache
+    let gen = generation(meetingID)
+    let result = await perform(meetingID) {
+      try $0.commitSummaryTemplateCache(snapshot, meeting: meetingID)
+    }
+    guard generation(meetingID) == gen, var updated = entries[meetingID] else { return false }
+    switch result {
+    case .failure(let error):
+      deps.log("meeting summary template save failed error=\(type(of: error))")
+      return false
+    case .success(let manifest):
+      updated.summaryTemplateCache = snapshot
+      updated.summary = text
+      updated.summaryReferences = references
+      updated.manifest.summary = manifest.summary
+      updated.manifest.summaryNoticeDismissed = manifest.summaryNoticeDismissed
+      updated.summaryEditRevision += 1
+      updated.pendingCheckboxBaselineSHA256 = nil
+      updated.summarySaveFailed = false
+      entries[meetingID] = updated
+      return true
+    }
   }
 
   /// Saves a generated summary through the store's checked write (#3972 R46): never over the
@@ -615,6 +750,20 @@ final class MeetingDocumentsOwner {
             entry.manifest.summary = manifest.summary
             entry.manifest.summaryNoticeDismissed = manifest.summaryNoticeDismissed
             entry.summary = text
+            if var cache = entry.summaryTemplateCache {
+              let key = inputs.templateKey ?? MeetingSummaryTemplateBuiltIn.auto.rawValue
+              let name =
+                cache.entries[key]?.templateName
+                ?? MeetingSummaryTemplateBuiltIn(rawValue: key)?.displayName
+                ?? key
+              cache.activeTemplateKey = key
+              cache.entries[key] = MeetingSummaryTemplateCache.CachedSummary(
+                templateKey: key, templateName: name,
+                templateFingerprint: inputs.templateFingerprint, markdown: text,
+                origin: .generated, inputs: inputs, writtenInParts: writtenInParts,
+                writer: writer, checkboxesBaselineSHA256: nil, references: nil, updatedAt: Date())
+              entry.summaryTemplateCache = cache
+            }
           }
           entry.manifest.summaryPending = manifest.summaryPending
           entry.manifest.summaryMissed = manifest.summaryMissed
@@ -653,6 +802,11 @@ final class MeetingDocumentsOwner {
     case .success:
       if var entry = entries[meetingID] {
         entry.summaryReferences = document
+        if var cache = entry.summaryTemplateCache, var active = cache.activeEntry {
+          active.references = document
+          cache.entries[cache.activeTemplateKey] = active
+          entry.summaryTemplateCache = cache
+        }
         entries[meetingID] = entry
       }
       return true
@@ -720,13 +874,23 @@ final class MeetingDocumentsOwner {
       let writtenInParts = entry.manifest.summary?.writtenInParts
       let summaryWriter = entry.manifest.summary?.writer
       let baselineSHA = entry.pendingCheckboxBaselineSHA256
+      let existingCache = entry.summaryTemplateCache
       let outcome = writer.runBounded(
         until: deadline,
         {
-          _ = try $0.saveSummary(
-            text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-            writer: summaryWriter, checkboxesBaselineSHA256: baselineSHA,
-            meeting: meetingID)
+          if var cache = existingCache, var active = cache.activeEntry {
+            active.markdown = text
+            active.origin = .userEdited
+            active.checkboxesBaselineSHA256 = baselineSHA
+            active.updatedAt = Date()
+            cache.entries[cache.activeTemplateKey] = active
+            _ = try $0.commitSummaryTemplateCache(cache, meeting: meetingID)
+          } else {
+            _ = try $0.saveSummary(
+              text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
+              writer: summaryWriter, checkboxesBaselineSHA256: baselineSHA,
+              meeting: meetingID)
+          }
         },
         late: { _ in })
       if case .finished(.failure(let error)) = outcome {

@@ -213,7 +213,7 @@ public final class SettingsManager {
     "meetingCaptureCallSound", "meetingCallSoundExplained",
     "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
     "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingSummaryUserName",
-    "meetingSummaryUserContext", "meetingCallDetection",
+    "meetingSummaryUserContext", "meetingSummaryCustomTemplatesJSON", "meetingCallDetection",
     "meetingLiveOverlayMode", "meetingLiveOverlayOrigin",
     "meetingCallAppsOff", "meetingCustomCallApps", "meetingCallNoTimestamps",
     "meetingCallFirstTipShown", "meetingLanguageMode",
@@ -1279,6 +1279,19 @@ public final class SettingsManager {
       defaults.set(meetingSummaryUserContext, forKey: "meetingSummaryUserContext")
       onChange?(.meetingSummaryUserContext)
     }
+  }
+
+  /// #5747: JSON storage for user-defined section-based meeting summary templates.
+  public var meetingSummaryCustomTemplatesJSON: String {
+    didSet {
+      defaults.set(meetingSummaryCustomTemplatesJSON, forKey: "meetingSummaryCustomTemplatesJSON")
+    }
+  }
+
+  /// Typed access to custom meeting summary templates (#5747).
+  public var meetingSummaryCustomTemplates: [MeetingSummaryCustomTemplate] {
+    get { MeetingSummaryTemplatesCodec.decode(meetingSummaryCustomTemplatesJSON) }
+    set { meetingSummaryCustomTemplatesJSON = MeetingSummaryTemplatesCodec.encode(newValue) }
   }
 
   /// Returns macOS full user name only when it looks like a real person's name (contains a space,
@@ -2794,6 +2807,9 @@ public final class SettingsManager {
     meetingSummaryUserContext =
       defaults.string(forKey: "meetingSummaryUserContext")
       ?? SettingsDefaultValues.meetingSummaryUserContext
+    meetingSummaryCustomTemplatesJSON =
+      defaults.string(forKey: "meetingSummaryCustomTemplatesJSON")
+      ?? SettingsDefaultValues.meetingSummaryCustomTemplatesJSON
     meetingCallDetection =
       defaults.string(forKey: "meetingCallDetection") ?? SettingsDefaultValues.meetingCallDetection
     meetingLiveOverlayMode =

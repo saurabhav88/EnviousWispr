@@ -119,6 +119,8 @@ public enum MeetingSummary {
     public let abandonsTimedOutCall: Bool
     public let usesEGMRecipe: Bool
     public var customVocabularyHint: String
+    /// #5747: nil for `Auto` (byte-identical prompts and fingerprint).
+    public var template: MeetingSummaryTemplateSpec?
     public var onProgress: (@Sendable (SummaryWriteProgress) -> Void)?
 
     public init(
@@ -126,6 +128,7 @@ public enum MeetingSummary {
       endReminder: Bool = false, recovery: Recovery = .none,
       abandonsTimedOutCall: Bool = false, usesEGMRecipe: Bool = false,
       customVocabularyHint: String = "",
+      template: MeetingSummaryTemplateSpec? = nil,
       onProgress: (@Sendable (SummaryWriteProgress) -> Void)? = nil
     ) {
       self.contextTokens = contextTokens
@@ -136,6 +139,7 @@ public enum MeetingSummary {
       self.abandonsTimedOutCall = abandonsTimedOutCall
       self.usesEGMRecipe = usesEGMRecipe
       self.customVocabularyHint = customVocabularyHint
+      self.template = template
       self.onProgress = onProgress
     }
 
@@ -148,6 +152,7 @@ public enum MeetingSummary {
         && lhs.abandonsTimedOutCall == rhs.abandonsTimedOutCall
         && lhs.usesEGMRecipe == rhs.usesEGMRecipe
         && lhs.customVocabularyHint == rhs.customVocabularyHint
+        && lhs.template == rhs.template
     }
   }
 
@@ -220,6 +225,32 @@ public enum MeetingSummary {
     ## Decisions (bullets)
     ## Action items (bullets; name the owner when someone said they would do it)
     """
+
+  /// #5747: returns byte-identical `finalShape` for Auto (`template == nil`).
+  static func finalShapePrompt(for template: MeetingSummaryTemplateSpec?) -> String {
+    guard let template else { return finalShape }
+    let sectionLines = template.sections.map { section -> String in
+      if section.caseInsensitiveCompare("Overview") == .orderedSame {
+        return "## \(section) (two or three sentences)"
+      }
+      if let action = template.actionSectionTitle,
+        section.caseInsensitiveCompare(action) == .orderedSame
+      {
+        return "## \(section) (bullets using \"- [ ] \"; name the owner only when someone said they would do it)"
+      }
+      return "## \(section) (bullets)"
+    }.joined(separator: "\n")
+    let focus =
+      template.guidance.isEmpty
+      ? ""
+      : "\n\nTEMPLATE FOCUS (\(template.name), subordinate to the grounding rules above): \(template.guidance)"
+    return """
+      Start with one line "Title: " followed by a short name for this meeting, at most eight \
+      words, in the language of the transcript (keep the English word "Title:"). Then write the \
+      summary in Markdown using only these sections, leaving out a section that has nothing:
+      \(sectionLines)\(focus)
+      """
+  }
 
   /// #5049: the reminders `Window.endReminder` appends (measured on EG-1 Mini and Micro).
   static let transcriptReminder =
@@ -369,7 +400,7 @@ public enum MeetingSummary {
     let budget =
       window.contextTokens - window.outputReserveTokens
       - tokens(systemInstructions(referencing: referencing), counting)
-      - tokens(finalShape, counting) - framingTokens - safetyMarginTokens
+      - tokens(finalShapePrompt(for: window.template), counting) - framingTokens - safetyMarginTokens
       - factsTokens(facts, counting) - reminderTokens
     guard budget >= minimumInputTokens else { throw Failure.windowTooSmall }
     return budget
@@ -509,10 +540,12 @@ public enum MeetingSummary {
   /// make an older summary out of date. Nil leaves the fingerprint exactly as before, so every
   /// other provider's saved summaries keep their identity.
   public static func configurationFingerprint(
-    provider: LLMProvider, model: String, artifactRevision: String? = nil
+    provider: LLMProvider, model: String, artifactRevision: String? = nil,
+    template: MeetingSummaryTemplateSpec? = nil
   ) -> String {
     var canonical = "\(provider.rawValue)|\(model)|\(outputTokens)|\(promptVersion)"
     if let artifactRevision { canonical += "|\(artifactRevision)" }
+    if let template { canonical += "|template:\(template.key):\(template.fingerprintSHA256)" }
     return SHA256.hash(data: Data(canonical.utf8)).map { String(format: "%02x", $0) }.joined()
   }
 
@@ -612,7 +645,8 @@ public enum MeetingSummary {
           referencing: referencing),
         transcript: transcript, facts: block, referencing: referencing,
         listTarget: window.listTarget,
-        endReminder: window.endReminder, timeoutSeconds: callTimeoutSeconds,
+        endReminder: window.endReminder, template: window.template,
+        timeoutSeconds: callTimeoutSeconds,
         abandonsTimedOutCall: window.abandonsTimedOutCall, waitForDeadline: waitForDeadline,
         attempts: attempts, admit: admit, complete: complete)
       guard let references else { return written }
@@ -683,7 +717,7 @@ public enum MeetingSummary {
 
   private static func write(
     _ plan: Plan, transcript: String, facts: String, referencing: Bool, listTarget: ListTarget,
-    endReminder: Bool, timeoutSeconds: Double, abandonsTimedOutCall: Bool,
+    endReminder: Bool, template: MeetingSummaryTemplateSpec?, timeoutSeconds: Double, abandonsTimedOutCall: Bool,
     waitForDeadline: (@Sendable () async throws -> Void)? = nil,
     attempts: AttemptCounter, admit: Admit, complete: @escaping Complete
   ) async throws -> Written {
@@ -700,7 +734,8 @@ public enum MeetingSummary {
     guard let pieces = plan.pieces else {
       // The whole transcript, which `plan` has just measured against the budget.
       let prompt = finalPrompt(
-        notes: plan.inlineNotes, facts: facts, body: "Transcript:\n\(transcript)")
+        notes: plan.inlineNotes, facts: facts, template: template,
+        body: "Transcript:\n\(transcript)")
       let text = try await ask(prompt + (endReminder ? transcriptReminder : ""))
       return Written(text: text, inParts: false)
     }
@@ -792,7 +827,7 @@ public enum MeetingSummary {
     }
     let text = try await ask(
       finalPrompt(
-        notes: plan.inlineNotes, facts: facts,
+        notes: plan.inlineNotes, facts: facts, template: template,
         body: """
           Below are the key points of each part of the meeting, in order. Join them into one \
           summary; drop repeats.
@@ -802,10 +837,12 @@ public enum MeetingSummary {
     return Written(text: text, inParts: true)
   }
 
-  private static func finalPrompt(notes: String, facts: String, body: String) -> String {
+  private static func finalPrompt(
+    notes: String, facts: String, template: MeetingSummaryTemplateSpec? = nil, body: String
+  ) -> String {
     let factsSection = facts.isEmpty ? "" : "\n\n\(facts)"
     let notesBlock = notes.isEmpty ? "" : "\n\nThe user's own notes:\n\(notes)"
-    return "\(finalShape)\(factsSection)\(notesBlock)\n\n\(body)"
+    return "\(finalShapePrompt(for: template))\(factsSection)\(notesBlock)\n\n\(body)"
   }
 
   private static func factsPrefix(_ facts: String) -> String {
