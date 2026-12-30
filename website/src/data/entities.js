@@ -80,7 +80,7 @@ export const WINDOWS_APP = {
   operatingSystem: 'Windows 11',
   applicationCategory: 'ProductivityApplication',
   description:
-    'Free, open-source dictation for Windows 11 with on-device speech recognition and EG-1 AI polish. Hold a key, speak, and finished text lands where you type. Your voice never leaves your PC.',
+    'EnviousWispr for Mac, now on Windows 11: free, open-source dictation with on-device speech recognition and EG-1 AI polish. Hold a key, speak, and finished text lands where you type. Your voice never leaves your PC.',
   url: `${SITE}/windows/`,
   downloadUrl:
     'https://github.com/Envious-Labs-LLC/enviouswispr-windows/releases/latest/download/EnviousWispr-Setup.exe',

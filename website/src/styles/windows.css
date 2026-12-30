@@ -27,3 +27,82 @@
   font-size: 0.92em;
   white-space: nowrap;
 }
+
+/* The two feature lists: what Mac users know, then what is made for Windows. */
+.windows-features .section-top .text-link {
+  min-height: 0;
+  font-size: inherit;
+}
+.windows-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.windows-card {
+  padding: 26px 26px 28px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+.windows-card .section-icon {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.windows-card .section-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.windows-card h3 {
+  margin-top: 18px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.windows-card p {
+  margin-top: 8px;
+  color: var(--body);
+  font-size: 16px;
+  line-height: 1.65;
+}
+.windows-card-wide {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 2fr;
+  gap: 18px;
+  align-items: center;
+  border-color: var(--accent);
+}
+.windows-card-wide p {
+  margin-top: 0;
+  font-size: 17px;
+}
+.windows-beta {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+@media (max-width: 1000px) {
+  .windows-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .windows-cards,
+  .windows-card-wide {
+    grid-template-columns: 1fr;
+  }
+}
