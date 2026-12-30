@@ -1,0 +1,17 @@
+{
+  "language": "tr",
+  "title": "kayıt sırasında kayan panel",
+  "words": [
+    "ekran paylaşımı",
+    "overlay",
+    "kayıt sayacı",
+    "kayan not paneli",
+    "menü çubuğu",
+    "Max Stealth"
+  ],
+  "phrases": [
+    "tüm ekranımı paylaşınca kayıt panelini başkaları görür mü",
+    "kayıt sırasında ekranda not almak istiyorum",
+    "kayıt simgesi sadece menü çubuğunda görünsün"
+  ]
+}

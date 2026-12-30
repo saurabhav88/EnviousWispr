@@ -112,26 +112,30 @@ public final class HotkeyService {
     /// #3106. Paste Last and Copy Last take the next two free ids; 2 stays retired.
     case pasteLast = 5
     case copyLast = 6
+    /// #5746 (ENVIOUSWISPR-88): static Carbon ID for global Start / Stop meeting shortcut.
+    case toggleMeeting = 7
 
     /// The id an app shortcut registers under. Record, Cancel, and the optional record roles (which
-    /// use dynamic monotonic IDs >= 7) do not use static app-shortcut IDs here.
+    /// use dynamic monotonic IDs >= 8) do not use static app-shortcut IDs here.
     init?(appShortcut role: ShortcutRole) {
       switch role {
       case .quickAdd: self = .quickAdd
       case .pasteLast: self = .pasteLast
       case .copyLast: self = .copyLast
+      case .toggleMeeting: self = .toggleMeeting
       case .record, .cancel, .recordUnpolished, .recordTranslated: return nil
       }
     }
   }
 
-  /// Dynamic Carbon registration IDs for the optional record roles start at 7 (`2` stays retired).
+  /// Dynamic Carbon registration IDs for the optional record roles start at 8 (`2` stays retired,
+  /// `7` is `HotkeyID.toggleMeeting`).
   /// One allocator serves every optional record role (#5005). Each registration attempt takes a
   /// fresh ID, never reused for the service's lifetime (failed attempts, retries and rebinds
   /// included), so a stale refused-removal event can never match a newer registration or admitted
   /// hold (#5109). At exhaustion new optional registrations are declined rather than wrapping onto
   /// an ID an old event may still carry.
-  private static let firstOptionalRecordCarbonID: UInt32 = 7
+  private static let firstOptionalRecordCarbonID: UInt32 = 8
   private var nextOptionalRecordCarbonID: UInt32? = firstOptionalRecordCarbonID
   /// The one dispatch table for optional record roles: the ID each role's CURRENT registration
   /// holds. Set only after Carbon returns a token; cleared when the registration is released, after
@@ -287,7 +291,8 @@ public final class HotkeyService {
     (@MainActor (DictationPolishIntent, UInt64?) async -> RecordingStartOutcome)?
 
   /// A caller without a gesture can drive the start callback, never grant permission.
-  package var onStartRecording: (@MainActor (DictationPolishIntent) async -> RecordingStartOutcome)? {
+  package var onStartRecording: (@MainActor (DictationPolishIntent) async -> RecordingStartOutcome)?
+  {
     get {
       guard let start = onPressStart else { return nil }
       return { intent in await start(intent, nil) }
@@ -354,6 +359,11 @@ public final class HotkeyService {
   /// Copy Last Dictation fired (#3106). Registered only while set, for the same reason. Called
   /// synchronously on the press turn, so the row copied is the one present at the press.
   public var onCopyLast: (@MainActor () -> Void)? {
+    didSet { reconcileAppShortcutRegistrations() }
+  }
+
+  /// Start / Stop Meeting fired (#5746, ENVIOUSWISPR-88). Registered only while set and bound.
+  public var onToggleMeeting: (@MainActor () -> Void)? {
     didSet { reconcileAppShortcutRegistrations() }
   }
 
@@ -525,6 +535,15 @@ public final class HotkeyService {
     }
   }
 
+  /// Start / Stop Meeting shortcut (#5746), `.unbound` by default.
+  package var toggleMeetingBinding: ShortcutBinding = .unbound {
+    didSet {
+      if toggleMeetingBinding != oldValue { invalidateQuickTapDiagnostics() }
+      configureEngine()
+      if toggleMeetingBinding != oldValue { reconcileAppShortcutRegistrations() }
+    }
+  }
+
   // MARK: - Lifecycle
 
   public private(set) var isSuspended = false
@@ -644,6 +663,7 @@ public final class HotkeyService {
     case quickAdd = "quick_add"
     case pasteLast = "paste_last"
     case copyLast = "copy_last"
+    case toggleMeeting = "toggle_meeting"
     case ignoredProcessing = "ignored_processing"
     case ignoredCooldown = "ignored_cooldown"
     /// #3534: a second press that came after the 500 ms window while a lone-tap stop was
@@ -666,6 +686,7 @@ public final class HotkeyService {
     case quickAdd = "quick_add_hotkey"
     case pasteLast = "paste_last_hotkey"
     case copyLast = "copy_last_hotkey"
+    case toggleMeeting = "toggle_meeting_hotkey"
   }
 
   /// Injected clock for the 500ms double-press window and the lock cooldown.
@@ -801,7 +822,7 @@ public final class HotkeyService {
     let recordRole: String? =
       switch trigger {
       case .toggle, .ptt: (effectiveRole ?? .record).recordRoleTelemetryValue
-      case .cancel, .quickAdd, .pasteLast, .copyLast: nil
+      case .cancel, .quickAdd, .pasteLast, .copyLast, .toggleMeeting: nil
       }
     // key_shape reflects the TRIGGERING hotkey: the cancel hotkey (Escape, a chord
     // by default) vs the toggle/PTT hotkey (modifier-only by default). The PTT
@@ -815,6 +836,8 @@ public final class HotkeyService {
       case .quickAdd: quickAddKeyCode
       case .pasteLast: pasteLastKeyCode
       case .copyLast: copyLastKeyCode
+      case .toggleMeeting:
+        if case .keyboard(let code, _) = toggleMeetingBinding { code } else { 0 }
       case .toggle, .ptt: frozen?.keyCode ?? toggleKeyCode
       }
     let keyShape = ModifierKeyCodes.isModifierOnly(keyCode) ? "modifier_only" : "chord"
@@ -1665,6 +1688,7 @@ public final class HotkeyService {
     case .quickAdd: quickAddBinding
     case .pasteLast: .keyboard(keyCode: pasteLastKeyCode, modifiers: pasteLastModifiers)
     case .copyLast: .keyboard(keyCode: copyLastKeyCode, modifiers: copyLastModifiers)
+    case .toggleMeeting: toggleMeetingBinding
     }
   }
 
@@ -1675,6 +1699,7 @@ public final class HotkeyService {
       recordTranslated: recordTranslatedBinding,
       quickAdd: quickAddBinding,
       pasteLast: binding(for: .pasteLast), copyLast: binding(for: .copyLast),
+      toggleMeeting: toggleMeetingBinding,
       stickyRecordTapEnabled: stickyKeysModifierTap && recordingMode == .toggle)
   }
 
@@ -2210,7 +2235,7 @@ public final class HotkeyService {
 
   /// The reconciled Carbon-chord roles, most severe first (#3106, #5109, #5005).
   private static let reconciledChordRoles: [ShortcutRole] =
-    ShortcutRole.optionalRecordRoles + [.quickAdd, .pasteLast, .copyLast]
+    ShortcutRole.optionalRecordRoles + [.quickAdd, .pasteLast, .copyLast, .toggleMeeting]
 
   /// The ONE place that decides which reconciled chord shortcuts hold their Carbon chords (#2381, #3106, #5109).
   ///
@@ -2238,6 +2263,7 @@ public final class HotkeyService {
     case .recordUnpolished, .recordTranslated, .quickAdd: return true
     case .pasteLast: return onPasteLast != nil
     case .copyLast: return onCopyLast != nil
+    case .toggleMeeting: return onToggleMeeting != nil
     case .record, .cancel: return false
     }
   }
@@ -2531,6 +2557,10 @@ public final class HotkeyService {
       guard carbonEventIsCurrent(for: .copyLast) else { return }
       handleLastDictationShortcut(.copyLast, isPress: !isRelease, hold: .chord)
 
+    case HotkeyID.toggleMeeting.rawValue:
+      guard carbonEventIsCurrent(for: .toggleMeeting) else { return }
+      handleLastDictationShortcut(.toggleMeeting, isPress: !isRelease, hold: .chord)
+
     default:
       break
     }
@@ -2563,7 +2593,7 @@ public final class HotkeyService {
     // members it omits. A switch makes the compiler name every member, which is why `ShortcutRole`
     // is a closed set.
     switch edge.role {
-    case .pasteLast, .copyLast:
+    case .pasteLast, .copyLast, .toggleMeeting:
       // A bare-modifier rebind: the modifier's own press and release are the gesture.
       handleLastDictationShortcut(
         edge.role, isPress: edge.isPress, hold: .modifier(keyCode: edge.keyCode))
@@ -2801,6 +2831,17 @@ public final class HotkeyService {
       guard let action = onCopyLast else { return }
       action()  // synchronous: the row copied is the one present at this press
       emitHotkeyPressed(.copyLast, trigger: .copyLast)
+
+    case .toggleMeeting:
+      guard isPress else {
+        if appShortcutsHeld[.toggleMeeting] == hold { appShortcutsHeld[.toggleMeeting] = nil }
+        return
+      }
+      guard appShortcutsHeld[.toggleMeeting] == nil else { return }
+      appShortcutsHeld[.toggleMeeting] = hold
+      guard let action = onToggleMeeting else { return }
+      action()
+      emitHotkeyPressed(.toggleMeeting, trigger: .toggleMeeting)
 
     case .record, .cancel, .recordUnpolished, .recordTranslated, .quickAdd:
       return

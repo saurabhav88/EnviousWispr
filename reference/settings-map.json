@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 342,
-    "searchable" : 313,
-    "vocabularyBlocks" : 10016
+    "nodes" : 344,
+    "searchable" : 315,
+    "vocabularyBlocks" : 10080
   },
   "fingerprints" : {
-    "mapSHA256" : "d53b2b2c5a869c7c2b6e56dfef4c1129e4c1ec43ac452ce5a6479fc7eb5d09d2",
+    "mapSHA256" : "f053d430e6ce8eac397a9a4db1a14fe853eb374a5a1922b6d3e9c29b3635badf",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "bf98f34a9b908bc1bf37b52f6ff70880db369d5cd8068751738174fb625580dd"
+    "vocabularySHA256" : "421863f07b92555396e6ccb1e5d35ad0d0a5fb379b1e794a28c204c8add2fdb6"
   },
   "interfaceLanguages" : [
     "en",
@@ -36382,6 +36382,431 @@
       "context" : [
         "window.settings",
         "page.keybinds",
+        "section.keybindsShortcuts"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Optional. Startet oder stoppt die EnviousMeet-Aufnahme aus jeder App.",
+        "en" : "Optional. Starts or stops EnviousMeet recording from any app.",
+        "es" : "Opcional. Inicia o detiene la grabación de EnviousMeet desde cualquier app.",
+        "fr" : "Facultatif. Démarre ou arrête l’enregistrement EnviousMeet depuis n’importe quelle app.",
+        "key" : "Optional. Starts or stops EnviousMeet recording from any app.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "keybinds"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "toggleMeetingKeybind",
+      "kind" : "setting",
+      "parent" : "section.keybindsShortcuts",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "toggleMeetingKeybind",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Meeting starten / stoppen",
+        "en" : "Start / stop meeting",
+        "es" : "Iniciar / detener reunión",
+        "fr" : "Démarrer / arrêter la réunion",
+        "key" : "Start / stop meeting",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "اختصار لبدء تسجيل الاجتماع وإيقافه",
+            "كيف أوقف تسجيل الاجتماع من تطبيق آخر"
+          ],
+          "title" : "بدء تسجيل الاجتماع وإيقافه",
+          "words" : [
+            "تسجيل الاجتماع",
+            "اختصار EnviousMeet"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "клавишна комбинация за пускане и спиране на записа на среща",
+            "как да спра записа на срещата от друго приложение"
+          ],
+          "title" : "стартиране / спиране на запис на среща",
+          "words" : [
+            "запис на среща",
+            "запис на разговор",
+            "клавиши за EnviousMeet"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "klávesová zkratka pro nahrávání schůzky",
+            "jak spustit nahrávání schůzky z jiné aplikace",
+            "jak zastavit nahrávání schůzky z jiné aplikace"
+          ],
+          "title" : "spustit / zastavit nahrávání schůzky",
+          "words" : [
+            "nahrávání schůzky",
+            "nahrávání hovoru",
+            "zkratka EnviousMeet"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "tastaturgenvej til at starte en mødeoptagelse",
+            "stop mødeoptagelsen fra en anden app"
+          ],
+          "title" : "start / stop mødeoptagelse",
+          "words" : [
+            "mødeoptagelse",
+            "EnviousMeet-genvej"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme",
+            "starte oder stoppe die Meetingaufnahme per Tastenkürzel aus einer anderen App"
+          ],
+          "words" : [
+            "Meetingaufnahme",
+            "Besprechung aufzeichnen",
+            "EnviousMeet-Tastenkürzel",
+            "Meeting-Shortcut"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "συντόμευση πληκτρολογίου για εγγραφή συνάντησης",
+            "πώς σταματάω την εγγραφή της συνάντησης από άλλη εφαρμογή"
+          ],
+          "title" : "έναρξη / διακοπή συνάντησης",
+          "words" : [
+            "καταγραφή συνάντησης",
+            "συντόμευση EnviousMeet"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "keyboard shortcut to start and stop meeting recording",
+            "stop recording a meeting from another app"
+          ],
+          "words" : [
+            "meeting recording",
+            "EnviousMeet hotkey"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "atajo para empezar a grabar una reunión desde cualquier app",
+            "cómo detener la grabación de tu reunión desde otra app"
+          ],
+          "words" : [
+            "grabación de reuniones",
+            "grabación de llamadas",
+            "atajo de EnviousMeet"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kiirklahv koosoleku salvestamise alustamiseks ja lõpetamiseks",
+            "kuidas lõpetada koosoleku salvestamine teisest rakendusest"
+          ],
+          "title" : "koosoleku salvestamise alustamine ja lõpetamine",
+          "words" : [
+            "koosoleku salvestus",
+            "EnviousMeet",
+            "kõne salvestamise kiirklahv"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "pikanäppäin kokouksen tallennuksen aloittamiseen ja lopettamiseen",
+            "miten aloitan kokouksen tallennuksen toisesta sovelluksesta",
+            "miten lopetan kokouksen tallennuksen toisesta sovelluksesta"
+          ],
+          "title" : "aloita / lopeta kokouksen tallennus",
+          "words" : [
+            "kokoustallennus",
+            "puhelutallennus",
+            "EnviousMeet-pikanäppäin"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "raccourci clavier pour démarrer l’enregistrement d’une réunion",
+            "comment arrêter l’enregistrement de votre réunion depuis n’importe quelle appli"
+          ],
+          "words" : [
+            "enregistrement de réunion",
+            "raccourci EnviousMeet"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "मीटिंग की रिकॉर्डिंग शुरू और बंद करने का शॉर्टकट",
+            "किसी भी ऐप से मीटिंग की रिकॉर्डिंग कैसे शुरू या बंद करें"
+          ],
+          "title" : "मीटिंग की रिकॉर्डिंग शुरू / बंद करें",
+          "words" : [
+            "मीटिंग रिकॉर्डिंग",
+            "कॉल रिकॉर्डिंग",
+            "EnviousMeet शॉर्टकट"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "globalni prečac za pokretanje i zaustavljanje snimanja sastanka",
+            "kako pokrenuti snimanje sastanka iz druge aplikacije",
+            "kako zaustaviti snimanje sastanka iz druge aplikacije"
+          ],
+          "title" : "pokreni / zaustavi snimanje sastanka",
+          "words" : [
+            "snimanje sastanka",
+            "snimanje poziva",
+            "prečac za EnviousMeet"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "meetingfelvétel indítása gyorsbillentyűvel",
+            "hogyan állíthatom le a meetingfelvételt egy másik appból"
+          ],
+          "title" : "értekezlet rögzítésének indítása / leállítása",
+          "words" : [
+            "meetingfelvétel",
+            "hívásrögzítés",
+            "EnviousMeet-gyorsbillentyű"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "scorciatoia da tastiera per registrare una riunione da qualsiasi app",
+            "come fermare la registrazione della riunione da un’altra app"
+          ],
+          "title" : "avvia o interrompi la registrazione della riunione",
+          "words" : [
+            "registrazione riunione",
+            "scorciatoia EnviousMeet",
+            "registrazione chiamata"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "会議の録音を始めるショートカットキー",
+            "別のアプリから会議の録音を止めたい"
+          ],
+          "title" : "会議の録音を開始・停止",
+          "words" : [
+            "会議録音",
+            "通話録音",
+            "EnviousMeetのショートカット"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "회의 녹음을 시작하고 끝내는 단축키",
+            "다른 앱에서도 쓸 수 있는 회의 녹음 단축키"
+          ],
+          "title" : "회의 녹음 시작 / 종료",
+          "words" : [
+            "회의 녹음",
+            "통화 녹음",
+            "EnviousMeet 단축키"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "nustatyti klavišų derinį susitikimo įrašymui pradėti ir baigti",
+            "kaip sustabdyti susitikimo įrašymą iš bet kurios programos"
+          ],
+          "title" : "pradėti / baigti susitikimo įrašymą",
+          "words" : [
+            "susitikimo įrašymas",
+            "skambučio įrašymas",
+            "EnviousMeet klavišų derinys"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "iestatīt saīsni sapulces ieraksta sākšanai un beigšanai",
+            "kā sākt sapulces ierakstu no jebkuras lietotnes",
+            "kā beigt sapulces ierakstu no citas lietotnes"
+          ],
+          "title" : "sākt / beigt sapulces ierakstu",
+          "words" : [
+            "sapulces ierakstīšana",
+            "zvana ierakstīšana",
+            "EnviousMeet saīsne"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "shortcut biex tibda tirrekordja laqgħa",
+            "kif twaqqaf ir-reġistrazzjoni tal-laqgħa minn kwalunkwe app"
+          ],
+          "title" : "ibda / waqqaf ir-reġistrazzjoni tal-laqgħa",
+          "words" : [
+            "reġistrazzjoni tal-laqgħa",
+            "reġistrazzjoni tas-sejħa",
+            "shortcut ta’ EnviousMeet"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "sneltoets om een vergadering op te nemen",
+            "hoe stop ik de vergaderopname vanuit een andere app"
+          ],
+          "title" : "vergadering starten / stoppen",
+          "words" : [
+            "vergaderopname",
+            "EnviousMeet-sneltoets"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "skrót do rozpoczęcia nagrywania spotkania",
+            "jak zakończyć nagrywanie spotkania z dowolnej aplikacji"
+          ],
+          "title" : "rozpocznij / zakończ nagrywanie spotkania",
+          "words" : [
+            "nagrywanie spotkań",
+            "nagrywanie rozmów",
+            "skrót EnviousMeet"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "atalho para começar a gravar uma reunião de qualquer app",
+            "como parar a gravação da reunião de outro app"
+          ],
+          "title" : "iniciar / parar a gravação da reunião",
+          "words" : [
+            "gravação de reuniões",
+            "gravação de chamadas",
+            "atalho do EnviousMeet",
+            "atalho global para reuniões"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "scurtătură pentru pornirea și oprirea înregistrării unei ședințe",
+            "cum pornesc înregistrarea unei întâlniri din orice aplicație",
+            "cum opresc înregistrarea unui apel din altă aplicație"
+          ],
+          "title" : "pornește / oprește înregistrarea întâlnirii",
+          "words" : [
+            "înregistrare ședință",
+            "înregistrare apel",
+            "scurtătură EnviousMeet"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "как начать запись встречи из любого приложения",
+            "как остановить запись встречи горячей клавишей"
+          ],
+          "title" : "начать / остановить запись встречи",
+          "words" : [
+            "запись встречи",
+            "запись звонка",
+            "горячие клавиши EnviousMeet"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "klávesová skratka na spustenie nahrávania stretnutia",
+            "ako zastaviť nahrávanie hovoru z inej aplikácie"
+          ],
+          "title" : "spustiť / zastaviť nahrávanie stretnutia",
+          "words" : [
+            "nahrávanie stretnutia",
+            "nahrávanie hovoru",
+            "skratka EnviousMeet"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "nastavi globalno bližnjico za snemanje sestanka",
+            "kako začnem snemati sestanek iz druge aplikacije",
+            "kako ustavim snemanje sestanka iz druge aplikacije"
+          ],
+          "title" : "začni / ustavi snemanje sestanka",
+          "words" : [
+            "snemanje sestanka",
+            "snemanje klica",
+            "bližnjica za EnviousMeet"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "kortkommando för att starta mötesinspelning från valfri app",
+            "stoppa mötesinspelningen från en annan app"
+          ],
+          "title" : "starta och stoppa mötesinspelning",
+          "words" : [
+            "mötesinspelning",
+            "samtalsinspelning",
+            "EnviousMeet-kortkommando"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "toplantı kaydını başlatıp durdurma kısayolu",
+            "başka uygulamadayken toplantı kaydını nasıl durdururum"
+          ],
+          "title" : "toplantı kaydını başlat / durdur",
+          "words" : [
+            "toplantı kaydı",
+            "EnviousMeet kısayolu"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як налаштувати гарячі клавіші для запису зустрічі",
+            "як почати або зупинити запис зустрічі з будь-якої програми"
+          ],
+          "title" : "почати / зупинити запис зустрічі",
+          "words" : [
+            "запис зустрічі",
+            "запис дзвінка",
+            "гарячі клавіші EnviousMeet"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "đặt phím tắt bật tắt ghi âm cuộc họp",
+            "dừng ghi âm cuộc họp từ ứng dụng khác"
+          ],
+          "title" : "bắt đầu / dừng ghi âm cuộc họp",
+          "words" : [
+            "ghi âm cuộc họp",
+            "ghi âm cuộc gọi",
+            "phím tắt EnviousMeet"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "用快捷键开始或停止会议录音",
+            "怎麼在其他 app 裡停止會議錄音"
+          ],
+          "title" : "开始或停止会议录音",
+          "words" : [
+            "会议录音",
+            "EnviousMeet快捷键",
+            "會議錄音"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.keybinds",
         "section.keybindsRecording"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
@@ -42904,6 +43329,517 @@
           "words" : [
             "通话检测",
             "录音提醒"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.meetings",
+        "meetings.tab.general"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Bittet macOS, das Overlay aus Bildschirmfreigaben auszublenden. Bei einer Vollbildfreigabe kann es trotzdem sichtbar sein. Nutze Maximale Diskretion, wenn du den gesamten Bildschirm teilst.",
+        "en" : "Asks macOS to leave the overlay out of screen shares. A full-screen share can still show it. Use Max Stealth when sharing your whole screen.",
+        "es" : "Pide a macOS que omita la superposición al compartir pantalla. Al compartir la pantalla completa aún puede verse. Usa Máxima discreción si compartes toda la pantalla.",
+        "fr" : "Demande à macOS d’exclure l’incrustation du partage d’écran. Un partage plein écran peut tout de même l’afficher. Utilisez Discrétion maximale lors du partage de tout l’écran.",
+        "key" : "Asks macOS to leave the overlay out of screen shares. A full-screen share can still show it. Use Max Stealth when sharing your whole screen.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "general"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetingLiveOverlay",
+      "kind" : "setting",
+      "parent" : "meetings.tab.general",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "meetingLiveOverlay",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Live-Aufnahme-Overlay",
+        "en" : "Live recording overlay",
+        "es" : "Superposición de grabación en directo",
+        "fr" : "Incrustation d’enregistrement en direct",
+        "key" : "Live recording overlay",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "هل تظهر نافذة التسجيل عند مشاركة الشاشة بالكامل؟",
+            "إظهار أيقونة التسجيل في شريط القوائم فقط",
+            "كتابة ملاحظات في نافذة عائمة أثناء التسجيل"
+          ],
+          "title" : "واجهة التسجيل على الشاشة",
+          "words" : [
+            "شريط التسجيل العائم",
+            "مؤقت التسجيل",
+            "بطاقة الملاحظات العائمة",
+            "وضع التخفي",
+            "مشاركة الشاشة"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "вижда ли се панелът за запис при споделяне на екрана",
+            "само икона в лентата с менюта по време на запис",
+            "плаващ прозорец за бележки по време на запис"
+          ],
+          "title" : "плаващ панел по време на запис",
+          "words" : [
+            "споделяне на екрана",
+            "овърлей",
+            "таймер за запис",
+            "плаващи бележки",
+            "лента с менюта"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "uvidí ostatní panel nahrávání při sdílení celé obrazovky",
+            "při nahrávání zobrazit jen ikonu v řádku nabídek",
+            "psát poznámky v plovoucím okně během nahrávání"
+          ],
+          "title" : "plovoucí panel při nahrávání",
+          "words" : [
+            "plovoucí lišta",
+            "časovač nahrávání",
+            "plovoucí poznámky",
+            "sdílení obrazovky",
+            "overlay"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "flydende optagepanel ved skærmdeling",
+            "flydende noter under optagelse",
+            "kun ikon i menulinjen under optagelse"
+          ],
+          "title" : "optagepanel under møder",
+          "words" : [
+            "skærmdeling",
+            "overlay",
+            "optagepanel",
+            "optagetimer"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "sehen andere das Aufnahmefenster, wenn du deinen ganzen Bildschirm teilst",
+            "zeige den Aufnahmetimer in einem schwebenden Fenster",
+            "zeige während der Aufnahme nur das Symbol in der Menüleiste"
+          ],
+          "words" : [
+            "Bildschirmfreigabe",
+            "Aufnahmefenster",
+            "Aufnahme-Overlay",
+            "Notizfenster",
+            "Menüleiste",
+            "Maximale Diskretion"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "φαίνεται το πλαίσιο εγγραφής όταν μοιράζομαι την οθόνη μου;",
+            "να φαίνεται μόνο το εικονίδιο εγγραφής στη γραμμή μενού",
+            "να κρατάω σημειώσεις σε αιωρούμενο παράθυρο όσο γράφω τη συνάντηση"
+          ],
+          "title" : "αιωρούμενο πλαίσιο κατά την εγγραφή",
+          "words" : [
+            "κοινή χρήση οθόνης",
+            "overlay",
+            "χρονόμετρο εγγραφής",
+            "αιωρούμενες σημειώσεις",
+            "Max Stealth"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "can others see the recording overlay when sharing my screen",
+            "show only the menu bar icon while recording",
+            "take notes in a floating window while recording"
+          ],
+          "words" : [
+            "recording overlay",
+            "floating pill",
+            "notes overlay",
+            "max stealth",
+            "screen sharing"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "¿se ve el panel de grabación cuando compartes toda tu pantalla?",
+            "mostrar solo el icono de grabación en la barra de menús",
+            "tomar notas en una ventana flotante mientras grabas"
+          ],
+          "words" : [
+            "panel flotante",
+            "píldora flotante",
+            "temporizador de grabación",
+            "notas flotantes",
+            "barra de menús",
+            "overlay"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "kas salvestuspaneel on ekraani jagamisel nähtav",
+            "tee salvestamise ajal ujuvpaneelil märkmeid",
+            "näita salvestamise ajal ainult menüüriba ikooni"
+          ],
+          "title" : "ujuvpaneel salvestamise ajal",
+          "words" : [
+            "salvestuspaneel",
+            "salvestustaimer",
+            "ekraani jagamine",
+            "overlay"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "näkyykö tallennuspaneeli näytönjaossa",
+            "näytä tallennus vain valikkorivillä",
+            "kirjoita muistiinpanoja kelluvaan ikkunaan"
+          ],
+          "title" : "kelluva paneeli tallennuksen aikana",
+          "words" : [
+            "näytönjako",
+            "overlay",
+            "tallennuspaneeli",
+            "tallennusajastin",
+            "valikkorivi"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "la fenêtre d’enregistrement est-elle visible quand vous partagez tout votre écran ?",
+            "afficher uniquement l’icône d’enregistrement dans la barre des menus",
+            "prendre des notes dans une fenêtre flottante pendant l’enregistrement"
+          ],
+          "words" : [
+            "partage d’écran",
+            "fenêtre flottante",
+            "overlay",
+            "pastille flottante",
+            "notes flottantes",
+            "barre des menus"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "क्या स्क्रीन शेयर करते समय रिकॉर्डिंग ओवरले दिखेगा?",
+            "रिकॉर्डिंग के दौरान सिर्फ़ मेनू बार में आइकन दिखाएँ",
+            "रिकॉर्डिंग के दौरान फ़्लोटिंग विंडो में नोट्स लिखें"
+          ],
+          "title" : "लाइव रिकॉर्डिंग ओवरले",
+          "words" : [
+            "फ़्लोटिंग पिल",
+            "रिकॉर्डिंग टाइमर",
+            "नोट्स ओवरले",
+            "मैक्स स्टेल्थ"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "prikaži samo ikonu snimanja u traci izbornika",
+            "piši bilješke u plutajućem prozoru tijekom snimanja",
+            "vidi li se plutajući prozor pri dijeljenju zaslona"
+          ],
+          "title" : "prikaz tijekom snimanja sastanka",
+          "words" : [
+            "overlay",
+            "plutajuća traka",
+            "plutajuće bilješke",
+            "mjerač vremena"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "lebegő időzítő felvétel közben",
+            "jegyzetelés a lebegő panelen felvétel közben",
+            "képernyőmegosztáskor csak a menüsorban legyen a felvételjelző"
+          ],
+          "title" : "lebegő panel felvétel közben",
+          "words" : [
+            "képernyőmegosztás",
+            "overlay",
+            "menüsor",
+            "felvételjelző"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "mostra il timer della registrazione in una finestra fluttuante",
+            "prendi appunti in una finestra fluttuante mentre registri",
+            "mostra solo l’icona nella barra dei menu quando condividi tutto lo schermo"
+          ],
+          "title" : "overlay durante la registrazione",
+          "words" : [
+            "overlay",
+            "pillola fluttuante",
+            "note fluttuanti",
+            "max stealth",
+            "barra dei menu"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "画面全体を共有すると録音パネルは相手に見える？",
+            "録音中はメニューバーのアイコンだけ表示したい",
+            "録音しながら別ウィンドウでメモを取りたい"
+          ],
+          "title" : "録音中のオーバーレイ",
+          "words" : [
+            "画面共有",
+            "フローティングパネル",
+            "録音タイマー",
+            "メニューバー"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "화면 공유하면 상대방에게 녹음 창이 보이나요",
+            "녹음 중에 메모 창 띄우기",
+            "녹음 중에 메뉴 막대에만 표시하기"
+          ],
+          "title" : "녹음 중 오버레이",
+          "words" : [
+            "녹음 타이머",
+            "플로팅 창",
+            "메모 오버레이",
+            "메뉴 막대",
+            "화면 공유"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "ar įrašymo skydelis matomas bendrinant visą ekraną",
+            "įrašant rodyti tik piktogramą meniu juostoje",
+            "atidaryti pastabų langą įrašant susitikimą"
+          ],
+          "title" : "įrašymo skydelis ekrane",
+          "words" : [
+            "slankusis skydelis",
+            "įrašymo laikmatis",
+            "pastabų langas",
+            "meniu juostos piktograma",
+            "ekrano bendrinimas"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "vai ieraksta panelis ir redzams, kopīgojot ekrānu",
+            "rādīt tikai ieraksta ikonu izvēļņu joslā",
+            "rakstīt piezīmes peldošajā logā"
+          ],
+          "title" : "peldošais panelis ieraksta laikā",
+          "words" : [
+            "ieraksta taimeris",
+            "peldošās piezīmes",
+            "ekrāna kopīgošana"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "uri t-tajmer tar-reġistrazzjoni fuq l-iskrin",
+            "ikteb in-noti fil-pannell waqt ir-reġistrazzjoni",
+            "uri biss l-ikona fil-bar tal-menu waqt ir-reġistrazzjoni"
+          ],
+          "title" : "pannell tar-reġistrazzjoni fuq l-iskrin",
+          "words" : [
+            "overlay",
+            "qsim tal-iskrin",
+            "max stealth"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "zwevende timer tijdens de opname",
+            "notities maken in een zwevend venster",
+            "bij scherm delen alleen het opname-icoon in de menubalk tonen"
+          ],
+          "title" : "overlay tijdens opname",
+          "words" : [
+            "opnamevenster",
+            "opnametimer",
+            "notitiepaneel",
+            "max stealth"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "pływający panel z licznikiem czasu nagrywania",
+            "tylko ikona na pasku menu podczas nagrywania",
+            "czy nakładkę widać przy udostępnianiu ekranu"
+          ],
+          "title" : "nakładka podczas nagrywania",
+          "words" : [
+            "nakładka",
+            "pływający panel",
+            "pływające notatki",
+            "max stealth",
+            "pasek menu",
+            "udostępnianie ekranu"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "o painel de gravação aparece ao compartilhar a tela inteira?",
+            "o painel de gravação aparece ao partilhar o ecrã inteiro?",
+            "mostrar só o ícone de gravação na barra de menus"
+          ],
+          "title" : "painel flutuante durante a gravação",
+          "words" : [
+            "compartilhar tela",
+            "partilhar ecrã",
+            "sobreposição",
+            "overlay",
+            "temporizador flutuante",
+            "notas flutuantes"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "arată cronometrul într-un panou flotant",
+            "ia notițe într-o fereastră flotantă în timpul înregistrării",
+            "doar pictograma din bara de meniu când partajez tot ecranul"
+          ],
+          "title" : "panou flotant în timpul înregistrării",
+          "words" : [
+            "partajare ecran",
+            "overlay",
+            "cronometru",
+            "notițe",
+            "max stealth"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "видно ли панель записи при демонстрации всего экрана",
+            "плавающее окно заметок во время записи",
+            "значок записи только в строке меню"
+          ],
+          "title" : "индикатор записи встречи",
+          "words" : [
+            "оверлей",
+            "плавающая панель",
+            "max stealth"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "vidno panel nahrávania pri zdieľaní celej obrazovky",
+            "zobraziť len ikonu nahrávania v lište ponúk",
+            "písať poznámky v plávajúcom okne počas nahrávania"
+          ],
+          "title" : "plávajúci panel počas nahrávania",
+          "words" : [
+            "overlay",
+            "časovač nahrávania",
+            "plávajúce poznámky"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "ali se plavajoča plošča vidi pri deljenju zaslona",
+            "med snemanjem prikaži samo ikono v menijski vrstici",
+            "plavajoče okno za zapiske med snemanjem"
+          ],
+          "title" : "plavajoča plošča med snemanjem",
+          "words" : [
+            "plavajoča ploščica",
+            "časovnik snemanja",
+            "deljenje zaslona",
+            "overlay"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "syns inspelningspanelen när jag delar skärmen",
+            "visa bara inspelningsikonen i menyraden",
+            "flytande anteckningar under inspelning"
+          ],
+          "title" : "flytande panel under inspelning",
+          "words" : [
+            "skärmdelning",
+            "överlägg",
+            "overlay",
+            "inspelningspanel",
+            "inspelningstimer"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "tüm ekranımı paylaşınca kayıt panelini başkaları görür mü",
+            "kayıt sırasında ekranda not almak istiyorum",
+            "kayıt simgesi sadece menü çubuğunda görünsün"
+          ],
+          "title" : "kayıt sırasında kayan panel",
+          "words" : [
+            "ekran paylaşımı",
+            "overlay",
+            "kayıt sayacı",
+            "kayan not paneli",
+            "menü çubuğu",
+            "Max Stealth"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "чи бачать інші панель запису, коли я показую весь екран",
+            "показувати лише значок у рядку меню під час запису",
+            "робити нотатки у плаваючому вікні під час запису"
+          ],
+          "title" : "плаваюча панель під час запису",
+          "words" : [
+            "оверлей",
+            "панель із таймером",
+            "плаваючі нотатки",
+            "демонстрація екрана"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "hiện thanh nổi có đồng hồ khi ghi âm",
+            "chỉ hiện biểu tượng ghi âm trên thanh menu",
+            "chia sẻ toàn màn hình thì người khác có thấy bảng nổi không"
+          ],
+          "title" : "bảng nổi khi ghi âm cuộc họp",
+          "words" : [
+            "cửa sổ nổi",
+            "overlay",
+            "ghi chú nổi",
+            "thanh menu",
+            "chia sẻ màn hình",
+            "max stealth"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "共享整个屏幕时别人能看到录音悬浮窗吗",
+            "会议录音时只在菜单栏显示图标",
+            "会议录音时打开悬浮笔记"
+          ],
+          "title" : "录音悬浮窗",
+          "words" : [
+            "屏幕共享",
+            "录音浮窗",
+            "录音计时",
+            "悬浮笔记",
+            "菜单栏"
           ]
         }
       }

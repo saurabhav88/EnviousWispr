@@ -164,7 +164,8 @@ struct MeetingStartFlowTests {
     #expect(rig.starts.isEmpty && rig.accepted.isEmpty && rig.noEngineCards == 0)
   }
 
-  @Test("Both direct and explainer Continue freeze acceptance after gates and before the recording dependency",
+  @Test(
+    "Both direct and explainer Continue freeze acceptance after gates and before the recording dependency",
     arguments: [true, false])
   func acceptedBoundaryPrecedesStart(direct: Bool) async throws {
     let rig = Rig()
@@ -174,14 +175,17 @@ struct MeetingStartFlowTests {
     rig.onStart = {
       let accepted = try? #require(rig.accepted.last)
       #expect(accepted?.route == .menu && accepted?.acceptedAt == rig.clock)
-      #expect(rig.settlements.isEmpty, "acceptance is synchronous, settlement follows actual outcome")
+      #expect(
+        rig.settlements.isEmpty, "acceptance is synchronous, settlement follows actual outcome")
       return nil
     }
     let first = await rig.flow.requestStart(from: .menu, callApp: .zoom)
     if !direct {
       #expect(first == .waitingForExplainer && rig.accepted.isEmpty)
       rig.clock = rig.clock.addingTimeInterval(7)
-      #expect(await rig.flow.continueAfterExplainer() == .started(.recording(meetingID: rig.startedMeetingID)))
+      #expect(
+        await rig.flow.continueAfterExplainer()
+          == .started(.recording(meetingID: rig.startedMeetingID)))
     } else {
       #expect(first == .started(.recording(meetingID: rig.startedMeetingID)))
     }
@@ -193,7 +197,8 @@ struct MeetingStartFlowTests {
 
   @Test("A refused or superseded accepted request never publishes a successful recording UUID")
   func failedAcceptedOutcomeHasNoRecordingFact() async {
-    for outcome in [MeetingCoordinator.StartOutcome.refused(.lowDisk), .superseded(meetingID: nil)] {
+    for outcome in [MeetingCoordinator.StartOutcome.refused(.lowDisk), .superseded(meetingID: nil)]
+    {
       let rig = Rig()
       rig.callSound = false
       rig.onStart = { outcome }
@@ -203,7 +208,8 @@ struct MeetingStartFlowTests {
     }
   }
 
-  @Test("Cancellation settles once and an old completion cannot overwrite a newer accepted generation")
+  @Test(
+    "Cancellation settles once and an old completion cannot overwrite a newer accepted generation")
   func acceptedCancellationAndLateCompletion() async {
     let rig = Rig()
     rig.callSound = false
@@ -213,11 +219,16 @@ struct MeetingStartFlowTests {
     let newerID = UUID()
     rig.onStart = {
       startIndex += 1
-      if startIndex == 1 { await gate.wait(); return .recording(meetingID: rig.startedMeetingID) }
+      if startIndex == 1 {
+        await gate.wait()
+        return .recording(meetingID: rig.startedMeetingID)
+      }
       return .recording(meetingID: newerID)
     }
     let old = Task { await rig.flow.requestStart(from: .menu) }
-    await MeetingCoordinatorTests.eventually("accepted start parked", drainFiles: false) { gate.parked }
+    await MeetingCoordinatorTests.eventually("accepted start parked", drainFiles: false) {
+      gate.parked
+    }
     let oldRequest = rig.accepted.first
     rig.flow.cancelExplainer()
     #expect(rig.settlements.count == 1 && rig.settlements.first?.1 == nil)
@@ -229,7 +240,8 @@ struct MeetingStartFlowTests {
     #expect(rig.settlements.last?.1 == newerID)
     gate.open()
     await old.value
-    #expect(rig.settlements.count == 2 && rig.settlements.last?.1 == newerID,
+    #expect(
+      rig.settlements.count == 2 && rig.settlements.last?.1 == newerID,
       "the old start's actual result does not publish or clear newer provenance")
   }
 
@@ -489,7 +501,7 @@ struct MeetingStartFlowTests {
 
   @Test("before setup, every Start route records nothing and shows the EnviousMeet page")
   func lockedStartRecordsNothing() async {
-    for entry in [MeetingEntryPoint.menu, .history] {
+    for entry in [MeetingEntryPoint.menu, .history, .hotkey] {
       let rig = Rig()
       rig.setUp = false
       rig.microphoneUnasked = true
@@ -500,6 +512,22 @@ struct MeetingStartFlowTests {
       #expect(rig.flow.pendingExplainer == nil)
       #expect(rig.pageShown == 1)
     }
+  }
+
+  @Test("hotkey start opens the call-sound explainer in front and preserves entry_point hotkey")
+  func hotkeyExplainerHandoff() async {
+    let rig = Rig()
+    rig.explained = false
+    let first = await rig.flow.requestStart(from: .hotkey)
+    #expect(first == .waitingForExplainer)
+    #expect(rig.flow.pendingExplainer == .hotkey)
+    #expect(rig.pageShown == 1)
+    let resumed = await rig.flow.continueAfterExplainer()
+    guard case .started(.recording) = resumed else {
+      Issue.record("expected started recording, got \(resumed)")
+      return
+    }
+    #expect(rig.starts == [.hotkey])
   }
 
   @Test("setup reset while the explainer waits: Continue records nothing")
@@ -535,7 +563,9 @@ struct MeetingStartFlowTests {
     #expect(rig.starts == [.menu])
   }
 
-  @Test("bounded mic check: detected vs user unavailable, prompt-only grant carry, cancel/setup resets, supplied bypass")
+  @Test(
+    "bounded mic check: detected vs user unavailable, prompt-only grant carry, cancel/setup resets, supplied bypass"
+  )
   func offMainMicCheckAndRevalidation() async throws {
     // 1. Detected .unavailable -> .needsAttention with zero prompt/start.
     let detectedUnavailable = Rig()
@@ -554,7 +584,9 @@ struct MeetingStartFlowTests {
 
     userUnavailable.micCheck = { .unavailable }
     userUnavailable.onStart = { .refused(.microphoneUnavailable) }
-    #expect(await userUnavailable.flow.requestStart(from: .menu) == .started(.refused(.microphoneUnavailable)))
+    #expect(
+      await userUnavailable.flow.requestStart(from: .menu)
+        == .started(.refused(.microphoneUnavailable)))
     #expect(userUnavailable.flow.pendingExplainer == .menu)
     #expect(userUnavailable.microphoneRequests == 0 && userUnavailable.micPromptCalls == 0)
     #expect(userUnavailable.startCheckedCalls == [.unavailable])
@@ -617,7 +649,10 @@ struct MeetingStartFlowTests {
     // 5. Supplied .authorized outcome skips checkMicrophone completely, and unasked uses prompt-only.
     let supplied = Rig()
     supplied.callSound = false
-    supplied.micCheck = { Issue.record("supplied outcome must skip checkMicrophone"); return .unavailable }
+    supplied.micCheck = {
+      Issue.record("supplied outcome must skip checkMicrophone")
+      return .unavailable
+    }
     #expect(
       await supplied.flow.requestStart(from: .detected, microphone: .value(.authorized))
         == .started(.recording(meetingID: supplied.startedMeetingID)))

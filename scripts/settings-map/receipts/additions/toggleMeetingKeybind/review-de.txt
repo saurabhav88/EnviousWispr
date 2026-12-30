@@ -1,0 +1,12 @@
+{
+  "language": "de",
+  "words": [
+    "Meetingaufnahme",
+    "Besprechung aufzeichnen",
+    "EnviousMeet-Tastenkürzel"
+  ],
+  "phrases": [
+    "globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme",
+    "wie stoppst du die Meetingaufnahme aus einer anderen App?"
+  ]
+}

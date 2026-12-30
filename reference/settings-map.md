@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-342 nodes, 313 searchable, 10016 vocabulary blocks.
+344 nodes, 315 searchable, 10080 vocabulary blocks.
 
-Fingerprints: mapSHA256 `d53b2b2c5a869c7c2b6e56dfef4c1129e4c1ec43ac452ce5a6479fc7eb5d09d2`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `bf98f34a9b908bc1bf37b52f6ff70880db369d5cd8068751738174fb625580dd`
+Fingerprints: mapSHA256 `f053d430e6ce8eac397a9a4db1a14fe853eb374a5a1922b6d3e9c29b3635badf`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `421863f07b92555396e6ccb1e5d35ad0d0a5fb379b1e794a28c204c8add2fdb6`
 
 ## Structure
 
@@ -308,6 +308,7 @@ Fingerprints: mapSHA256 `d53b2b2c5a869c7c2b6e56dfef4c1129e4c1ec43ac452ce5a6479fc
       - [Add selected word to Dictionary / Markiertes Wort zum Wörterbuch hinzufügen / Añadir la palabra seleccionada al Diccionario / Ajouter le mot sélectionné au Dictionnaire](#node-quickAddKeybind) `quickAddKeybind` (setting)
       - [Paste last dictation / Letztes Diktat einfügen / Pegar el último dictado / Coller la dernière dictée](#node-pasteLastKeybind) `pasteLastKeybind` (setting)
       - [Copy last dictation / Letztes Diktat kopieren / Copiar el último dictado / Copier la dernière dictée](#node-copyLastKeybind) `copyLastKeybind` (setting)
+      - [Start / stop meeting / Meeting starten / stoppen / Iniciar / detener reunión / Démarrer / arrêter la réunion](#node-toggleMeetingKeybind) `toggleMeetingKeybind` (setting)
   - [EnviousMeet / EnviousMeet / EnviousMeet / EnviousMeet](#node-page-meetings) `page.meetings` (page)
     - [General / Allgemein / General / Général](#node-meetings-tab-general) `meetings.tab.general` (feature)
       - [Record only my voice / Nur meine Stimme aufnehmen / Grabar solo mi voz / Enregistrer uniquement ma voix](#node-meetingCaptureCallSound) `meetingCaptureCallSound` (setting)
@@ -315,6 +316,7 @@ Fingerprints: mapSHA256 `d53b2b2c5a869c7c2b6e56dfef4c1129e4c1ec43ac452ce5a6479fc
       - [Leave my voice out when I'm muted / Meine Stimme weglassen, wenn ich stummgeschaltet bin / No grabar mi voz si mi micrófono está silenciado / Ne pas enregistrer ma voix quand mon micro est coupé](#node-meetingFollowsCallMute) `meetingFollowsCallMute` (setting)
       - [Name meetings from my calendar / Meetings nach meinem Kalender benennen / Nombrar reuniones según mi calendario / Nommer les réunions d’après mon calendrier](#node-meetingUseCalendarForNames) `meetingUseCalendarForNames` (setting)
       - [When a call starts / Wenn ein Anruf beginnt / Cuando comienza una llamada / Au début d’un appel](#node-meetingCallDetection) `meetingCallDetection` (setting)
+      - [Live recording overlay / Live-Aufnahme-Overlay / Superposición de grabación en directo / Incrustation d’enregistrement en direct](#node-meetingLiveOverlay) `meetingLiveOverlay` (setting)
     - [Transcription / Transkription / Transcripción / Transcription](#node-meetings-tab-models) `meetings.tab.models` (feature)
       - [Live Preview / Live-Vorschau / Vista previa en tiempo real / Aperçu en direct](#node-meetingLiveWords) `meetingLiveWords` (setting)
         - [Change / Ändern / Cambiar / Modifier](#node-meetingLiveWords-change) `meetingLiveWords.change` (action)
@@ -2651,6 +2653,30 @@ Fingerprints: mapSHA256 `d53b2b2c5a869c7c2b6e56dfef4c1129e4c1ec43ac452ce5a6479fc
 | Search (fr) | words: raccourci copie, copie dernière dictée<br>phrases: définir un raccourci pour copier ma dernière dictée |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
+<a id="node-toggleMeetingKeybind"></a>
+
+### Start / stop meeting / Meeting starten / stoppen / Iniciar / detener reunión / Démarrer / arrêter la réunion (`toggleMeetingKeybind`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.keybindsShortcuts`](#node-section-keybindsShortcuts) |
+| Title source | catalog key `Start / stop meeting` |
+| Description | Optional. Starts or stops EnviousMeet recording from any app. / Optional. Startet oder stoppt die EnviousMeet-Aufnahme aus jeder App. / Opcional. Inicia o detiene la grabación de EnviousMeet desde cualquier app. / Facultatif. Démarre ou arrête l’enregistrement EnviousMeet depuis n’importe quelle app. |
+| Description source | catalog key `Optional. Starts or stops EnviousMeet recording from any app.` |
+| Destination | `keybinds` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`toggleMeetingKeybind`](#node-toggleMeetingKeybind) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: meeting recording, EnviousMeet hotkey<br>phrases: keyboard shortcut to start and stop meeting recording; stop recording a meeting from another app |
+| Search (de) | words: Meetingaufnahme, Besprechung aufzeichnen, EnviousMeet-Tastenkürzel, Meeting-Shortcut<br>phrases: globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme; starte oder stoppe die Meetingaufnahme per Tastenkürzel aus einer anderen App |
+| Search (es) | words: grabación de reuniones, grabación de llamadas, atajo de EnviousMeet<br>phrases: atajo para empezar a grabar una reunión desde cualquier app; cómo detener la grabación de tu reunión desde otra app |
+| Search (fr) | words: enregistrement de réunion, raccourci EnviousMeet<br>phrases: raccourci clavier pour démarrer l’enregistrement d’une réunion; comment arrêter l’enregistrement de votre réunion depuis n’importe quelle appli |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
 <a id="node-keybind-resetToDefault"></a>
 
 ### Reset to default / Auf Standard zurücksetzen / Restablecer valor inicial / Rétablir par défaut (`keybind.resetToDefault`)
@@ -3075,6 +3101,30 @@ Fingerprints: mapSHA256 `d53b2b2c5a869c7c2b6e56dfef4c1129e4c1ec43ac452ce5a6479fc
 | Search (de) | words: Anruferkennung, Aufnahmeabfrage<br>phrases: frag mich, ob ich den Anruf aufnehmen möchte; starte die Meetingaufnahme automatisch, wenn ein Anruf beginnt; schalte die automatische Anruferkennung aus |
 | Search (es) | words: detección de llamadas, aviso de grabación, cuando empieza una llamada<br>phrases: preguntarme si quiero grabar la llamada; detectar llamadas cuando una app usa el micrófono |
 | Search (fr) | words: détection des appels, enregistrement automatique<br>phrases: me demander si je veux enregistrer l’appel; enregistrer automatiquement quand un appel commence; désactiver la détection des appels |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingLiveOverlay"></a>
+
+### Live recording overlay / Live-Aufnahme-Overlay / Superposición de grabación en directo / Incrustation d’enregistrement en direct (`meetingLiveOverlay`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`meetings.tab.general`](#node-meetings-tab-general) |
+| Title source | catalog key `Live recording overlay` |
+| Description | Asks macOS to leave the overlay out of screen shares. A full-screen share can still show it. Use Max Stealth when sharing your whole screen. / Bittet macOS, das Overlay aus Bildschirmfreigaben auszublenden. Bei einer Vollbildfreigabe kann es trotzdem sichtbar sein. Nutze Maximale Diskretion, wenn du den gesamten Bildschirm teilst. / Pide a macOS que omita la superposición al compartir pantalla. Al compartir la pantalla completa aún puede verse. Usa Máxima discreción si compartes toda la pantalla. / Demande à macOS d’exclure l’incrustation du partage d’écran. Un partage plein écran peut tout de même l’afficher. Utilisez Discrétion maximale lors du partage de tout l’écran. |
+| Description source | catalog key `Asks macOS to leave the overlay out of screen shares. A full-screen share can still show it. Use Max Stealth when sharing your whole screen.` |
+| Destination | `meetings` › `general` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingLiveOverlay`](#node-meetingLiveOverlay) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: recording overlay, floating pill, notes overlay, max stealth, screen sharing<br>phrases: can others see the recording overlay when sharing my screen; show only the menu bar icon while recording; take notes in a floating window while recording |
+| Search (de) | words: Bildschirmfreigabe, Aufnahmefenster, Aufnahme-Overlay, Notizfenster, Menüleiste, Maximale Diskretion<br>phrases: sehen andere das Aufnahmefenster, wenn du deinen ganzen Bildschirm teilst; zeige den Aufnahmetimer in einem schwebenden Fenster; zeige während der Aufnahme nur das Symbol in der Menüleiste |
+| Search (es) | words: panel flotante, píldora flotante, temporizador de grabación, notas flotantes, barra de menús, overlay<br>phrases: ¿se ve el panel de grabación cuando compartes toda tu pantalla?; mostrar solo el icono de grabación en la barra de menús; tomar notas en una ventana flotante mientras grabas |
+| Search (fr) | words: partage d’écran, fenêtre flottante, overlay, pastille flottante, notes flottantes, barre des menus<br>phrases: la fenêtre d’enregistrement est-elle visible quand vous partagez tout votre écran ?; afficher uniquement l’icône d’enregistrement dans la barre des menus; prendre des notes dans une fenêtre flottante pendant l’enregistrement |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingCallApps"></a>

@@ -644,6 +644,12 @@ enum SettingsMap {
       parent: .sectionKeybindsShortcuts, destination: .keybinds, dictionaryTab: nil,
       visibility: .always, target: .copyLastKeybind, fallbacks: []),
     SettingsMapNode(
+      id: .toggleMeetingKeybind, structure: .item, item: .setting,
+      title: .resource(KeybindsSettingsCopy.toggleMeetingTitle),
+      description: .resource(KeybindsSettingsCopy.toggleMeetingShort),
+      parent: .sectionKeybindsShortcuts, destination: .keybinds, dictionaryTab: nil,
+      visibility: .always, target: .toggleMeetingKeybind, fallbacks: []),
+    SettingsMapNode(
       id: .keybindResetToDefault, structure: .item, item: .action,
       title: .resource(SettingsItemCopy.Keybinds.resetToDefault),
       description: nil,
@@ -777,6 +783,12 @@ enum SettingsMap {
       description: .resource(MeetingsCopy.callDetectionShort),
       parent: .meetingsTabGeneral, destination: .meetings(.general), dictionaryTab: nil,
       visibility: .always, target: .meetingCallDetection, fallbacks: []),
+    SettingsMapNode(
+      id: .meetingLiveOverlay, structure: .item, item: .setting,
+      title: .resource(MeetingsCopy.liveOverlayTitle),
+      description: .resource(MeetingsCopy.liveOverlayShort),
+      parent: .meetingsTabGeneral, destination: .meetings(.general), dictionaryTab: nil,
+      visibility: .always, target: .meetingLiveOverlay, fallbacks: []),
     SettingsMapNode(
       id: .meetingCallApps, structure: .item, item: .setting,
       title: .resource(MeetingsCopy.callAppsTitle),

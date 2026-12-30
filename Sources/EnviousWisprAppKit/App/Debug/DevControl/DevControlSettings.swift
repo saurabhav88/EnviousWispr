@@ -58,12 +58,13 @@
       .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
       .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingOnboardingComplete,
       .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
-      .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoTimestamps,
+      .meetingCallDetection, .meetingLiveOverlayMode, .meetingCallAppsOff, .meetingCustomCallApps,
+      .meetingCallNoTimestamps,
       .meetingCallFirstTipShown, .meetingLanguageMode, .meetingTranscriptEngine,
       .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled, .vadAutoStop,
       .silentMicWarnings, .vadSilenceTimeout, .vadSensitivity, .vadEnergyGate, .onboardingState,
       .hasCompletedOnboarding, .cancelKeyCode, .cancelModifiers, .recordUnpolishedBinding,
-      .recordTranslatedBinding, .quickAddKeyCode,
+      .recordTranslatedBinding, .toggleMeetingBinding, .quickAddKeyCode,
       .quickAddModifiers, .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode,
       .copyLastModifiers, .toggleKeyCode, .toggleModifiers, .pushToTalkKeyCode,
       .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy,
@@ -109,7 +110,7 @@
         .meetingCallSoundExplained, .meetingWriteSummary, .meetingTurnsOffDictation,
         .meetingFollowsCallMute, .meetingOnboardingComplete,
         .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
-        .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps,
+        .meetingCallDetection, .meetingLiveOverlayMode, .meetingCallAppsOff, .meetingCustomCallApps,
         .meetingCallNoTimestamps, .meetingCallFirstTipShown, .meetingLanguageMode,
         .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop,
         .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
@@ -132,6 +133,7 @@
         .languageMode, .englishSpelling:
         return make(.viaOwner)
       case .cancelKeyCode, .cancelModifiers, .recordUnpolishedBinding, .recordTranslatedBinding,
+        .toggleMeetingBinding,
         .quickAddKeyCode, .quickAddModifiers,
         .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode, .copyLastModifiers,
         .toggleKeyCode, .toggleModifiers, .vadSilenceTimeout, .fileImportLLMProvider,
@@ -189,6 +191,7 @@
       case .meetingSummaryUserName: return settings.meetingSummaryUserName
       case .meetingSummaryUserContext: return settings.meetingSummaryUserContext
       case .meetingCallDetection: return settings.meetingCallDetection
+      case .meetingLiveOverlayMode: return settings.meetingLiveOverlayMode
       case .meetingCallAppsOff: return settings.meetingCallAppsOff
       case .meetingCustomCallApps:
         return settings.meetingCustomCallApps.joined(separator: ",")
@@ -206,6 +209,7 @@
       case .cancelModifiers: return settings.cancelModifiers.rawValue
       case .recordUnpolishedBinding: return Codec.encode(settings.recordUnpolishedBinding)
       case .recordTranslatedBinding: return Codec.encode(settings.recordTranslatedBinding)
+      case .toggleMeetingBinding: return Codec.encode(settings.toggleMeetingBinding)
       case .quickAddKeyCode: return Int(settings.quickAddKeyCode)
       case .quickAddModifiers: return settings.quickAddModifiers.rawValue
       case .pasteLastKeyCode: return Int(settings.pasteLastKeyCode)
@@ -387,6 +391,8 @@
         return set(Codec.string(value)) { settings.meetingSummaryUserContext = $0 }
       case .meetingCallDetection:
         return set(Codec.string(value)) { settings.meetingCallDetection = $0 }
+      case .meetingLiveOverlayMode:
+        return set(Codec.string(value)) { settings.meetingLiveOverlayMode = $0 }
       case .meetingCallAppsOff:
         return set(Codec.string(value)) { settings.meetingCallAppsOff = $0 }
       case .meetingCustomCallApps:
@@ -430,7 +436,7 @@
         return set(Codec.uint16(value)) { settings.cancelKeyCode = $0 }
       case .cancelModifiers:
         return set(Codec.modifiers(value)) { settings.cancelModifiers = $0 }
-      case .recordUnpolishedBinding, .recordTranslatedBinding:
+      case .recordUnpolishedBinding, .recordTranslatedBinding, .toggleMeetingBinding:
         return .badValue("\(name(key)) is written through shortcut.set or shortcut.clear")
       case .quickAddKeyCode:
         return set(Codec.uint16(value)) { settings.quickAddKeyCode = $0 }
@@ -742,7 +748,7 @@
         return .channelCommand
       case .fastBluetoothByDeviceUID:
         return .bluetoothConsent
-      case .recordUnpolishedBinding, .recordTranslatedBinding:
+      case .recordUnpolishedBinding, .recordTranslatedBinding, .toggleMeetingBinding:
         return .shortcutBinding
       case .cancelKeyCode, .cancelModifiers,
         .quickAddKeyCode, .quickAddModifiers,
@@ -757,7 +763,7 @@
         .meetingWriteSummary, .meetingTurnsOffDictation, .meetingFollowsCallMute,
         .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingSummaryUserName,
         .meetingSummaryUserContext,
-        .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps,
+        .meetingCallDetection, .meetingLiveOverlayMode, .meetingCallAppsOff, .meetingCustomCallApps,
         .meetingCallNoTimestamps,
         .meetingCallFirstTipShown,
         .meetingLanguageMode, .meetingTranscriptEngine, .meetingLiveWordsEngine,

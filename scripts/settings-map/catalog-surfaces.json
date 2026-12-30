@@ -81,6 +81,9 @@
   "mac-ctl-meeting-call-detection": [
    "meetingCallDetection"
   ],
+  "mac-ctl-meeting-live-overlay": [
+   "meetingLiveOverlay"
+  ],
   "mac-ctl-meeting-call-apps": [
    "meetingCallApps"
   ],
@@ -353,6 +356,9 @@
   ],
   "mac-ctl-copy-last-keybind": [
    "copyLastKeybind"
+  ],
+  "mac-ctl-toggle-meeting-keybind": [
+   "toggleMeetingKeybind"
   ],
   "mac-ctl-keybind-reset-default": [
    "keybind.resetToDefault"
@@ -1112,6 +1118,16 @@
    "kind": "control",
    "parent": "mac-page-meetings",
    "label": "Notion [Note Apps tab]"
+  },
+  "mac-ctl-meeting-live-overlay": {
+   "kind": "control",
+   "parent": "mac-page-meetings",
+   "label": "Live recording overlay [General tab]"
+  },
+  "mac-ctl-toggle-meeting-keybind": {
+   "kind": "control",
+   "parent": "mac-page-keybinds",
+   "label": "Start / stop meeting"
   }
  }
 }

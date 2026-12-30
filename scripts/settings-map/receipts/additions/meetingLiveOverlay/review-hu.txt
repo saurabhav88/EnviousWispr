@@ -1,0 +1,15 @@
+{
+  "language": "hu",
+  "title": "lebegő panel felvétel közben",
+  "words": [
+    "képernyőmegosztás",
+    "overlay",
+    "menüsor",
+    "felvételjelző"
+  ],
+  "phrases": [
+    "lebegő időzítő felvétel közben",
+    "jegyzetelés a lebegő panelen felvétel közben",
+    "képernyőmegosztáskor csak a menüsorban legyen a felvételjelző"
+  ]
+}

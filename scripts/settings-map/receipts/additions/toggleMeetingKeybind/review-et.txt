@@ -1,0 +1,13 @@
+{
+  "language": "et",
+  "title": "koosoleku salvestamise alustamine ja lõpetamine",
+  "words": [
+    "koosoleku salvestus",
+    "EnviousMeet",
+    "kõne salvestamise kiirklahv"
+  ],
+  "phrases": [
+    "kiirklahv koosoleku salvestamise alustamiseks ja lõpetamiseks",
+    "kuidas lõpetada koosoleku salvestamine teisest rakendusest"
+  ]
+}

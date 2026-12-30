@@ -479,7 +479,8 @@ struct HotkeyRecorderView: View {
     String(
       localized: "Esc to cancel",
       comment:
-        "Keybind field: shown inside the field while it waits for keys. Pressing Escape stops without changing the shortcut.")
+        "Keybind field: shown inside the field while it waits for keys. Pressing Escape stops without changing the shortcut."
+    )
   }
 
   var chipTitle: String {
@@ -627,7 +628,8 @@ struct HotkeyRecorderView: View {
       .foregroundStyle(
         isRecording
           ? Color.stAccent
-          : (binding.isBound ? Color.stTextPrimary : Color.stTextTertiary))
+          : (binding.isBound ? Color.stTextPrimary : Color.stTextTertiary)
+      )
       // A long real binding wraps onto a second line instead of clipping or pushing the chip out.
       .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 8)
@@ -665,7 +667,8 @@ struct HotkeyRecorderView: View {
       // Idle: the quiet control border, so a resting field does not look mid-edit.
       RoundedRectangle(cornerRadius: Style.prominent.fieldRadius)
         .strokeBorder(
-          isRecording ? Color.stAccent : Color.stInputBorder, lineWidth: isRecording ? 2 : 1)
+          isRecording ? Color.stAccent : Color.stInputBorder, lineWidth: isRecording ? 2 : 1
+        )
         .allowsHitTesting(false)
     )
     .modifier(keyCaptureBehavior)
@@ -878,6 +881,12 @@ struct HotkeyRecorderView: View {
         comment:
           "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Copy last dictation is the name of a keybind."
       )
+    case .toggleMeeting:
+      return String(
+        localized: "Already used by Start / stop meeting. Choose another.",
+        comment:
+          "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Start / stop meeting is the name of a keybind."
+      )
     }
   }
 
@@ -927,6 +936,12 @@ struct HotkeyRecorderView: View {
         localized: "Clashes with Copy last dictation: one needs a key the other uses on its own.",
         comment:
           "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Copy last dictation is the name of a keybind."
+      )
+    case .toggleMeeting:
+      return String(
+        localized: "Clashes with Start / stop meeting: one needs a key the other uses on its own.",
+        comment:
+          "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Start / stop meeting is the name of a keybind."
       )
     }
   }
@@ -984,7 +999,8 @@ private struct KeyCaptureBehavior: ViewModifier {
           ? Text(
             "Press Escape to cancel.",
             comment:
-              "VoiceOver hint on a keybind field while it waits for keys. Escape stops without changing the shortcut.")
+              "VoiceOver hint on a keybind field while it waits for keys. Escape stops without changing the shortcut."
+          )
           : Text(
             "Activates recording. Then press the key combination you want.",
             comment: "VoiceOver hint on a keybind field.")

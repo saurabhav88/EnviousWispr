@@ -1,0 +1,374 @@
+{
+ "id": "meetingLiveOverlay",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "نافذة التسجيل أثناء الاجتماع",
+   "words": [
+    "مشاركة الشاشة",
+    "طبقة التسجيل"
+   ],
+   "phrases": [
+    "إخفاء نافذة التسجيل عند مشاركة الشاشة",
+    "هل تظهر نافذة التسجيل للآخرين عند مشاركة الشاشة؟"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "плаващ панел по време на запис",
+   "words": [
+    "споделяне на екрана",
+    "овърлей"
+   ],
+   "phrases": [
+    "скриване на панела за запис при споделяне на екрана"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "plovoucí panel při nahrávání",
+   "words": [
+    "sdílení obrazovky",
+    "overlay"
+   ],
+   "phrases": [
+    "skrýt panel nahrávání při sdílení obrazovky",
+    "vidí ostatní panel nahrávání při sdílení obrazovky"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "flydende panel under optagelse",
+   "words": [
+    "skærmdeling",
+    "overlay"
+   ],
+   "phrases": [
+    "skjul optagepanelet ved skærmdeling"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Bildschirmfreigabe",
+    "Aufnahmefenster"
+   ],
+   "phrases": [
+    "blende das Aufnahmefenster beim Teilen deines Bildschirms aus",
+    "sehen andere das Aufnahmefenster, wenn du deinen Bildschirm teilst"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "αιωρούμενο πλαίσιο κατά την εγγραφή",
+   "words": [
+    "κοινή χρήση οθόνης",
+    "overlay"
+   ],
+   "phrases": [
+    "απόκρυψη του πλαισίου εγγραφής κατά την κοινή χρήση οθόνης"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "screen sharing",
+    "floating recording panel"
+   ],
+   "phrases": [
+    "hide the recording overlay when sharing my screen",
+    "can others see the recording panel when i share my screen"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "compartir pantalla",
+    "panel flotante",
+    "overlay"
+   ],
+   "phrases": [
+    "oculta el panel de grabación cuando compartas tu pantalla",
+    "¿los demás ven el panel de grabación cuando compartes tu pantalla?"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "ujuvpaneel salvestamise ajal",
+   "words": [
+    "ekraani jagamine",
+    "overlay"
+   ],
+   "phrases": [
+    "peida salvestuspaneel ekraani jagamisel"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "kelluva paneeli tallennuksen aikana",
+   "words": [
+    "näytönjako",
+    "overlay"
+   ],
+   "phrases": [
+    "piilota tallennuspaneeli, kun jaat näyttöä"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "partage d’écran",
+    "fenêtre flottante",
+    "overlay"
+   ],
+   "phrases": [
+    "masquez la fenêtre d’enregistrement quand vous partagez votre écran",
+    "les autres voient-ils le panneau d’enregistrement quand vous partagez votre écran ?"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "रिकॉर्डिंग के दौरान फ़्लोटिंग पैनल",
+   "words": [
+    "स्क्रीन शेयरिंग",
+    "ओवरले"
+   ],
+   "phrases": [
+    "स्क्रीन शेयर करते समय रिकॉर्डिंग पैनल छिपाएँ"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "plutajuća ploča tijekom snimanja",
+   "words": [
+    "dijeljenje zaslona",
+    "overlay"
+   ],
+   "phrases": [
+    "sakrij ploču za snimanje pri dijeljenju zaslona"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "lebegő panel felvétel közben",
+   "words": [
+    "képernyőmegosztás",
+    "overlay"
+   ],
+   "phrases": [
+    "felvételi panel elrejtése képernyőmegosztáskor"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "pannello mobile durante la registrazione",
+   "words": [
+    "condivisione schermo",
+    "overlay"
+   ],
+   "phrases": [
+    "nascondi il pannello di registrazione quando condividi lo schermo"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "録音中のオーバーレイ",
+   "words": [
+    "画面共有",
+    "フローティングパネル"
+   ],
+   "phrases": [
+    "画面共有中に録音パネルを隠す",
+    "画面共有すると相手に録音パネルが見える？"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "녹음 중 오버레이",
+   "words": [
+    "화면 공유",
+    "플로팅 창"
+   ],
+   "phrases": [
+    "화면 공유할 때 녹음 창 숨기기",
+    "화면 공유하면 상대방에게 녹음 창이 보이나요"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "slankusis skydelis įrašymo metu",
+   "words": [
+    "ekrano bendrinimas",
+    "plaukiojantis langas"
+   ],
+   "phrases": [
+    "paslėpti įrašymo skydelį bendrinant ekraną"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "peldošais panelis ieraksta laikā",
+   "words": [
+    "ekrāna kopīgošana",
+    "pārklājums"
+   ],
+   "phrases": [
+    "paslēpt ieraksta paneli, kopīgojot ekrānu"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "pannell li jżomm f’wiċċ l-iskrin waqt ir-reġistrazzjoni",
+   "words": [
+    "qsim tal-iskrin",
+    "overlay"
+   ],
+   "phrases": [
+    "aħbi l-pannell tar-reġistrazzjoni meta taqsam l-iskrin"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "zwevend paneel tijdens opname",
+   "words": [
+    "scherm delen",
+    "overlay"
+   ],
+   "phrases": [
+    "verberg het opnamepaneel als je je scherm deelt"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "pływający panel podczas nagrywania",
+   "words": [
+    "udostępnianie ekranu",
+    "nakładka"
+   ],
+   "phrases": [
+    "ukryj panel nagrywania przy udostępnianiu ekranu"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "painel flutuante durante a gravação",
+   "words": [
+    "compartilhar tela",
+    "partilhar ecrã",
+    "sobreposição",
+    "overlay"
+   ],
+   "phrases": [
+    "ocultar o painel de gravação ao compartilhar a tela",
+    "esconder o painel de gravação ao partilhar o ecrã"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "panou flotant în timpul înregistrării",
+   "words": [
+    "partajare ecran",
+    "overlay"
+   ],
+   "phrases": [
+    "ascunde panoul de înregistrare când partajezi ecranul"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "плавающая панель во время записи",
+   "words": [
+    "демонстрация экрана",
+    "оверлей"
+   ],
+   "phrases": [
+    "скрыть панель записи при демонстрации экрана",
+    "видно ли панель записи при показе экрана"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "plávajúci panel počas nahrávania",
+   "words": [
+    "zdieľanie obrazovky",
+    "overlay"
+   ],
+   "phrases": [
+    "skryť panel nahrávania pri zdieľaní obrazovky"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "plavajoča plošča med snemanjem",
+   "words": [
+    "deljenje zaslona",
+    "overlay"
+   ],
+   "phrases": [
+    "skrij ploščo za snemanje med deljenjem zaslona"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "flytande panel under inspelning",
+   "words": [
+    "skärmdelning",
+    "överlägg",
+    "overlay"
+   ],
+   "phrases": [
+    "dölj inspelningspanelen när jag delar skärmen"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "kayıt sırasında kayan panel",
+   "words": [
+    "ekran paylaşımı",
+    "overlay"
+   ],
+   "phrases": [
+    "ekran paylaşırken kayıt panelini gizle",
+    "ekranımı paylaşınca kayıt penceresini başkaları görür mü"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "плаваюча панель під час запису",
+   "words": [
+    "демонстрація екрана",
+    "оверлей"
+   ],
+   "phrases": [
+    "приховати панель запису під час показу екрана",
+    "чи бачать інші панель запису, коли я показую екран"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "bảng nổi khi đang ghi âm",
+   "words": [
+    "chia sẻ màn hình",
+    "cửa sổ nổi",
+    "overlay"
+   ],
+   "phrases": [
+    "ẩn bảng ghi âm khi chia sẻ màn hình",
+    "người khác có thấy bảng ghi âm khi mình chia sẻ màn hình không"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "录音悬浮窗",
+   "words": [
+    "屏幕共享",
+    "浮窗",
+    "录音浮层"
+   ],
+   "phrases": [
+    "共享屏幕时隐藏录音窗口",
+    "共享屏幕时别人能看到录音悬浮窗吗"
+   ]
+  }
+ ]
+}

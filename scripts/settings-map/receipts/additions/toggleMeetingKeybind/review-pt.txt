@@ -1,0 +1,14 @@
+{
+  "language": "pt",
+  "title": "iniciar / parar a gravação da reunião",
+  "words": [
+    "gravação de reuniões",
+    "gravação de chamadas",
+    "atalho do EnviousMeet",
+    "atalho global para reuniões"
+  ],
+  "phrases": [
+    "atalho para começar a gravar uma reunião de qualquer app",
+    "como parar a gravação da reunião de outro app"
+  ]
+}

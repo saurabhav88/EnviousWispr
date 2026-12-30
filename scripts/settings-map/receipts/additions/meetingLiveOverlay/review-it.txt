@@ -1,0 +1,16 @@
+{
+  "language": "it",
+  "title": "overlay durante la registrazione",
+  "words": [
+    "overlay",
+    "pillola fluttuante",
+    "note fluttuanti",
+    "max stealth",
+    "barra dei menu"
+  ],
+  "phrases": [
+    "mostra il timer della registrazione in una finestra fluttuante",
+    "prendi appunti in una finestra fluttuante mentre registri",
+    "mostra solo l’icona nella barra dei menu quando condividi tutto lo schermo"
+  ]
+}

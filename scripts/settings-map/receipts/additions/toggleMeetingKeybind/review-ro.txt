@@ -1,0 +1,14 @@
+{
+  "language": "ro",
+  "title": "pornește / oprește înregistrarea întâlnirii",
+  "words": [
+    "înregistrare ședință",
+    "înregistrare apel",
+    "scurtătură EnviousMeet"
+  ],
+  "phrases": [
+    "scurtătură pentru pornirea și oprirea înregistrării unei ședințe",
+    "cum pornesc înregistrarea unei întâlniri din orice aplicație",
+    "cum opresc înregistrarea unui apel din altă aplicație"
+  ]
+}

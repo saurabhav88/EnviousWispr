@@ -27,7 +27,8 @@ struct ShortcutArbitrationTests {
       recordTranslated: .keyboard(keyCode: 7, modifiers: [.control, .option]),
       quickAdd: .keyboard(keyCode: 2, modifiers: [.control, .option]),
       pasteLast: .keyboard(keyCode: 3, modifiers: [.control, .option]),
-      copyLast: .keyboard(keyCode: 5, modifiers: [.control, .option]))
+      copyLast: .keyboard(keyCode: 5, modifiers: [.control, .option]),
+      toggleMeeting: .keyboard(keyCode: 11, modifiers: [.control, .option]))
   }
 
   private static func set(
@@ -41,6 +42,7 @@ struct ShortcutArbitrationTests {
     case .quickAdd: b.quickAdd = binding
     case .pasteLast: b.pasteLast = binding
     case .copyLast: b.copyLast = binding
+    case .toggleMeeting: b.toggleMeeting = binding
     }
   }
 
@@ -56,15 +58,21 @@ struct ShortcutArbitrationTests {
 
   // MARK: Defaults
 
-  @Test("Severity order is Record, Cancel, Unpolished, Translate, Quick Add, Paste Last, Copy Last")
+  @Test(
+    "Severity order is Record, Cancel, Unpolished, Translate, Quick Add, Paste Last, Copy Last, Toggle Meeting"
+  )
   func severityOrderIsPinned() {
     #expect(
       ShortcutRole.allCases == [
         .record, .cancel, .recordUnpolished, .recordTranslated, .quickAdd, .pasteLast, .copyLast,
+        .toggleMeeting,
       ])
     #expect(ShortcutRole.optionalRecordRoles == [.recordUnpolished, .recordTranslated])
     #expect(ShortcutRole.recordTranslated.polishIntent == .translate)
     #expect(ShortcutRole.recordTranslated.defaultBinding == .unbound)
+    #expect(ShortcutRole.toggleMeeting.defaultBinding == .unbound)
+    #expect(ShortcutRole.toggleMeeting.allowsUnbound)
+    #expect(!ShortcutRole.toggleMeeting.isRecordRole)
   }
 
   @Test("An ineligible Record and translate key holds no Carbon chord and takes no key (#5005)")

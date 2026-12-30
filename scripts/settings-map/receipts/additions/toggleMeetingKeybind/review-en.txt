@@ -1,0 +1,11 @@
+{
+  "language": "en",
+  "words": [
+    "meeting recording",
+    "EnviousMeet hotkey"
+  ],
+  "phrases": [
+    "keyboard shortcut to start and stop meeting recording",
+    "stop recording a meeting from another app"
+  ]
+}

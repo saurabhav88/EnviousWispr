@@ -1,0 +1,386 @@
+{
+  "id": "toggleMeetingKeybind",
+  "blocks": {
+    "ar": {
+      "title": "بدء تسجيل الاجتماع وإيقافه",
+      "words": [
+        "تسجيل الاجتماع",
+        "اختصار EnviousMeet"
+      ],
+      "phrases": [
+        "اختصار لبدء تسجيل الاجتماع وإيقافه",
+        "كيف أوقف تسجيل الاجتماع من تطبيق آخر"
+      ]
+    },
+    "bg": {
+      "title": "стартиране / спиране на запис на среща",
+      "words": [
+        "запис на среща",
+        "запис на разговор",
+        "клавиши за EnviousMeet"
+      ],
+      "phrases": [
+        "клавишна комбинация за пускане и спиране на записа на среща",
+        "как да спра записа на срещата от друго приложение"
+      ]
+    },
+    "cs": {
+      "title": "spustit / zastavit nahrávání schůzky",
+      "words": [
+        "nahrávání schůzky",
+        "nahrávání hovoru",
+        "zkratka EnviousMeet"
+      ],
+      "phrases": [
+        "klávesová zkratka pro nahrávání schůzky",
+        "jak spustit nahrávání schůzky z jiné aplikace",
+        "jak zastavit nahrávání schůzky z jiné aplikace"
+      ]
+    },
+    "da": {
+      "title": "start / stop mødeoptagelse",
+      "words": [
+        "mødeoptagelse",
+        "EnviousMeet-genvej"
+      ],
+      "phrases": [
+        "tastaturgenvej til at starte en mødeoptagelse",
+        "stop mødeoptagelsen fra en anden app"
+      ]
+    },
+    "de": {
+      "words": [
+        "Meetingaufnahme",
+        "Besprechung aufzeichnen",
+        "EnviousMeet-Tastenkürzel",
+        "Meeting-Shortcut"
+      ],
+      "phrases": [
+        "globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme",
+        "starte oder stoppe die Meetingaufnahme per Tastenkürzel aus einer anderen App"
+      ]
+    },
+    "el": {
+      "title": "έναρξη / διακοπή συνάντησης",
+      "words": [
+        "καταγραφή συνάντησης",
+        "συντόμευση EnviousMeet"
+      ],
+      "phrases": [
+        "συντόμευση πληκτρολογίου για εγγραφή συνάντησης",
+        "πώς σταματάω την εγγραφή της συνάντησης από άλλη εφαρμογή"
+      ]
+    },
+    "en": {
+      "words": [
+        "meeting recording",
+        "EnviousMeet hotkey"
+      ],
+      "phrases": [
+        "keyboard shortcut to start and stop meeting recording",
+        "stop recording a meeting from another app"
+      ]
+    },
+    "es": {
+      "words": [
+        "grabación de reuniones",
+        "grabación de llamadas",
+        "atajo de EnviousMeet"
+      ],
+      "phrases": [
+        "atajo para empezar a grabar una reunión desde cualquier app",
+        "cómo detener la grabación de tu reunión desde otra app"
+      ]
+    },
+    "et": {
+      "title": "koosoleku salvestamise alustamine ja lõpetamine",
+      "words": [
+        "koosoleku salvestus",
+        "EnviousMeet",
+        "kõne salvestamise kiirklahv"
+      ],
+      "phrases": [
+        "kiirklahv koosoleku salvestamise alustamiseks ja lõpetamiseks",
+        "kuidas lõpetada koosoleku salvestamine teisest rakendusest"
+      ]
+    },
+    "fi": {
+      "title": "aloita / lopeta kokouksen tallennus",
+      "words": [
+        "kokoustallennus",
+        "puhelutallennus",
+        "EnviousMeet-pikanäppäin"
+      ],
+      "phrases": [
+        "pikanäppäin kokouksen tallennuksen aloittamiseen ja lopettamiseen",
+        "miten aloitan kokouksen tallennuksen toisesta sovelluksesta",
+        "miten lopetan kokouksen tallennuksen toisesta sovelluksesta"
+      ]
+    },
+    "fr": {
+      "words": [
+        "enregistrement de réunion",
+        "raccourci EnviousMeet"
+      ],
+      "phrases": [
+        "raccourci clavier pour démarrer l’enregistrement d’une réunion",
+        "comment arrêter l’enregistrement de votre réunion depuis n’importe quelle appli"
+      ]
+    },
+    "hi": {
+      "title": "मीटिंग की रिकॉर्डिंग शुरू / बंद करें",
+      "words": [
+        "मीटिंग रिकॉर्डिंग",
+        "कॉल रिकॉर्डिंग",
+        "EnviousMeet शॉर्टकट"
+      ],
+      "phrases": [
+        "मीटिंग की रिकॉर्डिंग शुरू और बंद करने का शॉर्टकट",
+        "किसी भी ऐप से मीटिंग की रिकॉर्डिंग कैसे शुरू या बंद करें"
+      ]
+    },
+    "hr": {
+      "title": "pokreni / zaustavi snimanje sastanka",
+      "words": [
+        "snimanje sastanka",
+        "snimanje poziva",
+        "prečac za EnviousMeet"
+      ],
+      "phrases": [
+        "globalni prečac za pokretanje i zaustavljanje snimanja sastanka",
+        "kako pokrenuti snimanje sastanka iz druge aplikacije",
+        "kako zaustaviti snimanje sastanka iz druge aplikacije"
+      ]
+    },
+    "hu": {
+      "title": "értekezlet rögzítésének indítása / leállítása",
+      "words": [
+        "meetingfelvétel",
+        "hívásrögzítés",
+        "EnviousMeet-gyorsbillentyű"
+      ],
+      "phrases": [
+        "meetingfelvétel indítása gyorsbillentyűvel",
+        "hogyan állíthatom le a meetingfelvételt egy másik appból"
+      ]
+    },
+    "it": {
+      "title": "avvia o interrompi la registrazione della riunione",
+      "words": [
+        "registrazione riunione",
+        "scorciatoia EnviousMeet",
+        "registrazione chiamata"
+      ],
+      "phrases": [
+        "scorciatoia da tastiera per registrare una riunione da qualsiasi app",
+        "come fermare la registrazione della riunione da un’altra app"
+      ]
+    },
+    "ja": {
+      "title": "会議の録音を開始・停止",
+      "words": [
+        "会議録音",
+        "通話録音",
+        "EnviousMeetのショートカット"
+      ],
+      "phrases": [
+        "会議の録音を始めるショートカットキー",
+        "別のアプリから会議の録音を止めたい"
+      ]
+    },
+    "ko": {
+      "title": "회의 녹음 시작 / 종료",
+      "words": [
+        "회의 녹음",
+        "통화 녹음",
+        "EnviousMeet 단축키"
+      ],
+      "phrases": [
+        "회의 녹음을 시작하고 끝내는 단축키",
+        "다른 앱에서도 쓸 수 있는 회의 녹음 단축키"
+      ]
+    },
+    "lt": {
+      "title": "pradėti / baigti susitikimo įrašymą",
+      "words": [
+        "susitikimo įrašymas",
+        "skambučio įrašymas",
+        "EnviousMeet klavišų derinys"
+      ],
+      "phrases": [
+        "nustatyti klavišų derinį susitikimo įrašymui pradėti ir baigti",
+        "kaip sustabdyti susitikimo įrašymą iš bet kurios programos"
+      ]
+    },
+    "lv": {
+      "title": "sākt / beigt sapulces ierakstu",
+      "words": [
+        "sapulces ierakstīšana",
+        "zvana ierakstīšana",
+        "EnviousMeet saīsne"
+      ],
+      "phrases": [
+        "iestatīt saīsni sapulces ieraksta sākšanai un beigšanai",
+        "kā sākt sapulces ierakstu no jebkuras lietotnes",
+        "kā beigt sapulces ierakstu no citas lietotnes"
+      ]
+    },
+    "mt": {
+      "title": "ibda / waqqaf ir-reġistrazzjoni tal-laqgħa",
+      "words": [
+        "reġistrazzjoni tal-laqgħa",
+        "reġistrazzjoni tas-sejħa",
+        "shortcut ta’ EnviousMeet"
+      ],
+      "phrases": [
+        "shortcut biex tibda tirrekordja laqgħa",
+        "kif twaqqaf ir-reġistrazzjoni tal-laqgħa minn kwalunkwe app"
+      ]
+    },
+    "nl": {
+      "title": "vergadering starten / stoppen",
+      "words": [
+        "vergaderopname",
+        "EnviousMeet-sneltoets"
+      ],
+      "phrases": [
+        "sneltoets om een vergadering op te nemen",
+        "hoe stop ik de vergaderopname vanuit een andere app"
+      ]
+    },
+    "pl": {
+      "title": "rozpocznij / zakończ nagrywanie spotkania",
+      "words": [
+        "nagrywanie spotkań",
+        "nagrywanie rozmów",
+        "skrót EnviousMeet"
+      ],
+      "phrases": [
+        "skrót do rozpoczęcia nagrywania spotkania",
+        "jak zakończyć nagrywanie spotkania z dowolnej aplikacji"
+      ]
+    },
+    "pt": {
+      "title": "iniciar / parar a gravação da reunião",
+      "words": [
+        "gravação de reuniões",
+        "gravação de chamadas",
+        "atalho do EnviousMeet",
+        "atalho global para reuniões"
+      ],
+      "phrases": [
+        "atalho para começar a gravar uma reunião de qualquer app",
+        "como parar a gravação da reunião de outro app"
+      ]
+    },
+    "ro": {
+      "title": "pornește / oprește înregistrarea întâlnirii",
+      "words": [
+        "înregistrare ședință",
+        "înregistrare apel",
+        "scurtătură EnviousMeet"
+      ],
+      "phrases": [
+        "scurtătură pentru pornirea și oprirea înregistrării unei ședințe",
+        "cum pornesc înregistrarea unei întâlniri din orice aplicație",
+        "cum opresc înregistrarea unui apel din altă aplicație"
+      ]
+    },
+    "ru": {
+      "title": "начать / остановить запись встречи",
+      "words": [
+        "запись встречи",
+        "запись звонка",
+        "горячие клавиши EnviousMeet"
+      ],
+      "phrases": [
+        "как начать запись встречи из любого приложения",
+        "как остановить запись встречи горячей клавишей"
+      ]
+    },
+    "sk": {
+      "title": "spustiť / zastaviť nahrávanie stretnutia",
+      "words": [
+        "nahrávanie stretnutia",
+        "nahrávanie hovoru",
+        "skratka EnviousMeet"
+      ],
+      "phrases": [
+        "klávesová skratka na spustenie nahrávania stretnutia",
+        "ako zastaviť nahrávanie hovoru z inej aplikácie"
+      ]
+    },
+    "sl": {
+      "title": "začni / ustavi snemanje sestanka",
+      "words": [
+        "snemanje sestanka",
+        "snemanje klica",
+        "bližnjica za EnviousMeet"
+      ],
+      "phrases": [
+        "nastavi globalno bližnjico za snemanje sestanka",
+        "kako začnem snemati sestanek iz druge aplikacije",
+        "kako ustavim snemanje sestanka iz druge aplikacije"
+      ]
+    },
+    "sv": {
+      "title": "starta och stoppa mötesinspelning",
+      "words": [
+        "mötesinspelning",
+        "samtalsinspelning",
+        "EnviousMeet-kortkommando"
+      ],
+      "phrases": [
+        "kortkommando för att starta mötesinspelning från valfri app",
+        "stoppa mötesinspelningen från en annan app"
+      ]
+    },
+    "tr": {
+      "title": "toplantı kaydını başlat / durdur",
+      "words": [
+        "toplantı kaydı",
+        "EnviousMeet kısayolu"
+      ],
+      "phrases": [
+        "toplantı kaydını başlatıp durdurma kısayolu",
+        "başka uygulamadayken toplantı kaydını nasıl durdururum"
+      ]
+    },
+    "uk": {
+      "title": "почати / зупинити запис зустрічі",
+      "words": [
+        "запис зустрічі",
+        "запис дзвінка",
+        "гарячі клавіші EnviousMeet"
+      ],
+      "phrases": [
+        "як налаштувати гарячі клавіші для запису зустрічі",
+        "як почати або зупинити запис зустрічі з будь-якої програми"
+      ]
+    },
+    "vi": {
+      "title": "bắt đầu / dừng ghi âm cuộc họp",
+      "words": [
+        "ghi âm cuộc họp",
+        "ghi âm cuộc gọi",
+        "phím tắt EnviousMeet"
+      ],
+      "phrases": [
+        "đặt phím tắt bật tắt ghi âm cuộc họp",
+        "dừng ghi âm cuộc họp từ ứng dụng khác"
+      ]
+    },
+    "zh": {
+      "title": "开始或停止会议录音",
+      "words": [
+        "会议录音",
+        "EnviousMeet快捷键",
+        "會議錄音"
+      ],
+      "phrases": [
+        "用快捷键开始或停止会议录音",
+        "怎麼在其他 app 裡停止會議錄音"
+      ]
+    }
+  }
+}

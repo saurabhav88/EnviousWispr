@@ -1065,7 +1065,8 @@
    "recordUnpolishedKeybind",
    "recordingMode",
    "section.keybindsRecording",
-   "section.keybindsShortcuts"
+   "section.keybindsShortcuts",
+   "toggleMeetingKeybind"
   ]
  },
  "keybinds.stickyKeysTap": {
@@ -1082,7 +1083,8 @@
    "recordingMode",
    "section.keybindsRecording",
    "section.keybindsShortcuts",
-   "stickyKeysRecordTap"
+   "stickyKeysRecordTap",
+   "toggleMeetingKeybind"
   ]
  },
  "meetings.callApps": {
@@ -1103,6 +1105,7 @@
    "meetingCallDetection",
    "meetingCaptureCallSound",
    "meetingFollowsCallMute",
+   "meetingLiveOverlay",
    "meetingTurnsOffDictation",
    "meetingUseCalendarForNames",
    "meetings.tab.callApps",

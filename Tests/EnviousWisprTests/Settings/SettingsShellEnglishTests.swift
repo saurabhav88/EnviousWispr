@@ -48,10 +48,12 @@ struct SettingsShellEnglishTests {
 
   @Test("App Settings tabs keep their names and order")
   func appTabs() {
-    #expect(AppSettingsTab.allCases.map { String(localized: $0.label) }
-      == ["Appearance", "Permissions", "Privacy", "Recordings", "Licenses"])
-    #expect(AppSettingsTab.allCases.map(\.icon)
-      == ["circle.lefthalf.filled", "hand.raised", "lock.shield", "waveform", "doc.text"])
+    #expect(
+      AppSettingsTab.allCases.map { String(localized: $0.label) }
+        == ["Appearance", "Permissions", "Privacy", "Recordings", "Licenses"])
+    #expect(
+      AppSettingsTab.allCases.map(\.icon)
+        == ["circle.lefthalf.filled", "hand.raised", "lock.shield", "waveform", "doc.text"])
   }
 
   /// #3385: the Enable Dictionary row (on Your Words since founder 2026-12-07). The "?" keeps
@@ -60,7 +62,8 @@ struct SettingsShellEnglishTests {
   func dictionaryEnableRow() {
     typealias Copy = SettingsShellCopy.Dictionary
     #expect(String(localized: Copy.enableTitle) == "Enable Dictionary")
-    #expect(String(localized: Copy.enableHelp) == "Improve recognition with your words and vocabulary.")
+    #expect(
+      String(localized: Copy.enableHelp) == "Improve recognition with your words and vocabulary.")
   }
 
   /// #3385: a sidebar row says whether it is selected AND what is running there, from one
@@ -191,6 +194,7 @@ struct SettingsShellEnglishTests {
       .recordUnpolished: "Record without AI Polish", .recordTranslated: "Record and translate",
       .quickAdd: "the add-a-word keybind", .pasteLast: "Paste last dictation",
       .copyLast: "Copy last dictation",
+      .toggleMeeting: "Start / stop meeting",
     ]
     #expect(Set(names.keys) == Set(ShortcutRole.allCases))
     for role in ShortcutRole.allCases {
@@ -233,12 +237,23 @@ struct SettingsShellEnglishTests {
 
   @Test("Record and translate copy keeps its English and has German, Spanish and French")
   func recordTranslateCopy() throws {
-    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedTitle) == Self.recordTranslateEnglish[0])
-    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedShort) == Self.recordTranslateEnglish[1])
-    #expect(String(localized: KeybindsSettingsCopy.recordTranslatedHelp) == Self.recordTranslateEnglish[2])
-    #expect(String(localized: KeybindsSettingsCopy.translateIntoLabel) == Self.recordTranslateEnglish[3])
-    #expect(String(localized: KeybindsSettingsCopy.translateUnavailable) == Self.recordTranslateEnglish[4])
-    #expect(KeybindsSettingsCopy.changeTranslateLanguage("Spanish") == "Change translation language, Spanish")
+    #expect(
+      String(localized: KeybindsSettingsCopy.recordTranslatedTitle)
+        == Self.recordTranslateEnglish[0])
+    #expect(
+      String(localized: KeybindsSettingsCopy.recordTranslatedShort)
+        == Self.recordTranslateEnglish[1])
+    #expect(
+      String(localized: KeybindsSettingsCopy.recordTranslatedHelp) == Self.recordTranslateEnglish[2]
+    )
+    #expect(
+      String(localized: KeybindsSettingsCopy.translateIntoLabel) == Self.recordTranslateEnglish[3])
+    #expect(
+      String(localized: KeybindsSettingsCopy.translateUnavailable) == Self.recordTranslateEnglish[4]
+    )
+    #expect(
+      KeybindsSettingsCopy.changeTranslateLanguage("Spanish")
+        == "Change translation language, Spanish")
     #expect(String(localized: KeybindsSettingsCopy.translateIntoChange) == "Change")
     let url = RepoRoot.sourceURL("Sources/EnviousWispr/Resources/Localizable.xcstrings")
     let catalog = try #require(
@@ -253,14 +268,20 @@ struct SettingsShellEnglishTests {
         let unit = (localizations?[language] as? [String: Any])?["stringUnit"] as? [String: Any]
         let value = unit?["value"] as? String ?? ""
         #expect(unit?["state"] as? String == "translated" && !value.isEmpty, "\(language): \(key)")
-        #expect(!value.contains("\u{2014}") && !value.contains("\u{2013}"), "dash in \(language): \(key)")
-        #expect(key.contains("%@") == value.contains("%@"), "placeholder lost in \(language): \(key)")
+        #expect(
+          !value.contains("\u{2014}") && !value.contains("\u{2013}"), "dash in \(language): \(key)")
+        #expect(
+          key.contains("%@") == value.contains("%@"), "placeholder lost in \(language): \(key)")
         if key == Self.recordTranslateEnglish[4] {
           // The link target survives translation: exactly one link, to the AI Polish page.
-          #expect(value.contains("(enviouswispr://settings/ai-polish)"), "link target lost in \(language)")
+          #expect(
+            value.contains("(enviouswispr://settings/ai-polish)"), "link target lost in \(language)"
+          )
           let parsed = try? AttributedString(markdown: value)
           let links = parsed?.runs.compactMap(\.link) ?? []
-          #expect(links.map(\.absoluteString) == ["enviouswispr://settings/ai-polish"], "\(language): \(value)")
+          #expect(
+            links.map(\.absoluteString) == ["enviouswispr://settings/ai-polish"],
+            "\(language): \(value)")
         }
       }
     }

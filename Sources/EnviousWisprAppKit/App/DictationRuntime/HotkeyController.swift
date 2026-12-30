@@ -111,6 +111,7 @@ final class HotkeyController {
     // model that cannot translate, even for the moment between the two assignments.
     setRecordTranslatedEligible(initialRecordTranslatedEligible)
     hotkeyService.recordTranslatedBinding = settings.recordTranslatedBinding
+    hotkeyService.toggleMeetingBinding = settings.toggleMeetingBinding
     // #5005 §3.9 (Codex whole-diff P2-1): a Translate press that waits (a meeting holding the
     // engine) is rechecked against the revision it carries, so a model switch while it waits
     // starts nothing. Fails closed if this controller is gone.

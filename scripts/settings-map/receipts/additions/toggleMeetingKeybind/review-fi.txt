@@ -1,0 +1,14 @@
+{
+  "language": "fi",
+  "title": "aloita / lopeta kokouksen tallennus",
+  "words": [
+    "kokoustallennus",
+    "puhelutallennus",
+    "EnviousMeet-pikanäppäin"
+  ],
+  "phrases": [
+    "pikanäppäin kokouksen tallennuksen aloittamiseen ja lopettamiseen",
+    "miten aloitan kokouksen tallennuksen toisesta sovelluksesta",
+    "miten lopetan kokouksen tallennuksen toisesta sovelluksesta"
+  ]
+}

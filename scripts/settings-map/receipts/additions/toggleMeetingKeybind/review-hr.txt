@@ -1,0 +1,14 @@
+{
+  "language": "hr",
+  "title": "pokreni / zaustavi snimanje sastanka",
+  "words": [
+    "snimanje sastanka",
+    "snimanje poziva",
+    "prečac za EnviousMeet"
+  ],
+  "phrases": [
+    "globalni prečac za pokretanje i zaustavljanje snimanja sastanka",
+    "kako pokrenuti snimanje sastanka iz druge aplikacije",
+    "kako zaustaviti snimanje sastanka iz druge aplikacije"
+  ]
+}

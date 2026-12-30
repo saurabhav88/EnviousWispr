@@ -1,0 +1,11 @@
+{
+  "language": "fr",
+  "words": [
+    "enregistrement de réunion",
+    "raccourci EnviousMeet"
+  ],
+  "phrases": [
+    "raccourci clavier pour démarrer l’enregistrement d’une réunion",
+    "comment arrêter l’enregistrement de votre réunion depuis n’importe quelle appli"
+  ]
+}

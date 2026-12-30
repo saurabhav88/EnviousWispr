@@ -1,0 +1,13 @@
+{
+  "language": "mt",
+  "title": "ibda / waqqaf ir-reġistrazzjoni tal-laqgħa",
+  "words": [
+    "reġistrazzjoni tal-laqgħa",
+    "reġistrazzjoni tas-sejħa",
+    "shortcut ta’ EnviousMeet"
+  ],
+  "phrases": [
+    "shortcut biex tibda tirrekordja laqgħa",
+    "kif twaqqaf ir-reġistrazzjoni tal-laqgħa minn kwalunkwe app"
+  ]
+}

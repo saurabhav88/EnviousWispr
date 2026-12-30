@@ -110,6 +110,11 @@ enum SettingsDefaultValues {
   static let pushToTalkKeyCode: Int = 49  // Space
   static let pushToTalkModifiersRaw: UInt = NSEvent.ModifierFlags.option.rawValue
 
+  /// Meeting live recording overlay mode (#5746): defaults to Max Stealth (menu bar icon only).
+  static let meetingLiveOverlayMode = "maxStealth"
+  /// Persisted overlay origin `"x,y"` (#5746); empty means default screen placement.
+  static let meetingLiveOverlayOrigin = ""
+
   static let modelUnloadPolicy: ModelUnloadPolicy = .never
   /// #3853: the on-Mac polish helper stays loaded unless the user picks a time.
   static let localPolishUnloadPolicy: ModelUnloadPolicy = .never

@@ -1,0 +1,14 @@
+{
+  "language": "sl",
+  "title": "začni / ustavi snemanje sestanka",
+  "words": [
+    "snemanje sestanka",
+    "snemanje klica",
+    "bližnjica za EnviousMeet"
+  ],
+  "phrases": [
+    "nastavi globalno bližnjico za snemanje sestanka",
+    "kako začnem snemati sestanek iz druge aplikacije",
+    "kako ustavim snemanje sestanka iz druge aplikacije"
+  ]
+}

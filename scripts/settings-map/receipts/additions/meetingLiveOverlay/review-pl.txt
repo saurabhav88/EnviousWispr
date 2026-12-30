@@ -1,0 +1,17 @@
+{
+  "language": "pl",
+  "title": "nakładka podczas nagrywania",
+  "words": [
+    "nakładka",
+    "pływający panel",
+    "pływające notatki",
+    "max stealth",
+    "pasek menu",
+    "udostępnianie ekranu"
+  ],
+  "phrases": [
+    "pływający panel z licznikiem czasu nagrywania",
+    "tylko ikona na pasku menu podczas nagrywania",
+    "czy nakładkę widać przy udostępnianiu ekranu"
+  ]
+}

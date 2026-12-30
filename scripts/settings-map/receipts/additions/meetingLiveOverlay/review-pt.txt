@@ -1,0 +1,17 @@
+{
+  "language": "pt",
+  "title": "painel flutuante durante a gravação",
+  "words": [
+    "compartilhar tela",
+    "partilhar ecrã",
+    "sobreposição",
+    "overlay",
+    "temporizador flutuante",
+    "notas flutuantes"
+  ],
+  "phrases": [
+    "o painel de gravação aparece ao compartilhar a tela inteira?",
+    "o painel de gravação aparece ao partilhar o ecrã inteiro?",
+    "mostrar só o ícone de gravação na barra de menus"
+  ]
+}

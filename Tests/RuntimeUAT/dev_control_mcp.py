@@ -144,7 +144,7 @@ def build_server():
                     "cohere-small"]
     EgOneSize = Literal["full", "mini", "micro"]
     ShortcutRole = Literal["record", "cancel", "recordUnpolished", "recordTranslated",
-                           "quickAdd", "pasteLast", "copyLast"]
+                           "quickAdd", "pasteLast", "copyLast", "toggleMeeting"]
 
     server = MCPServer(
         "ew-dev",

@@ -1,0 +1,16 @@
+{
+  "language": "lt",
+  "title": "įrašymo skydelis ekrane",
+  "words": [
+    "slankusis skydelis",
+    "įrašymo laikmatis",
+    "pastabų langas",
+    "meniu juostos piktograma",
+    "ekrano bendrinimas"
+  ],
+  "phrases": [
+    "ar įrašymo skydelis matomas bendrinant visą ekraną",
+    "įrašant rodyti tik piktogramą meniu juostoje",
+    "atidaryti pastabų langą įrašant susitikimą"
+  ]
+}

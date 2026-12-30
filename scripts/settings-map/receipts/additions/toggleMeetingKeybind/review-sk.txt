@@ -1,0 +1,13 @@
+{
+  "language": "sk",
+  "title": "spustiť / zastaviť nahrávanie stretnutia",
+  "words": [
+    "nahrávanie stretnutia",
+    "nahrávanie hovoru",
+    "skratka EnviousMeet"
+  ],
+  "phrases": [
+    "klávesová skratka na spustenie nahrávania stretnutia",
+    "ako zastaviť nahrávanie hovoru z inej aplikácie"
+  ]
+}

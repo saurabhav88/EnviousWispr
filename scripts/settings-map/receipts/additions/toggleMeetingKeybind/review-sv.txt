@@ -1,0 +1,13 @@
+{
+  "language": "sv",
+  "title": "starta och stoppa mötesinspelning",
+  "words": [
+    "mötesinspelning",
+    "samtalsinspelning",
+    "EnviousMeet-kortkommando"
+  ],
+  "phrases": [
+    "kortkommando för att starta mötesinspelning från valfri app",
+    "stoppa mötesinspelningen från en annan app"
+  ]
+}

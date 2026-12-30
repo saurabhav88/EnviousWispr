@@ -42,7 +42,7 @@ struct ShortcutSettingsTests {
     // F1 to F7 with Control-Option: no default and no Mac shortcut uses them.
     let codes: [ShortcutRole: UInt16] = [
       .record: 122, .cancel: 120, .recordUnpolished: 97, .recordTranslated: 98, .quickAdd: 99,
-      .pasteLast: 118, .copyLast: 96,
+      .pasteLast: 118, .copyLast: 96, .toggleMeeting: 101,
     ]
     for role in ShortcutRole.allCases {
       let code = codes[role]!
@@ -225,7 +225,9 @@ struct ShortcutSettingsTests {
     }
   }
 
-  @Test("recordTranslatedBinding persists on its own key, clears, and loads corrupt data as unset (#5005)")
+  @Test(
+    "recordTranslatedBinding persists on its own key, clears, and loads corrupt data as unset (#5005)"
+  )
   func translatedBindingPersistenceAndClear() {
     let suiteName = "ew.tests.5005.translated.\(UUID().uuidString)"
     let defaults = TestDefaults.suite(suiteName)!

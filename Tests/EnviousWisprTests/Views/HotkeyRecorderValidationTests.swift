@@ -98,6 +98,7 @@ struct HotkeyRecorderValidationTests {
       .quickAdd: "Already used by the add-a-word keybind. Choose another.",
       .pasteLast: "Already used by Paste last dictation. Choose another.",
       .copyLast: "Already used by Copy last dictation. Choose another.",
+      .toggleMeeting: "Already used by Start / stop meeting. Choose another.",
     ]
     let clash: [ShortcutRole: String] = [
       .record:
@@ -112,6 +113,8 @@ struct HotkeyRecorderValidationTests {
       .pasteLast:
         "Clashes with Paste last dictation: one needs a key the other uses on its own.",
       .copyLast: "Clashes with Copy last dictation: one needs a key the other uses on its own.",
+      .toggleMeeting:
+        "Clashes with Start / stop meeting: one needs a key the other uses on its own.",
     ]
     #expect(Set(sameAs.keys) == Set(ShortcutRole.allCases))
     #expect(Set(clash.keys) == Set(ShortcutRole.allCases))

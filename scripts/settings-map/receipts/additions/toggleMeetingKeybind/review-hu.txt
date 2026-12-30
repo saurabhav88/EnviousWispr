@@ -1,0 +1,13 @@
+{
+  "language": "hu",
+  "title": "értekezlet rögzítésének indítása / leállítása",
+  "words": [
+    "meetingfelvétel",
+    "hívásrögzítés",
+    "EnviousMeet-gyorsbillentyű"
+  ],
+  "phrases": [
+    "meetingfelvétel indítása gyorsbillentyűvel",
+    "hogyan állíthatom le a meetingfelvételt egy másik appból"
+  ]
+}

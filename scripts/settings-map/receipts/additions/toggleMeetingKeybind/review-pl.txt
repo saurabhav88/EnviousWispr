@@ -1,0 +1,13 @@
+{
+  "language": "pl",
+  "title": "rozpocznij / zakończ nagrywanie spotkania",
+  "words": [
+    "nagrywanie spotkań",
+    "nagrywanie rozmów",
+    "skrót EnviousMeet"
+  ],
+  "phrases": [
+    "skrót do rozpoczęcia nagrywania spotkania",
+    "jak zakończyć nagrywanie spotkania z dowolnej aplikacji"
+  ]
+}

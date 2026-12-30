@@ -1,0 +1,12 @@
+{
+  "language": "nl",
+  "title": "vergadering starten / stoppen",
+  "words": [
+    "vergaderopname",
+    "EnviousMeet-sneltoets"
+  ],
+  "phrases": [
+    "sneltoets om een vergadering op te nemen",
+    "hoe stop ik de vergaderopname vanuit een andere app"
+  ]
+}

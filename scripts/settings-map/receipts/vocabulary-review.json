@@ -411,6 +411,16 @@
       "id": "meetingNoteAppNotion",
       "review": "additions/meetingNoteAppNotion.json",
       "reviewSHA256": "a3ea5020cb91b81bad879fd860ef634d2d480309cde955fee8840d1dbbae5948"
+    },
+    {
+      "id": "meetingLiveOverlay",
+      "review": "additions/meetingLiveOverlay.json",
+      "reviewSHA256": "9c2178eca82447bdc23baf9ef3ae26b57553fe3d8d26f77076a53aff9f9481ff"
+    },
+    {
+      "id": "toggleMeetingKeybind",
+      "review": "additions/toggleMeetingKeybind.json",
+      "reviewSHA256": "b748ed218b171830d88d43542495dde2e792a40db087dbc237a1162550f212e8"
     }
   ],
   "retiredIDs": [
@@ -508,11 +518,31 @@
       "id": "transcribeFile.feature.privacy",
       "reason": "#5613: the first page of Transcribe a File shows other feature cards; they were never searchable.",
       "issue": 5613
+    },
+    {
+      "id": "selfLearningDictionary.cancel",
+      "reason": "#5673: the bundled dictionary model replaced the downloaded judge; these setup buttons were removed in 182a2933e and were never searchable.",
+      "issue": 5673
+    },
+    {
+      "id": "selfLearningDictionary.download",
+      "reason": "#5673: the bundled dictionary model replaced the downloaded judge; these setup buttons were removed in 182a2933e and were never searchable.",
+      "issue": 5673
+    },
+    {
+      "id": "selfLearningDictionary.removeAndDownload",
+      "reason": "#5673: the bundled dictionary model replaced the downloaded judge; these setup buttons were removed in 182a2933e and were never searchable.",
+      "issue": 5673
+    },
+    {
+      "id": "selfLearningDictionary.retryLoad",
+      "reason": "#5673: the bundled dictionary model replaced the downloaded judge; these setup buttons were removed in 182a2933e and were never searchable.",
+      "issue": 5673
     }
   ],
   "resource": {
-    "sha256": "bf98f34a9b908bc1bf37b52f6ff70880db369d5cd8068751738174fb625580dd",
-    "bytes": 2063079
+    "sha256": "421863f07b92555396e6ccb1e5d35ad0d0a5fb379b1e794a28c204c8add2fdb6",
+    "bytes": 2084458
   },
   "sources": [
     {
@@ -804,7 +834,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "9be2dfd607f5b3fe79f16e10d7ebab86f4bbc6812f780a44f9e521dffa4c6b59",
+      "contentSHA256": "f892e68e3f280d605bc96197b80a4a1ac77cea2d3c561c8e36d707702b999d26",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2756,13 +2786,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-ar.txt",
+            "sha256": "15324d0a1bb4beabe7c7008dbfd5ec6a6e661b562b3c48aac0df2af3cfac90f2"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-ar.txt",
+            "sha256": "cb7c7c04cd3cb8650676cc5e42a250cc6f64681cf5e644b62779fd598b6d2cad"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "e3447bdb12f8c4ea5160e75505f612fe4bb934dcb00e6581a42e6ea6d012a8a0",
+      "contentSHA256": "20dbd4cb948ee3baa44b47227e4575bc41c8510f1ce94181d9123ac23feadf61",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4705,13 +4775,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-bg.txt",
+            "sha256": "8c0bdec337d324fbf9d989883bb54dfbfae36e9ac38750a1c29bccb8833be8c7"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-bg.txt",
+            "sha256": "7fcc2c48d591d3a6e21d332d1fb2335869ba650ad1767ba9e6d9fc0283807119"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "8ba2d17ae8158b930b0dae9b954dbb29af7fea54518d16831966731abba35277",
+      "contentSHA256": "0b47a4d6c4eb0b723e90543418253fee4090cf6ceb4748454baa5eb869821bb4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6654,13 +6764,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-cs.txt",
+            "sha256": "7f3649e047e5a54130a4ac4d22d5c8d789d4b71dc0735837b1972d4bcdc15046"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-cs.txt",
+            "sha256": "a22724e82334332acb85e78b86264d542ce8f5eee782f5e104374913a79c755a"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "2f9d9c23370e7cc061e031c3f35191fe23a1b7ffdb4a12a0801d75bb4dfaa59b",
+      "contentSHA256": "3e76b3902b04d26f43b01d1824e28ab57d93911cc4056ab5a2b21f971299c47d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8603,13 +8753,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-da.txt",
+            "sha256": "25986d88a37236bed2988ce6f9557bcd020ab7fa25d89b2cdc36aaef12473407"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-da.txt",
+            "sha256": "1ec82c95bf153891eb49ae7a3c05529dbf4cdbeaa8c75f4fb892207a87b150c6"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "b9809989324d233125d811902146cdce9e2d75ed91e87bf799189186cb99a835",
+      "contentSHA256": "5abceaf78935643a2274c8565dec8da90e0d2a42bfc10dc01da20e5c2ec7af87",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11149,13 +11339,85 @@
             "sha256": "05b9e733e199b3b5b548755d5a7150ee9fe1ab50284cc64c92c8601af8ccc615"
           },
           "disposition": "Adopted the German edits recorded in additions/5652-notion/reviews.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-de.txt",
+            "sha256": "4e00a35f81bc8386503b67774ecd90c6b08339cb9cd08200735ea0f55b6845b5"
+          },
+          "disposition": "Adopted with the de edits recorded in additions/meetingLiveOverlay/council-de-digest.md."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "GPT (Azure) and Gemini (Antigravity quota) reviewed the German words and phrases after the isolated language check.",
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/council-de-prompt.txt",
+            "sha256": "ff6790a49846d9d53bb261f6780d076462435bea937a010d9e4e1cf9cc56308e"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/council-de-digest.md",
+            "sha256": "6ffec3a984c3bba018b5030a281186eee1b9832de235daff85b897c634056d96"
+          },
+          "disposition": "Adopted the German edits recorded in additions/meetingLiveOverlay/council-de-digest.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-de.txt",
+            "sha256": "433f630abb7af718e7246b2d893e22b4e5496ef086e03b8af0465f5ead89399a"
+          },
+          "disposition": "Adopted with the de edits recorded in additions/toggleMeetingKeybind/council-de-digest.md."
+        },
+        {
+          "kind": "german-council",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "GPT (Azure) and Gemini (Antigravity quota) reviewed the German words and phrases after the isolated language check.",
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/council-de-prompt.txt",
+            "sha256": "d8eb1d1ab00389bed25da9ae7d2f0ac1b581baacfb17923d65691df83706c675"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/council-de-digest.md",
+            "sha256": "da19bbccb75fe518e6f3b33589291f5c731ef3dd5a10efb6ba2ceca437eed102"
+          },
+          "disposition": "Adopted the German edits recorded in additions/toggleMeetingKeybind/council-de-digest.md."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "2ea229d7cfa047ac1efd0f724fc57de6200da88cc2b8de8b561b284480b242fc",
+      "contentSHA256": "f92a01c7b149b6ce537e59763fd8f941b28932fc7eab8cad09d1a3ede05ad5b3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13107,13 +13369,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-el.txt",
+            "sha256": "78fcf140540bc6a055232c2abc7c6feea5a9b946138f0a850d5a81cdef7ea2d7"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-el.txt",
+            "sha256": "602daf4a7263a6dac63a0170a4ee2b7fd65a3324a24901ac07feed379f5e26d6"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "aa16cc76b797f5ba906d507e3e1ce61362ffb2ae0d711056f563308bed6b88a9",
+      "contentSHA256": "d595066849b2eef61e8219c5a4ac1fdc7965aaeb83a9e418b6825291e139bcb4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15090,13 +15392,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-en.txt",
+            "sha256": "ecb58d473ff54f4f9850ebc2db6b47749a2e9f09c25df08961d03d17f116f32f"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-en.txt",
+            "sha256": "0076f14595b85390613a1c651d7fa04b887af0c7018bc8f8bb07f46b2db0197c"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "94bee7af1509cc14aab2d9dd16df460624d99ca3d6f733aaa58462cdadcb3a6f",
+      "contentSHA256": "5879aa09ab9793434d9b73d936ccfbbf400ffb0ff24985dad9b807d093b26fd4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17069,13 +17411,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-es.txt",
+            "sha256": "456cfa1d82aee68db14d1c11253d6923249e63e91cc6caae49a570359e934386"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-es.txt",
+            "sha256": "b39e35c92b80c60f6783426542ac30aa51c1b20feba36f819d874141a02dd9b3"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "72210818ef7bad016e8b98c9332d613997ab5b63a5bb00dd9d255428d49a1609",
+      "contentSHA256": "c568943311bf60fd6503692522fc23f44dbb479e8850a077e96719e62b8a67b3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19018,13 +19400,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-et.txt",
+            "sha256": "789b4d77e9c68643837c303224c63a2adc271b141fad5e935fae545842dcdb94"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-et.txt",
+            "sha256": "a7065024ba758896c7ae5c0c30e2776b3e723095d586eb209c92c1a10e517c37"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "1f0f84ac9992f4a70a090f02cefbcf49ea500d7dcbec7c135581bb729d8d505e",
+      "contentSHA256": "2ee7f8bf7ccc8d8abe3981f78bc682fffc67fbcab02779fe6e4132d8a363a318",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20967,13 +21389,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-fi.txt",
+            "sha256": "d10c5cd37b20ad08ebc2db93b38ab8bde9be5d7fbf9b19b4f836ae9e4f7b6b37"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-fi.txt",
+            "sha256": "f280da89c841ad87b7a18346df7102c897d9421a0d908c14ffa4ad6a07ad8b87"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "2493a4582cc7002d748e40ee3bc5bc69d67dcb4bfecd7cdbecd03030e2a3fd4a",
+      "contentSHA256": "b21dab995044991460830639973942f33dbed5ecd03ce11d696d1eb935f73bd6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22937,13 +23399,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-fr.txt",
+            "sha256": "709039671a83502bb1dfef04cef0a212e90618a554e8bfd09f43da4b43719173"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-fr.txt",
+            "sha256": "16034611b3982468812a83e15cc460f3bf231f94c2bfb3147309c017f84f9c55"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "f3a1b8b5dc5f1286d318cbd001572140258cf0bdb54f3a4b44d5e10bbaa20636",
+      "contentSHA256": "6df85af5efe025a184e8e74fa1961f4953bff36558960026f1ece3bec991e871",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24886,13 +25388,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-hi.txt",
+            "sha256": "c0797aea9f8cae63f43735645f5f96dcc2204ab488fbdff6b7558792cacc51e5"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-hi.txt",
+            "sha256": "c73ed174dbfa7d762743af895632f92cfac73970a33654d9d7c97b8e6c9293a5"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "d097858c665750dff564f106daaf099d9e7ebe0a6cda4418976065124eac37e5",
+      "contentSHA256": "7f7206afceae2a1a67ecbfe850a322adf74e907deb0037b3f4c5bc1e730b591a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26835,13 +27377,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-hr.txt",
+            "sha256": "c45ee2edf166dfb801b74083527f106acd41b4c27aeeb1e5b5620480d53cbd99"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-hr.txt",
+            "sha256": "897fe443219f5c7d92331eff3a3c877ca15bc69148dc5b1471cab61d6a659e80"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "7da4e302ff3e03ab99bb91e221a0e2e251ee21a808b4de38374aaf89c377e0f9",
+      "contentSHA256": "de4ad7d65edb046e5d2707a029300606c3accb9e3a3b9a3335a99cd576546b46",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28784,13 +29366,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-hu.txt",
+            "sha256": "f654b7b115e999bc1ebffddeaba287dc811c66d4a5597f57a8c1188af639231e"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-hu.txt",
+            "sha256": "5e0a08a0adfbb0a42c471f8cb17ddcba923598d2633683ce6b597f8d33570230"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "69bae603824d4420d8d7a49c26454d95271169f308d21832d01413ebc341271f",
+      "contentSHA256": "6452e79873cf4955c0d6934210eda6b3145d8a917386c93925bccc4b835733e2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30742,13 +31364,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-it.txt",
+            "sha256": "cf30b7bbcfc387d4f5587dbf60af3830fed0ff2ec0003c07c24a6bf475245c2a"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-it.txt",
+            "sha256": "97ea4ec2b0c093c5b03fb175bae09be7d7ea2f57bcce399e0751ca7e5e9cc945"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "193848778fab538d51cf861fa5883eea48b76880a0af8cf448d55468710b5f17",
+      "contentSHA256": "c9d7984c164c668f7fdaf02eef1f8bca8e809fdd2dd07b98006aac9504edff21",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32691,13 +33353,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-ja.txt",
+            "sha256": "c835c010af981e0cc6d671c3555c0060fa292f4ffc9ca5d812298a433b62e80f"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-ja.txt",
+            "sha256": "37ead63147b3ce8fd0e09fcac34f604995ec0797ae484001d07a5969f95451e3"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "db1816e1afa07f22f3edc361be943b01a80af497e2851a60e5363f9b72ad54ec",
+      "contentSHA256": "bee4cc164ccd282d6010d950c64c648369598f06314cb35cbede9750f1c5ba78",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34640,13 +35342,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-ko.txt",
+            "sha256": "80782bf269b93f6c57c37c6c493ae50a0cb6ffef9005cc383197f5763e49469f"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-ko.txt",
+            "sha256": "6983abb1d44adde96d07a13aa2c99ddab3738523b78b59f9e8ee6aa2def960d9"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "e24d28a474767c4de036dcde3da5fe7806635039c70a657f65c1c5ea939592db",
+      "contentSHA256": "a60e07717c22a47937107ba9a9a66a72837ad18bfe95a91add0bcc68ae97ca76",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36598,13 +37340,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-lt.txt",
+            "sha256": "7577baa7bb678819b6fe94120de8995e216fcdee892108666d31b5f6696ea7a6"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-lt.txt",
+            "sha256": "4be32325a71ec620c5e6985ebc0786e0e5fee812b057c29d7a6f7129fcadf652"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "e624c8038dd4829fa3b4fee547ad759c39beb23b41472f40046297ff340b3af9",
+      "contentSHA256": "986b417d8f4663541d616d49c58566c60ac2e34fd27276663461ebdee01decbd",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38547,13 +39329,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-lv.txt",
+            "sha256": "68d61d8c4d1bd77584957b99fffeb6928279878fbb0dca73ff18b186bf7a41de"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-lv.txt",
+            "sha256": "03d361a4a6a40ed5536a3e5451ae76acc5e75ab600f73b1d9f42c86e2328df7c"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "17a333b53330bf9733b8e36e01ecd9f6f7948e2b79e5e7598f0e72b2bd501cce",
+      "contentSHA256": "a8f654e97b117ee6ae059b8a5dd7985c84ba2dab0e087f52ee56d16a75a6cd40",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40505,13 +41327,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-mt.txt",
+            "sha256": "12865dea0229a89ebea98f3bc3a986caf5dd670edd5e8abb162641cf93ad290a"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-mt.txt",
+            "sha256": "8f6de52e530478a4a9afbd243d786a8711b7919398568625187186d31d72a790"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "fc4362650b18999f1640566c3c92df01b2303318481c4da38fcf97478224beff",
+      "contentSHA256": "6a4e00e309942e8aad85922ab3093803a9ac573f948ca61900612a31bbfe2d33",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42454,13 +43316,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-nl.txt",
+            "sha256": "e5fec08127aeacdf58e5ada9b0274adf89e197258f756d839ba40b4dccb9d420"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-nl.txt",
+            "sha256": "a9c289ec365100bed1341062e48517fc9f06d3d7da3ebff949986d277c9ad28c"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "51254164efa339c5e5aa20a7ae48f88207febf8c90c1e25f11139c657a5ee363",
+      "contentSHA256": "b341d4851825a79ab71f8934c5f9102f56e36afe8b1631094eb92080b16e1227",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44403,13 +45305,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-pl.txt",
+            "sha256": "0ce1feb2ceb5f7904a9e84e35d151cb2fbe116609e42fc43971f3ee42597109c"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-pl.txt",
+            "sha256": "d2c0469bb8cf758ba175e02cad35b0b29e57f96b9eb2c66f64818a4bdac346d8"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "d4a4e86172dd40884422960ec535c23a8f58024a0fa1f2a9d6745e67f1cbc358",
+      "contentSHA256": "7fab707bf6e6ece64b12726e27ad6e0d19803d58966f6f38c6c28f4ddbfa89df",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46360,13 +47302,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-pt.txt",
+            "sha256": "a58d94d904cdea021b8ec19f36e4c130dac17c26ad0e55d11de242d70ed277fc"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-pt.txt",
+            "sha256": "98675b63e4063a4f569af08f2299477ec6893ed31a410e9dce0b381642e59013"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "130fae9ad7b74268bb3added4f8716ee5c1db82cf457f9736a719e05441dad35",
+      "contentSHA256": "5516680da1c6fa24f8d9c1ae309fe60042a2d8f09769c62a28602433dfcf3e47",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -48309,13 +49291,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-ro.txt",
+            "sha256": "a19390e60e2ff703207c064f12749406dec18b7dc7300e5294e5472e7395f8bd"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-ro.txt",
+            "sha256": "593c50ed56fd735df7447f9c954aaa4cf303f0c23a1e622127bb3de02d298046"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "be2f717eeb70696e425e198e2becc4a9aa3123864da0e189b88aacc3e47c1be6",
+      "contentSHA256": "2d05404247ae24aa79411751b283b93e35b3aeefb335370d90013cc4ef3bd118",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -50258,13 +51280,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-ru.txt",
+            "sha256": "b4cd711b81b4f012bcee8ec654654e1274fdde1145225758bff5f9ac2661853c"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-ru.txt",
+            "sha256": "58fcdc28ac3370bfae352eb3b084e34d83ca8822f8feccb7ef5f8badd406e8bc"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "5496b12a86044c6304043a12a5c75031e9051db0d9e0eefddfd0d8c7b0a4672f",
+      "contentSHA256": "cbfa3568cc26c6cd5b306ce673327287c2da4a1e0931f578e207d2b33b8bfd85",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -52207,13 +53269,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-sk.txt",
+            "sha256": "3ac289e35c1695d9e131c181eaf0de9f0323cff2bb279b695e7b8aa9eb7a030e"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-sk.txt",
+            "sha256": "e9eb4b01543d1449ff481d21f8c245dcab84bab55ac86f7d9c23455d695886fc"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "d755bb6cd04fe6bd02d4ab8195596889cfd41dcb454ee75f4b42471e0850968f",
+      "contentSHA256": "a906ea8f2d0c18b585e2a459edf5d7593dd6b37e2a73ed515e54bb0b1ab23a15",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -54165,13 +55267,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-sl.txt",
+            "sha256": "6b9c9b737baa8cd12477077aea2ae1f5e5a2a7d68bc7630160bce7fc5d5ecdc2"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-sl.txt",
+            "sha256": "584aa28bea9eff4e80f36831d0decbd099b1f5a6116e38eeed00e192969ab58c"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "4e47fc3b1e27d3d880d7acd53da87bbad45cab35479386010c03ce13780d40f8",
+      "contentSHA256": "4c40e003561c8f64ce52bceb87e03aadcce581f42a06c0ede140a3f4b8d8153d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -56114,13 +57256,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-sv.txt",
+            "sha256": "5f679076f3ffe31728ba57b565d63302632d4c4553f93885e8a68ab4af432d4c"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-sv.txt",
+            "sha256": "21016e437a6d6368b05bbcf42bfb04fabc41f2af0187059c92375b5d22edf075"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "7133b0599f84d37950e46a4b2dbaf58bca051244e5e61de09d4bcd6350a183c7",
+      "contentSHA256": "f95704532daf748f4bf5120b677afe653b81248c418523524373d8593f4b3f23",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -58063,13 +59245,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-tr.txt",
+            "sha256": "0729da4f21e5a801d819f132229556265b353b9077e78d2ec95cdcb31a6de530"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-tr.txt",
+            "sha256": "deb8f4e2c9e1b8cbaf2f9f382176e341cc1946cbe3caa8e23fe908a98e0c0748"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "c604f09eb3e260603c13223a5449190b7a79a0fd1b16c4b5c579d9a55cb1261d",
+      "contentSHA256": "3d6ab795175eaef9b4853f3617e16bb7ce038a7e8480c072c1ac4ac942d70dde",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -60021,13 +61243,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-uk.txt",
+            "sha256": "85826759928a7b18a569f7b558dd9b1d4c9699a44bcaebad9597fcb43658c397"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-uk.txt",
+            "sha256": "d0063390214f04ec3f00ee5de0035a3443aff01c2a3ca77f2f1a4bedd5183c3b"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "4c1de664eb74fc2923963e988d5cebb8c984010aeae8b08fb90ecd87874f1470",
+      "contentSHA256": "97ec4b8f46860891d02be2b2b4678d52f0549e821e67aaea83e41e30d819d801",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -61970,13 +63232,53 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-vi.txt",
+            "sha256": "a120430cde2e8a4ececfd21aeee72e17ed7383e6e7e3bcad7ca3fe9d578e9a15"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-vi.txt",
+            "sha256": "8df1ac0ef16f450153ae76b6e581dc3ed92a1e3370f5a40ea545b6a798ddc75e"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "3c701c33bcfee017b102cc71c96601b97866599a5ecdb455957066cb69d557c1",
+      "contentSHA256": "02d32acb0a3da20e3126d97ad8c48246a671a931de1d1b0b6aae2a727672c1e3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -63919,6 +65221,46 @@
             "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingLiveOverlay",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/meetingLiveOverlay/draft.json",
+            "sha256": "dfbab2597d9941952c354756895646be3f06e80d4ad8175649ed6f6dc58099fc"
+          },
+          "prompt": {
+            "path": "additions/meetingLiveOverlay/review-driver.py.txt",
+            "sha256": "abd11c4366ea0bd6d8949d56182fb87dbf92b39206c1b077c79386820cade8e0"
+          },
+          "output": {
+            "path": "additions/meetingLiveOverlay/review-zh.txt",
+            "sha256": "4a63b39aad0774164ec68f7d49f7a814ee4e335ed5ef36878614ed4709d520ab"
+          },
+          "disposition": "Adopted."
+        },
+        {
+          "kind": "addition-content",
+          "id": "toggleMeetingKeybind",
+          "issue": 5746,
+          "date": "2026-12-30",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with sibling settings); first draft by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/toggleMeetingKeybind/draft.json",
+            "sha256": "79f02a063dc3148d4af4cb347b3a3a53989905fd9a992a8cd56f0c8062dbb6a7"
+          },
+          "prompt": {
+            "path": "additions/toggleMeetingKeybind/review-driver.py.txt",
+            "sha256": "6fd2df674d0287a7353f427dfaaaf5661f6b5def332a19b1f2926e851ccee6d1"
+          },
+          "output": {
+            "path": "additions/toggleMeetingKeybind/review-zh.txt",
+            "sha256": "995fd2e3efda2e1a4c884eb63f5ac86694a7b76ecfe6fa5f035eea574b8e4ba1"
+          },
+          "disposition": "Adopted."
         }
       ],
       "phraseExemptions": []
@@ -64030,12 +65372,17 @@
     "meetingCallDetection": "7ae4896de9da439337589120b6338cb98aef3d7953ab527c12f3e3c7f85f3420",
     "meetingCaptureCallSound": "0db6ed871c23b54df99053c09432e3f68be6e1cf1ca3e52644d9dc2a190768ec",
     "meetingFollowsCallMute": "24803fad4615bc95fe0b2e6620b4b8ff3cef6781e6f31751b57d0cd17b166e96",
+    "meetingLiveOverlay": "2735bc8e93351b52e55a804982d8da6d466d35c3c511be0979d5432a410f4fe5",
     "meetingLiveWords": "0ac83eccb954a1c6faf57390e6fb2208e9812f86bab8247cf20d2dcfed01cffe",
     "meetingLiveWords.apple": "f0c4896f86584c8eb2002ee647d666324d0cfce50440b66b2fc92e317bd713a8",
     "meetingLiveWords.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
     "meetingLiveWords.universal": "c1acb29da84332b353c621c52d433c95655b48cfc27b5dedcd0832d5a7642028",
     "meetingLiveWordsLanguage": "77c308e505fe0f714e82151342dc2dd27b4cea356418b1c3e424ed5a4590f54c",
+    "meetingNoteAppAppleNotes": "ca5e42c98ffaf98749731da96b2b17160111ee7fa2cb5e2e464f333a1f7fb09e",
+    "meetingNoteAppNotion": "3b2d5acd67f653902c24b7b42fd362de5a3110484979741fd194bc6a08268855",
+    "meetingNoteAppObsidian": "0504e7dd776123f7e7cdd27bc0fa4714d45d2869602200a2ac62a8065eb4d00e",
     "meetingRecordingRetention": "a00650f6677fa74e336a7723587104b05f874271457e45b1e6c041eddea1c933",
+    "meetingSendEveryoneElse": "4d8ee83a0d1c995e373d88ec9b03764b2b2fb88cffa459916c31e2b4ea002e2c",
     "meetingSpeakerLabels": "ced92b6aea5468858dc4aca36461b08589e2f1d4e8c73d18b7acc125f4074ca9",
     "meetingSummaryEngine": "a3e8025b87c7365d0648535e036b67256175573bc95b22dec330e897d6498cd1",
     "meetingSummaryEngine.appleIntelligence": "edd6d793908512b37d4e975095884986eb2a2f29e7caaa96f307310151d79c46",
@@ -64059,6 +65406,7 @@
     "meetings.tab.callApps": "d3596e3b3103efb3058bf9e1253e2fe28aebff3b81cc3dac6346c7545e877266",
     "meetings.tab.general": "eb61dcc5ade549cbc95f3534cb1266185805c18a5a4bc409678408f601e8cce6",
     "meetings.tab.models": "0886ddc9f26c8f038e1bb88d14e41868b5aeee642f4b01ced443501fb5bbc5d4",
+    "meetings.tab.noteApps": "678e8cef5ccea8b46dbf22d74be05aad1169ec00558aeb9d690c0f4695a22a33",
     "meetings.tab.permissions": "659b60cb068e578a1d1dad89d85db0622749e04467fcbbd65dbb456c912351f6",
     "meetings.tab.summaries": "40ca427fd8b3649ecc78683f4545f34cec17c19605cd19ed359e34032e1d22fb",
     "micReadiness": "bf8b4b6cae2085a1dff902e99abf148a5adb4f508c89ef195283d205992f0472",
@@ -64151,6 +65499,7 @@
     "s1Tone.semiCasual": "062153676d7f17313d101d61ab2d6b69134b61f1f28d224e85655a10c41f32f4",
     "s1Tone.semiFormal": "1502974d8ccf74f594f04a3000e8a3166aaadb5daac96b6e37153d5541318fe2",
     "saveDictationRecordings": "a17435f4b196318bdc58ffa7e332cd28b0ddd145c36dff91eeaa8ad42ce1f745",
+    "screenAwareness": "ba4f58ab9c510bbac627d8a89ec347ca2251fb38b9b4d13d475d02bbed61f771",
     "selfLearningDictionary": "c34c3d5e98acbd760c647bc2f105ca4f9bf902440a1aa08defbddef8c4a5ebaf",
     "selfLearningDictionary.forgetMemory": "ad1af8fde2896fcda2b7f152ebcb9f9537f688fef0de7809067e38e08607bd95",
     "selfLearningDictionary.learnMore": "4d312e93ce5f0565e9506db62ecc1c6a42894567ec5476e1abbce81f4b47cd16",
@@ -64189,6 +65538,7 @@
     "theme.dark": "2f0c1a25e288e68489589b4f011dc3dcedec57760d5a92663974bd04467e04cc",
     "theme.light": "70febc19180da84aee8ef6bf4944d227c61a0496a681448d7eeec61e280282bc",
     "theme.system": "11c97136032fb94fecb8f3c4400342ff39f9f3b69f8aa485ab690f418d922840",
+    "toggleMeetingKeybind": "f189fa28598dd8c7c71967539c734aa0c0160bfc7128ec2c6388fc0a51d66c26",
     "transcribeFile.steps": "69070954f3133150ac51aeb80ba0e6341272aa12bcb816d4b20b2871622ccb23",
     "transcriptionEngine": "e1ced094d476f72ca67962506f3ab8123e2613c8da91613e1b7e4688c6409a7b",
     "transcriptionEngine.allLanguages": "8dc9091119f424fc0f83642b3570ece75101b5f49eddeb2b0176f78691b8aae4",
@@ -64231,13 +65581,7 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
-    "screenAwareness": "ba4f58ab9c510bbac627d8a89ec347ca2251fb38b9b4d13d475d02bbed61f771",
-    "meetingNoteAppObsidian": "0504e7dd776123f7e7cdd27bc0fa4714d45d2869602200a2ac62a8065eb4d00e",
-    "meetings.tab.noteApps": "678e8cef5ccea8b46dbf22d74be05aad1169ec00558aeb9d690c0f4695a22a33",
-    "meetingSendEveryoneElse": "4d8ee83a0d1c995e373d88ec9b03764b2b2fb88cffa459916c31e2b4ea002e2c",
-    "meetingNoteAppAppleNotes": "ca5e42c98ffaf98749731da96b2b17160111ee7fa2cb5e2e464f333a1f7fb09e",
-    "meetingNoteAppNotion": "3b2d5acd67f653902c24b7b42fd362de5a3110484979741fd194bc6a08268855"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

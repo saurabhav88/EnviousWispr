@@ -95,6 +95,7 @@ struct MeetingsView: View {
       VStack(alignment: .leading, spacing: 16) {
         BrandedSection {
           BrandedRow { MeetingCallDetectionRow() }
+          BrandedRow { MeetingLiveOverlayRow() }
           BrandedRow { MeetingCallSoundRow() }
           BrandedRow { MeetingTurnsOffDictationRow() }
           BrandedRow { MeetingFollowsCallMuteRow() }
@@ -755,6 +756,33 @@ enum MeetingsCopy {
   static let callDetectionNeedsNewerMacOS = LocalizedStringResource(
     "Noticing calls needs macOS 14.2 or later. You can still start recordings from the menu bar.",
     comment: "EnviousMeet page: below macOS 14.2 call detection cannot run.")
+  static let liveOverlayTitle = LocalizedStringResource(
+    "Live recording overlay",
+    comment: "EnviousMeet page: 3-mode visibility choice while recording a meeting.")
+  static let liveOverlayShort = LocalizedStringResource(
+    "Asks macOS to leave the overlay out of screen shares. A full-screen share can still show it. Use Max Stealth when sharing your whole screen.",
+    comment:
+      "EnviousMeet page: short helper line under Live recording overlay disclosing best-effort screen-share behavior."
+  )
+  static let liveOverlayHelp = LocalizedStringResource(
+    "Max Stealth shows only the animated menu bar icon. Floating Pill shows a draggable timer pill with Notes, Stop, and Hide. Notes Overlay shows a draggable notes card while recording. Both floating modes ask macOS to stay out of screen shares, though a full-screen share can still show them depending on the call app. Use Max Stealth when sharing your whole screen.",
+    comment: "EnviousMeet page: help for Live recording overlay.")
+  static func liveOverlayChoice(_ mode: MeetingLiveOverlayMode) -> LocalizedStringResource {
+    switch mode {
+    case .maxStealth:
+      LocalizedStringResource(
+        "Max Stealth",
+        comment: "EnviousMeet page: Live recording overlay choice showing only the menu bar icon.")
+    case .floatingPill:
+      LocalizedStringResource(
+        "Floating Pill",
+        comment: "EnviousMeet page: Live recording overlay choice showing a compact timer pill.")
+    case .notesOverlay:
+      LocalizedStringResource(
+        "Notes Overlay",
+        comment: "EnviousMeet page: Live recording overlay choice showing a floating notes card.")
+    }
+  }
   static let callAppsTitle = LocalizedStringResource(
     "Notice calls in",
     comment: "EnviousMeet page: the list of call apps EnviousMeet watches, each with a switch.")

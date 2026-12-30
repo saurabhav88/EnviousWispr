@@ -1,0 +1,12 @@
+{
+  "language": "es",
+  "words": [
+    "grabación de reuniones",
+    "grabación de llamadas",
+    "atajo de EnviousMeet"
+  ],
+  "phrases": [
+    "atajo para empezar a grabar una reunión desde cualquier app",
+    "cómo detener la grabación de tu reunión desde otra app"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "language": "da",
+  "title": "start / stop mødeoptagelse",
+  "words": [
+    "mødeoptagelse",
+    "EnviousMeet-genvej"
+  ],
+  "phrases": [
+    "tastaturgenvej til at starte en mødeoptagelse",
+    "stop mødeoptagelsen fra en anden app"
+  ]
+}
