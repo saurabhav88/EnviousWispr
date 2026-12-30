@@ -195,7 +195,7 @@ final class CallDetectionCoordinator {
     self.discovery.hasQueuedPress = { [weak self] in self?.queuedPress != nil }
     self.discovery.onProjectionChange = { [weak self] in self?.observe() }
     self.discovery.onChange = { [weak self] in self?.step() }
-    self.discovery.updateCustomCallApps(dependencies.settings.meetingCustomCallApps)
+    self.discovery.updateCustomCallApps(registeredCustomBundleIDs)
   }
 
   /// Starts call detection, waking its presentation clock only on demand.
@@ -237,9 +237,17 @@ final class CallDetectionCoordinator {
     step()
   }
 
+  /// #5750: single normalized custom call-app registration set shared by discovery, policy, and
+  /// the debug call simulator.
+  var registeredCustomBundleIDs: Set<String> {
+    Set(
+      CallAppCatalog.normalizedCustomBundleIDs(
+        deps.settings.meetingCustomCallApps, ownBundleID: Bundle.main.bundleIdentifier))
+  }
+
   /// #5750: syncs user-added custom call-app bundle IDs into discovery and re-evaluates policy.
   func customCallAppsChanged() {
-    discovery.updateCustomCallApps(deps.settings.meetingCustomCallApps)
+    discovery.updateCustomCallApps(registeredCustomBundleIDs)
     step()
   }
 
@@ -522,9 +530,7 @@ final class CallDetectionCoordinator {
     return .init(
       now: now, meeting: meeting, dictationActive: deps.dictationActive(), mode: mode,
       appsOff: currentAppsOff(from: settings.meetingCallAppsOff),
-      customBundleIDs: Set(
-        CallAppCatalog.normalizedCustomBundleIDs(
-          settings.meetingCustomCallApps, ownBundleID: Bundle.main.bundleIdentifier)),
+      customBundleIDs: registeredCustomBundleIDs,
       setUp: settings.meetingOnboardingComplete,
       startBlocked: startBlocked,
       firstTipShown: settings.meetingCallFirstTipShown,

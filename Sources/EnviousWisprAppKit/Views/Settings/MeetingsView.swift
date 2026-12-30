@@ -772,7 +772,7 @@ enum MeetingsCopy {
     "Remove",
     comment: "EnviousMeet Call Apps tab: removes a user-added calling app from the list.")
   static let customCallAppDetail = LocalizedStringResource(
-    "Always asks before recording. Uses your microphone only.",
+    "Always asks before recording. Detects calls by microphone use.",
     comment: "EnviousMeet Call Apps tab: short line under a user-added calling app.")
   static let customCallAppNoBundleID = LocalizedStringResource(
     "Couldn't read that app's identifier.",

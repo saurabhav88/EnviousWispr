@@ -59,9 +59,12 @@
         guard let rows = value as? [[String: Any]] else {
           return .failure(.badArgs, "holders must be a list of objects")
         }
+        let customBundleIDs = coordinator.registeredCustomBundleIDs
         var list: [CallDetectionCoordinator.SimulatedHolder] = []
         for (index, row) in rows.enumerated() {
-          switch Self.holder(row, defaultPID: Self.firstFakePID + Int32(index)) {
+          switch Self.holder(
+            row, defaultPID: Self.firstFakePID + Int32(index), customBundleIDs: customBundleIDs)
+          {
           case .failure(let message): return .failure(.badArgs, message)
           case .success(let holder): list.append(holder)
           }
@@ -76,13 +79,18 @@
       case failure(String)
     }
 
-    private static func holder(_ row: [String: Any], defaultPID: Int32) -> HolderParse {
+    private static func holder(
+      _ row: [String: Any], defaultPID: Int32, customBundleIDs: Set<String>
+    ) -> HolderParse {
       guard Set(row.keys).isSubset(of: ["bundleID", "input", "evidence", "url", "pid"]) else {
         return .failure("a holder takes bundleID, input, evidence, url and pid only")
       }
       guard let bundleID = row["bundleID"] as? String,
-        let rule = CallAppCatalog.rule(forBundleID: bundleID)
-      else { return .failure("bundleID must be a call app in the catalog") }
+        let rule = CallAppCatalog.rule(forBundleID: bundleID, customBundleIDs: customBundleIDs)
+      else {
+        return .failure(
+          "bundleID must be a call app in the catalog or a registered custom call app")
+      }
       let input: CallMicrophoneWatcher.Input
       switch row["input"] as? String {
       case "active": input = .active

@@ -838,7 +838,7 @@ import os
           now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.isCurrentTarget = { _ in true }
-      sources.updateCustomCallApps(["com.vendor.dialer"])
+      sources.updateCustomCallApps(["com.vendor.dialer"] as Set<String>)
       sources.promptDemand = true
       sources.beginRecordingDemand()
       let custom = CallMicrophoneWatcher.Holder(

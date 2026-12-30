@@ -71,13 +71,12 @@ final class CallSourceDiscovery {
     customBundleIDsLock.withLock { $0 }
   }
 
-  /// #5750: updates the custom call-app set read by the watcher queue and speaker-source checks.
-  func updateCustomCallApps(_ raw: [String], ownBundleID: String? = Bundle.main.bundleIdentifier) {
-    let normalized = Set(
-      CallAppCatalog.normalizedCustomBundleIDs(raw, ownBundleID: ownBundleID))
+  /// #5750: updates the pre-normalized custom call-app set read by the watcher queue and
+  /// speaker-source checks.
+  func updateCustomCallApps(_ customBundleIDs: Set<String>) {
     let changed = customBundleIDsLock.withLock { current -> Bool in
-      guard current != normalized else { return false }
-      current = normalized
+      guard current != customBundleIDs else { return false }
+      current = customBundleIDs
       return true
     }
     guard changed else { return }

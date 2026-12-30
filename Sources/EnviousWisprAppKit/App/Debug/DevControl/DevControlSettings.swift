@@ -392,7 +392,7 @@
       case .meetingCustomCallApps:
         return set(Codec.string(value)) {
           settings.meetingCustomCallApps = CallAppCatalog.normalizedCustomBundleIDs(
-            $0.split(separator: ",").map(String.init))
+            $0.split(separator: ",").map(String.init), ownBundleID: Bundle.main.bundleIdentifier)
         }
       case .meetingCallNoCounts:
         return set(Codec.string(value)) { settings.meetingCallNoCounts = $0 }

@@ -66,22 +66,40 @@ public enum CallAppCatalog {
     customSwitchPrefix + bundleID.lowercased()
   }
 
-  /// Normalizes user-added custom call-app bundle IDs: trims whitespace, lowercases, drops empty
-  /// entries and entries containing commas or whitespace, optionally excludes built-in catalog IDs,
-  /// excludes EnviousWispr itself when supplied, and deduplicates preserving order.
+  public enum CustomBundleValidation: Equatable, Sendable {
+    case valid(String)
+    case invalid
+    case ownApp
+    case builtIn
+  }
+
+  /// Validates a single user-added custom call-app bundle ID against formatting, self-exclusion,
+  /// and optional built-in catalog exclusion rules.
+  public static func validateCustomBundleID(
+    _ raw: String, excludingBuiltIns: Bool = true, ownBundleID: String? = nil
+  ) -> CustomBundleValidation {
+    let id = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard !id.isEmpty, !id.contains(","),
+      id.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
+    else { return .invalid }
+    let own = ownBundleID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if let own, !own.isEmpty, id == own { return .ownApp }
+    if excludingBuiltIns, rule(forBundleID: id) != nil { return .builtIn }
+    return .valid(id)
+  }
+
+  /// Normalizes user-added custom call-app bundle IDs via `validateCustomBundleID`, deduplicating
+  /// valid entries while preserving order.
   public static func normalizedCustomBundleIDs(
     _ raw: [String], excludingBuiltIns: Bool = true, ownBundleID: String? = nil
   ) -> [String] {
-    let own = ownBundleID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     var seen: Set<String> = []
     var result: [String] = []
     for entry in raw {
-      let id = entry.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-      guard !id.isEmpty, !id.contains(","),
-        id.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
+      guard
+        case .valid(let id) = validateCustomBundleID(
+          entry, excludingBuiltIns: excludingBuiltIns, ownBundleID: ownBundleID)
       else { continue }
-      if let own, !own.isEmpty, id == own { continue }
-      if excludingBuiltIns, rule(forBundleID: id) != nil { continue }
       if seen.insert(id).inserted { result.append(id) }
     }
     return result

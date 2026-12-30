@@ -123,6 +123,17 @@ struct CallBundleIDTests {
       CallAppCatalog.normalizedCustomBundleIDs(
         [" COM.Vendor.Dialer ", "us.zoom.xos", "com.vendor.dialer", "bad,id", "com.me.app"],
         ownBundleID: "com.me.app") == ["com.vendor.dialer"])
+    #expect(
+      CallAppCatalog.validateCustomBundleID(" COM.Vendor.Dialer ", ownBundleID: "com.me.app")
+        == .valid("com.vendor.dialer"))
+    #expect(
+      CallAppCatalog.validateCustomBundleID("bad,id", ownBundleID: "com.me.app") == .invalid)
+    #expect(
+      CallAppCatalog.validateCustomBundleID("   ", ownBundleID: "com.me.app") == .invalid)
+    #expect(
+      CallAppCatalog.validateCustomBundleID("com.me.app", ownBundleID: "com.me.app") == .ownApp)
+    #expect(
+      CallAppCatalog.validateCustomBundleID("us.zoom.xos", ownBundleID: "com.me.app") == .builtIn)
   }
 
   /// #5319 review: Yab's Teams guest lobby is unverified, so Start by itself needs the joined

@@ -108501,25 +108501,25 @@
         }
       }
     },
-    "Always asks before recording. Uses your microphone only." : {
+    "Always asks before recording. Detects calls by microphone use." : {
       "comment" : "EnviousMeet Call Apps tab: short line under a user-added calling app.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fragt immer vor der Aufnahme. Nutzt nur dein Mikrofon."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demande toujours avant d’enregistrer. Utilise uniquement votre micro."
+            "value" : "Fragt vor der Aufnahme immer nach. Erkennt Anrufe über die Mikrofonnutzung."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Siempre pregunta antes de grabar. Usa solo tu micrófono."
+            "value" : "Pregunta siempre antes de grabar. Detecta las llamadas por el uso del micrófono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande toujours avant d'enregistrer. Détecte les appels via l'utilisation du microphone."
           }
         }
       }

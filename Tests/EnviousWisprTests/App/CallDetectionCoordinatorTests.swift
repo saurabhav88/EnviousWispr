@@ -3697,6 +3697,49 @@
       #expect(cancelRig.confirmedStarts.first?.0 == .teams)
       #expect(cancelRig.switchMicChecks == 2)
     }
+
+    @Test("Debug call simulator accepts registered custom apps and rejects unregistered ones")
+    func devControlCallsAcceptsRegisteredCustomApp() throws {
+      let rig = try Rig()
+      rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.startByItself.rawValue
+      let calls = DevControlCalls(sources: .init(coordinator: { rig.coordinator }))
+
+      // Unregistered custom bundle ID is rejected.
+      let rejected = calls.simulate([
+        "holders": [
+          ["bundleID": "com.vendor.dialer", "input": "active", "evidence": "call"]
+        ]
+      ])
+      guard case .error(let code, _) = rejected,
+        code == DevControlDispatcher.ErrorCode.badArgs.rawValue
+      else {
+        Issue.record("expected badArgs for unregistered custom app")
+        return
+      }
+
+      // Register custom app and simulate its active call -> Ask card appears, recording stays idle.
+      rig.settings.meetingCustomCallApps = ["com.vendor.dialer"]
+      rig.coordinator.customCallAppsChanged()
+      let holders: [String: Any] = [
+        "holders": [
+          ["bundleID": "com.vendor.dialer", "input": "active", "evidence": "call"]
+        ]
+      ]
+      let accepted = calls.simulate(holders)
+      guard case .ok = accepted else {
+        Issue.record("expected ok for registered custom app")
+        return
+      }
+      rig.advance(CallDetectionPolicy.questionReadiness)
+      let state = calls.simulate(holders)
+      guard case .ok(let payload, _) = state else {
+        Issue.record("expected state payload")
+        return
+      }
+      #expect(payload["panel"] as? String == "ask")
+      #expect(rig.panel.content.testName.hasPrefix("ask:"))
+      #expect(rig.confirmedStarts.isEmpty)
+    }
   }
   extension CallPromptContent {
     /// A stable name for assertions: the card kind and the call's product name (#4232).
