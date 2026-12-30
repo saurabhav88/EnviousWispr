@@ -3,7 +3,7 @@
   "identity": {
     "family": "eg_one_micro",
     "name": "eg-1-micro",
-    "revision": "eg1-micro-1.0-g3d",
+    "revision": "eg1-micro-1.1-j3q",
     "variant": "mlx-q6",
     "runtimeABI": "enviousdecode-v1"
   },
@@ -47,19 +47,19 @@
     {
       "path": "helper/model.safetensors",
       "sizeBytes": 173050824,
-      "sha256": "4c69854f078a44fa52bb19332620cf2f4e77589019fe8bdb2e37acd933397f9a",
+      "sha256": "40a0d67eb32b03832ab1771269e93cad14eec7f14b3dcef9b8dc193b5feeba79",
       "component": "helper"
     },
     {
       "path": "model-00001-of-00002.safetensors",
-      "sizeBytes": 338172904,
-      "sha256": "2d75668a4c8b83654774beede42b82b3a882152ea0adc016f7436cc440d95c60",
+      "sizeBytes": 338173016,
+      "sha256": "c0148993f8594350c37576844440128b6a374ed4699f993f9a420ffd447adcf8",
       "component": "model-00001-of-00002.safetensors"
     },
     {
       "path": "model-00002-of-00002.safetensors",
       "sizeBytes": 273827720,
-      "sha256": "1f345030443be493e0f9f0ff509789de1d079793090d6839b57a4ecdb23c35f7",
+      "sha256": "7017f7328b020aad1d788d0a0f5cebd677a80208098f278586a6d9989d2d1629",
       "component": "model-00002-of-00002.safetensors"
     },
     {
@@ -82,11 +82,11 @@
     }
   ],
   "optionalFiles": [],
-  "totalBytes": 805133748,
+  "totalBytes": 805133860,
   "sources": [
     {
       "id": "our_copy",
-      "baseURL": "https://models.enviouswispr.com/eg1/eg1-micro-1.0-g3d/"
+      "baseURL": "https://models.enviouswispr.com/eg1/eg1-micro-1.1-j3q/"
     }
   ],
   "license": {
@@ -100,5 +100,5 @@
     "evictPreviousRevisions": true,
     "entrypointFile": "config.json"
   },
-  "manifestDigest": "c7124d669db301629fa6e9e3a795c84ac9a178f34c258e1f263892f423856a58"
+  "manifestDigest": "16aa2379dceeb26325e58c880a5ad1675f62d0ea161578a0098d8658c9ffdd4a"
 }

@@ -436,7 +436,7 @@ struct EGOneSizeCardTests {
 
   // #4525: a user would read a memory figure in a different unit from Activity Monitor.
   @Test func memoryFiguresAreBinaryGigabytesWithTheRegionsDecimalMark() {
-    let peak: UInt64 = 5_955_293_528  // EG-1's measured peak in eg1-size-facts.json
+    let peak: UInt64 = 5_955_293_528  // a measured peak
     #expect(EGOneSizeCardCopy.memoryGigabytes(peak, locale: Locale(identifier: "en_US")) == "5.5")
     #expect(EGOneSizeCardCopy.memoryGigabytes(peak, locale: Locale(identifier: "de_DE")) == "5,5")
   }

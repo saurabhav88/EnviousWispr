@@ -113,9 +113,19 @@ ARMS = [
      "EG-1 Micro (Qwen3.5-0.8B, g3d). Chosen for PACKAGING in plan #4473 P4; an export is "
      "recorded. Not qualified for release here: the delivered exam is plan #4473 P6. "
      "A size of its own: it is not a candidate against the 1.0 full-size line."),
+    # --- The next revision of a size, on the same engine, prompt and file layout.
+    ("eg1-1.4-m50", "1.4", "m50", [], "candidate",
+     "The full size (Qwen3.5-4B). Chosen for PACKAGING as EG-1 1.4, the revision after "
+     "eg1-1.3-intl-1c-20261109; an export is recorded. It keeps that revision's draft model. "
+     "No score receipt in this harness."),
+    ("eg1-micro-1.1-j3q", "1.1", "j3q", [], "candidate",
+     "EG-1 Micro (Qwen3.5-0.8B). Chosen for PACKAGING as Micro 1.1, the revision after "
+     "eg1-micro-1.0-g3d; an export is recorded. No score receipt in this harness. "
+     "A size of its own: it is not a candidate against the 1.1 full-size line."),
 ]
 # Packaged forms (exports) of the artifacts above, hand-authored from the packaging inventory
-# of plan #4473 P4 (run folder 20261109-223321-eg1-family-app-integration-9cd4, p4-c1/inventory.json).
+# of plan #4473 P4 (run folder 20261109-223321-eg1-family-app-integration-9cd4, p4-c1/inventory.json);
+# a later revision's from its bundled delivery manifest.
 # An export id starts with its artifact id and is never an artifact id. packageSHA256 is the
 # SHA-256 of the lines "path<TAB>bytes<TAB>sha256" of the package's files, sorted by path.
 EXPORTS = json.loads(r"""{
@@ -198,6 +208,46 @@ EXPORTS = json.loads(r"""{
                 "variant": "mlx-f32",
                 "qualifiedThreshold": "0.20181324142004287"
             }
+        }
+    ],
+    "eg1-1.4-m50": [
+        {
+            "exportId": "eg1-1.4-m50-mlx-q6-e001",
+            "variant": "mlx-q6",
+            "runtimeABI": "enviousdecode-v1",
+            "packageSHA256": "3d2bc0c54503e13995fe973cc2c1223517ab63e5fa0cfe2fa3b656353da81622",
+            "files": 21,
+            "totalBytes": 4707411069,
+            "chatTemplateSHA256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
+            "tokenizerSHA256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+            "stopTokenIds": [
+                248046,
+                248044
+            ],
+            "draftWeightsSHA256": [
+                "064a2e53bd7bbeb48c9169857499b4636fba98b1a3e8679bfafb1646ea3275d0",
+                "6ba7f5420e692710aaa72b67193a8e0ed5640733feb09917ab0684833ed59dfc",
+                "826a277ca43d55666ff7021c398a95f33223fbe8586ecfac605e2a814a07b0c1"
+            ]
+        }
+    ],
+    "eg1-micro-1.1-j3q": [
+        {
+            "exportId": "eg1-micro-1.1-j3q-mlx-q6-e001",
+            "variant": "mlx-q6",
+            "runtimeABI": "enviousdecode-v1",
+            "packageSHA256": "8647ff6f393fb6caa93ee5223f7bff16aa286a5e023ea0392ad9e7035c029381",
+            "files": 12,
+            "totalBytes": 805133860,
+            "chatTemplateSHA256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
+            "tokenizerSHA256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+            "stopTokenIds": [
+                248046,
+                248044
+            ],
+            "draftWeightsSHA256": [
+                "40a0d67eb32b03832ab1771269e93cad14eec7f14b3dcef9b8dc193b5feeba79"
+            ]
         }
     ]
 }""")

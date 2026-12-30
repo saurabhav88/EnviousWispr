@@ -1,9 +1,9 @@
 {
   "modelName": "eg-1",
-  "version": "eg1-1.3-intl-1c-20261109",
+  "version": "eg1-1.4-m50",
   "contextTokens": 16384,
   "promptTemplateID": "eg1-v2-named-language",
-  "downloadURL": "https://models.enviouswispr.com/eg1/eg1-1.3-intl-1c-20261109/",
+  "downloadURL": "https://models.enviouswispr.com/eg1/eg1-1.4-m50/",
   "licenseURL": "https://models.enviouswispr.com/eg1/EG-1-MODEL-LICENSE.txt",
-  "displayVersion": "1.3"
+  "displayVersion": "1.4"
 }
