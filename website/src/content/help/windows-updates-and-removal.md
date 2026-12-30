@@ -1,0 +1,30 @@
+---
+title: "Update or Remove EnviousWispr on Windows"
+description: "How the Windows app updates, what to do if an update stops, and how to remove the app and its data."
+category: "windows"
+section: "Getting Started on Windows"
+order: 3
+keywords: ["update windows app", "install update", "check for updates windows", "uninstall windows", "remove from pc", "delete all data windows", "app does not open after update", "repair"]
+related: ["windows-setup", "windows-privacy"]
+updated: 2026-12-30
+deflection: "never_intervene"
+---
+EnviousWispr for Windows looks for a new version once a day and installs it only when you say so. Your settings, History and models stay on your PC.
+
+### Install an update
+
+1. Open **App Settings**, then **Updates & Licenses**.
+2. Press **Check for updates**. If there is a new version, press **Install update**.
+3. Keep dictating while it downloads. EnviousWispr then checks the file, closes, and opens the installer.
+4. Press **Update** in the installer. EnviousWispr opens again when it is done.
+
+### EnviousWispr does not open after an update
+
+Download the installer again from [EnviousWispr for Windows](/windows/) and run it. It repairs the app. Your settings and History are still there.
+
+### Remove the app
+
+1. If you want your data gone too, open **App Settings**, go to **Backup**, and choose **Delete all EnviousWispr data** first. This removes your History, recordings, meetings, words, snippets, keys and downloaded models.
+2. Open Windows **Settings**, then **Apps**, then **Installed apps**. Find **EnviousWispr** and choose **Uninstall**.
+
+Without step 1, your data stays on your PC, and a new install finds it again.

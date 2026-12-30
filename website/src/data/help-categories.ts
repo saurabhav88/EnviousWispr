@@ -34,6 +34,11 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
     blurb: 'Set up the phone app, use the bubble, and fix common problems.',
   },
   {
+    slug: 'windows',
+    label: 'EnviousWispr for Windows',
+    blurb: 'Install the PC app, keep it up to date, and see what stays on your PC.',
+  },
+  {
     slug: 'recording-and-keybinds',
     label: 'Recording and Keybinds',
     blurb: 'Hold, tap, or go hands-free. Pick how you start and stop, and change the key.',
