@@ -206,8 +206,8 @@ struct EGOneManifestTests {
     #expect(micro.resolvedDisplayVersion == "1.1")
 
     let mini = try #require(manifests["eg1-mini-manifest.json"])
-    #expect(mini.version == "eg1-mini-1.0-g3onestage")
+    #expect(mini.version == "eg1-mini-1.1-m70")
     #expect(mini.contextTokens == 16384)
-    #expect(mini.resolvedDisplayVersion == "1.0")
+    #expect(mini.resolvedDisplayVersion == "1.1")
   }
 }

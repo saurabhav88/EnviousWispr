@@ -27,8 +27,7 @@ struct EGOneMLXBundledManifestTests {
     let size: EGOneSize
     let model: String
     let revision: String
-    /// The revision this one takes the place of on a Mac that updates; the same string while a
-    /// size has no newer revision.
+    /// The revision this one takes the place of on a Mac that updates.
     let replaces: String
     let modelDigest: String
     let fileCount: Int
@@ -53,9 +52,9 @@ struct EGOneMLXBundledManifestTests {
       partedFiles: []),
     Published(
       size: .mini, model: "eg1-mini-delivery-manifest",
-      revision: "eg1-mini-1.0-g3onestage", replaces: "eg1-mini-1.0-g3onestage",
-      modelDigest: "3824476c5c4f321d267024624754a3fdc9e28abcf1f3a9d07bbdc314d75ca235",
-      fileCount: 16, totalBytes: 2_074_163_194,
+      revision: "eg1-mini-1.1-m70", replaces: "eg1-mini-1.0-g3onestage",
+      modelDigest: "13495f56f58891541a139c03187d49ba2ee28fde0675ba24d0a6a1dd5df0c6e8",
+      fileCount: 16, totalBytes: 2_074_163_154,
       partedFiles: []),
   ]
 
@@ -143,7 +142,7 @@ struct EGOneMLXBundledManifestTests {
     try Seed.seedAdmitted(
       installed.manifest.identity, files: Seed.modelFiles, install: installed.installDirectory,
       metadata: installed.metadataDirectory)
-    #expect(isOutOfDate() == (item.replaces != item.revision))
+    #expect(isOutOfDate(), "holding \(item.replaces)")
 
     // Remove, pressed in the app version that shipped the replaced revision.
     let controller = ModelDeliveryController(

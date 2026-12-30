@@ -42,6 +42,7 @@ KEPT_CANDIDATE_IDS = {
     "eg1-micro-1.0-g3d": "1.0",
     "eg1-1.4-m50": "1.4",
     "eg1-micro-1.1-j3q": "1.1",
+    "eg1-mini-1.1-m70": "1.1",
 }
 EXPORT_SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 STATUSES = ("candidate", "rejected", "selected", "shipped", "superseded")

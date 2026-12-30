@@ -122,6 +122,11 @@ ARMS = [
      "EG-1 Micro (Qwen3.5-0.8B). Chosen for PACKAGING as Micro 1.1, the revision after "
      "eg1-micro-1.0-g3d; an export is recorded. No score receipt in this harness. "
      "A size of its own: it is not a candidate against the 1.1 full-size line."),
+    ("eg1-mini-1.1-m70", "1.1", "m70", [], "candidate",
+     "EG-1 Mini (Qwen3.5-2B). Chosen for PACKAGING as Mini 1.1, the revision after "
+     "eg1-mini-1.0-g3onestage; an export is recorded. It keeps that revision's draft model. "
+     "No score receipt in this harness. "
+     "A size of its own: it is not a candidate against the 1.1 full-size line."),
 ]
 # Packaged forms (exports) of the artifacts above, hand-authored from the packaging inventory
 # of plan #4473 P4 (run folder 20261109-223321-eg1-family-app-integration-9cd4, p4-c1/inventory.json);
@@ -247,6 +252,26 @@ EXPORTS = json.loads(r"""{
             ],
             "draftWeightsSHA256": [
                 "40a0d67eb32b03832ab1771269e93cad14eec7f14b3dcef9b8dc193b5feeba79"
+            ]
+        }
+    ],
+    "eg1-mini-1.1-m70": [
+        {
+            "exportId": "eg1-mini-1.1-m70-mlx-q6-e001",
+            "variant": "mlx-q6",
+            "runtimeABI": "enviousdecode-v1",
+            "packageSHA256": "2db123b943b399a6601b1b4c8fb79876fb4ea36947a1263c4f3ca1f58bf43ffb",
+            "files": 16,
+            "totalBytes": 2074163154,
+            "chatTemplateSHA256": "64f85b198065d0fba2a81f37e10ed68161ce2c19a754c7100e67e0ca2ee9c326",
+            "tokenizerSHA256": "a5cd9732badce41de57e6efce8302930ded1c1188c5f81feb2bd6c24c4a1941f",
+            "stopTokenIds": [
+                248046,
+                248044
+            ],
+            "draftWeightsSHA256": [
+                "c81505f8b1077dedf26fffb12c1bcc179ecae243aa71c59dd22abce2f1e945cf",
+                "947293ec7f70bc50582d74a0f31ee90a48790b51081c1b281b7d5ed9467f7fcf"
             ]
         }
     ]
