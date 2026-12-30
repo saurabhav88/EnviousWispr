@@ -284,7 +284,7 @@ struct MeetingSummaryTests {
     #expect(
       long.prompts.first == """
         This is part 1 of \(parts.count) of a meeting transcript. List its key points, decisions \
-        and action items (with owners when stated) as short bullets, at most 369 words.
+        and action items (with owners when stated) as short bullets, at most 367 words.
 
         Part:
         \(parts[0])
