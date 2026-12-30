@@ -1741,7 +1741,8 @@ struct MeetingSummaryOwnerTests {
     let gate = MeetingDocumentsOwnerTests.DebounceGate()
     defer { gate.open() }
     let keepRig = try Rig(
-      sharing: base, documents: Rig.documents(base.store, afterGeneratedWrite: { await gate.wait() }))
+      sharing: base,
+      documents: Rig.documents(base.store, afterGeneratedWrite: { await gate.wait() }))
     let keepID = try keepRig.readyMeeting()
     keepRig.owner.startPreview(keepID, with: choice)
     await Self.eventually("first-summary keep parked") { gate.waiting == 1 }
@@ -1764,7 +1765,9 @@ struct MeetingSummaryOwnerTests {
       refRig.world.finished == [Self.row(.written, .hosted, provider: .claude)],
       "kept summary must be recorded at quit boundary before reference write finishes")
     refGate.open()
-    await Self.eventually("reference write drained") { !refRig.owner.savingFirst.contains(refID) && !refRig.owner.isWriting(refID) }
+    await Self.eventually("reference write drained") {
+      !refRig.owner.savingFirst.contains(refID) && !refRig.owner.isWriting(refID)
+    }
     #expect(refRig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
   }
 
@@ -1776,7 +1779,8 @@ struct MeetingSummaryOwnerTests {
     let gate = MeetingDocumentsOwnerTests.DebounceGate()
     defer { gate.open() }
     let rig = try Rig(
-      sharing: base, documents: Rig.documents(base.store, afterGeneratedWrite: { await gate.wait() }))
+      sharing: base,
+      documents: Rig.documents(base.store, afterGeneratedWrite: { await gate.wait() }))
     let id = try rig.readyMeeting()
     _ = try rig.store.saveSummary("Existing.", origin: .userEdited, inputs: nil, meeting: id)
     await rig.documents.load(id)
@@ -2144,7 +2148,10 @@ struct MeetingSummaryOwnerTests {
     // Fire attempt 1's deadline only after attempt 1 is confirmed inside the physical call.
     deadline1.continuation.finish()
     await Self.eventually("attempt 1 timed out") { rig.world.finished.count == 1 }
-    #expect(rig.world.finished == [Self.row(.failed, .local, provider: .appleIntelligence, failureReason: .timedOut)])
+    #expect(
+      rig.world.finished == [
+        Self.row(.failed, .local, provider: .appleIntelligence, failureReason: .timedOut)
+      ])
     #expect(rig.owner.isWriting(id1) == false)
     #expect(rig.lane.summaryCallRunning, "physical Apple call still holds lane")
     #expect(rig.owner.runningLocalSummaryProvider == .appleIntelligence)
@@ -2204,7 +2211,9 @@ struct MeetingSummaryOwnerTests {
     let undo = try Self.breakManifest(rig, id)
     rig.owner.writeAgain(id, replacing: nil)
     await Self.eventually("finished") { rig.world.finished.count == 1 }
-    #expect(rig.world.finished == [Self.row(.failed, .hosted, failureReason: .storageFailed)], "R57: a hosted kind, never none")
+    #expect(
+      rig.world.finished == [Self.row(.failed, .hosted, failureReason: .storageFailed)],
+      "R57: a hosted kind, never none")
     #expect(rig.world.calls.isEmpty)
     try undo()
   }
@@ -2270,7 +2279,8 @@ struct MeetingSummaryOwnerTests {
     #expect(harness.ended.last?.summaryPlan == .scheduled)
     #expect(rowsAtEnd == [], "nothing settled before the ready row")
     #expect(
-      rig.world.finished == [Self.row(.failed, .hosted, failureReason: .storageFailed)], "settled at once, no attempt to lose")
+      rig.world.finished == [Self.row(.failed, .hosted, failureReason: .storageFailed)],
+      "settled at once, no attempt to lose")
     #expect(owner.isWriting(meetingID) == false, "no attempt was started")
     #expect(owner.activity[meetingID] == .failed(.storageFailed))
     #expect(rig.world.calls.isEmpty, "nothing is written without its mark")
@@ -2556,7 +2566,8 @@ struct MeetingSummaryOwnerTests {
       rig.world.model = "claude-new"
       rig.world.releaseCall()
       await Self.eventually("settled failure") { rig.world.finished.count == 1 }
-      let reason: MeetingSummaryFinishedTelemetry.FailureReason? = failure == .truncated ? .truncated : (failure == .providerFailed ? .providerFailed : nil)
+      let reason: MeetingSummaryFinishedTelemetry.FailureReason? =
+        failure == .truncated ? .truncated : (failure == .providerFailed ? .providerFailed : nil)
       #expect(rig.world.finished == [Self.row(outcome, .hosted, failureReason: reason)])
       #expect(rig.summaryOnDisk(id) == saved)
       if let expectedReason {
@@ -2945,7 +2956,9 @@ struct MeetingSummaryOwnerTests {
       rig.world.unavailable = .noModelChosen
       rig.owner.writeAgain(id, replacing: nil)
       await Self.eventually("settled") { rig.world.finished.count == 1 }
-      #expect(rig.world.finished == [Self.row(.unsupported, .hosted, provider: provider)], "never a provider failure")
+      #expect(
+        rig.world.finished == [Self.row(.unsupported, .hosted, provider: provider)],
+        "never a provider failure")
       #expect(rig.owner.activity[id] == .failed(.cloudNoModel(provider)))
       #expect(rig.world.calls.count == callsBefore, "no request")
       #expect(rig.summaryOnDisk(id) == saved, "the summary written before stays")
@@ -2963,7 +2976,8 @@ struct MeetingSummaryOwnerTests {
     rig.owner.writeAgain(id, replacing: nil)
     await Self.eventually("settled") { rig.world.finished.count == 1 }
     #expect(rig.world.calls.count == callsBefore + 1, "not retried")
-    #expect(rig.world.finished == [Self.row(.failed, .hosted, failureReason: .cloudModelUnavailable)])
+    #expect(
+      rig.world.finished == [Self.row(.failed, .hosted, failureReason: .cloudModelUnavailable)])
     #expect(rig.owner.activity[id] == .failed(.cloudModelUnavailable(.openAI, "gpt-4o-mini")))
     #expect(rig.summaryOnDisk(id) == saved)
     #expect(try rig.manifest(id).summary?.inputs?.providerID == LLMProvider.openAI.rawValue)
@@ -3075,5 +3089,36 @@ struct MeetingSummaryOwnerTests {
     other.world.releaseCall()
     await drained
     #expect(other.owner.activity[otherID] == nil)
+  }
+
+  @Test(
+    "#5745: manual first preview assigns AI title even with auto-summary off; replacement preview does not"
+  )
+  func manualFirstPreviewAssignsTitle() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    rig.world.enabled = false
+    rig.world.answer = "Title: Moving to Boston\n\n## Overview\nDiscussed relocating in May."
+    let choice = HistoryPolishChoice(provider: .openAI, model: "gpt-4o-mini")
+    rig.owner.startPreview(id, with: choice)
+    // #4719: the first summary is kept automatically without opening the comparison.
+    await Self.eventually("first summary saved") { rig.world.finished.count == 1 }
+    #expect(rig.world.titles == ["Moving to Boston"])
+    #expect(rig.world.titlesAtContentReady == [1])
+
+    // Replacement preview must NOT assign a title.
+    rig.world.answer = "Title: Relocation Followup\n\n## Overview\nUpdated summary."
+    rig.owner.startPreview(id, with: choice)
+    await Self.eventually("replacement candidate ready") {
+      if case .comparing = rig.owner.previews[id] { return true }
+      return false
+    }
+    guard case .comparing(let second) = rig.owner.previews[id] else {
+      Issue.record("expected replacement candidate")
+      return
+    }
+    #expect(second.replacesNoSummary == false)
+    #expect(await rig.owner.keepPreview(id, candidateID: second.id))
+    #expect(rig.world.titles == ["Moving to Boston"])
   }
 }

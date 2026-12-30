@@ -284,7 +284,7 @@ struct MeetingSummaryTests {
     #expect(
       long.prompts.first == """
         This is part 1 of \(parts.count) of a meeting transcript. List its key points, decisions \
-        and action items (with owners when stated) as short bullets, at most 366 words.
+        and action items (with owners when stated) as short bullets, at most 369 words.
 
         Part:
         \(parts[0])
@@ -1337,7 +1337,50 @@ struct MeetingSummaryTests {
     #expect(split("Title:\r\n\(summary)") == [nil, summary])
     #expect(split("Title: Launch plan\r\n\(summary)") == ["Launch plan", summary])
     #expect(split("Title: *nix tooling\n\(summary)") == ["*nix tooling", summary])
+    #expect(split("Meeting Title: Moving to Boston.\n\(summary)") == ["Moving to Boston", summary])
+    #expect(split("- Title: Yahoo! launch\n\(summary)") == ["Yahoo! launch", summary])
+    #expect(
+      split("Title - Fixing Duplicate Invoices:\n\(summary)") == [
+        "Fixing Duplicate Invoices", summary,
+      ])
     #expect(MeetingSummary.finalShape.contains("Title:"))
+    #expect(MeetingSummary.finalShape.contains("2 to 5 word"))
+    #expect(MeetingSummary.finalShape.contains("Open questions"))
+    #expect(MeetingSummary.promptVersion == 6)
+  }
+
+  @Test("#5745: EG-M prompts enforce natural titles, optional work profile, and fact-first tone")
+  func egmPromptsAndOptionalWorkProfile() {
+    let sys = EGMSummaryRecipe.buildV52mSystemPrompt(langCode: "en", hasNotes: false)
+    let onePass = EGMSummaryRecipe.buildV51OnePassPrompt(
+      cleanTx: "You: hello", factsBlock: "", taggedNotes: "", langCode: "en", txToks: 200)
+    let reduce = EGMSummaryRecipe.buildV51ReducePrompt(
+      joinedExtracts: "Part 1", factsBlock: "", taggedNotes: "", langCode: "en")
+    for prompt in [sys, onePass, reduce, MeetingSummary.finalShape] {
+      #expect(prompt.contains("2 to 5 word"))
+      #expect(prompt.contains("no dates"))
+      #expect(prompt.contains("Moving to Boston"))
+      #expect(!prompt.contains("ALWAYS address the user as 'You'"))
+    }
+    let facts = MeetingPromptFacts(
+      startedAt: Date(timeIntervalSince1970: 1_700_000_000),
+      recordedDurationMs: 60_000,
+      callAppName: "Zoom",
+      calendarTitle: nil,
+      participants: [],
+      userName: "Saurabh",
+      userContext: "Enterprise CSM at Qualtrics")
+    let block = MeetingSummary.factsBlock(facts)
+    #expect(block.contains("About you: Saurabh\n"))
+    #expect(
+      block.contains(
+        "Optional work profile (ignore completely unless corroborated by this conversation): Enterprise CSM at Qualtrics"
+      ))
+    let rendered = EGMSummaryRecipe.renderGroundedFactsBlock(
+      rawFacts: block, cleanTx: "You: therapy session check-in")
+    #expect(rendered.contains("About you ('You' in transcript & personal notes): Saurabh"))
+    #expect(rendered.contains("Optional day-job profile"))
+    #expect(rendered.contains("IGNORE completely"))
   }
 
   // MARK: - Written in parts (#4044)

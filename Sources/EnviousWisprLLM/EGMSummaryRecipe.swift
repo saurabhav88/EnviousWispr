@@ -29,15 +29,17 @@ public enum EGMSummaryRecipe {
   ]
 
   private static let miniExtraRules =
-    "\n7. SELF-IDENTITY & SPEAKER SEPARATION: 'You' in the transcript IS the user reading this summary, "
+    "\n7. SELF-IDENTITY, TONE & SPEAKER SEPARATION: 'You' in the transcript IS the user reading this summary, "
     + "and 'User's personal notes' were written by 'You' in first person ('I', 'me', 'my', or short subjectless notes). "
-    + "ALWAYS address the user as 'You' in second person ('You asked...', 'You explained...', 'You will share...'), "
-    + "NEVER in third person as 'the interviewer', 'the host', 'the user', or 'the speaker'. "
-    + "Every speaker label ('You', 'Speaker 1', or a participant name) is a STRICTLY SEPARATE person: NEVER merge two speakers' employers, career histories, observations, or commitments."
+    + "Write crisp, fact-first notes that lead with what happened using short sentences, direct verbs, and verified names "
+    + "or transcript speaker labels ('You', 'Speaker 1', or a participant name). Avoid robotic second-person narration "
+    + "such as 'You noted...', 'You discussed...', or 'You reflected...'; NEVER refer to the user in third person as "
+    + "'the interviewer', 'the host', 'the user', or 'the speaker'. "
+    + "Every speaker label is a STRICTLY SEPARATE person: NEVER merge two speakers' employers, career histories, observations, or commitments."
     + "\n8. STRICT ACRONYM RULE: NEVER expand an acronym or abbreviation (such as NSC, NSE, EY, OXM, TCM, AE) "
     + "unless the exact full expansion is spoken aloud verbatim in the transcript."
     + "\n9. COMPLETE BULLETS & REAL ACTION ITEMS ONLY: NEVER emit a blank or dangling `- [ ]` checkbox with no text after it. "
-    + "Under `## Action items`, include ONLY genuine FUTURE follow-up tasks to be done after the meeting (never past-tense events, personal impressions, or call-logistics notes such as 'Joined early', 'Was told...', or 'Finished questions')."
+    + "Include ONLY genuine FUTURE follow-up tasks to be done after the meeting (never past-tense events, personal impressions, or call-logistics notes such as 'Joined early', 'Was told...', or 'Finished questions')."
 
   private static let mapV51PromptTemplate = """
     Part {part_idx} of {total_parts} of a long meeting ({lang_name}, <= 240 words). Extract ONLY strictly verified grounded facts; omit uncertain items.
@@ -104,6 +106,7 @@ public enum EGMSummaryRecipe {
     var callWith: String = ""
     var calendarTitle: String = ""
     var aboutYou: String = ""
+    var workProfile: String = ""
     var rawInvited: String = ""
   }
 
@@ -440,6 +443,12 @@ public enum EGMSummaryRecipe {
         let about = String(s.dropFirst("About you:".count))
           .trimmingCharacters(in: .whitespacesAndNewlines)
         if !about.isEmpty { parsed.aboutYou = about }
+      } else if s.hasPrefix("Optional work profile") {
+        if let colon = s.firstIndex(of: ":") {
+          let profile = String(s[s.index(after: colon)...])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+          if !profile.isEmpty { parsed.workProfile = profile }
+        }
       } else if s.hasPrefix("Invited:") {
         let invited = String(s.dropFirst("Invited:".count))
           .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -500,6 +509,11 @@ public enum EGMSummaryRecipe {
     if !parsed.aboutYou.isEmpty {
       lines.append("About you ('You' in transcript & personal notes): \(parsed.aboutYou)")
     }
+    if !parsed.workProfile.isEmpty {
+      lines.append(
+        "Optional day-job profile (IGNORE completely on personal or unrelated calls without corroborating evidence): \(parsed.workProfile)"
+      )
+    }
     if !parsed.rawInvited.isEmpty {
       lines.append("Calendar invitees: \(parsed.rawInvited)")
     }
@@ -510,7 +524,7 @@ public enum EGMSummaryRecipe {
       var mapParts: [String] = []
       if hasYou {
         mapParts.append(
-          "'You' = the user reading this summary (address as 'You', never 'the interviewer' or 'the host')"
+          "'You' = the user reading this summary (use 'You' or verified name only when attribution matters; never 'the interviewer', 'the host', or 'the user')"
         )
       }
       if !others.isEmpty {
@@ -554,36 +568,52 @@ public enum EGMSummaryRecipe {
 
   private static func templateFocusSuffix(_ template: MeetingSummaryTemplateSpec?) -> String {
     guard let template, !template.guidance.isEmpty else { return "" }
-    return "\nTEMPLATE FOCUS (\(template.name), subordinate to rules 1-9 above): \(template.guidance)"
+    return
+      "\nTEMPLATE FOCUS (\(template.name), subordinate to rules 1-9 above): \(template.guidance)"
+  }
+
+  private static func naturalTitleRule(langName: String) -> String {
+    MeetingSummary.titleInstruction(languagePhrase: "in pure \(langName) native script")
   }
 
   static func buildV52mSystemPrompt(
     langCode: String, hasNotes: Bool, template: MeetingSummaryTemplateSpec? = nil
   ) -> String {
     let langName = languageName(for: langCode)
-    let actionHeadingLabel = template.map { $0.actionSectionTitle.map { "`## \($0)`" } ?? "a future-tasks section" } ?? "`## Action items`"
+    let actionHeadingLabel =
+      template.map { $0.actionSectionTitle.map { "`## \($0)`" } ?? "a future-tasks section" }
+      ?? "`## Action items`"
+    let observationTarget = template == nil ? "`## Key points`" : "the matching topic section"
     let notesClause =
       hasNotes
-      ? "USER NOTES PROTECTION & CLASSIFICATION: 'User's personal notes' were typed by You in first person ('I', 'me', 'my', or short subjectless lines). Preserve EVERY substantive note item accurately, keeping exact numbers, status ('[ ]' open vs '[x]' done, NEVER emit '[x]' unless '[x]' appears in [N#]), and gating conditions (e.g., 'finance ok', 'no commit'). Put a note under \(actionHeadingLabel) ONLY if it is a concrete FUTURE follow-up task (or explicitly marked `[ ]` to-do). Past-tense events, personal impressions, or logistics remarks (such as 'Joined early', 'Was told I am a tough one', 'Finished generic questions') are NEVER action items: weave substantive personal facts into `## Key points` attributed to 'You' (NEVER attribute them to the other speaker) and drop trivial logistics remarks."
+      ? "USER NOTES PROTECTION & CLASSIFICATION: 'User's personal notes' were typed by You in first person ('I', 'me', 'my', or short subjectless lines). Preserve EVERY substantive note item accurately, keeping exact numbers, status ('[ ]' open vs '[x]' done, NEVER emit '[x]' unless '[x]' appears in [N#]), and gating conditions (e.g., 'finance ok', 'no commit'). Put a note under \(actionHeadingLabel) ONLY if it is a concrete FUTURE follow-up task (or explicitly marked `[ ]` to-do). Past-tense events, personal impressions, or logistics remarks (such as 'Joined early', 'Was told I am a tough one', 'Finished generic questions') are NEVER action items: weave substantive personal facts into \(observationTarget) attributed accurately (NEVER attribute them to the other speaker) and drop trivial logistics remarks."
       : "This meeting has no user-typed notes."
+    let overviewClause =
+      template == nil
+      ? "1. OPENING & DECISIONS GATE: Lead with 2-3 crisp, fact-first sentences explaining what happened, who was involved, and the main takeaway or next step; NEVER begin with 'No firm decision exists' or negative boilerplate. For a very short recording where headings feel padded, write one concise paragraph with no headings. Under `## Decisions`, list ONLY explicitly finalized, unreversed, unconditional agreements or decisions reached on the call (or announced chair votes). Proposals, opinions, and pending items belong in `## Key points` or `## Open questions`, NOT `## Decisions`. If no decisions were finalized (such as interviews, 1:1s, personal calls, or status updates), OMIT `## Decisions` completely.\n"
+      : "1. TEMPLATE & DECISIONS GATE: Open with crisp, fact-first sentences matching the selected template's headings; NEVER begin with 'No firm decision exists' or negative boilerplate. List ONLY explicitly finalized, unreversed, unconditional agreements as decisions, and OMIT any template section that has no substantive content.\n"
+    let outputContract =
+      template.map { spec in
+        let actionNote =
+          spec.actionSectionTitle.map {
+            " Under `## \($0)`, use `- [ ]` ONLY for genuine FUTURE follow-up tasks (never emit `- [x]` unless `[x]` appears in [N#])."
+          } ?? " Omit empty sections."
+        return
+          "6. OUTPUT CONTRACT: \(naturalTitleRule(langName: langName)) Write ALL prose strictly in pure \(langName) native script using ONLY these \(spec.sections.count) section headings (\(templateHeadingList(spec))), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded').\(actionNote) Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
+      }
+      ?? "6. OUTPUT CONTRACT: \(naturalTitleRule(langName: langName)) Write ALL prose strictly in pure \(langName) native script. For very short calls, a single brief paragraph without headings is allowed; otherwise use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded'). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
     return
       "You summarize meeting transcripts strictly accurately in \(langName). "
       + "CORE PRIORITY: Accuracy strictly overrides completeness. Omitting an uncertain detail is GOOD; "
       + "stating ANY unverified decision, unconfirmed owner, unmentioned person, wrong number/qualifier, or superseded option is a critical failure.\n"
-      + "1. OVERVIEW & DECISIONS GATE: Start `## Overview` with 2-3 natural, direct sentences explaining what the meeting was about, who was involved (addressing the user as 'You'), and the main takeaway or next step; NEVER begin with 'No firm decision exists' or negative boilerplate. "
-      + "Under `## Decisions`, list ONLY explicitly finalized, unreversed, unconditional agreements or decisions reached on the call (or announced chair votes). Proposals, opinions, and pending items belong in `## Key points` or `## Open questions`, NOT `## Decisions`. If no decisions were finalized (such as interviews, 1:1s, or status updates), OMIT `## Decisions` completely.\n"
+      + overviewClause
       + "2. CHRONOLOGICAL REVERSAL GATE: Inspect the FINAL section of the transcript first. When an option, tolerance, design, price, or date is later revised or rejected, report ONLY the final settled outcome and OMIT the superseded proposal.\n"
       + "3. OWNER & SPEAKER GATE: NEVER assign an action owner ('You', a speaker label, or a name) unless that exact person explicitly accepted a FUTURE task aloud (or in [N#] notes); otherwise list the task with NO owner. "
       + "NEVER list past events, observations, or speculative ideas as action items. NEVER promote an unmentioned calendar invitee.\n"
       + "4. NUMBER & QUALIFIER GATE: Include a number, date, percentage, or currency ONLY if BOTH its exact digits AND exact qualifier are verified (e.g., 'target 96%', 'currency conversion £16-17', 'deadline 20 Oct', 'exception 30 min'). "
       + "If speakers cite conflicting dates or numbers (e.g., 15 vs 20 Oct) without resolving which is final, state the conflict explicitly or omit the figure; NEVER guess one as settled. Omit any uncertain figure.\n"
       + "5. \(notesClause)\n"
-      + (template.map { spec in
-        let actionNote =
-          spec.actionSectionTitle.map { " Under `## \($0)`, use `- [ ]` ONLY for genuine FUTURE follow-up tasks (never emit `- [x]` unless `[x]` appears in [N#])." }
-          ?? " Omit empty sections."
-        return "6. OUTPUT CONTRACT: Write Title and ALL prose strictly in pure \(langName) native script. Start with `Title: ` and use ONLY these \(spec.sections.count) section headings (\(templateHeadingList(spec))), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded').\(actionNote) Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
-      } ?? "6. OUTPUT CONTRACT: Write Title and ALL prose strictly in pure \(langName) native script. Start with `Title: ` and use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded'). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary.")
+      + outputContract
       + miniExtraRules
       + templateFocusSuffix(template)
   }
@@ -616,20 +646,25 @@ public enum EGMSummaryRecipe {
       notesReq = ""
     } else if let spec = template {
       let actionLabel = spec.actionSectionTitle.map { "`## \($0)`" } ?? "a future-tasks section"
-      notesReq = " Classify every [N#] personal note accurately: put real FUTURE follow-ups under \(actionLabel), substantive observations/context (by You) under the matching topic section or `## Overview`, and omit trivial call-logistics remarks."
+      notesReq =
+        " Classify every [N#] personal note accurately: put real FUTURE follow-ups under \(actionLabel), substantive observations/context (by You) under the matching topic section or `## Overview`, and omit trivial call-logistics remarks."
     } else {
-      notesReq = " Classify every [N#] personal note accurately: put real FUTURE follow-ups under `## Action items`, substantive observations/context (by You) under `## Key points` or `## Overview`, and omit trivial call-logistics remarks."
+      notesReq =
+        " Classify every [N#] personal note accurately: put real FUTURE follow-ups under `## Action items`, substantive observations/context (by You) under `## Key points` or `## Overview`, and omit trivial call-logistics remarks."
     }
     let sectionSpec =
       template.map { spec in
-        let actionPart = spec.actionSectionTitle.map { " (use '- [ ]' ONLY on concrete FUTURE tasks under `## \($0)`; NEVER output '- [x]' unless '[x]' is in User's personal notes)" } ?? ""
+        let actionPart =
+          spec.actionSectionTitle.map {
+            " (use '- [ ]' ONLY on concrete FUTURE tasks under `## \($0)`; NEVER output '- [x]' unless '[x]' is in User's personal notes)"
+          } ?? ""
         return "ONLY \(templateHeadingList(spec))\(actionPart) (OMIT any empty section)"
       }
       ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section—never output filler like 'No decisions recorded')"
     var parts = [
-      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (\(wordGuide)) using \(sectionSpec).\n"
-        + "Verify carefully: (a) open `## Overview` naturally without 'No firm decision' boilerplate and omit `## Decisions` if none were finalized, (b) check late-meeting reversals and discard superseded options, "
-        + "(c) address the user directly as 'You' (never 'the interviewer' or 'the host') and leave uncertain action owners unassigned, (d) double-check every digit and qualifier verbatim against the transcript."
+      "\(naturalTitleRule(langName: langName)) Then write strictly in pure \(langName) native script (\(wordGuide)) using \(sectionSpec).\n"
+        + "Verify carefully: (a) lead naturally and fact-first without 'No firm decision' boilerplate (for very short Auto calls with no headings needed, write a brief paragraph; omit empty sections), (b) check late-meeting reversals and discard superseded options, "
+        + "(c) use verified speaker names or labels without robotic 'You noted / You discussed' narration (never 'the interviewer', 'the host', or 'the user') and leave uncertain action owners unassigned, (d) double-check every digit and qualifier verbatim against the transcript."
         + notesReq
     ]
     if !factsBlock.isEmpty { parts.append(factsBlock) }
@@ -659,20 +694,25 @@ public enum EGMSummaryRecipe {
       notesReq = ""
     } else if let spec = template {
       let actionLabel = spec.actionSectionTitle.map { "`## \($0)`" } ?? "a future-tasks section"
-      notesReq = " Classify every [N#] personal note accurately (FUTURE follow-ups -> \(actionLabel), substantive remarks -> the matching topic section attributed to You, never add `## User Notes`)."
+      notesReq =
+        " Classify every [N#] personal note accurately (FUTURE follow-ups -> \(actionLabel), substantive remarks -> the matching topic section attributed to You, never add `## User Notes`)."
     } else {
-      notesReq = " Classify every [N#] personal note accurately (FUTURE follow-ups -> `## Action items`, substantive remarks -> `## Key points` attributed to You, never add `## User Notes`)."
+      notesReq =
+        " Classify every [N#] personal note accurately (FUTURE follow-ups -> `## Action items`, substantive remarks -> `## Key points` attributed to You, never add `## User Notes`)."
     }
     let reduceSectionSpec =
       template.map { spec in
-        let actionPart = spec.actionSectionTitle.map { " (use '- [ ]' ONLY on concrete FUTURE tasks under `## \($0)`; NEVER output '- [x]' unless '[x]' is in User's personal notes)" } ?? ""
+        let actionPart =
+          spec.actionSectionTitle.map {
+            " (use '- [ ]' ONLY on concrete FUTURE tasks under `## \($0)`; NEVER output '- [x]' unless '[x]' is in User's personal notes)"
+          } ?? ""
         return "ONLY \(templateHeadingList(spec))\(actionPart) (OMIT any empty section)"
       }
       ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section)"
     var parts = [
-      "Start with \"Title: \" (<= 8 words in \(langName)), then write strictly in pure \(langName) native script (~280-390 words) using \(reduceSectionSpec).\n"
-        + "Accuracy strictly overrides completeness: open `## Overview` naturally; whenever a later part reverses an earlier option, keep ONLY the final state and omit superseded items; "
-        + "omit unfinalized proposals from `## Decisions`; address the user directly as 'You' (never 'the interviewer'); omit unconfirmed action owners; and preserve exact qualifiers on all digits."
+      "\(naturalTitleRule(langName: langName)) Then write strictly in pure \(langName) native script (~280-390 words) using \(reduceSectionSpec).\n"
+        + "Accuracy strictly overrides completeness: lead naturally and fact-first; whenever a later part reverses an earlier option, keep ONLY the final state and omit superseded items; "
+        + "omit unfinalized proposals from decisions; use verified speaker names or labels without robotic narration (never 'the interviewer' or 'the host'); omit unconfirmed action owners; and preserve exact qualifiers on all digits."
         + notesReq
     ]
     if !factsBlock.isEmpty { parts.append(factsBlock) }
@@ -720,31 +760,45 @@ public enum EGMSummaryRecipe {
     let alertsBlock =
       alerts.isEmpty ? "" : ("\n\nAUTOMATED CHECKER ALERTS:\n" + alerts.joined(separator: "\n"))
 
+    let auditActionLabel =
+      template.map { $0.actionSectionTitle.map { "`## \($0)`" } ?? "future tasks" }
+      ?? "`## Action items`"
+    let auditTopicLabel = template == nil ? "`## Key points`" : "the matching topic section"
+    let notesReq =
+      hasNotes
+      ? "5. USER NOTES `[N#]` & ACTION ITEMS: Personal notes were written by 'You'. Remove any past-tense events or personal observations wrongly placed in \(auditActionLabel) (move substantive ones to \(auditTopicLabel) with accurate attribution). Verify every genuine future task and condition is kept cleanly without emitting `- [x]` unless `[x]` was in User's notes.\n"
+      : "5. REAL ACTION ITEMS ONLY: Ensure \(auditActionLabel) contains only genuine future follow-up tasks (remove any past-tense events, observations, or empty checkboxes).\n"
+
+    let auditTitleAndSectionCheck =
+      template == nil
+      ? "1. TITLE, REVERSALS & EMPTY SECTIONS: Verify the `Title:` line follows the natural 2 to 5 word rule (no dates, no generic filler like Discussion/Meeting/Planning/Review/Updates/Sync/Summary/Notes unless matching the calendar title). Remove negative 'No firm decision' boilerplate and omit empty sections (`## Decisions`, `## Action items`, `## Open questions`). Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
+        + "2. DECISIONS: Verify EVERY bullet in `## Decisions` was explicitly finalized unconditionally; move tentative items to `## Key points` or `## Open questions`.\n"
+      : "1. TITLE, REVERSALS & EMPTY SECTIONS: Verify the `Title:` line follows the natural 2 to 5 word rule (no dates, no generic filler unless matching the calendar title). Remove negative 'No firm decision' boilerplate and omit any empty template section. Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
+        + "2. DECISIONS: Verify any listed decision was explicitly finalized unconditionally; move tentative items out of decisions.\n"
+
     let auditorSys =
       "You are an adversarial, zero-hallucination fact-checker auditing a junior analyst's \(langName) meeting summary "
       + "against the source transcript, metadata, and user's personal notes. "
       + "Accuracy STRICTLY overrides completeness: deleting or softening an unverified claim is ALWAYS right; "
       + "letting a factual mistake survive is a failure. "
-      + "Output ONLY the corrected clean summary starting with 'Title: ' in pure \(langName) native script, "
+      + "\(naturalTitleRule(langName: langName)) Output ONLY the corrected clean summary "
       + (template.map { spec in
-        let actionKeep = spec.actionSectionTitle.map { " Keep `- [ ]` task markers ONLY under `## \($0)` for genuine future tasks." } ?? ""
-        return "using ONLY \(templateHeadingList(spec)) (omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags).\(actionKeep)"
-      } ?? "using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions` (omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags).")
+        let actionKeep =
+          spec.actionSectionTitle.map {
+            " Keep `- [ ]` task markers ONLY under `## \($0)` for genuine future tasks."
+          } ?? ""
+        return
+          "using ONLY \(templateHeadingList(spec)) (omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags).\(actionKeep)"
+      }
+        ?? "using ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions` (or one short paragraph with no headings for very brief calls; omitting empty sections; zero commentary, zero `[T#]`/`[N#]` tags).")
       + miniExtraRules
       + templateFocusSuffix(template)
-
-    let auditActionLabel = template.map { $0.actionSectionTitle.map { "`## \($0)`" } ?? "future tasks" } ?? "`## Action items`"
-    let notesReq =
-      hasNotes
-      ? "5. USER NOTES `[N#]` & ACTION ITEMS: Personal notes were written by 'You'. Remove any past-tense events or personal observations wrongly placed in \(auditActionLabel) (move substantive ones to `## Key points` attributed to 'You'). Verify every genuine future task and condition is kept cleanly without emitting `- [x]` unless `[x]` was in User's notes.\n"
-      : "5. REAL ACTION ITEMS ONLY: Ensure \(auditActionLabel) contains only genuine future follow-up tasks (remove any past-tense events, observations, or empty checkboxes).\n"
 
     var userParts = [
       "AUDIT TASK: Verify EVERY claim in the DRAFT SUMMARY below against the source transcript and metadata, then output the corrected final summary.\n"
         + "Check all 5 points strictly:\n"
-        + "1. SUPERSEDED / REVERSED OPTIONS & OVERVIEW: Remove negative 'No firm decision' boilerplate from `## Overview` and omit empty sections (`## Decisions`, `## Action items`, `## Open questions`). Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
-        + "2. DECISIONS: Verify EVERY bullet in `## Decisions` was explicitly finalized unconditionally; move tentative items to `## Key points` or `## Open questions`.\n"
-        + "3. SELF-IDENTITY & SPEAKERS: Ensure the user is always addressed as 'You' (NEVER 'the interviewer', 'the host', or merged with another speaker). Verify every named person/company actually took that stance or task.\n"
+        + auditTitleAndSectionCheck
+        + "3. SELF-IDENTITY, TONE & SPEAKERS: Keep fact-first phrasing using verified speaker names/labels (NEVER 'the interviewer', 'the host', 'the user', or merged speakers; avoid robotic 'You noted / You discussed' filler). Verify every named person/company actually took that stance or task.\n"
         + "4. NUMBERS & QUALIFIERS: Verify every number, price, percentage, and date + qualifier verbatim against the transcript/notes.\n"
         + notesReq
         + "Output ONLY the corrected summary in pure \(langName) starting with `Title: `.\(alertsBlock)",
