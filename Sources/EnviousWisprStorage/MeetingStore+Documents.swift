@@ -368,32 +368,41 @@ extension MeetingStore {
   /// edit to the previous active entry when switching away, records `priorProjectedSHA256`,
   /// writes `summary-templates.json` FIRST, then projects `summary.md`, `summary-references.json`,
   /// and `documents.json`.
+  public struct CommittedTemplateCache: Sendable, Equatable {
+    public let manifest: MeetingDocumentsManifest
+    public let cache: MeetingSummaryTemplateCache
+  }
+
   public func commitSummaryTemplateCache(
     _ cache: MeetingSummaryTemplateCache, meeting id: UUID
-  ) throws -> MeetingDocumentsManifest {
+  ) throws -> CommittedTemplateCache {
     historyChanges?.begin()
     defer { historyChanges?.finish(.meeting(id)) }
     try refuseDocumentWrite(id)
     var stored = cache
+    let baseManifest = try currentManifest(id)
     let diskText = try Self.readText(summaryURL(for: id))
     let diskHash = diskText.map(MeetingDocumentHash.sha256)
     if let existing = try loadSummaryTemplateCache(meeting: id),
       stored.activeTemplateKey != existing.activeTemplateKey,
       var prevActive = existing.activeEntry,
-      let editedText = diskText, let editedHash = diskHash,
-      editedHash != MeetingDocumentHash.sha256(prevActive.markdown),
-      editedHash != existing.priorProjectedSHA256
+      let editedText = diskText, let editedHash = diskHash
     {
-      prevActive.markdown = editedText
-      prevActive.origin = .userEdited
-      prevActive.checkboxesBaselineSHA256 = nil
-      prevActive.updatedAt = Date()
-      stored.entries[existing.activeTemplateKey] = prevActive
+      let prevHash = MeetingDocumentHash.sha256(prevActive.markdown)
+      if editedHash != prevHash,
+        baseManifest.summary?.sha256 == prevHash || editedHash != existing.priorProjectedSHA256
+      {
+        prevActive.markdown = editedText
+        prevActive.origin = .userEdited
+        prevActive.checkboxesBaselineSHA256 = nil
+        prevActive.updatedAt = Date()
+        stored.entries[existing.activeTemplateKey] = prevActive
+      }
     }
     stored.version = MeetingSummaryTemplateCache.currentVersion
     stored.priorProjectedSHA256 = diskHash
     try Self.atomicWrite(try Self.encoder.encode(stored), to: summaryTemplatesURL(for: id))
-    var next = try currentManifest(id)
+    var next = baseManifest
     if let active = stored.activeEntry {
       let projected = active.manifestSummary
       if next.summary?.inputs != projected.inputs { next.summaryNoticeDismissed = nil }
@@ -409,7 +418,66 @@ extension MeetingStore {
       try writeSummaryReferencesRaw(nil, meeting: id)
     }
     try writeManifest(next, meeting: id)
-    return next
+    return CommittedTemplateCache(manifest: next, cache: stored)
+  }
+
+  /// #5747: reconciles disk state, switches active template, and returns the committed cache.
+  public func switchSummaryTemplate(to templateKey: String, meeting id: UUID) throws
+    -> CommittedTemplateCache?
+  {
+    historyChanges?.begin()
+    defer { historyChanges?.finish(.meeting(id)) }
+    try refuseDocumentWrite(id)
+    _ = try readDocuments(meeting: id)
+    guard var cache = try loadSummaryTemplateCache(meeting: id),
+      cache.entries[templateKey] != nil
+    else { return nil }
+    cache.activeTemplateKey = templateKey
+    return try commitSummaryTemplateCache(cache, meeting: id)
+  }
+
+  /// #5747: reconciles disk state, checks user-edit approval for the destination entry, writes
+  /// the generated template entry, and returns the committed cache (nil if approval missing).
+  public func saveTemplateSummaryEntry(
+    _ entry: MeetingSummaryTemplateCache.CachedSummary,
+    fallbackExisting: MeetingSummaryTemplateCache.CachedSummary?,
+    approvedUserEdit: String?, meeting id: UUID
+  ) throws -> CommittedTemplateCache? {
+    historyChanges?.begin()
+    defer { historyChanges?.finish(.meeting(id)) }
+    try refuseDocumentWrite(id)
+    _ = try readDocuments(meeting: id)
+    var cache = try loadSummaryTemplateCache(meeting: id) ?? MeetingSummaryTemplateCache()
+    if cache.entries.isEmpty, let fallbackExisting {
+      cache.entries[fallbackExisting.templateKey] = fallbackExisting
+      cache.activeTemplateKey = fallbackExisting.templateKey
+    }
+    if let dest = cache.entries[entry.templateKey], dest.origin == .userEdited,
+      dest.manifestSummary.sha256 != approvedUserEdit
+    {
+      return nil
+    }
+    cache.entries[entry.templateKey] = entry
+    cache.activeTemplateKey = entry.templateKey
+    return try commitSummaryTemplateCache(cache, meeting: id)
+  }
+
+  /// #5747: updates an edited template entry from current disk cache and commits atomically.
+  public func saveEditedTemplateSummary(
+    _ text: String, templateKey: String, checkboxesBaselineSHA256: String?, meeting id: UUID
+  ) throws -> CommittedTemplateCache? {
+    historyChanges?.begin()
+    defer { historyChanges?.finish(.meeting(id)) }
+    try refuseDocumentWrite(id)
+    guard var cache = try loadSummaryTemplateCache(meeting: id),
+      var active = cache.entries[templateKey]
+    else { return nil }
+    active.markdown = text
+    active.origin = .userEdited
+    active.checkboxesBaselineSHA256 = checkboxesBaselineSHA256
+    active.updatedAt = Date()
+    cache.entries[templateKey] = active
+    return try commitSummaryTemplateCache(cache, meeting: id)
   }
 
   private static func encodeSummaryReferences(_ document: MeetingSummaryDocument) throws -> Data {
@@ -481,6 +549,15 @@ extension MeetingStore {
     } else {
       manifest.summaryPending = nil
     }
+    let existingCache = try loadSummaryTemplateCache(meeting: id)
+    let targetKey = inputs.templateKey ?? MeetingSummaryTemplateBuiltIn.auto.rawValue
+    if let existingCache, let dest = existingCache.entries[targetKey],
+      dest.origin == .userEdited,
+      targetKey != existingCache.activeTemplateKey || dest.manifestSummary.sha256 != approvedUserEdit
+    {
+      if case .automatic = publication { try writeManifest(manifest, meeting: id) }
+      return .userEditKept(manifest)
+    }
     if let current = manifest.summary, current.origin == .userEdited,
       current.sha256 != approvedUserEdit
     {
@@ -500,19 +577,19 @@ extension MeetingStore {
     manifest.summary = MeetingDocumentsManifest.Summary(
       sha256: MeetingDocumentHash.sha256(text), origin: .generated, inputs: inputs,
       writtenInParts: writtenInParts, writer: writer)
-    if var cache = try loadSummaryTemplateCache(meeting: id) {
-      let key = inputs.templateKey ?? MeetingSummaryTemplateBuiltIn.auto.rawValue
+    if var cache = existingCache {
       let name =
-        cache.entries[key]?.templateName
-        ?? MeetingSummaryTemplateBuiltIn(rawValue: key)?.displayName
-        ?? key
-      cache.activeTemplateKey = key
+        cache.entries[targetKey]?.templateName
+        ?? MeetingSummaryTemplateBuiltIn(rawValue: targetKey)?.displayName
+        ?? targetKey
+      cache.activeTemplateKey = targetKey
       cache.priorProjectedSHA256 = try Self.readText(summaryURL(for: id)).map(MeetingDocumentHash.sha256)
-      cache.entries[key] = MeetingSummaryTemplateCache.CachedSummary(
-        templateKey: key, templateName: name, templateFingerprint: inputs.templateFingerprint,
+      cache.entries[targetKey] = MeetingSummaryTemplateCache.CachedSummary(
+        templateKey: targetKey, templateName: name, templateFingerprint: inputs.templateFingerprint,
         markdown: text, origin: .generated, inputs: inputs, writtenInParts: writtenInParts,
         writer: writer, checkboxesBaselineSHA256: nil, references: nil, updatedAt: Date())
       try Self.atomicWrite(try Self.encoder.encode(cache), to: summaryTemplatesURL(for: id))
+      try writeSummaryReferencesRaw(nil, meeting: id)
     }
     try Self.atomicWrite(Data(text.utf8), to: summaryURL(for: id))
     try writeManifest(manifest, meeting: id)

@@ -8,7 +8,7 @@ import Testing
 @testable import EnviousWisprStorage
 
 @MainActor
-@Suite("MeetingSummaryTemplates (#5747)", .tags(.productOutcome, .localParallel))
+@Suite("MeetingSummaryTemplates (#5747)", .tags(.productOutcome))
 struct MeetingSummaryTemplatesTests {
   // MARK: - Helpers
 
@@ -441,5 +441,84 @@ struct MeetingSummaryTemplatesTests {
     owner.writeAgain(id, replacing: nil)
     #expect(owner.templateError[id] != nil)
     #expect(docs.summary(id) == "## Overview\nMy manual QBR edit.")
+  }
+
+  // MARK: - Codex R1 Regressions
+
+  @Test("External edit to active summary.md survives switch away and switch back (P1 #1)")
+  func externalEditSurvivesTemplateSwitchRoundTrip() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoText = "## Overview\nOriginal Auto."
+    let autoInputs = sampleInputs()
+    if case .saved = try store.saveGeneratedSummary(
+      autoText, inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    {} else {
+      Issue.record("Expected Auto save")
+    }
+    #expect(await docs.load(id))
+
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    #expect(
+      await docs.saveTemplateSummary(
+        id, templateKey: syncSpec.key, templateName: syncSpec.name,
+        templateFingerprint: syncSpec.fingerprintSHA256,
+        text: "## Overview\nTeam Sync text.", inputs: syncInputs,
+        writtenInParts: false, writer: .model, references: nil))
+    #expect(await docs.switchSummaryTemplate(id, to: "auto"))
+
+    let editedAuto = "## Overview\nExternally edited Auto."
+    try editedAuto.write(to: store.summaryURL(for: id), atomically: true, encoding: .utf8)
+
+    #expect(await docs.switchSummaryTemplate(id, to: syncSpec.key))
+    #expect(docs.summary(id) == "## Overview\nTeam Sync text.")
+    #expect(await docs.switchSummaryTemplate(id, to: "auto"))
+    #expect(docs.summary(id) == editedAuto)
+    let onDisk = try String(contentsOf: store.summaryURL(for: id), encoding: .utf8)
+    #expect(onDisk == editedAuto)
+    #expect(docs.manifest(id)?.summary?.origin == .userEdited)
+  }
+
+  @Test("Keeping a preview for an active template cannot overwrite an inactive user-edited Auto entry (P1 #2)")
+  func saveGeneratedSummaryProtectsInactiveUserEditedTemplate() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoInputs = sampleInputs()
+    if case .saved = try store.saveGeneratedSummary(
+      "## Overview\nOriginal Auto.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    {} else {
+      Issue.record("Expected Auto save")
+    }
+    #expect(await docs.load(id))
+    let editedAuto = "## Overview\nMy handwritten Auto summary."
+    docs.setSummary(id, editedAuto)
+    #expect(await docs.flushSummary(id))
+
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    #expect(
+      await docs.saveTemplateSummary(
+        id, templateKey: syncSpec.key, templateName: syncSpec.name,
+        templateFingerprint: syncSpec.fingerprintSHA256,
+        text: "## Overview\nTeam Sync version.", inputs: syncInputs,
+        writtenInParts: false, writer: .model, references: nil))
+
+    let activeSyncSummary = try store.loadDocuments(meeting: id).manifest.summary
+    let outcome = try store.saveGeneratedSummary(
+      "## Overview\nAttempted overwrite of Auto.", inputs: autoInputs, writtenInParts: false,
+      writer: .model, approvedUserEdit: activeSyncSummary?.sha256, meeting: id,
+      publication: .replacing(activeSyncSummary))
+    if case .userEditKept = outcome {
+      // expected
+    } else {
+      Issue.record("Expected .userEditKept when destination Auto entry is .userEdited, got \(outcome)")
+    }
+    let cache = try store.loadSummaryTemplateCache(meeting: id)
+    #expect(cache?.activeTemplateKey == syncSpec.key)
+    #expect(cache?.entries["auto"]?.markdown == editedAuto)
+    #expect(cache?.entries["auto"]?.origin == .userEdited)
   }
 }
