@@ -723,11 +723,11 @@ struct MeetingTranscriptionJobTests {
     #expect(reused.naming == selected.naming)
     #expect(reused.composition == selected.composition)
 
-    // A real v7 key is stale, including its word pieces; don't merely assert the new constant.
+    // A real v8 key is stale, including its word pieces; don't merely assert the new constant.
     guard case .checkpoint(let saved) = store.load() else { Issue.record("missing selected checkpoint"); return }
     var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(saved)) as? [String: Any])
     var key = try #require(object["key"] as? [String: Any])
-    key["processingVersion"] = 7
+    key["processingVersion"] = 8
     object["key"] = key
     try store.save(try JSONDecoder().decode(MeetingProcessingCheckpoint.self,
       from: JSONSerialization.data(withJSONObject: object)))
@@ -737,6 +737,59 @@ struct MeetingTranscriptionJobTests {
         checkpoint: access(store, meetingID: meetingID), callSpeakers: evidence) { _ in }
     #expect(freshAnalyses.withLock { $0 } == 1)
     #expect(fresh.resumedPieces == 0)
+  }
+
+  @Test("corroborated sub-2s flicker is corrected before checkpointing while raw counts stay intact",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5739", "suppress corroborated sub-2s neural flicker"))
+  func neuralFlickerSuppressionPreservesRawObservationAndCheckpoints() async throws {
+    let dir = try folder()
+    let audio = MeetingTrackAudio(files: [try segment(in: dir, index: 1, startMs: 0, seconds: 30)])
+    let evidence = MeetingCallSpeakerEvidence.usable(MeetingNeuralSpeakerTestData.pairLog())
+    let single = MeetingNeuralSpeakerTestData.analysis(1)
+    let blip = MeetingSpeakerAnalysis(outcome: .labeled, segments: [
+      SpeakerSegment(speakerId: "N0", startMs: 0, endMs: 10_000, quality: 1),
+      SpeakerSegment(speakerId: "N1", startMs: 10_000, endMs: 10_640, quality: 0.5),
+      SpeakerSegment(speakerId: "N0", startMs: 10_640, endMs: 30_000, quality: 1),
+    ])
+    var observed: MeetingSpeakerSelection.Observation?
+    let store = MeetingProcessingCheckpointStore(meetingFolder: dir)
+    let meetingID = UUID()
+    let first = try await checkpointJob(
+      engine: FakeEngine(), speakerSegments: single.segments, speakerOutcome: .single,
+      neuralAvailable: { true },
+      neural: { $0.preset == .offline ? blip : single },
+      observe: { observed = $0 }
+    ).runTestAttempt(
+      tracks: [.callSound: audio], language: nil, checkpoint: access(store, meetingID: meetingID),
+      callSpeakers: evidence) { _ in }
+    let obs = try #require(observed)
+    #expect(obs.reason == .selected)
+    #expect(obs.legacyCount == 1)
+    #expect(obs.offlineCount == 2)
+    #expect(obs.offlineCounted == 1)
+    #expect(obs.lowCount == 1)
+    #expect(obs.lowCounted == 1)
+    #expect(first.speakerOutcomes[.callSound] == .single)
+    #expect(first.naming?.eligibility.callSpeakerIDs == ["sys:N0"])
+    #expect(first.naming?.result.proposals == ["sys:N0": "Alex Rivera"])
+    guard case .checkpoint(let saved) = store.load() else {
+      Issue.record("missing checkpoint")
+      return
+    }
+    let storedSegments = try #require(saved.tracks[.callSound]?.speakers?.segments)
+    #expect(storedSegments.map(\.speakerId) == ["N0", "N0", "N0"])
+    #expect(storedSegments.map(\.startMs) == blip.segments.map(\.startMs))
+    #expect(storedSegments.map(\.endMs) == blip.segments.map(\.endMs))
+    let analyses = OSAllocatedUnfairLock(initialState: 0)
+    let resumed = try await checkpointJob(
+      engine: FakeEngine(), analyses: analyses, speakerSegments: single.segments,
+      neuralAvailable: { false }, neural: { _ in Issue.record("resumed pass re-probed"); return nil }
+    ).runTestAttempt(
+      tracks: [.callSound: audio], language: nil, checkpoint: access(store, meetingID: meetingID),
+      callSpeakers: evidence) { _ in }
+    #expect(analyses.withLock { $0 } == 0)
+    #expect(resumed.composition == first.composition)
+    #expect(resumed.naming == first.naming)
   }
 
   @Test("models installed during transcription wait for a fresh attempt",

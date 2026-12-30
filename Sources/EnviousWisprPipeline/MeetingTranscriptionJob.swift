@@ -203,7 +203,8 @@ package final class MeetingTranscriptionJob {
   /// (`MeetingProcessingCheckpoint.currentFormatVersion`, still 4: the new key field is optional).
   /// 7 (#4424): finished-call speaker selection changes; discard earlier words and speakers once.
   /// 8 (#4945): the finished-call speaker selection rule changes again; same discard.
-  package nonisolated static let processingVersion = 8
+  /// 9 (#5739): corroborated sub-2 s call-sound flicker suppression changes checkpointed speakers.
+  package nonisolated static let processingVersion = 9
   private var activeSpeakerProbe: Task<MeetingSpeakerAnalysis?, Never>?
 
   private let dependencies: Dependencies
@@ -660,7 +661,11 @@ package final class MeetingTranscriptionJob {
       }
     }
     try checkCancelled()
-    return finish(MeetingSpeakerSelection.choose(legacy: legacy, offline: offline, low: low))
+    let decision = MeetingSpeakerSelection.choose(legacy: legacy, offline: offline, low: low)
+    let chosen = finish(decision)
+    guard let low else { return chosen }
+    return MeetingSpeakerSelection.suppressCorroboratedFlicker(
+      decision: decision, legacy: legacy, low: low, track: kind, evidence: evidence)
   }
 
   /// Who automatic naming may consider (#4013 r3 F1), from the pass's own pieces before
