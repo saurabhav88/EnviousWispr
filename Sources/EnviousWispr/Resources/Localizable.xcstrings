@@ -28334,29 +28334,6 @@
         }
       }
     },
-    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, plus calling sites like Google Voice, HubSpot and Aircall, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab." : {
-      "comment" : "EnviousMeet page: help for Notice calls in. App and browser names are not translated.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet prüft, welche App dein Mikrofon nutzt und ob ein Anruffenster oder eine Meeting-Seite geöffnet ist. Diese Prüfung erfolgt auf deinem Mac. Die Informationen bleiben dort und werden nicht übertragen. „Meetings im Browser“ umfasst Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi und Slack-Huddles sowie Telefonie-Websites wie Google Voice, HubSpot und Aircall in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas und Yab."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet vérifie quelle app utilise votre micro et si une fenêtre d’appel ou une page de réunion est ouverte. Ces vérifications sont effectuées sur votre Mac et aucune information n’est transmise. « Réunions dans un navigateur » couvre Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi et les conversations Slack, ainsi que les sites de téléphonie comme Google Voice, HubSpot et Aircall, dans Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas et Yab."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousMeet comprueba qué app usa tu micrófono y si hay una ventana de llamada o una página de reunión abierta. Hace la comprobación en tu Mac y nunca envía esa información a ningún sitio. La opción “Reuniones en un navegador” es compatible con Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi y las reuniones de Slack, además de sitios de llamadas como Google Voice, HubSpot y Aircall, en Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas y Yab."
-          }
-        }
-      }
-    },
     "EnviousMeet could not start recording" : {
       "comment" : "EnviousMeet: Yes to Record this call?, but the recording could not start.",
       "localizations" : {
@@ -40266,7 +40243,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Réunion longue\u00a0: ce résumé a été rédigé en plusieurs parties. EG-M local ou certains modèles cloud peuvent résumer des réunions plus longues en une seule fois."
+            "value" : "Réunion longue : ce résumé a été rédigé en plusieurs parties. EG-M local ou certains modèles cloud peuvent résumer des réunions plus longues en une seule fois."
           }
         }
       }
@@ -55679,7 +55656,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nMeeting page button: removes the note.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nEnviousMeet Call Apps tab: removes a user-added calling app from the list.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nMeeting page button: removes the note.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -108474,6 +108451,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabras más estables en la Vista previa en tiempo real con Universal"
+          }
+        }
+      }
+    },
+    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Added apps are watched by microphone use without needing Accessibility window inspection, and they always ask before recording. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, plus calling sites like Google Voice, HubSpot and Aircall, and Ktalk room pages, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab." : {
+      "comment" : "EnviousMeet page: help for Notice calls in. App and browser names are not translated.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet prüft, welche App dein Mikrofon nutzt und ob ein Anruffenster oder eine Meeting-Seite geöffnet ist. Diese Prüfung erfolgt auf deinem Mac. Die Informationen bleiben dort und werden nicht übertragen. Hinzugefügte Apps werden nur über die Mikrofonnutzung erkannt, ohne Bedienungshilfen für die Fensterprüfung, und fragen immer vor der Aufnahme. „Meetings im Browser“ umfasst Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi und Slack-Huddles sowie Telefonie-Websites wie Google Voice, HubSpot und Aircall sowie Ktalk-Raumseiten in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas und Yab."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet vérifie quelle app utilise votre micro et si une fenêtre d’appel ou une page de réunion est ouverte. Ces vérifications sont effectuées sur votre Mac et aucune information n’est transmise. Les apps ajoutées sont détectées uniquement par l’utilisation du micro, sans nécessiter Accessibilité pour inspecter les fenêtres, et demandent toujours avant d’enregistrer. « Réunions dans un navigateur » couvre Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi et les conversations Slack, ainsi que les sites de téléphonie comme Google Voice, HubSpot et Aircall, et les salles Ktalk, dans Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas et Yab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet comprueba qué app usa tu micrófono y si hay una ventana de llamada o una página de reunión abierta. Hace la comprobación en tu Mac y nunca envía esa información a ningún sitio. Las apps añadidas se detectan solo por el uso del micrófono, sin necesidad de Accesibilidad para revisar ventanas, y siempre preguntan antes de grabar. La opción “Reuniones en un navegador” es compatible con Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi y las reuniones de Slack, además de sitios de llamadas como Google Voice, HubSpot y Aircall, y salas de Ktalk, en Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas y Yab."
+          }
+        }
+      }
+    },
+    "Add app..." : {
+      "comment" : "EnviousMeet Call Apps tab: opens a picker to add a desktop calling app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App hinzufügen..."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une app..."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir app..."
+          }
+        }
+      }
+    },
+    "Always asks before recording. Detects calls by microphone use." : {
+      "comment" : "EnviousMeet Call Apps tab: short line under a user-added calling app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragt vor der Aufnahme immer nach. Erkennt Anrufe über die Mikrofonnutzung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta siempre antes de grabar. Detecta las llamadas por el uso del micrófono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande toujours avant d'enregistrer. Détecte les appels via l'utilisation du microphone."
+          }
+        }
+      }
+    },
+    "Couldn't read that app's identifier." : {
+      "comment" : "EnviousMeet Call Apps tab: inline error when the selected app has no bundle identifier.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kennung dieser App konnte nicht gelesen werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l’identifiant de cette app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el identificador de esa app."
+          }
+        }
+      }
+    },
+    "EnviousWispr can't be added as a call app." : {
+      "comment" : "EnviousMeet Call Apps tab: inline error when the user picks EnviousWispr itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr kann nicht als Anruf-App hinzugefügt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr ne peut pas être ajouté comme app d’appel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr no se puede añadir como app de llamadas."
+          }
+        }
+      }
+    },
+    "That app is already in the list above." : {
+      "comment" : "EnviousMeet Call Apps tab: inline error when the user picks a built-in call app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App ist bereits in der Liste oben enthalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app est déjà dans la liste ci-dessus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa app ya está en la lista de arriba."
           }
         }
       }

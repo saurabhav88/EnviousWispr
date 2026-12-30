@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 113 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 114 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 113)
+      #expect(declared.count == 114)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 113)
+      #expect(rows.count == 114)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -101,7 +101,7 @@
       for row in rows {
         kinds[row["kind"] as? String ?? "?", default: []].append(row["key"] as? String ?? "?")
       }
-      #expect(kinds["direct"]?.count == 71)
+      #expect(kinds["direct"]?.count == 72)
       #expect(kinds["viaOwner"]?.count == 8)
       #expect(kinds["extractedCheck"]?.count == 22)
       #expect(kinds["staging"]?.count == 12)
@@ -113,9 +113,10 @@
       let (_, _, settings) = Self.fixture()
       settings.setFastBluetooth(true, for: "uid", name: "personal headset")
       #expect(DevControlSettings.read(.fastBluetoothByDeviceUID, from: settings) is NSNull)
-      let row = try #require(DevControlSettings.catalog(settings).first {
-        $0["key"] as? String == "fastBluetoothByDeviceUID"
-      })
+      let row = try #require(
+        DevControlSettings.catalog(settings).first {
+          $0["key"] as? String == "fastBluetoothByDeviceUID"
+        })
       #expect(row["value"] is NSNull)
     }
 
@@ -280,6 +281,10 @@
         fires: .meetingSummaryUserContext),
       text("meetingCallDetection", \.meetingCallDetection, fires: .meetingCallDetection),
       text("meetingCallAppsOff", \.meetingCallAppsOff, fires: .meetingCallAppsOff),
+      Row(
+        name: "meetingCustomCallApps", wire: { _ in #""com.vendor.dialer,com.other.dialer""# },
+        holds: { $0.meetingCustomCallApps == ["com.vendor.dialer", "com.other.dialer"] },
+        fires: .meetingCustomCallApps),
       text("meetingCallNoCounts", \.meetingCallNoCounts, fires: .meetingCallNoCounts),
       bool(
         "meetingCallFirstTipShown", \.meetingCallFirstTipShown, fires: .meetingCallFirstTipShown),
@@ -400,7 +405,8 @@
         name: "languageMode", wire: { _ in #"{"mode":"locked","code":"de"}"# },
         holds: { $0.languageMode == .locked("de") }, fires: .languageMode),
       choice("englishSpelling", \.englishSpelling, [.british, .american], fires: .englishSpelling),
-      choice("translateKeyTarget", \.translateKeyTarget, [.german, .hindi], fires: .translateKeyTarget),
+      choice(
+        "translateKeyTarget", \.translateKeyTarget, [.german, .hindi], fires: .translateKeyTarget),
       Row(
         name: "egOneSize", wire: { _ in #""mini""# }, holds: { $0.egOneSize == .mini },
         fires: .egOneSize),
@@ -527,8 +533,8 @@
         }
         exercised += 1
       }
-      #expect(exercised == 110)
-      #expect(readChecks == 113)
+      #expect(exercised == 111)
+      #expect(readChecks == 114)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -1008,7 +1014,7 @@
         if route == .shortcutField { shortcutFields.insert(DevControlSettings.name(key)) }
       }
       #expect(shortcutFields == Self.shortcutNames)
-      #expect(counts[.typed] == 83)
+      #expect(counts[.typed] == 84)
       #expect(counts[.modelCatalog] == 1)
       #expect(counts[.inputDevice] == 2)
       #expect(counts[.spokenPunctuation] == 1)
@@ -1024,7 +1030,7 @@
       #expect(counts[.bluetoothConsent] == 1)
       #expect(counts[.shortcutField] == 10)
       #expect(counts[.shortcutBinding] == 2)
-      #expect(counts.values.reduce(0, +) == 113)
+      #expect(counts.values.reduce(0, +) == 114)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }
@@ -1309,7 +1315,7 @@
         #expect(fired.contains(row.fires), "\(row.name) fired \(fired)")
         written += 1
       }
-      #expect(written == 83)
+      #expect(written == 84)
     }
 
     private static func model(

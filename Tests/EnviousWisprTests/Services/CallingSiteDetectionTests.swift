@@ -52,9 +52,9 @@ struct CallingSiteDetectionTests {
         "\(host) offers but never proves a call")
       #expect(family.alwaysAsks)
     }
-    // The families that always ask are exactly the ones the list names.
-    #expect(
-      Set(CallAppFamily.allCases.filter(\.alwaysAsks)) == Set(Self.callingSites.map(\.family)))
+    // The families that always ask are the calling-site list plus Ktalk and custom apps (#5750).
+    let expectedAlwaysAsks = Set(Self.callingSites.map(\.family)).union([.ktalk, .custom])
+    #expect(Set(CallAppFamily.allCases.filter(\.alwaysAsks)) == expectedAlwaysAsks)
     for refused in [
       "http://voice.google.com/u/0/calls", "https://voice.google.com.evil.example/calls",
       "https://evilvoice.google.com/calls", "https://www.hubspot.com/products/calling",
@@ -136,7 +136,9 @@ struct CallingSiteDetectionTests {
     var z = base.armedZoom()
     base.release(&z)
     #expect(base.isCountdown(z.interaction))
-    z.read([CallDetectionPolicyTests.zoom(.inactive), Self.site(.active, url: Self.voiceCall, pid: 201)])
+    z.read([
+      CallDetectionPolicyTests.zoom(.inactive), Self.site(.active, url: Self.voiceCall, pid: 201),
+    ])
     #expect(base.isCountdown(z.interaction), "the calling site does not reset the countdown")
   }
 
@@ -147,5 +149,31 @@ struct CallingSiteDetectionTests {
     #expect(base.isAsk(s.interaction, .googleVoice))
     s.read([Self.site(.active, url: Self.hubspotContact)])
     #expect(!base.isAsk(s.interaction, .googleVoice))
+  }
+
+  @Test("Ktalk: tenant room URLs classify distinctly without query/fragment; entry pages refused")
+  func ktalkRoomURLsAndDesktopRules() {
+    let roomA = CallMeetingURL.classify("https://acme.ktalk.ru/room-alpha?pinCode=6468#top")
+    let roomAPlain = CallMeetingURL.classify("https://acme.ktalk.ru/ROOM-ALPHA")
+    let roomB = CallMeetingURL.classify("https://acme.ktalk.ru/room-beta")
+    #expect(roomA == CallMeetingURL.Match(family: .ktalk, room: "acme.ktalk.ru/room-alpha"))
+    #expect(roomAPlain == roomA)
+    #expect(roomB == CallMeetingURL.Match(family: .ktalk, room: "acme.ktalk.ru/room-beta"))
+    #expect(
+      roomA?.startEvidence == .microphoneOnly(family: .ktalk, room: "acme.ktalk.ru/room-alpha"))
+    for refused in [
+      "http://acme.ktalk.ru/room-alpha",
+      "https://app.ktalk.ru/room-alpha",
+      "https://www.ktalk.ru/room-alpha",
+      "https://ktalk.ru/room-alpha",
+      "https://acme.ktalk.ru/",
+      "https://acme.ktalk.ru/a/b",
+      "https://acme.ktalk.ru.evil.example/room-alpha",
+    ] {
+      #expect(CallMeetingURL.classify(refused) == nil, "\(refused)")
+    }
+    #expect(CallAppCatalog.rule(forBundleID: "kontur.talk") == .callApp(.ktalk))
+    #expect(CallAppCatalog.rule(forBundleID: "kontur.talk.helper") == .callApp(.ktalk))
+    #expect(CallAppCatalog.rule(forBundleID: "kontur.talk.helper.renderer") == .callApp(.ktalk))
   }
 }

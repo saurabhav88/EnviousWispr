@@ -58,7 +58,7 @@
       .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
       .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingOnboardingComplete,
       .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
-      .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts,
+      .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoCounts,
       .meetingCallFirstTipShown, .meetingLanguageMode, .meetingTranscriptEngine,
       .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled, .vadAutoStop,
       .silentMicWarnings, .vadSilenceTimeout, .vadSensitivity, .vadEnergyGate, .onboardingState,
@@ -78,7 +78,8 @@
       .debugLogLevel, .whisperKitLanguage, .languageMode,
       .englishSpelling, .translateKeyTarget, .egOneSize, .selectedInputDeviceUID,
       .preferredInputDeviceIDOverride,
-      .inputChannelByDeviceUID, .fastBluetoothByDeviceUID, .useStreamingASR, .livePreviewEnabled, .livePreviewEngine,
+      .inputChannelByDeviceUID, .fastBluetoothByDeviceUID, .useStreamingASR, .livePreviewEnabled,
+      .livePreviewEngine,
       .warmEnginePolicy, .appearance, .overlayPillPosition, .recordingPillDesignWithoutWords,
       .recordingPillDesignWithWords, .showBluetoothTips, .showInDock, .showMenuBarUpdateAlert,
       .playRecordingSounds, .recordingSoundPairing, .otherAudioWhileDictating, .learnFromEdits,
@@ -108,7 +109,7 @@
         .meetingCallSoundExplained, .meetingWriteSummary, .meetingTurnsOffDictation,
         .meetingFollowsCallMute, .meetingOnboardingComplete,
         .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
-        .meetingCallDetection, .meetingCallAppsOff,
+        .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps,
         .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode,
         .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop,
         .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
@@ -189,6 +190,8 @@
       case .meetingSummaryUserContext: return settings.meetingSummaryUserContext
       case .meetingCallDetection: return settings.meetingCallDetection
       case .meetingCallAppsOff: return settings.meetingCallAppsOff
+      case .meetingCustomCallApps:
+        return settings.meetingCustomCallApps.joined(separator: ",")
       case .meetingCallNoCounts: return settings.meetingCallNoCounts
       case .meetingCallFirstTipShown: return settings.meetingCallFirstTipShown
       case .hotkeyEnabled: return settings.hotkeyEnabled
@@ -386,6 +389,11 @@
         return set(Codec.string(value)) { settings.meetingCallDetection = $0 }
       case .meetingCallAppsOff:
         return set(Codec.string(value)) { settings.meetingCallAppsOff = $0 }
+      case .meetingCustomCallApps:
+        return set(Codec.string(value)) {
+          settings.meetingCustomCallApps = CallAppCatalog.normalizedCustomBundleIDs(
+            $0.split(separator: ",").map(String.init), ownBundleID: Bundle.main.bundleIdentifier)
+        }
       case .meetingCallNoCounts:
         return set(Codec.string(value)) { settings.meetingCallNoCounts = $0 }
       case .meetingCallFirstTipShown:
@@ -749,7 +757,8 @@
         .meetingWriteSummary, .meetingTurnsOffDictation, .meetingFollowsCallMute,
         .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingSummaryUserName,
         .meetingSummaryUserContext,
-        .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts, .meetingCallFirstTipShown,
+        .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoCounts,
+        .meetingCallFirstTipShown,
         .meetingLanguageMode, .meetingTranscriptEngine, .meetingLiveWordsEngine,
         .meetingLiveWordsLanguage, .hotkeyEnabled,
         .vadAutoStop, .silentMicWarnings, .vadSensitivity,
@@ -881,7 +890,8 @@
         }
         return outcome(assign(key, value: value, to: settings, forced: false))
       case .bluetoothConsent:
-        return .refused(code: "checkFailed", message: "use bluetooth.set, which keeps the headset check")
+        return .refused(
+          code: "checkFailed", message: "use bluetooth.set, which keeps the headset check")
       case .channelCommand:
         return .refused(
           code: "checkFailed",

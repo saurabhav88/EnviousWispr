@@ -39,6 +39,9 @@ public enum CallAppFamily: String, Sendable, CaseIterable, Equatable {
   case orum
   case close
   case pexip
+  // #5750: Ktalk (Kontur Talk) and user-added custom call apps. Ask-only, never auto-start.
+  case ktalk
+  case custom
 
   /// The name a meeting from this app gets when nothing better is known, and the name the
   /// "Record this call?" panel shows. Product names, never translated.
@@ -78,6 +81,8 @@ public enum CallAppFamily: String, Sendable, CaseIterable, Equatable {
     case .orum: "Orum"
     case .close: "Close"
     case .pexip: "Pexip"
+    case .ktalk: "Ktalk"
+    case .custom: "Custom app"
     }
   }
 
@@ -91,7 +96,7 @@ public enum CallAppFamily: String, Sendable, CaseIterable, Equatable {
       false
     case .googleVoice, .hubspot, .outreach, .trellus, .nooks, .highLevel, .quo, .apollo, .salesloft,
       .simplePractice, .amplemarket, .lemlist, .telemost, .doxy, .justCall, .dialpad, .aircall,
-      .intercom, .ringover, .orum, .close, .pexip:
+      .intercom, .ringover, .orum, .close, .pexip, .ktalk, .custom:
       true
     }
   }

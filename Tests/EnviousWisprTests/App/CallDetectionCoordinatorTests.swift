@@ -15,7 +15,9 @@
   /// nothing or the wrong app, No starts a recording, the tips nag or never come, or a meeting
   /// keeps recording after the call ended.
   @MainActor
-  @Suite("Call detection panel and answers", .tags(.productOutcome, .localParallel), .timeLimit(.minutes(1)))
+  @Suite(
+    "Call detection panel and answers", .tags(.productOutcome, .localParallel),
+    .timeLimit(.minutes(1)))
   struct CallDetectionCoordinatorTests {
     @MainActor
     final class FakePanel: CallPromptPresenting {
@@ -104,26 +106,33 @@
       private(set) var coordinator: CallDetectionCoordinator!
       let manualMeetingID = UUID()
       /// The actual admission flow with fake recording effects, used by manual-fallback stories.
-      lazy var manualFlow = MeetingStartFlow(dependencies: .init(
-        isSetUp: { [unowned self] in settings.meetingOnboardingComplete },
-        captureCallSound: { [unowned self] in needsExplainer },
-        isExplained: { [unowned self] in !needsExplainer }, markExplained: {},
-        canStart: { [unowned self] in phase == .idle },
-        start: { [unowned self] _, _, family in
-          userStarts.append(family)
-          phase = .recording(meetingID: manualMeetingID, startedAt: clock)
-          await duringManualStart?()
-          return .recording(meetingID: manualMeetingID)
-        },
-        microphoneNeedsAsking: { false }, requestMicrophone: {}, showMeetingPage: {},
-        acceptedStartNow: { [unowned self] in clock },
-        acceptedStart: { [unowned self] in coordinator.acceptedStart($0) },
-        settledStart: { [unowned self] in coordinator.settledStart($0, recordingID: $1) }))
+      lazy var manualFlow = MeetingStartFlow(
+        dependencies: .init(
+          isSetUp: { [unowned self] in settings.meetingOnboardingComplete },
+          captureCallSound: { [unowned self] in needsExplainer },
+          isExplained: { [unowned self] in !needsExplainer }, markExplained: {},
+          canStart: { [unowned self] in phase == .idle },
+          start: { [unowned self] _, _, family in
+            userStarts.append(family)
+            phase = .recording(meetingID: manualMeetingID, startedAt: clock)
+            await duringManualStart?()
+            return .recording(meetingID: manualMeetingID)
+          },
+          microphoneNeedsAsking: { false }, requestMicrophone: {}, showMeetingPage: {},
+          acceptedStartNow: { [unowned self] in clock },
+          acceptedStart: { [unowned self] in coordinator.acceptedStart($0) },
+          settledStart: { [unowned self] in coordinator.settledStart($0, recordingID: $1) }))
 
       init(
-        evidenceRead: (@Sendable (CallAppCatalog.Rule, Int32) async -> CallEvidenceReader.Evidence)? = nil,
-        snapshotRead: (@Sendable (CallAppCatalog.Rule, Int32) async -> CallEvidenceReader.Snapshot)? = nil,
-        retainedRead: (@Sendable (CallEvidenceReader.RetainedTarget) async -> CallEvidenceReader.Snapshot)? = nil
+        evidenceRead: (
+          @Sendable (CallAppCatalog.Rule, Int32) async -> CallEvidenceReader.Evidence
+        )? = nil,
+        snapshotRead: (
+          @Sendable (CallAppCatalog.Rule, Int32) async -> CallEvidenceReader.Snapshot
+        )? = nil,
+        retainedRead: (
+          @Sendable (CallEvidenceReader.RetainedTarget) async -> CallEvidenceReader.Snapshot
+        )? = nil
       ) throws {
         let defaults = try #require(
           TestDefaults.suite("ew.tests.4012.callDetection.\(UUID().uuidString)"))
@@ -175,8 +184,10 @@
               if let retained, let retainedRead { return await retainedRead(retained) }
               if let snapshotRead { return await snapshotRead(rule, pid) }
               if let snapshot = snapshotAnswer.withLock({ $0 }) { return snapshot }
-              let answer = if let evidenceRead { await evidenceRead(rule, pid) }
-                else { evidenceAnswer.withLock { $0 } }
+              let answer =
+                if let evidenceRead { await evidenceRead(rule, pid) } else {
+                  evidenceAnswer.withLock { $0 }
+                }
               return Self.snapshotValue(rule: rule, pid: pid, evidence: answer)
             },
             now: { [weak self] in self?.clock ?? Date() },
@@ -184,7 +195,8 @@
             pollMicrophone: { [weak self] in
               guard let self else { return }
               self.polls += 1
-              self.coordinator.deliverWatcherReading(self.polledHolders, ambiguous: self.pollAmbiguous)
+              self.coordinator.deliverWatcherReading(
+                self.polledHolders, ambiguous: self.pollAmbiguous)
             },
             pendingAttemptID: { [weak self] meetingID in
               self?.onPendingAttempt?()
@@ -247,18 +259,24 @@
 
       /// A vendor-neutral completed snapshot through the real asynchronous coordinator path.
       /// This validates transport/policy, not the native vendor reader.
-      func proof(_ continuity: CallEvidenceReader.Continuity, input: CallMicrophoneWatcher.Input = .active,
+      func proof(
+        _ continuity: CallEvidenceReader.Continuity, input: CallMicrophoneWatcher.Input = .active,
         rule: CallAppCatalog.Rule = .callWindow(.zoom),
-        family: CallAppFamily = .zoom, room: String = "owned-call") async {
+        family: CallAppFamily = .zoom, room: String = "owned-call"
+      ) async {
         snapshotAnswer.withLock {
-          $0 = Self.snapshotValue(rule: rule, pid: 900_010,
+          $0 = Self.snapshotValue(
+            rule: rule, pid: 900_010,
             evidence: .call(family: family, room: room), continuity: continuity)
         }
-        guard let owner = Self.snapshotValue(rule: rule, pid: 900_010, evidence: .unknown).owner else {
-          Issue.record("snapshot fixture requires an explicit owner"); return
+        guard let owner = Self.snapshotValue(rule: rule, pid: 900_010, evidence: .unknown).owner
+        else {
+          Issue.record("snapshot fixture requires an explicit owner")
+          return
         }
         reading(owner.bundleIdentifier, input)
-        #expect(await settleUntilObserved { !self.coordinator.evidenceReadPendingForTesting },
+        #expect(
+          await settleUntilObserved { !self.coordinator.evidenceReadPendingForTesting },
           "explicit snapshot must reach policy before asserting its outcome")
       }
 
@@ -275,8 +293,7 @@
       func advance(_ seconds: TimeInterval) { clock = clock.addingTimeInterval(seconds) }
 
       /// A real watcher reading for one Teams or Zoom process, through the evidence reads.
-      func reading(_ bundleID: String, _ input: CallMicrophoneWatcher.Input, pid: Int32 = 900_010)
-      {
+      func reading(_ bundleID: String, _ input: CallMicrophoneWatcher.Input, pid: Int32 = 900_010) {
         polledHolders = [.init(pid: pid, bundleID: bundleID, input: input)]
         coordinator.deliverWatcherReading(polledHolders)
       }
@@ -302,10 +319,14 @@
         switch rule {
         case .callApp(let family), .callWindow(let family):
           bundle = CallAppCatalog.nativeApps.first { $0.family == family }?.appBundleIDs.first ?? ""
+        case .customApp(let id):
+          bundle = id
         case .browser(let browser): bundle = browser.appBundleIDs.first ?? ""
         }
-        return .init(startEvidence: evidence, continuity: continuity,
-          owner: .init(pid: pid, bundleIdentifier: bundle, birthSeconds: birth, birthMicroseconds: 1))
+        return .init(
+          startEvidence: evidence, continuity: continuity,
+          owner: .init(
+            pid: pid, bundleIdentifier: bundle, birthSeconds: birth, birthMicroseconds: 1))
       }
     }
 
@@ -327,11 +348,15 @@
       return gate
     }
 
-    @Test("Yes refresh follows the matching active microphone source, including a handoff in its poll",
+    @Test(
+      "Yes refresh follows the matching active microphone source, including a handoff in its poll",
       arguments: [false, true])
     func yesRefreshFollowsCurrentActiveSource(handoffInPoll: Bool) async throws {
       let laterReads = heldReadGate()
-      defer { laterReads.continuation.yield(()); laterReads.continuation.finish() }
+      defer {
+        laterReads.continuation.yield(())
+        laterReads.continuation.finish()
+      }
       let afterPress = OSAllocatedUnfairLock(initialState: (enabled: false, pids: [Int32]()))
       let rig = try Rig(snapshotRead: { rule, pid in
         let index = afterPress.withLock { state -> Int? in
@@ -342,7 +367,8 @@
         // Only the requested fresh read completes before the answer. Ordinary later
         // work cannot accidentally restore the other holder's discarded start proof.
         if let index, index > 1 { for await _ in laterReads.stream { break } }
-        return Rig.snapshotValue(rule: rule, pid: 900_100,
+        return Rig.snapshotValue(
+          rule: rule, pid: 900_100,
           evidence: .call(family: .zoom, room: "handoff-call"),
           continuity: .ongoing(family: .zoom, room: "handoff-call"))
       })
@@ -365,7 +391,10 @@
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
       #expect(rig.panel.content.testName == "ask:Zoom")
-      #expect(rig.coordinator.inputForTesting?.continuity.compactMap(\.owner).allSatisfy { $0.pid == 900_100 } == true)
+      #expect(
+        rig.coordinator.inputForTesting?.continuity.compactMap(\.owner).allSatisfy {
+          $0.pid == 900_100
+        } == true)
       // In the timing control, the displayed question still reflects the older active
       // holder. The required fresh poll supplies the handoff, not a second click.
       rig.polledHolders = [
@@ -374,27 +403,37 @@
       ]
       afterPress.withLock { $0.enabled = true }
       #expect(rig.press("yes"))
-      #expect(await settleUntilObserved { rig.starts == [.zoom] },
+      #expect(
+        await settleUntilObserved { rig.starts == [.zoom] },
         "one Yes must start from current active proof without waiting for later ordinary reads")
       #expect(rig.polls == 1)
       #expect(afterPress.withLock { $0.pids.first } == newer)
-      #expect(rig.coordinator.inputForTesting?.holders.contains {
-        $0.pid == newer && $0.input == .active && $0.evidence == .call(family: .zoom, room: "handoff-call")
-      } == true)
-      laterReads.continuation.yield(()); laterReads.continuation.finish()
+      #expect(
+        rig.coordinator.inputForTesting?.holders.contains {
+          $0.pid == newer && $0.input == .active
+            && $0.evidence == .call(family: .zoom, room: "handoff-call")
+        } == true)
+      laterReads.continuation.yield(())
+      laterReads.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       #expect(rig.starts == [.zoom])
-      guard case .recording = rig.phase else { Issue.record("Yes must settle as recording"); return }
+      guard case .recording = rig.phase else {
+        Issue.record("Yes must settle as recording")
+        return
+      }
     }
 
-    @Test("Yes refresh waits for the current request, not unrelated later batch work",
+    @Test(
+      "Yes refresh waits for the current request, not unrelated later batch work",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/4142"))
     func yesRefreshDoesNotWaitForUnrelatedBatch() async throws {
       let browser = heldReadGate()
       let slack = heldReadGate()
       defer {
-        browser.continuation.yield(()); browser.continuation.finish()
-        slack.continuation.yield(()); slack.continuation.finish()
+        browser.continuation.yield(())
+        browser.continuation.finish()
+        slack.continuation.yield(())
+        slack.continuation.finish()
       }
       let browserEntered = OSAllocatedUnfairLock(initialState: false)
       let zoomReads = OSAllocatedUnfairLock(initialState: 0)
@@ -409,7 +448,8 @@
           return Rig.snapshotValue(rule: rule, pid: pid, evidence: .none)
         default:
           zoomReads.withLock { $0 += 1 }
-          return Rig.snapshotValue(rule: rule, pid: pid,
+          return Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .zoom, room: "wanted"),
             continuity: .ongoing(family: .zoom, room: "wanted"))
         }
@@ -424,22 +464,27 @@
       #expect(await settleUntilObserved { browserEntered.withLock { $0 } })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved {
-        browserEntered.withLock { $0 } && rig.panel.content.testName == "ask:Zoom"
-      })
+      #expect(
+        await settleUntilObserved {
+          browserEntered.withLock { $0 } && rig.panel.content.testName == "ask:Zoom"
+        })
       #expect(rig.press("yes"))
       #expect(await settleUntilObserved { rig.coordinator.refreshPendingForTesting })
       #expect(rig.press("yes"), "a repeated click is coalesced while the same refresh is pending")
-      browser.continuation.yield(()); browser.continuation.finish()
-      #expect(await settleUntilObserved { rig.starts == [.zoom] },
+      browser.continuation.yield(())
+      browser.continuation.finish()
+      #expect(
+        await settleUntilObserved { rig.starts == [.zoom] },
         "Yes must not await the later held Slack request")
       #expect(zoomReads.withLock { $0 } >= 2, "the intended call needs one fresh read before Start")
-      slack.continuation.yield(()); slack.continuation.finish()
+      slack.continuation.yield(())
+      slack.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       #expect(rig.starts.count == 1)
     }
 
-    private func releaseWorker(_ lane: CallEvidenceRead.Lane, gate: DispatchSemaphore) async -> Bool {
+    private func releaseWorker(_ lane: CallEvidenceRead.Lane, gate: DispatchSemaphore) async -> Bool
+    {
       let acknowledged = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
       defer { acknowledged.continuation.finish() }
       lane.queue.async {
@@ -456,7 +501,8 @@
       return false
     }
 
-    @Test("After the occupied lane releases, round robin gives the later healthy source a real read")
+    @Test(
+      "After the occupied lane releases, round robin gives the later healthy source a real read")
     func recoveredLaneIsFairToLaterSource() async throws {
       let lane = CallEvidenceRead.Lane()
       let slow = DispatchSemaphore(value: 0)
@@ -465,8 +511,10 @@
       let healthyEntries = OSAllocatedUnfairLock(initialState: 0)
       let rig = try Rig(snapshotRead: { rule, pid in
         let frozen = rule == .callWindow(.zoom)
-        return await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid,
-          bound: frozen ? .zero : .seconds(10), lane: lane, read: { _, _ in
+        return await CallEvidenceRead.boundedSnapshot(
+          rule: rule, pid: pid,
+          bound: frozen ? .zero : .seconds(10), lane: lane,
+          read: { _, _ in
             if frozen {
               slowEntries.withLock { $0 += 1 }
               // deadline-fallback: deliberately occupied physical lane, released by the fixture.
@@ -474,38 +522,45 @@
               return Rig.snapshotValue(rule: rule, pid: pid, evidence: .none)
             }
             healthyEntries.withLock { $0 += 1 }
-            return Rig.snapshotValue(rule: rule, pid: pid,
+            return Rig.snapshotValue(
+              rule: rule, pid: pid,
               evidence: .call(family: .googleMeet, room: "abc-defg-hij"),
               continuity: .ongoing(family: .googleMeet, room: "abc-defg-hij"))
           })
       })
       let zoom = CallMicrophoneWatcher.Holder(pid: 900_010, bundleID: "us.zoom.xos", input: .active)
-      let chrome = CallMicrophoneWatcher.Holder(pid: 900_011, bundleID: "com.google.chrome", input: .active)
+      let chrome = CallMicrophoneWatcher.Holder(
+        pid: 900_011, bundleID: "com.google.chrome", input: .active)
       rig.coordinator.deliverWatcherReading([zoom, chrome])
-      #expect(await settleUntilObserved {
-        slowEntries.withLock { $0 == 1 } && !rig.coordinator.evidenceReadPendingForTesting
-          && rig.coordinator.inputForTesting?.continuity.count == 2
-      })
+      #expect(
+        await settleUntilObserved {
+          slowEntries.withLock { $0 == 1 } && !rig.coordinator.evidenceReadPendingForTesting
+            && rig.coordinator.inputForTesting?.continuity.count == 2
+        })
       #expect(healthyEntries.withLock { $0 } == 0, "busy is not an actual healthy reader entry")
       #expect(await releaseWorker(lane, gate: slow))
       #expect(!lane.reading.withLock { $0 })
       rig.advance(1)
       // Reordering the microphone list must not reset the persistent source cursor.
       rig.coordinator.deliverWatcherReading([chrome, zoom])
-      #expect(await settleUntilObserved {
-        healthyEntries.withLock { $0 >= 1 } && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          healthyEntries.withLock { $0 >= 1 } && !rig.coordinator.evidenceReadPendingForTesting
+        })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
       #expect(rig.panel.content.testName == "ask:Google Meet")
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       #expect(await releaseWorker(lane, gate: slow))
-      #expect(rig.coordinator.inputForTesting?.continuity.contains {
-        $0.value == .ongoing(family: .googleMeet, room: "abc-defg-hij")
-      } == true)
+      #expect(
+        rig.coordinator.inputForTesting?.continuity.contains {
+          $0.value == .ongoing(family: .googleMeet, room: "abc-defg-hij")
+        } == true)
     }
 
-    @Test("Ambiguous startup polls actively, fractional ticks avoid extra AX and no-call polling stays slow")
+    @Test(
+      "Ambiguous startup polls actively, fractional ticks avoid extra AX and no-call polling stays slow"
+    )
     func livePollingCadenceUsesFrameState() throws {
       let rig = try Rig()
       rig.pollAmbiguous = true
@@ -531,15 +586,20 @@
       rig.coordinator.shutDown()
     }
 
-    @Test("A due microphone poll runs while UI evidence is pending without starting parallel AX work")
+    @Test(
+      "A due microphone poll runs while UI evidence is pending without starting parallel AX work")
     func microphonePollingContinuesDuringRead() async throws {
       let gate = heldReadGate()
-      defer { gate.continuation.yield(()); gate.continuation.finish() }
+      defer {
+        gate.continuation.yield(())
+        gate.continuation.finish()
+      }
       let entered = OSAllocatedUnfairLock(initialState: false)
       let rig = try Rig(snapshotRead: { rule, pid in
         entered.withLock { $0 = true }
         for await _ in gate.stream { break }
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: .zoom, room: "same-call"))
       })
       rig.coordinator.enablePollingForTesting()
@@ -553,7 +613,8 @@
       #expect(rig.polls == 1)
       #expect(rig.coordinator.inputForTesting?.sequence == 2)
       #expect(rig.evidenceReads.withLock { $0 } == 1)
-      gate.continuation.yield(()); gate.continuation.finish()
+      gate.continuation.yield(())
+      gate.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
     }
 
@@ -565,18 +626,24 @@
       let reads = OSAllocatedUnfairLock(initialState: 0)
       let entered = OSAllocatedUnfairLock(initialState: false)
       let rig = try Rig(snapshotRead: { rule, pid in
-        let index = reads.withLock { $0 += 1; return $0 }
+        let index = reads.withLock {
+          $0 += 1
+          return $0
+        }
         if index == 2 {
-          return await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, bound: .seconds(10), lane: lane,
+          return await CallEvidenceRead.boundedSnapshot(
+            rule: rule, pid: pid, bound: .seconds(10), lane: lane,
             read: { _, _ in
               entered.withLock { $0 = true }
               // deadline-fallback: cancellation must not hide a late real-worker result.
               _ = gate.wait(timeout: .now() + 30)
-              return Rig.snapshotValue(rule: rule, pid: pid,
+              return Rig.snapshotValue(
+                rule: rule, pid: pid,
                 evidence: .call(family: .zoom, room: "wanted"))
             })
         }
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: .zoom, room: "wanted"))
       })
       rig.coordinator.enablePollingForTesting()
@@ -584,16 +651,19 @@
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved {
-        rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
+        })
       #expect(rig.press("yes"))
       #expect(await settleUntilObserved { entered.withLock { $0 } })
       #expect(rig.press("no"))
       gate.signal()
-      #expect(await settleUntilObserved {
-        !rig.coordinator.refreshPendingForTesting && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          !rig.coordinator.refreshPendingForTesting
+            && !rig.coordinator.evidenceReadPendingForTesting
+        })
       #expect(rig.starts.isEmpty)
       #expect(rig.events.contains { $0.answer == .no })
     }
@@ -610,22 +680,30 @@
       let rig = try Rig(snapshotRead: { rule, pid in
         if rule == .callApp(.teams) {
           teamsReads.withLock { $0 += 1 }
-          return Rig.snapshotValue(rule: rule, pid: pid,
+          return Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .teams, room: "call-b"),
             continuity: .ongoing(family: .teams, room: "call-b"))
         }
         zoomReads.withLock { $0 += 1 }
-        if holdNextZoom.withLock({ let hold = $0; $0 = false; return hold }) {
-          return await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, bound: .seconds(10), lane: lane,
+        if holdNextZoom.withLock({
+          let hold = $0
+          $0 = false
+          return hold
+        }) {
+          return await CallEvidenceRead.boundedSnapshot(
+            rule: rule, pid: pid, bound: .seconds(10), lane: lane,
             read: { _, _ in
               held.withLock { $0 = true }
               // deadline-fallback: hold the obsolete request through actual worker completion.
               _ = gate.wait(timeout: .now() + 30)
-              return Rig.snapshotValue(rule: rule, pid: pid,
+              return Rig.snapshotValue(
+                rule: rule, pid: pid,
                 evidence: .call(family: .zoom, room: "call-a"))
             })
         }
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: .zoom, room: "call-a"))
       })
       rig.polledHolders = [
@@ -653,13 +731,16 @@
       #expect(await settleUntilObserved { rig.panel.content.testName == "ask:Microsoft Teams" })
       #expect(rig.press("yes"))
       gate.signal()
-      #expect(await settleUntilObserved { rig.starts == [.teams] },
+      #expect(
+        await settleUntilObserved { rig.starts == [.teams] },
         "the newer claimed Yes needs no second click after the obsolete refresh completes")
       #expect(teamsReads.withLock { $0 } >= 2)
       #expect(rig.starts.count == 1)
-      #expect(await settleUntilObserved {
-        !rig.coordinator.refreshPendingForTesting && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          !rig.coordinator.refreshPendingForTesting
+            && !rig.coordinator.evidenceReadPendingForTesting
+        })
     }
 
     @Test("An arriving source cannot restart a captured cycle ahead of a tracked retained call")
@@ -667,66 +748,86 @@
       let browser = heldReadGate()
       let slack = heldReadGate()
       defer {
-        browser.continuation.yield(()); browser.continuation.finish()
-        slack.continuation.yield(()); slack.continuation.finish()
+        browser.continuation.yield(())
+        browser.continuation.finish()
+        slack.continuation.yield(())
+        slack.continuation.finish()
       }
       let browserEntered = OSAllocatedUnfairLock(initialState: false)
-      let rig = try Rig(snapshotRead: { rule, pid in
-        if case .browser = rule {
-          browserEntered.withLock { $0 = true }
-          for await _ in browser.stream { break }
-          return Rig.snapshotValue(rule: rule, pid: pid, evidence: .none)
-        }
-        if rule == .callWindow(.slack) {
-          for await _ in slack.stream { break }
-          return Rig.snapshotValue(rule: rule, pid: pid, evidence: .none)
-        }
-        return Rig.snapshotValue(rule: rule, pid: pid,
-          evidence: .call(family: .zoom, room: "tracked"),
-          continuity: .ongoing(family: .zoom, room: "tracked"))
-      }, retainedRead: { target in
-        .init(startEvidence: .unknown,
-          continuity: .ongoing(family: target.family, room: target.room), owner: target.owner)
-      })
+      let rig = try Rig(
+        snapshotRead: { rule, pid in
+          if case .browser = rule {
+            browserEntered.withLock { $0 = true }
+            for await _ in browser.stream { break }
+            return Rig.snapshotValue(rule: rule, pid: pid, evidence: .none)
+          }
+          if rule == .callWindow(.slack) {
+            for await _ in slack.stream { break }
+            return Rig.snapshotValue(rule: rule, pid: pid, evidence: .none)
+          }
+          return Rig.snapshotValue(
+            rule: rule, pid: pid,
+            evidence: .call(family: .zoom, room: "tracked"),
+            continuity: .ongoing(family: .zoom, room: "tracked"))
+        },
+        retainedRead: { target in
+          .init(
+            startEvidence: .unknown,
+            continuity: .ongoing(family: target.family, room: target.room), owner: target.owner)
+        })
       rig.reading("us.zoom.xos", .active)
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved {
-        rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
+        })
       rig.advance(1)
-      let chrome = CallMicrophoneWatcher.Holder(pid: 900_011, bundleID: "com.google.chrome", input: .active)
+      let chrome = CallMicrophoneWatcher.Holder(
+        pid: 900_011, bundleID: "com.google.chrome", input: .active)
       rig.coordinator.deliverWatcherReading([chrome])
       #expect(await settleUntilObserved { browserEntered.withLock { $0 } })
       rig.coordinator.deliverWatcherReading([
         .init(pid: 900_012, bundleID: "com.tinyspeck.slackmacgap", input: .active), chrome,
       ])
-      browser.continuation.yield(()); browser.continuation.finish()
-      #expect(await settleUntilObserved {
-        rig.coordinator.inputForTesting?.continuity.contains {
-          $0.retainedTarget?.family == .zoom && $0.value == .ongoing(family: .zoom, room: "tracked")
-        } == true
-      })
-      slack.continuation.yield(()); slack.continuation.finish()
+      browser.continuation.yield(())
+      browser.continuation.finish()
+      #expect(
+        await settleUntilObserved {
+          rig.coordinator.inputForTesting?.continuity.contains {
+            $0.retainedTarget?.family == .zoom
+              && $0.value == .ongoing(family: .zoom, room: "tracked")
+          } == true
+        })
+      slack.continuation.yield(())
+      slack.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
     }
 
     @Test("Switch completion refreshes its captured room after stop changes the current page")
     func switchRefreshDoesNotBorrowChangedPage() async throws {
       let gate = heldReadGate()
-      defer { gate.continuation.yield(()); gate.continuation.finish() }
+      defer {
+        gate.continuation.yield(())
+        gate.continuation.finish()
+      }
       let stopped = OSAllocatedUnfairLock(initialState: false)
       let afterStop = OSAllocatedUnfairLock(initialState: 0)
       let rig = try Rig(snapshotRead: { rule, pid in
         if stopped.withLock({ $0 }) {
-          let index = afterStop.withLock { $0 += 1; return $0 }
+          let index = afterStop.withLock {
+            $0 += 1
+            return $0
+          }
           if index == 1 { for await _ in gate.stream { break } }
-          return Rig.snapshotValue(rule: rule, pid: pid,
+          return Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .googleMeet, room: "xyz-wxyz-xyz"),
             continuity: .ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"))
         }
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: .googleMeet, room: "abc-defg-hij"),
           continuity: .ongoing(family: .googleMeet, room: "abc-defg-hij"))
       })
@@ -740,34 +841,43 @@
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved {
-        rig.panel.content.testName == "switchMeeting:Google Meet" && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rig.panel.content.testName == "switchMeeting:Google Meet"
+            && !rig.coordinator.evidenceReadPendingForTesting
+        })
       #expect(rig.press("yes"))
       #expect(await settleUntilObserved { afterStop.withLock { $0 == 1 } })
-      gate.continuation.yield(()); gate.continuation.finish()
-      #expect(await settleUntilObserved {
-        afterStop.withLock { $0 >= 2 } && !rig.coordinator.refreshPendingForTesting
-      })
+      gate.continuation.yield(())
+      gate.continuation.finish()
+      #expect(
+        await settleUntilObserved {
+          afterStop.withLock { $0 >= 2 } && !rig.coordinator.refreshPendingForTesting
+        })
       #expect(afterStop.withLock { $0 } >= 2, "switch completion needs its own fresh target read")
       #expect(rig.stops == 1 && rig.starts.isEmpty)
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
-      #expect(rig.coordinator.inputForTesting?.holders.first?.evidence
-        == .call(family: .googleMeet, room: "xyz-wxyz-xyz"))
+      #expect(
+        rig.coordinator.inputForTesting?.holders.first?.evidence
+          == .call(family: .googleMeet, room: "xyz-wxyz-xyz"))
     }
 
-    @Test("Wake keeps a missing-microphone recording's verified end-query route without keeping old proof")
+    @Test(
+      "Wake keeps a missing-microphone recording's verified end-query route without keeping old proof"
+    )
     func wakeKeepsRetainedEndMonitoring() async throws {
       let answer = OSAllocatedUnfairLock<CallEvidenceReader.Continuity>(
         initialState: .ongoing(family: .zoom, room: "wake-call"))
       let rig = try Rig(
         snapshotRead: { rule, pid in
-          Rig.snapshotValue(rule: rule, pid: pid,
+          Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .zoom, room: "wake-call"),
             continuity: .ongoing(family: .zoom, room: "wake-call"))
         },
         retainedRead: { target in
-          Rig.snapshotValue(rule: target.rule, pid: target.owner.pid, evidence: .none,
+          Rig.snapshotValue(
+            rule: target.rule, pid: target.owner.pid, evidence: .none,
             continuity: answer.withLock { $0 })
         })
       defer { rig.coordinator.shutDown() }
@@ -775,18 +885,23 @@
       rig.polledHolders = [.init(pid: 900_010, bundleID: "us.zoom.xos", input: .active)]
       // Registers the production wake observer; the injected poll never starts Core Audio.
       rig.coordinator.start()
-      #expect(await settleUntilObserved {
-        rig.starts == [.zoom] && !rig.coordinator.evidenceReadPendingForTesting
-      })
-      guard case .recording = rig.phase else { Issue.record("Expected owned recording"); return }
+      #expect(
+        await settleUntilObserved {
+          rig.starts == [.zoom] && !rig.coordinator.evidenceReadPendingForTesting
+        })
+      guard case .recording = rig.phase else {
+        Issue.record("Expected owned recording")
+        return
+      }
       let ownedPhase = rig.phase
       rig.polledHolders = []
       rig.advance(1)
       rig.coordinator.deliverWatcherReading([])
-      #expect(await settleUntilObserved {
-        rig.coordinator.inputForTesting?.continuity.last?.retainedTarget != nil
-          && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rig.coordinator.inputForTesting?.continuity.last?.retainedTarget != nil
+            && !rig.coordinator.evidenceReadPendingForTesting
+        })
       // A single pre-wake ended observation must not survive as confirmation.
       answer.withLock { $0 = .ended(family: .zoom, room: "wake-call") }
       rig.advance(1)
@@ -798,12 +913,13 @@
       NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
       #expect(rig.coordinator.inputForTesting?.holders.isEmpty == true)
       #expect(rig.coordinator.inputForTesting?.continuity.isEmpty == true)
-      #expect(await settleUntilObserved {
-        guard let fresh = rig.coordinator.inputForTesting?.continuity.last else { return false }
-        return fresh.id > old.id && fresh.retainedTarget == old.retainedTarget
-          && fresh.owner == old.owner && fresh.value == .ongoing(family: .zoom, room: "wake-call")
-          && !rig.coordinator.evidenceReadPendingForTesting
-      }, "a new retained result must reach Policy after wake, not just enter the reader")
+      #expect(
+        await settleUntilObserved {
+          guard let fresh = rig.coordinator.inputForTesting?.continuity.last else { return false }
+          return fresh.id > old.id && fresh.retainedTarget == old.retainedTarget
+            && fresh.owner == old.owner && fresh.value == .ongoing(family: .zoom, room: "wake-call")
+            && !rig.coordinator.evidenceReadPendingForTesting
+        }, "a new retained result must reach Policy after wake, not just enter the reader")
       #expect(rig.starts == [.zoom] && rig.stops == 0)
       #expect(rig.phase == ownedPhase)
       rig.advance(CallDetectionPolicy.wakeHoldoff - 1)
@@ -835,14 +951,18 @@
       let replaced = OSAllocatedUnfairLock(initialState: false)
       let rig = try Rig(
         snapshotRead: { rule, pid in
-          Rig.snapshotValue(rule: rule, pid: pid,
+          Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .zoom, room: "owned-call"),
             continuity: .ongoing(family: .zoom, room: "owned-call"))
         },
         retainedRead: { target in
           let changed = replaced.withLock { $0 }
-          return Rig.snapshotValue(rule: target.rule, pid: target.owner.pid, evidence: .none,
-            continuity: changed ? .ended(family: .zoom, room: "owned-call") : .ongoing(family: .zoom, room: "owned-call"),
+          return Rig.snapshotValue(
+            rule: target.rule, pid: target.owner.pid, evidence: .none,
+            continuity: changed
+              ? .ended(family: .zoom, room: "owned-call")
+              : .ongoing(family: .zoom, room: "owned-call"),
             birth: changed ? 101 : 100)
         })
       defer { rig.coordinator.shutDown() }
@@ -857,11 +977,13 @@
       let old = try #require(rig.coordinator.inputForTesting?.continuity.last)
       replaced.withLock { $0 = true }
       rig.coordinator.wakeForTesting()
-      #expect(await settleUntilObserved {
-        guard let fresh = rig.coordinator.inputForTesting?.continuity.last else { return false }
-        return fresh.id > old.id && fresh.value == .unknown && fresh.owner == nil
-          && fresh.retainedTarget == old.retainedTarget && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          guard let fresh = rig.coordinator.inputForTesting?.continuity.last else { return false }
+          return fresh.id > old.id && fresh.value == .unknown && fresh.owner == nil
+            && fresh.retainedTarget == old.retainedTarget
+            && !rig.coordinator.evidenceReadPendingForTesting
+        })
       rig.advance(CallDetectionPolicy.wakeHoldoff + 2)
       rig.coordinator.deliverWatcherReading([])
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
@@ -870,14 +992,20 @@
       #expect(rig.coordinator.inputForTesting?.holders.isEmpty == true)
     }
 
-    @Test("Wake rejects the old held read and consumes a new retained result after its slot returns")
+    @Test(
+      "Wake rejects the old held read and consumes a new retained result after its slot returns")
     func wakeRejectsHeldOldCompletion() async throws {
       let oldGate = heldReadGate()
-      defer { oldGate.continuation.yield(()); oldGate.continuation.finish() }
-      let state = OSAllocatedUnfairLock(initialState: (hold: false, entered: false, returned: false))
+      defer {
+        oldGate.continuation.yield(())
+        oldGate.continuation.finish()
+      }
+      let state = OSAllocatedUnfairLock(
+        initialState: (hold: false, entered: false, returned: false))
       let rig = try Rig(
         snapshotRead: { rule, pid in
-          Rig.snapshotValue(rule: rule, pid: pid,
+          Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .zoom, room: "owned-call"),
             continuity: .ongoing(family: .zoom, room: "owned-call"))
         },
@@ -891,8 +1019,11 @@
             for await _ in oldGate.stream { break }
             state.withLock { $0.returned = true }
           }
-          return Rig.snapshotValue(rule: target.rule, pid: target.owner.pid, evidence: .none,
-            continuity: held ? .ended(family: .zoom, room: "owned-call") : .ongoing(family: .zoom, room: "owned-call"))
+          return Rig.snapshotValue(
+            rule: target.rule, pid: target.owner.pid, evidence: .none,
+            continuity: held
+              ? .ended(family: .zoom, room: "owned-call")
+              : .ongoing(family: .zoom, room: "owned-call"))
         })
       defer { rig.coordinator.shutDown() }
       rig.coordinator.enablePollingForTesting()
@@ -909,15 +1040,18 @@
       rig.coordinator.deliverWatcherReading([])
       #expect(await settleUntilObserved { state.withLock { $0.entered } })
       rig.coordinator.wakeForTesting()
-      oldGate.continuation.yield(()); oldGate.continuation.finish()
-      #expect(await settleUntilObserved {
-        guard let fresh = rig.coordinator.inputForTesting?.continuity.last else { return false }
-        return state.withLock { $0.returned } && !rig.coordinator.evidenceReadPendingForTesting
-          && fresh.id > old.id && fresh.value == .ongoing(family: .zoom, room: "owned-call")
-      }, "negative assertions follow old completion and the new policy-consumed result")
-      #expect(rig.coordinator.inputForTesting?.continuity.allSatisfy {
-        $0.value != .ended(family: .zoom, room: "owned-call")
-      } == true)
+      oldGate.continuation.yield(())
+      oldGate.continuation.finish()
+      #expect(
+        await settleUntilObserved {
+          guard let fresh = rig.coordinator.inputForTesting?.continuity.last else { return false }
+          return state.withLock { $0.returned } && !rig.coordinator.evidenceReadPendingForTesting
+            && fresh.id > old.id && fresh.value == .ongoing(family: .zoom, room: "owned-call")
+        }, "negative assertions follow old completion and the new policy-consumed result")
+      #expect(
+        rig.coordinator.inputForTesting?.continuity.allSatisfy {
+          $0.value != .ended(family: .zoom, room: "owned-call")
+        } == true)
       #expect(rig.phase == ownedPhase && rig.stops == 0 && rig.starts == [.zoom])
       rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.off.rawValue
       rig.coordinator.tickForTesting()
@@ -930,11 +1064,13 @@
       #expect(rig.phase == ownedPhase && rig.stops == 0)
     }
 
-    @Test("A tracked call still receives continuity when its microphone holder disappears",
+    @Test(
+      "A tracked call still receives continuity when its microphone holder disappears",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/4142"))
     func missingHolderStillReceivesContinuity() async throws {
       let rig = try Rig(snapshotRead: { rule, pid in
-        Rig.snapshotValue(rule: rule, pid: pid,
+        Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: .zoom, room: "retained-call"),
           continuity: .ongoing(family: .zoom, room: "retained-call"))
       })
@@ -942,18 +1078,20 @@
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved {
-        rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
+        })
       let original = try #require(rig.coordinator.inputForTesting?.continuity.last)
       #expect(original.owner != nil)
       rig.advance(1)
       let missingAt = rig.clock
       rig.coordinator.deliverWatcherReading([])
-      #expect(await settleUntilObserved {
-        rig.coordinator.inputForTesting?.continuity.last?.id == 2
-          && !rig.coordinator.evidenceReadPendingForTesting
-      }, "a complete missing-holder frame must not end independent owner queries")
+      #expect(
+        await settleUntilObserved {
+          rig.coordinator.inputForTesting?.continuity.last?.id == 2
+            && !rig.coordinator.evidenceReadPendingForTesting
+        }, "a complete missing-holder frame must not end independent owner queries")
       let frame = try #require(rig.coordinator.inputForTesting)
       #expect(frame.sequence == 2 && frame.takenAt == missingAt)
       #expect(frame.holders.isEmpty)
@@ -967,38 +1105,49 @@
     func retainedRoomsStayDistinct() async throws {
       let stage = OSAllocatedUnfairLock(initialState: 0)
       let rooms = OSAllocatedUnfairLock(initialState: [String]())
-      let rig = try Rig(snapshotRead: { rule, pid in
-        let index = stage.withLock { $0 += 1; return $0 }
-        let room = index == 1 ? "abc-defg-hij" : "xyz-wxyz-xyz"
-        return Rig.snapshotValue(rule: rule, pid: pid,
-          evidence: .call(family: .googleMeet, room: room),
-          continuity: .ongoing(family: .googleMeet, room: room))
-      }, retainedRead: { target in
-        rooms.withLock { $0.append(target.room) }
-        // A room-A request sees the current room-B page: never relabel its ended proof.
-        return .init(startEvidence: .call(family: .googleMeet, room: "xyz-wxyz-xyz"),
-          continuity: target.room == "abc-defg-hij"
-            ? .ended(family: .googleMeet, room: "xyz-wxyz-xyz")
-            : .ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"), owner: target.owner)
-      })
+      let rig = try Rig(
+        snapshotRead: { rule, pid in
+          let index = stage.withLock {
+            $0 += 1
+            return $0
+          }
+          let room = index == 1 ? "abc-defg-hij" : "xyz-wxyz-xyz"
+          return Rig.snapshotValue(
+            rule: rule, pid: pid,
+            evidence: .call(family: .googleMeet, room: room),
+            continuity: .ongoing(family: .googleMeet, room: room))
+        },
+        retainedRead: { target in
+          rooms.withLock { $0.append(target.room) }
+          // A room-A request sees the current room-B page: never relabel its ended proof.
+          return .init(
+            startEvidence: .call(family: .googleMeet, room: "xyz-wxyz-xyz"),
+            continuity: target.room == "abc-defg-hij"
+              ? .ended(family: .googleMeet, room: "xyz-wxyz-xyz")
+              : .ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"), owner: target.owner)
+        })
       rig.reading("com.google.chrome", .active)
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       rig.advance(1)
       rig.reading("com.google.chrome", .active)
-      #expect(await settleUntilObserved {
-        stage.withLock { $0 == 2 } && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          stage.withLock { $0 == 2 } && !rig.coordinator.evidenceReadPendingForTesting
+        })
       rig.advance(1)
       let at = rig.clock
       rig.coordinator.deliverWatcherReading([])
-      #expect(await settleUntilObserved {
-        rooms.withLock { $0.count == 2 } && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rooms.withLock { $0.count == 2 } && !rig.coordinator.evidenceReadPendingForTesting
+        })
       let frame = try #require(rig.coordinator.inputForTesting)
       #expect(rooms.withLock { $0 } == ["abc-defg-hij", "xyz-wxyz-xyz"])
-      #expect(frame.continuity.first { $0.retainedTarget?.room == "abc-defg-hij" }?.value == .unknown)
-      #expect(frame.continuity.first { $0.retainedTarget?.room == "xyz-wxyz-xyz" }?.value
-        == .ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"))
+      #expect(
+        frame.continuity.first { $0.retainedTarget?.room == "abc-defg-hij" }?.value == .unknown)
+      #expect(
+        frame.continuity.first { $0.retainedTarget?.room == "xyz-wxyz-xyz" }?.value
+          == .ongoing(family: .googleMeet, room: "xyz-wxyz-xyz"))
       #expect(frame.holders.isEmpty && frame.takenAt == at && frame.sequence == 3)
       #expect(frame.pendingSources.isEmpty)
       #expect(rig.starts.isEmpty && rig.stops == 0)
@@ -1013,9 +1162,10 @@
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved {
-        rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
+        })
       let before = rig.evidenceReads.withLock { $0 }
       rig.coordinator.deliverWatcherReading([])
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
@@ -1024,35 +1174,42 @@
       #expect(rig.coordinator.inputForTesting?.pendingSources.isEmpty == true)
     }
 
-    @Test("Off or replacement rejects a late retained result from the actual bounded worker",
+    @Test(
+      "Off or replacement rejects a late retained result from the actual bounded worker",
       arguments: [true, false])
     func lateRetainedResultIsRejected(off: Bool) async throws {
       let lane = CallEvidenceRead.Lane()
       let gate = DispatchSemaphore(value: 0)
       defer { gate.signal() }
       let entered = OSAllocatedUnfairLock(initialState: false)
-      let rig = try Rig(snapshotRead: { rule, pid in
-        Rig.snapshotValue(rule: rule, pid: pid,
-          evidence: .call(family: .zoom, room: "retained-old"),
-          continuity: .ongoing(family: .zoom, room: "retained-old"))
-      }, retainedRead: { target in
-        await CallEvidenceRead.boundedSnapshot(rule: target.rule, pid: target.holderPID,
-          retained: target, bound: .seconds(10), lane: lane,
-          read: { _, _ in
-            entered.withLock { $0 = true }
-            // deadline-fallback: bounded fixture release, not a latency threshold.
-            _ = gate.wait(timeout: .now() + 30)
-            return .init(startEvidence: .call(family: target.family, room: target.room),
-              continuity: .ended(family: target.family, room: target.room), owner: target.owner)
-          })
-      })
+      let rig = try Rig(
+        snapshotRead: { rule, pid in
+          Rig.snapshotValue(
+            rule: rule, pid: pid,
+            evidence: .call(family: .zoom, room: "retained-old"),
+            continuity: .ongoing(family: .zoom, room: "retained-old"))
+        },
+        retainedRead: { target in
+          await CallEvidenceRead.boundedSnapshot(
+            rule: target.rule, pid: target.holderPID,
+            retained: target, bound: .seconds(10), lane: lane,
+            read: { _, _ in
+              entered.withLock { $0 = true }
+              // deadline-fallback: bounded fixture release, not a latency threshold.
+              _ = gate.wait(timeout: .now() + 30)
+              return .init(
+                startEvidence: .call(family: target.family, room: target.room),
+                continuity: .ended(family: target.family, room: target.room), owner: target.owner)
+            })
+        })
       rig.reading("us.zoom.xos", .active)
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved {
-        rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
-      })
+      #expect(
+        await settleUntilObserved {
+          rig.panel.content.testName == "ask:Zoom" && !rig.coordinator.evidenceReadPendingForTesting
+        })
       rig.advance(1)
       rig.coordinator.deliverWatcherReading([])
       #expect(await settleUntilObserved { entered.withLock { $0 } })
@@ -1067,7 +1224,11 @@
       gate.signal()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       let frame = try #require(rig.coordinator.inputForTesting)
-      #expect(!frame.continuity.contains { if case .ended = $0.value { return true }; return false })
+      #expect(
+        !frame.continuity.contains {
+          if case .ended = $0.value { return true }
+          return false
+        })
       #expect(frame.pendingSources.isEmpty)
       #expect(rig.starts.isEmpty && rig.stops == 0)
     }
@@ -1075,12 +1236,19 @@
     @Test("A waiting call cannot reuse expired start proof while a refresh is pending")
     func pendingRefreshDoesNotKeepExpiredStartEligible() async throws {
       let gate = heldReadGate()
-      defer { gate.continuation.yield(()); gate.continuation.finish() }
+      defer {
+        gate.continuation.yield(())
+        gate.continuation.finish()
+      }
       let stage = OSAllocatedUnfairLock(initialState: 0)
       let rig = try Rig(snapshotRead: { rule, pid in
-        let index = stage.withLock { $0 += 1; return $0 }
+        let index = stage.withLock {
+          $0 += 1
+          return $0
+        }
         if index > 1 { for await _ in gate.stream { break } }
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: index == 1 ? .call(family: .zoom, room: "waiting") : .unknown,
           continuity: index == 1 ? .ongoing(family: .zoom, room: "waiting") : .unknown)
       })
@@ -1092,8 +1260,9 @@
       rig.advance(9)
       rig.reading("us.zoom.xos", .active)
       #expect(await settleUntilObserved { stage.withLock { $0 == 2 } })
-      #expect(rig.coordinator.inputForTesting?.holders.first?.evidence
-        == .call(family: .zoom, room: "waiting"))
+      #expect(
+        rig.coordinator.inputForTesting?.holders.first?.evidence
+          == .call(family: .zoom, room: "waiting"))
       rig.advance(2)
       rig.dictation = false
       rig.coordinator.stepForTesting()
@@ -1103,24 +1272,32 @@
       #expect(frame.takenAt == original.addingTimeInterval(9))
       #expect(frame.continuity.first?.id == 1)
       #expect(frame.continuity.first?.beganAt == original)
-      gate.continuation.yield(()); gate.continuation.finish()
+      gate.continuation.yield(())
+      gate.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
     }
 
-    @Test("Microphone polls preserve completed continuity identity and pending refresh is not unknown")
+    @Test(
+      "Microphone polls preserve completed continuity identity and pending refresh is not unknown")
     func continuityIsIndependentOfMicrophoneFrames() async throws {
       let first = heldReadGate()
       let second = heldReadGate()
       defer {
-        first.continuation.yield(()); first.continuation.finish()
-        second.continuation.yield(()); second.continuation.finish()
+        first.continuation.yield(())
+        first.continuation.finish()
+        second.continuation.yield(())
+        second.continuation.finish()
       }
       let stage = OSAllocatedUnfairLock(initialState: 0)
       let rig = try Rig(snapshotRead: { rule, pid in
-        let index = stage.withLock { $0 += 1; return $0 }
+        let index = stage.withLock {
+          $0 += 1
+          return $0
+        }
         let stream = index == 1 ? first.stream : second.stream
         for await _ in stream { break }
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: .zoom, room: "same-call"),
           continuity: index == 1 ? .ongoing(family: .zoom, room: "same-call") : .unknown)
       })
@@ -1129,10 +1306,12 @@
       #expect(await settleUntilObserved { stage.withLock { $0 == 1 } })
       rig.advance(1)
       rig.reading("us.zoom.xos", .active)
-      first.continuation.yield(()); first.continuation.finish()
-      #expect(await settleUntilObserved {
-        stage.withLock { $0 == 2 } && rig.coordinator.inputForTesting?.continuity.first?.id == 1
-      })
+      first.continuation.yield(())
+      first.continuation.finish()
+      #expect(
+        await settleUntilObserved {
+          stage.withLock { $0 == 2 } && rig.coordinator.inputForTesting?.continuity.first?.id == 1
+        })
       let pending = try #require(rig.coordinator.inputForTesting)
       #expect(pending.sequence == 2)
       #expect(pending.takenAt == original.addingTimeInterval(1))
@@ -1141,7 +1320,8 @@
       #expect(observed.completedAt == original.addingTimeInterval(1))
       #expect(observed.value == .ongoing(family: .zoom, room: "same-call"))
       #expect(pending.pendingSources == [observed.source])
-      second.continuation.yield(()); second.continuation.finish()
+      second.continuation.yield(())
+      second.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       let finished = try #require(rig.coordinator.inputForTesting)
       #expect(finished.sequence == 2)
@@ -1151,15 +1331,20 @@
       #expect(finished.pendingSources.isEmpty)
     }
 
-    @Test("An activity change withholds stale start proof but still delivers independent continuity")
+    @Test(
+      "An activity change withholds stale start proof but still delivers independent continuity")
     func activityChangeDoesNotReadmitOldStart() async throws {
       let gate = heldReadGate()
-      defer { gate.continuation.yield(()); gate.continuation.finish() }
+      defer {
+        gate.continuation.yield(())
+        gate.continuation.finish()
+      }
       let entered = OSAllocatedUnfairLock(initialState: false)
       let rig = try Rig(snapshotRead: { rule, pid in
         entered.withLock { $0 = true }
         for await _ in gate.stream { break }
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: .zoom, room: "same-call"),
           continuity: .ongoing(family: .zoom, room: "same-call"))
       })
@@ -1167,7 +1352,8 @@
       #expect(await settleUntilObserved { entered.withLock { $0 } })
       rig.advance(1)
       rig.reading("us.zoom.xos", .inactive)
-      gate.continuation.yield(()); gate.continuation.finish()
+      gate.continuation.yield(())
+      gate.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       let frame = try #require(rig.coordinator.inputForTesting)
       #expect(frame.holders.first?.evidence == nil)
@@ -1179,12 +1365,19 @@
     @Test("A replacement CoreAudio object cannot receive the old object's late ended result")
     func replacedObjectRejectsLateContinuity() async throws {
       let gate = heldReadGate()
-      defer { gate.continuation.yield(()); gate.continuation.finish() }
+      defer {
+        gate.continuation.yield(())
+        gate.continuation.finish()
+      }
       let stage = OSAllocatedUnfairLock(initialState: 0)
       let rig = try Rig(snapshotRead: { rule, pid in
-        let index = stage.withLock { $0 += 1; return $0 }
+        let index = stage.withLock {
+          $0 += 1
+          return $0
+        }
         if index == 1 { for await _ in gate.stream { break } }
-        return Rig.snapshotValue(rule: rule, pid: pid, evidence: .none,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid, evidence: .none,
           continuity: index == 1 ? .ended(family: .zoom, room: "old-call") : .unknown)
       })
       rig.coordinator.deliverWatcherReading([
@@ -1194,7 +1387,8 @@
       rig.coordinator.deliverWatcherReading([
         .init(pid: 900_010, bundleID: "us.zoom.xos", input: .active, object: 2)
       ])
-      gate.continuation.yield(()); gate.continuation.finish()
+      gate.continuation.yield(())
+      gate.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       let frame = try #require(rig.coordinator.inputForTesting)
       #expect(frame.sources.first?.id == 2)
@@ -1204,7 +1398,8 @@
       #expect(rig.starts.isEmpty && rig.stops == 0)
     }
 
-    @Test("Off and shutdown reject a real worker's late snapshot and settle its task slot",
+    @Test(
+      "Off and shutdown reject a real worker's late snapshot and settle its task slot",
       arguments: [true, false])
     func lateWorkerCannotReviveStoppedDetection(shutdown: Bool) async throws {
       let lane = CallEvidenceRead.Lane()
@@ -1212,20 +1407,23 @@
       defer { gate.signal() }
       let entered = OSAllocatedUnfairLock(initialState: false)
       let rig = try Rig(snapshotRead: { rule, pid in
-        await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, bound: .seconds(10), lane: lane,
+        await CallEvidenceRead.boundedSnapshot(
+          rule: rule, pid: pid, bound: .seconds(10), lane: lane,
           read: { _, _ in
             entered.withLock { $0 = true }
             // deadline-fallback: release the fixture even if its consumer fails.
             _ = gate.wait(timeout: .now() + 30)
-            return Rig.snapshotValue(rule: rule, pid: pid,
+            return Rig.snapshotValue(
+              rule: rule, pid: pid,
               evidence: .call(family: .zoom, room: "late"),
               continuity: .ended(family: .zoom, room: "late"))
           })
       })
       rig.reading("us.zoom.xos", .active)
       #expect(await settleUntilObserved { entered.withLock { $0 } })
-      if shutdown { rig.coordinator.shutDown() }
-      else {
+      if shutdown {
+        rig.coordinator.shutDown()
+      } else {
         rig.settings.meetingCallDetection = "off"
         rig.coordinator.tickForTesting()
       }
@@ -1241,17 +1439,26 @@
       let lane = CallEvidenceRead.Lane()
       let first = DispatchSemaphore(value: 0)
       let second = DispatchSemaphore(value: 0)
-      defer { first.signal(); second.signal() }
+      defer {
+        first.signal()
+        second.signal()
+      }
       let stage = OSAllocatedUnfairLock(initialState: 0)
       let rig = try Rig(snapshotRead: { rule, pid in
-        await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, bound: .seconds(10), lane: lane,
+        await CallEvidenceRead.boundedSnapshot(
+          rule: rule, pid: pid, bound: .seconds(10), lane: lane,
           read: { _, _ in
-            let index = stage.withLock { $0 += 1; return $0 }
+            let index = stage.withLock {
+              $0 += 1
+              return $0
+            }
             // deadline-fallback: hold actual worker completion, even when its caller cancels.
             _ = (index == 1 ? first : second).wait(timeout: .now() + 30)
-            return Rig.snapshotValue(rule: rule, pid: pid,
+            return Rig.snapshotValue(
+              rule: rule, pid: pid,
               evidence: .call(family: .zoom, room: index == 1 ? "old" : "new"),
-              continuity: index == 1 ? .ended(family: .zoom, room: "old")
+              continuity: index == 1
+                ? .ended(family: .zoom, room: "old")
                 : .ongoing(family: .zoom, room: "new"))
           })
       })
@@ -1269,50 +1476,64 @@
       second.signal()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
       #expect(rig.coordinator.inputForTesting?.continuity.first?.source.id == 2)
-      #expect(rig.coordinator.inputForTesting?.continuity.first?.value
-        == .ongoing(family: .zoom, room: "new"))
+      #expect(
+        rig.coordinator.inputForTesting?.continuity.first?.value
+          == .ongoing(family: .zoom, room: "new"))
     }
 
-    @Test("Completed owner loss or replacement is explicit unknown, not pending or ended",
+    @Test(
+      "Completed owner loss or replacement is explicit unknown, not pending or ended",
       arguments: [true, false])
     func ownerLossIsExplicitUnknown(replaced: Bool) async throws {
       let stage = OSAllocatedUnfairLock(initialState: 0)
       let rig = try Rig(snapshotRead: { rule, pid in
-        let index = stage.withLock { $0 += 1; return $0 }
+        let index = stage.withLock {
+          $0 += 1
+          return $0
+        }
         if index == 1 {
-          return Rig.snapshotValue(rule: rule, pid: pid,
+          return Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .zoom, room: "same-call"),
             continuity: .ongoing(family: .zoom, room: "same-call"))
         }
         if replaced {
-          return Rig.snapshotValue(rule: rule, pid: pid,
+          return Rig.snapshotValue(
+            rule: rule, pid: pid,
             evidence: .call(family: .zoom, room: "replacement"),
             continuity: .ended(family: .zoom, room: "replacement"), birth: 101)
         }
-        return .init(startEvidence: .call(family: .zoom, room: "unverified"),
+        return .init(
+          startEvidence: .call(family: .zoom, room: "unverified"),
           continuity: .ended(family: .zoom, room: "unverified"))
       })
       rig.reading("us.zoom.xos", .active)
-      #expect(await settleUntilObserved {
-        !rig.coordinator.evidenceReadPendingForTesting
-          && rig.coordinator.inputForTesting?.continuity.first?.id == 1
-      })
+      #expect(
+        await settleUntilObserved {
+          !rig.coordinator.evidenceReadPendingForTesting
+            && rig.coordinator.inputForTesting?.continuity.first?.id == 1
+        })
       rig.advance(1)
       rig.reading("us.zoom.xos", .active)
-      #expect(await settleUntilObserved {
-        !rig.coordinator.evidenceReadPendingForTesting
-          && rig.coordinator.inputForTesting?.continuity.first?.id == 2
-      })
+      #expect(
+        await settleUntilObserved {
+          !rig.coordinator.evidenceReadPendingForTesting
+            && rig.coordinator.inputForTesting?.continuity.first?.id == 2
+        })
       let frame = try #require(rig.coordinator.inputForTesting)
       #expect(frame.continuity.first?.value == .unknown)
       #expect(frame.continuity.first?.owner == nil)
       #expect(frame.pendingSources.isEmpty)
       #expect(rig.starts.isEmpty && rig.stops == 0)
-      if replaced { #expect(frame.continuity.first?.source != frame.sources.first) }
-      else { #expect(frame.holders.first?.evidence == .unknown) }
+      if replaced {
+        #expect(frame.continuity.first?.source != frame.sources.first)
+      } else {
+        #expect(frame.holders.first?.evidence == .unknown)
+      }
     }
 
-    @Test("A healthy source reaches its consumer before a later source finishes",
+    @Test(
+      "A healthy source reaches its consumer before a later source finishes",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/4142"))
     func firstSourceIsNotWithheldByLaterRead() async throws {
       let arrived = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -1346,19 +1567,24 @@
         .init(pid: 900_011, bundleID: "com.google.chrome", input: .active),
       ])
       var entered = false
-      for await value in arrived.stream { entered = value; break }
+      for await value in arrived.stream {
+        entered = value
+        break
+      }
       #expect(entered)
       guard entered else { return }
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
-      #expect(await settleUntilObserved { rig.panel.content.testName == "ask:Zoom" },
+      #expect(
+        await settleUntilObserved { rig.panel.content.testName == "ask:Zoom" },
         "the first completed source must not wait for the later held read")
       release.continuation.yield(())
       release.continuation.finish()
       #expect(await settleUntilObserved { !rig.coordinator.evidenceReadPendingForTesting })
     }
 
-    @Test("a tracked call is read again when its microphone becomes inactive",
+    @Test(
+      "a tracked call is read again when its microphone becomes inactive",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/4142"))
     func inactiveTrackedSourceGetsFreshEvidence() async throws {
       let rig = try Rig()
@@ -1551,7 +1777,9 @@
       #expect(await settleUntilObserved { rig.events.map(\.answer) == [.autoStarted] })
     }
 
-    @Test("a detected meeting counts down, stops, then shows Writing your notes and Your notes are ready")
+    @Test(
+      "a detected meeting counts down, stops, then shows Writing your notes and Your notes are ready"
+    )
     func countdownStopsTheDetectedMeeting() async throws {
       let rig = try Rig()
       await rig.ongoingZoom()
@@ -1565,7 +1793,8 @@
       rig.advance(10)
       await rig.endedZoom()
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" })
+        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" }
+      )
       #expect(!rig.press("startNewRecording"), "#4232: no Start a new recording after a call")
       rig.notes[meeting] = .ready
       rig.coordinator.stepForTesting()
@@ -1590,10 +1819,13 @@
       await rig.endedZoom()
       #expect(rig.press("endRecording"))
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" })
+        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" }
+      )
     }
 
-    @Test("the notes card's clocks: Writing caps at 120 s, Ready still comes and lasts 60 s, never replayed")
+    @Test(
+      "the notes card's clocks: Writing caps at 120 s, Ready still comes and lasts 60 s, never replayed"
+    )
     func notesCardLifetimes() async throws {
       let rig = try Rig()
       let meeting = try await stoppedByCountdown(rig)
@@ -1626,7 +1858,9 @@
       #expect(!rig.panel.isShowing && rig.openedMeetings.isEmpty)
     }
 
-    @Test("a replaced, failed or deleted meeting ends the notes card, and later readiness cannot revive it")
+    @Test(
+      "a replaced, failed or deleted meeting ends the notes card, and later readiness cannot revive it"
+    )
     func notesCardEnds() async throws {
       let rig = try Rig()
       let meeting = try await stoppedByCountdown(rig)
@@ -1732,16 +1966,22 @@
       rig.onStop = { rig.zoom(.unknown) }
       #expect(rig.press("yes"))
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed" })
+        await settleUntilObserved {
+          rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed"
+        })
       rig.needsExplainer = true
       #expect(rig.press("startNewRecording"))
       #expect(await settleUntilObserved { rig.flowOutcomes == [.waitingForExplainer] })
       rig.needsExplainer = false
-      #expect(await rig.manualFlow.continueAfterExplainer() == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.continueAfterExplainer()
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       #expect(!rig.panel.shown.contains { if case .manualStart = $0 { true } else { false } })
     }
 
-    @Test("a cancelled explainer leaves no suppression: a later menu-bar Start still gets its card; History never does")
+    @Test(
+      "a cancelled explainer leaves no suppression: a later menu-bar Start still gets its card; History never does"
+    )
     func cancelledPanelStartThenMenuStart() async throws {
       let rig = try Rig()
       rig.userStartsViaFlow = true
@@ -1750,24 +1990,36 @@
       rig.onStop = { rig.zoom(.unknown) }
       #expect(rig.press("yes"))
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed" })
+        await settleUntilObserved {
+          rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed"
+        })
       rig.needsExplainer = true
       #expect(rig.press("startNewRecording"))
       #expect(await settleUntilObserved { rig.flowOutcomes == [.waitingForExplainer] })
       rig.manualFlow.cancelExplainer()
       rig.needsExplainer = false
-      #expect(await rig.manualFlow.requestStart(from: .history) == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.requestStart(from: .history)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       #expect(!rig.panel.shown.contains { if case .manualStart = $0 { true } else { false } })
       rig.phase = .idle
-      #expect(await rig.manualFlow.requestStart(from: .menu) == .started(.recording(meetingID: rig.manualMeetingID)))
-      #expect(rig.panel.content.testName.hasPrefix("manualStart:"), "a genuine menu-bar Start shows its card")
+      #expect(
+        await rig.manualFlow.requestStart(from: .menu)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        rig.panel.content.testName.hasPrefix("manualStart:"),
+        "a genuine menu-bar Start shows its card")
     }
 
-    @Test("the notes decision reads the record: writing, ready only once published, ended otherwise")
+    @Test(
+      "the notes decision reads the record: writing, ready only once published, ended otherwise")
     func notesFactFromRecord() {
       let followed = UUID()
       var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
-      record.beginAttempt(.init(attemptID: followed, requestedEngine: .parakeet, languageIntent: nil, requestedEffectiveLanguage: nil))
+      record.beginAttempt(
+        .init(
+          attemptID: followed, requestedEngine: .parakeet, languageIntent: nil,
+          requestedEffectiveLanguage: nil))
       func fact(_ r: MeetingRecord?, published: Bool = true) -> MeetingCoordinator.NotesFact {
         MeetingCoordinator.notesFact(record: r, followedAttemptID: followed, published: published)
       }
@@ -1776,13 +2028,15 @@
         #expect(fact(record) == .writing, "\(state)")
       }
       record.state = .ready
-      record.commitAttempt(.init(
-        attemptID: followed, requestedEngine: .parakeet, resolvedEngine: .parakeet,
-        effectiveLanguage: nil, modelIdentity: nil, fallbackReason: nil))
+      record.commitAttempt(
+        .init(
+          attemptID: followed, requestedEngine: .parakeet, resolvedEngine: .parakeet,
+          effectiveLanguage: nil, modelIdentity: nil, fallbackReason: nil))
       #expect(fact(record) == .ready)
       #expect(fact(record, published: false) == .writing, "History publication pending or failed")
       var replaced = record
-      replaced.beginAttempt(.init(requestedEngine: .parakeet, languageIntent: nil, requestedEffectiveLanguage: nil))
+      replaced.beginAttempt(
+        .init(requestedEngine: .parakeet, languageIntent: nil, requestedEffectiveLanguage: nil))
       replaced.state = .queued
       #expect(fact(replaced) == .ended, "Transcribe again replaced the followed attempt")
       var deleting = record
@@ -1795,9 +2049,10 @@
       }
       #expect(fact(nil) == .ended, "deleted")
       var other = record
-      other.commitAttempt(.init(
-        attemptID: UUID(), requestedEngine: .parakeet, resolvedEngine: .parakeet,
-        effectiveLanguage: nil, modelIdentity: nil, fallbackReason: nil))
+      other.commitAttempt(
+        .init(
+          attemptID: UUID(), requestedEngine: .parakeet, resolvedEngine: .parakeet,
+          effectiveLanguage: nil, modelIdentity: nil, fallbackReason: nil))
       #expect(fact(other) == .ended, "another attempt committed")
     }
 
@@ -1813,11 +2068,13 @@
       rig.advance(10)
       await rig.endedZoom()
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" })
+        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" }
+      )
       return meeting
     }
 
-    @Test("A completed unknown snapshot cancels a real asynchronous countdown after microphone polls")
+    @Test(
+      "A completed unknown snapshot cancels a real asynchronous countdown after microphone polls")
     func completedUnknownCancelsCountdown() async throws {
       let rig = try Rig()
       await rig.ongoingZoom()
@@ -1839,7 +2096,8 @@
       #expect(rig.stops == 0)
     }
 
-    @Test("A real Flow manual fallback on the admitted call gains owned-ID end behavior without another Start",
+    @Test(
+      "A real Flow manual fallback on the admitted call gains owned-ID end behavior without another Start",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/4142"))
     func matchingFlowManualFallbackFollowsCallEnd() async throws {
       let rig = try Rig()
@@ -1853,7 +2111,9 @@
         "the manual fallback records the asked-about call, and its two-second card names it")
       rig.advance(CallDetectionCoordinator.manualStartLength)
       rig.coordinator.stepForTesting()
-      #expect(rig.panel.content == nil, "the start card goes after two seconds; the question does not return")
+      #expect(
+        rig.panel.content == nil,
+        "the start card goes after two seconds; the question does not return")
       #expect(rig.userStarts.count == 1 && rig.starts.isEmpty)
       #expect(rig.events.isEmpty, "manual adoption sends neither duplicate Yes nor autoStarted")
       await rig.endedZoom()
@@ -1866,12 +2126,15 @@
       #expect(rig.userStarts.count == 1 && rig.starts.isEmpty)
     }
 
-    @Test("a menu-bar Start with no call names the microphone, and the Mac sound only when it is captured",
+    @Test(
+      "a menu-bar Start with no call names the microphone, and the Mac sound only when it is captured",
       arguments: [false, true])
     func menuStartWithoutCall(callSound: Bool) async throws {
       let rig = try Rig()
       rig.callSound = callSound
-      #expect(await rig.manualFlow.requestStart(from: .menu) == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.requestStart(from: .menu)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       #expect(rig.panel.content == .manualStart(.microphone(withCallSound: callSound)))
       #expect(!rig.press("close"), "the start card has no buttons")
       rig.advance(CallDetectionCoordinator.manualStartLength)
@@ -1879,15 +2142,19 @@
       #expect(!rig.panel.isShowing)
     }
 
-    @Test("the start card goes when its recording stops, and its Mac-sound line follows the capture")
+    @Test(
+      "the start card goes when its recording stops, and its Mac-sound line follows the capture")
     func startCardFollowsItsRecording() async throws {
       let rig = try Rig()
       rig.callSound = true
-      #expect(await rig.manualFlow.requestStart(from: .menu) == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.requestStart(from: .menu)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       #expect(rig.panel.content == .manualStart(.microphone(withCallSound: true)))
       rig.callSound = false
       rig.coordinator.stepForTesting()
-      #expect(rig.panel.content == .manualStart(.microphone(withCallSound: false)), "call sound failed")
+      #expect(
+        rig.panel.content == .manualStart(.microphone(withCallSound: false)), "call sound failed")
       rig.phase = .idle
       rig.coordinator.stepForTesting()
       #expect(!rig.panel.isShowing, "stopped within two seconds")
@@ -1910,14 +2177,18 @@
     func menuStartWithPromptsOff() async throws {
       let rig = try Rig()
       rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.off.rawValue
-      #expect(await rig.manualFlow.requestStart(from: .menu) == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.requestStart(from: .menu)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       #expect(rig.panel.content == .manualStart(.microphone(withCallSound: false)))
     }
 
     @Test("History starts and the panel's own Start recording show no menu-bar card")
     func noStartCardOutsideTheMenuBar() async throws {
       let rig = try Rig()
-      #expect(await rig.manualFlow.requestStart(from: .history) == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.requestStart(from: .history)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       #expect(rig.panel.content == nil)
       let other = try Rig()
       other.userStartsViaFlow = true
@@ -1926,15 +2197,21 @@
       other.onStop = { other.zoom(.unknown) }
       #expect(other.press("yes"))
       #expect(
-        await settleUntilObserved { other.stops == 1 && other.panel.content.testName == "switchNotConfirmed" })
+        await settleUntilObserved {
+          other.stops == 1 && other.panel.content.testName == "switchNotConfirmed"
+        })
       #expect(other.press("startNewRecording"))
-      #expect(await settleUntilObserved { other.phase == .recording(meetingID: other.manualMeetingID, startedAt: other.clock) })
+      #expect(
+        await settleUntilObserved {
+          other.phase == .recording(meetingID: other.manualMeetingID, startedAt: other.clock)
+        })
       other.coordinator.stepForTesting()
       #expect(other.panel.content.testName != "manualStart:microphone")
       #expect(!other.panel.shown.contains { if case .manualStart = $0 { true } else { false } })
     }
 
-    @Test("A recording visible before Flow returns has no transient question and rejects its old Yes")
+    @Test(
+      "A recording visible before Flow returns has no transient question and rejects its old Yes")
     func visibleRecordingBeforeManualSettlement() async throws {
       let rig = try Rig()
       await rig.ongoingZoom()
@@ -1947,7 +2224,9 @@
         await gate.wait()
       }
       let start = Task { await rig.manualFlow.requestStart(from: .menu) }
-      await MeetingCoordinatorTests.eventually("manual recording visible before outcome", drainFiles: false) { gate.parked }
+      await MeetingCoordinatorTests.eventually(
+        "manual recording visible before outcome", drainFiles: false
+      ) { gate.parked }
       #expect(rig.phase == .recording(meetingID: rig.manualMeetingID, startedAt: rig.clock))
       oldYes()
       rig.coordinator.stepForTesting()
@@ -1966,21 +2245,29 @@
       let rig = try Rig()
       let rule = CallAppCatalog.Rule.browser(.chrome)
       let room = "abc-defg-hij"
-      await rig.proof(.ongoing(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
+      await rig.proof(
+        .ongoing(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
       #expect(rig.panel.content.testName == "ask:Google Meet")
-      #expect(await rig.manualFlow.requestStart(from: .history)
-        == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.requestStart(from: .history)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       #expect(rig.panel.content == nil)
-      await rig.proof(.ended(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
+      await rig.proof(
+        .ended(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
       rig.advance(1.6)
-      await rig.proof(.ended(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
-      #expect(rig.panel.content.testName == "endConfirmation", "a page ending asks without stopping the recording")
+      await rig.proof(
+        .ended(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
+      #expect(
+        rig.panel.content.testName == "endConfirmation",
+        "a page ending asks without stopping the recording")
       #expect(rig.userStarts.count == 1 && rig.starts.isEmpty && rig.events.isEmpty)
     }
 
-    @Test("Read-lifetime invalidation discards a parked manual ticket instead of suppressing later questions forever")
+    @Test(
+      "Read-lifetime invalidation discards a parked manual ticket instead of suppressing later questions forever"
+    )
     func invalidatedManualTicketCannotBlockNewLifetime() async throws {
       let rig = try Rig()
       await rig.ongoingZoom()
@@ -1988,10 +2275,14 @@
       defer { gate.open() }
       rig.duringManualStart = { await gate.wait() }
       let start = Task { await rig.manualFlow.requestStart(from: .menu) }
-      await MeetingCoordinatorTests.eventually("manual ticket parked before invalidation", drainFiles: false) { gate.parked }
-      let newer = [CallDetectionCoordinator.SimulatedHolder(
-        holder: .init(pid: 900_022, bundleID: "com.microsoft.teams2", input: .active),
-        evidence: .call(family: .teams, room: "new-lifetime-call"))]
+      await MeetingCoordinatorTests.eventually(
+        "manual ticket parked before invalidation", drainFiles: false
+      ) { gate.parked }
+      let newer = [
+        CallDetectionCoordinator.SimulatedHolder(
+          holder: .init(pid: 900_022, bundleID: "com.microsoft.teams2", input: .active),
+          evidence: .call(family: .teams, room: "new-lifetime-call"))
+      ]
       rig.coordinator.simulate(newer)
       rig.advance(CallDetectionPolicy.questionInterval)
       rig.coordinator.simulate(newer)
@@ -2022,17 +2313,25 @@
     }
 
     func callWords(_ meeting: UUID, endMs: Int) -> MeetingLiveWords.Transcript {
-      .init(meetingID: meeting,
-        lines: [.init(id: "c-1", track: .callSound, kind: .confirmed, startMs: 0, endMs: endMs, text: "x", pieces: MeetingTimedPiece.untimed("x"))],
+      .init(
+        meetingID: meeting,
+        lines: [
+          .init(
+            id: "c-1", track: .callSound, kind: .confirmed, startMs: 0, endMs: endMs, text: "x",
+            pieces: MeetingTimedPiece.untimed("x"))
+        ],
         tracks: [.callSound: .init(status: .running)])
     }
 
-    @Test("#4249: a hand start's link outcome reaches the meeting at settlement, before any tick",
+    @Test(
+      "#4249: a hand start's link outcome reaches the meeting at settlement, before any tick",
       arguments: [true, false])
     func handStartFactsReportedAtSettlement(withCall: Bool) async throws {
       let rig = try Rig()
       if withCall { await rig.ongoingZoom() }
-      #expect(await rig.manualFlow.requestStart(from: .menu) == .started(.recording(meetingID: rig.manualMeetingID)))
+      #expect(
+        await rig.manualFlow.requestStart(from: .menu)
+          == .started(.recording(meetingID: rig.manualMeetingID)))
       let facts = try #require(rig.reportedFacts.last { $0.0 == rig.manualMeetingID }?.1)
       #expect(facts.link == (withCall ? .manual : .noCall))
     }
@@ -2053,7 +2352,8 @@
       #expect(last.link == .prompt && last.endTrigger == .micRelease && last.keepCount == 1)
     }
 
-    @Test("#4249: Zoom releasing the microphone shows the countdown with Keep; Keep keeps recording")
+    @Test(
+      "#4249: Zoom releasing the microphone shows the countdown with Keep; Keep keeps recording")
     func releaseCountdownKeep() async throws {
       let rig = try Rig()
       let meeting = try await armedRecording(rig)
@@ -2071,7 +2371,9 @@
       #expect(rig.panel.content.testName == "countdown:10")
     }
 
-    @Test("#4249: the call track's advancing live words hold the release countdown; text-only edits do not")
+    @Test(
+      "#4249: the call track's advancing live words hold the release countdown; text-only edits do not"
+    )
     func callWordsHoldReleaseCountdown() async throws {
       let rig = try Rig()
       let meeting = try await armedRecording(rig)
@@ -2088,7 +2390,11 @@
       #expect(rig.panel.content.testName == "countdown:10", "quiet for 6 s: the countdown starts")
       // Same furthest word end, new text: not activity.
       var edited = callWords(meeting, endMs: 2_000)
-      edited.lines = [.init(id: "c-1", track: .callSound, kind: .confirmed, startMs: 0, endMs: 2_000, text: "y", pieces: MeetingTimedPiece.untimed("y"))]
+      edited.lines = [
+        .init(
+          id: "c-1", track: .callSound, kind: .confirmed, startMs: 0, endMs: 2_000, text: "y",
+          pieces: MeetingTimedPiece.untimed("y"))
+      ]
       rig.transcript = edited
       rig.advance(1)
       rig.coordinator.stepForTesting()
@@ -2116,7 +2422,8 @@
       #expect(await settleUntilObserved { rig.stops == 1 }, "the resumed countdown still stops")
     }
 
-    @Test("#4249: the first call words after an empty transcript pause the countdown and keep its time")
+    @Test(
+      "#4249: the first call words after an empty transcript pause the countdown and keep its time")
     func firstWordsAfterEmptyTranscriptPause() async throws {
       let rig = try Rig()
       let meeting = try await armedRecording(rig)
@@ -2133,14 +2440,21 @@
       #expect(rig.panel.content.testName == "countdown:7", "resumed with the 7 s that were left")
     }
 
-    @Test("#4249: a hand-started recording with healthy live words asks after 10 quiet minutes; × only hides it")
+    @Test(
+      "#4249: a hand-started recording with healthy live words asks after 10 quiet minutes; × only hides it"
+    )
     func silenceBackstopThroughCoordinator() async throws {
       let rig = try Rig()
       let meeting = UUID()
       rig.phase = .recording(meetingID: meeting, startedAt: rig.clock)
       rig.attempts[meeting] = UUID()
-      rig.transcript = .init(meetingID: meeting,
-        lines: [.init(id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 500, text: "x", pieces: MeetingTimedPiece.untimed("x"))],
+      rig.transcript = .init(
+        meetingID: meeting,
+        lines: [
+          .init(
+            id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 500, text: "x",
+            pieces: MeetingTimedPiece.untimed("x"))
+        ],
         tracks: [.microphone: .init(status: .running)])
       rig.coordinator.stepForTesting()
       for _ in 0..<300 {
@@ -2157,14 +2471,22 @@
       #expect(await settleUntilObserved { rig.stops == 1 }, "hidden, the 30 s still ran out")
     }
 
-    @Test("#4249: a stopped call-sound track keeps the silence question away while the mic track runs")
+    @Test(
+      "#4249: a stopped call-sound track keeps the silence question away while the mic track runs")
     func silenceBackstopNeedsEveryCapturedTrack() async throws {
       let rig = try Rig()
       let meeting = UUID()
       rig.phase = .recording(meetingID: meeting, startedAt: rig.clock)
-      rig.transcript = .init(meetingID: meeting,
-        lines: [.init(id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 500, text: "x", pieces: MeetingTimedPiece.untimed("x"))],
-        tracks: [.microphone: .init(status: .running), .callSound: .init(status: .stopped(.engineFailed))])
+      rig.transcript = .init(
+        meetingID: meeting,
+        lines: [
+          .init(
+            id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 500, text: "x",
+            pieces: MeetingTimedPiece.untimed("x"))
+        ],
+        tracks: [
+          .microphone: .init(status: .running), .callSound: .init(status: .stopped(.engineFailed)),
+        ])
       rig.coordinator.stepForTesting()
       for _ in 0..<310 {
         rig.advance(2)
@@ -2180,21 +2502,29 @@
       #expect(rig.panel.content.testName.hasPrefix("stillInMeeting:"))
     }
 
-    @Test("#4249 Live UAT: a provisional line that keeps growing and an old dropped-audio mark do not stop the question")
+    @Test(
+      "#4249 Live UAT: a provisional line that keeps growing and an old dropped-audio mark do not stop the question"
+    )
     func silenceIgnoresProvisionalAndDropLatch() async throws {
       let rig = try Rig()
       let meeting = UUID()
       rig.phase = .recording(meetingID: meeting, startedAt: rig.clock)
       let confirmed = LiveWordsAssembler.Line(
-        id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 500, text: "x", pieces: MeetingTimedPiece.untimed("x"))
-      rig.transcript = .init(meetingID: meeting, lines: [confirmed],
+        id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 500, text: "x",
+        pieces: MeetingTimedPiece.untimed("x"))
+      rig.transcript = .init(
+        meetingID: meeting, lines: [confirmed],
         tracks: [.microphone: .init(status: .running, droppedAudio: true)])
       rig.coordinator.stepForTesting()
       for tick in 0..<301 {
         rig.advance(2)
         // A lone provisional "." whose end keeps moving, as Apple speech showed in silence.
-        rig.transcript?.lines = [confirmed,
-          .init(id: "p", track: .microphone, kind: .provisional, startMs: 600, endMs: 1_000 + tick * 2_000, text: ".", pieces: MeetingTimedPiece.untimed("."))]
+        rig.transcript?.lines = [
+          confirmed,
+          .init(
+            id: "p", track: .microphone, kind: .provisional, startMs: 600,
+            endMs: 1_000 + tick * 2_000, text: ".", pieces: MeetingTimedPiece.untimed(".")),
+        ]
         rig.coordinator.tickForTesting()
       }
       #expect(rig.panel.content.testName.hasPrefix("stillInMeeting:"))
@@ -2230,7 +2560,8 @@
       rig.advance(2)
       await rig.endedZoom()
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" })
+        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "notesWriting" }
+      )
     }
 
     @Test("a hand-started meeting never stops when a call ends")
@@ -2248,11 +2579,14 @@
       await rig.endedZoom()
       #expect(rig.stops == 0)
       #expect(rig.starts.isEmpty)
-      #expect(rig.phase == .recording(meetingID: original, startedAt: Date(timeIntervalSince1970: 3_000_000)))
+      #expect(
+        rig.phase
+          == .recording(meetingID: original, startedAt: Date(timeIntervalSince1970: 3_000_000)))
       #expect(rig.panel.content == nil)
-      #expect(rig.coordinator.inputForTesting?.continuity.contains {
-        $0.value == .ended(family: .zoom, room: "owned-call")
-      } == true, "actual completed end proof reached policy")
+      #expect(
+        rig.coordinator.inputForTesting?.continuity.contains {
+          $0.value == .ended(family: .zoom, room: "owned-call")
+        } == true, "actual completed end proof reached policy")
     }
 
     @Test("a Start that needs a permission or the explainer says so instead of recording")
@@ -2326,7 +2660,10 @@
     func blockedSwitchKeepsRecording() async throws {
       let rig = try Rig()
       let disk = heldReadGate()
-      defer { disk.continuation.yield(()); disk.continuation.finish() }
+      defer {
+        disk.continuation.yield(())
+        disk.continuation.finish()
+      }
       rig.phase = .recording(meetingID: UUID(), startedAt: rig.clock)
       rig.zoomReady()
       #expect(rig.panel.content.testName == "switchMeeting:Zoom")
@@ -2360,9 +2697,11 @@
       let ended = OSAllocatedUnfairLock(initialState: false)
       let rig = try Rig(snapshotRead: { rule, pid in
         let family: CallAppFamily = rule == .callApp(.teams) ? .teams : .zoom
-        let value: CallEvidenceReader.Continuity = family == .zoom && ended.withLock({ $0 })
+        let value: CallEvidenceReader.Continuity =
+          family == .zoom && ended.withLock({ $0 })
           ? .ended(family: .zoom, room: "owned-call") : .ongoing(family: family, room: "owned-call")
-        return Rig.snapshotValue(rule: rule, pid: pid,
+        return Rig.snapshotValue(
+          rule: rule, pid: pid,
           evidence: .call(family: family, room: "owned-call"), continuity: value)
       })
       rig.reading("us.zoom.xos", .active)
@@ -2514,7 +2853,8 @@
       rig.advance(10)
       await rig.endedZoom()
       #expect(await settleUntilObserved { rig.stops == 1 })
-      #expect(rig.panel.content.testName != "notesWriting", "a newer recording gets no old notes card")
+      #expect(
+        rig.panel.content.testName != "notesWriting", "a newer recording gets no old notes card")
     }
 
     @Test("a slow stop that flushes while the timer ticks still offers a new recording")
@@ -2548,7 +2888,8 @@
       #expect(wanted == [true, false])
     }
 
-    @Test("An automatic Teams guest start reads the same call again before capture",
+    @Test(
+      "An automatic Teams guest start reads the same call again before capture",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/4094"))
     func automaticTeamsStartDoesNotUseOldProof() async throws {
       let rig = try Rig()
@@ -2569,7 +2910,8 @@
       #expect(wanted == false)
     }
 
-    @Test("A fresh Teams guest check shares proof only when both helpers still belong to the same run",
+    @Test(
+      "A fresh Teams guest check shares proof only when both helpers still belong to the same run",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/4094"), arguments: [false, true])
     func automaticTeamsStartReusesProofForSameBrowserRun(ownerChanged: Bool) async throws {
       let rig = try Rig()
@@ -2578,17 +2920,21 @@
       let rule = CallAppCatalog.Rule.browser(.brave)
       let ownerPID: Int32 = 900_100
       rig.snapshotAnswer.withLock {
-        $0 = Rig.snapshotValue(rule: rule, pid: ownerPID,
+        $0 = Rig.snapshotValue(
+          rule: rule, pid: ownerPID,
           evidence: .call(family: .teams, room: "teams.live.com/light-meetings/launch?p=call"))
       }
       rig.polledHolders = [
-        .init(pid: 900_010, bundleID: "com.brave.Browser.helper", input: .active, ownerPID: ownerPID),
-        .init(pid: 900_011, bundleID: "com.brave.Browser.helper", input: .active, ownerPID: ownerPID),
+        .init(
+          pid: 900_010, bundleID: "com.brave.Browser.helper", input: .active, ownerPID: ownerPID),
+        .init(
+          pid: 900_011, bundleID: "com.brave.Browser.helper", input: .active, ownerPID: ownerPID),
       ]
       var wanted: Bool?
       rig.duringStart = {
         if ownerChanged {
-          rig.polledHolders[1] = .init(pid: 900_011, bundleID: "com.brave.Browser.helper",
+          rig.polledHolders[1] = .init(
+            pid: 900_011, bundleID: "com.brave.Browser.helper",
             input: .active, ownerPID: ownerPID + 1)
         }
         wanted = await rig.coordinator.detectedStartStillWanted()
@@ -2626,7 +2972,9 @@
       rig.onStop = { rig.zoom(.unknown) }
       #expect(rig.press("yes"))
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed" })
+        await settleUntilObserved {
+          rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed"
+        })
       rig.nextOutcome = .started(.refused(.lowDisk))
       #expect(rig.press("startNewRecording"))
       #expect(await settleUntilObserved { rig.panel.content == .couldNotStart })
@@ -2766,9 +3114,14 @@
       let lane = CallEvidenceRead.Lane()
       let slow = DispatchSemaphore(value: 0)
       defer { slow.signal() }
-      let state = OSAllocatedUnfairLock(initialState: (value: CallEvidenceReader.Continuity.ongoing(family: .googleMeet, room: "abc-defg-hij"), park: false, entered: false))
+      let state = OSAllocatedUnfairLock(
+        initialState: (
+          value: CallEvidenceReader.Continuity.ongoing(family: .googleMeet, room: "abc-defg-hij"),
+          park: false, entered: false
+        ))
       let rig = try Rig(snapshotRead: { rule, pid in
-        await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, bound: .seconds(10), lane: lane,
+        await CallEvidenceRead.boundedSnapshot(
+          rule: rule, pid: pid, bound: .seconds(10), lane: lane,
           read: { rule, pid in
             let captured = state.withLock { state in
               if state.park { state.entered = true }
@@ -2778,7 +3131,8 @@
               // deadline-fallback: fixture cleanup, never a timing assertion.
               _ = slow.wait(timeout: .now() + 30)
             }
-            return Rig.snapshotValue(rule: rule, pid: pid,
+            return Rig.snapshotValue(
+              rule: rule, pid: pid,
               evidence: .call(family: .googleMeet, room: "abc-defg-hij"), continuity: captured.0)
           })
       })
@@ -2789,7 +3143,10 @@
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
       #expect(rig.press("yes"))
-      #expect(await settleUntilObserved { rig.starts == [.googleMeet] && !rig.coordinator.refreshPendingForTesting })
+      #expect(
+        await settleUntilObserved {
+          rig.starts == [.googleMeet] && !rig.coordinator.refreshPendingForTesting
+        })
       state.withLock { $0.value = .ended(family: .googleMeet, room: "abc-defg-hij") }
       for _ in 0..<2 {
         rig.advance(2)
@@ -2806,9 +3163,13 @@
       #expect(await settleUntilObserved { state.withLock { $0.entered } })
       #expect(!rig.press("yes"), "Start Yes is not an end-consent button")
       #expect(rig.press("stopRecording"))
-      #expect(await settleUntilObserved { rig.stops == 1 }, "explicit Stop must precede parked AX completion")
+      #expect(
+        await settleUntilObserved { rig.stops == 1 },
+        "explicit Stop must precede parked AX completion")
       #expect(rig.events == answers)
-      #expect(lane.reading.withLock { $0 }, "Stop was emitted while the physical worker was still occupied")
+      #expect(
+        lane.reading.withLock { $0 },
+        "Stop was emitted while the physical worker was still occupied")
       #expect(await releaseWorker(lane, gate: slow))
       #expect(!lane.reading.withLock { $0 })
       #expect(await settleUntilObserved { rig.panel.content.testName == "notesWriting" })
@@ -2820,23 +3181,28 @@
       let rig = try Rig()
       let rule = CallAppCatalog.Rule.browser(.chrome)
       let room = "abc-defg-hij"
-      await rig.proof(.ongoing(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
+      await rig.proof(
+        .ongoing(family: .googleMeet, room: room), rule: rule, family: .googleMeet, room: room)
       rig.advance(CallDetectionPolicy.questionReadiness)
       rig.coordinator.stepForTesting()
       #expect(rig.press("yes"))
       #expect(await settleUntilObserved { rig.starts == [.googleMeet] })
-      await rig.proof(.ended(family: .googleMeet, room: room), input: .inactive,
+      await rig.proof(
+        .ended(family: .googleMeet, room: room), input: .inactive,
         rule: rule, family: .googleMeet, room: room)
       rig.advance(1.6)
-      await rig.proof(.ended(family: .googleMeet, room: room), input: .inactive,
+      await rig.proof(
+        .ended(family: .googleMeet, room: room), input: .inactive,
         rule: rule, family: .googleMeet, room: room)
       #expect(rig.panel.content.testName == "endConfirmation")
       rig.advance(2)
-      await rig.proof(.ongoing(family: .googleMeet, room: room),
+      await rig.proof(
+        .ongoing(family: .googleMeet, room: room),
         rule: rule, family: .googleMeet, room: room)
       #expect(rig.panel.isShowing == false)
       rig.advance(30)
-      await rig.proof(.ongoing(family: .googleMeet, room: room),
+      await rig.proof(
+        .ongoing(family: .googleMeet, room: room),
         rule: rule, family: .googleMeet, room: room)
       #expect(rig.stops == 0)
     }
@@ -2931,7 +3297,9 @@
       rig.onStop = { rig.zoom(.unknown) }
       #expect(rig.press("yes"))
       #expect(
-        await settleUntilObserved { rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed" })
+        await settleUntilObserved {
+          rig.stops == 1 && rig.panel.content.testName == "switchNotConfirmed"
+        })
       #expect(rig.starts.isEmpty)
       #expect(rig.press("startNewRecording"))
       #expect(await settleUntilObserved { rig.userStarts == [.zoom] })
@@ -3025,7 +3393,9 @@
       #expect(!rig.coordinator.isClockRunningForTesting)
     }
 
-    @Test("#5034: unlinked recording, wake holdoff, switch expiry, nested settings, stale timer, and command logging")
+    @Test(
+      "#5034: unlinked recording, wake holdoff, switch expiry, nested settings, stale timer, and command logging"
+    )
     func phaseWakeSwitchCoalescingAndLogging() async throws {
       let rig = try Rig()
       rig.wireSettingsCallbacks()
@@ -3079,7 +3449,8 @@
         rigSwitch.polledHolders = []
       }
       #expect(rigSwitch.press("yes"))
-      #expect(await settleUntilObserved { rigSwitch.panel.content.testName == "switchNotConfirmed" })
+      #expect(
+        await settleUntilObserved { rigSwitch.panel.content.testName == "switchNotConfirmed" })
       #expect(rigSwitch.stops == 1)
       rigSwitch.advance(CallDetectionPolicy.stoppedOffer)
       rigSwitch.coordinator.fireClockForTesting()
@@ -3096,7 +3467,8 @@
       #expect(!rigSwitch.coordinator.isClockRunningForTesting)
     }
 
-    @Test("#5034: long transcript call-words tracking and unchanged-key command logging work cleanly")
+    @Test(
+      "#5034: long transcript call-words tracking and unchanged-key command logging work cleanly")
     func callWordsSinglePassAndCommandLogOnUnchangedState() async throws {
       let rig = try Rig()
       let id = UUID()
@@ -3134,7 +3506,9 @@
       #expect(loggedBatches.contains { $0.contains("command start app=zoom") })
     }
 
-    @Test("switch Yes runs off-main mic check without stopping on unavailable, bypasses stale mic cache, and binds grant per operation")
+    @Test(
+      "switch Yes runs off-main mic check without stopping on unavailable, bypasses stale mic cache, and binds grant per operation"
+    )
     func switchOffMainMicCheckAndOperationGrant() async throws {
       // 1. Press mic check returning .unavailable keeps existing recording running even if optimistic cache says unblocked.
       let unavailableRig = try Rig()
@@ -3239,7 +3613,8 @@
 
       // 5a. Explicit .cancelled mic check outcome cleans up press claim, finishes coordinator task, and allows subsequent press on the same rig.
       let cancelledOutcomeRig = try Rig()
-      cancelledOutcomeRig.phase = .recording(meetingID: UUID(), startedAt: cancelledOutcomeRig.clock)
+      cancelledOutcomeRig.phase = .recording(
+        meetingID: UUID(), startedAt: cancelledOutcomeRig.clock)
       cancelledOutcomeRig.nonMicSwitchBlocked = false
       cancelledOutcomeRig.switchMicCheck = { .cancelled }
       cancelledOutcomeRig.zoomReady()
@@ -3279,7 +3654,8 @@
       cancelRig.phase = .recording(meetingID: UUID(), startedAt: cancelRig.clock)
       cancelRig.nonMicSwitchBlocked = false
       var entered = false
-      var continuations: [CheckedContinuation<PermissionQueryOutcome<AVAuthorizationStatus>, Never>] = []
+      var continuations:
+        [CheckedContinuation<PermissionQueryOutcome<AVAuthorizationStatus>, Never>] = []
       cancelRig.switchMicCheck = {
         await withCheckedContinuation { cont in
           entered = true
@@ -3316,14 +3692,58 @@
           evidence: .call(family: .teams, room: "teams-1"))
       ])
       #expect(cancelRig.press("yes"))
-      #expect(await settleUntilObserved { cancelRig.stops == 1 && cancelRig.confirmedStarts.count == 1 })
+      #expect(
+        await settleUntilObserved { cancelRig.stops == 1 && cancelRig.confirmedStarts.count == 1 })
       #expect(cancelRig.confirmedStarts.first?.0 == .teams)
       #expect(cancelRig.switchMicChecks == 2)
+    }
+
+    @Test("Debug call simulator accepts registered custom apps and rejects unregistered ones")
+    func devControlCallsAcceptsRegisteredCustomApp() throws {
+      let rig = try Rig()
+      rig.settings.meetingCallDetection = CallDetectionPolicy.Mode.startByItself.rawValue
+      let calls = DevControlCalls(sources: .init(coordinator: { rig.coordinator }))
+
+      // Unregistered custom bundle ID is rejected.
+      let rejected = calls.simulate([
+        "holders": [
+          ["bundleID": "com.vendor.dialer", "input": "active", "evidence": "call"]
+        ]
+      ])
+      guard case .error(let code, _) = rejected,
+        code == DevControlDispatcher.ErrorCode.badArgs.rawValue
+      else {
+        Issue.record("expected badArgs for unregistered custom app")
+        return
+      }
+
+      // Register custom app and simulate its active call -> Ask card appears, recording stays idle.
+      rig.settings.meetingCustomCallApps = ["com.vendor.dialer"]
+      rig.coordinator.customCallAppsChanged()
+      let holders: [String: Any] = [
+        "holders": [
+          ["bundleID": "com.vendor.dialer", "input": "active", "evidence": "call"]
+        ]
+      ]
+      let accepted = calls.simulate(holders)
+      guard case .ok = accepted else {
+        Issue.record("expected ok for registered custom app")
+        return
+      }
+      rig.advance(CallDetectionPolicy.questionReadiness)
+      let state = calls.simulate(holders)
+      guard case .ok(let payload, _) = state else {
+        Issue.record("expected state payload")
+        return
+      }
+      #expect(payload["panel"] as? String == "ask")
+      #expect(rig.panel.content.testName.hasPrefix("ask:"))
+      #expect(rig.confirmedStarts.isEmpty)
     }
   }
   extension CallPromptContent {
     /// A stable name for assertions: the card kind and the call's product name (#4232).
-    var testName: String {
+    @MainActor var testName: String {
       switch self {
       case .ask(let identity): "ask:\(identity.displayName)"
       case .switchMeeting(let identity): "switchMeeting:\(identity.displayName)"
@@ -3334,7 +3754,8 @@
       case .notesReady: "notesReady"
       case .fileReady: "fileReady"
       case .fileNeedsAttention: "fileNeedsAttention"
-      case .manualStart(.microphone(let sound)): sound ? "manualStart:microphone+sound" : "manualStart:microphone"
+      case .manualStart(.microphone(let sound)):
+        sound ? "manualStart:microphone+sound" : "manualStart:microphone"
       case .manualStart(let identity): "manualStart:\(identity.displayName)"
       case .needsAttention: "needsAttention"
       case .couldNotStart: "couldNotStart"
@@ -3347,6 +3768,6 @@
   }
 
   extension Optional where Wrapped == CallPromptContent {
-    var testName: String { self?.testName ?? "none" }
+    @MainActor var testName: String { self?.testName ?? "none" }
   }
 #endif

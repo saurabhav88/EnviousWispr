@@ -170,6 +170,8 @@ public struct CallDetectionPolicy: Sendable {
     public var dictationActive: Bool
     public var mode: Mode
     public var appsOff: Set<String>
+    /// #5750: lowercased user-added custom call-app bundle IDs currently registered.
+    public var customBundleIDs: Set<String>
     public var setUp: Bool
     /// Asked only when a switch is answered: whether a detected Start would stop for setup, a
     /// macOS prompt, the explainer or low disk (checked before the current meeting stops).
@@ -190,15 +192,17 @@ public struct CallDetectionPolicy: Sendable {
 
     public init(
       now: Date, meeting: Meeting, dictationActive: Bool = false, mode: Mode = .ask,
-      appsOff: Set<String> = [], setUp: Bool = true, startBlocked: Bool = false,
-      firstTipShown: Bool = false, noCounts: [String: Int] = [:], callWordsAt: Date? = nil,
-      recordingSince: Date? = nil, anyWordsAt: Date? = nil, wordsHealthy: Bool = false
+      appsOff: Set<String> = [], customBundleIDs: Set<String> = [], setUp: Bool = true,
+      startBlocked: Bool = false, firstTipShown: Bool = false, noCounts: [String: Int] = [:],
+      callWordsAt: Date? = nil, recordingSince: Date? = nil, anyWordsAt: Date? = nil,
+      wordsHealthy: Bool = false
     ) {
       self.now = now
       self.meeting = meeting
       self.dictationActive = dictationActive
       self.mode = mode
       self.appsOff = appsOff
+      self.customBundleIDs = customBundleIDs
       self.setUp = setUp
       self.startBlocked = startBlocked
       self.firstTipShown = firstTipShown
@@ -807,7 +811,8 @@ public struct CallDetectionPolicy: Sendable {
       episodes.filter { episode in
         guard !inHoldoff(c), episode.establishedAt <= request.acceptedAt, episode.owner != nil,
           countingOverridden || !episode.ownershipOverridden,
-          !c.appsOff.contains(CallAppCatalog.switchID(for: episode.rule))
+          !episode.family.alwaysAsks,
+          !Self.isEffectiveOff(episode.rule, in: c)
         else { return false }
         switch episode.phase {
         case .waiting, .offered: break
@@ -951,7 +956,7 @@ public struct CallDetectionPolicy: Sendable {
     }
     // No frozen call: the acceptance reason already says why.
     guard let frozen = pending.candidate else { return [] }
-    guard !c.appsOff.contains(CallAppCatalog.switchID(for: frozen.rule)) else {
+    guard !Self.isEffectiveOff(frozen.rule, in: c) else {
       return refuse(.appOff)
     }
     guard let index = episodes.firstIndex(where: { $0.id == frozen.episode }) else {
@@ -1038,7 +1043,7 @@ public struct CallDetectionPolicy: Sendable {
     case .stopForEnd, .stopAfterConfirmation, .userStart, .stopForSilence: return false
     }
     guard let episode = episodes.first(where: { $0.id == episodeID }), !episode.endedWhileStarting,
-      !c.appsOff.contains(CallAppCatalog.switchID(for: episode.rule))
+      !Self.isEffectiveOff(episode.rule, in: c)
     else { return false }
     return !automatic || allowsAutomaticStart(episode, c)
   }
@@ -1150,8 +1155,9 @@ public struct CallDetectionPolicy: Sendable {
   /// open the possibility of a competing call.
   private func allowsAutomaticStart(_ episode: Episode, _ c: Context) -> Bool {
     guard !episode.family.alwaysAsks else { return false }
-    guard CallEvidenceReader.requiresJoinedTeamsGuest(
-      rule: episode.rule, family: episode.family, room: episode.room)
+    guard
+      CallEvidenceReader.requiresJoinedTeamsGuest(
+        rule: episode.rule, family: episode.family, room: episode.room)
     else { return true }
     guard c.mode == .startByItself, let owner = episode.owner,
       isKnownLive(episode, c), let reading
@@ -1168,7 +1174,8 @@ public struct CallDetectionPolicy: Sendable {
         return holder.ownerPID == owner.pid && observation?.owner == owner
       case .unknown?, .inconclusiveTeamsPreview?: return false
       case .call(let family, let room)?:
-        guard CallEvidenceReader.requiresJoinedTeamsGuest(rule: holder.rule, family: family, room: room)
+        guard
+          CallEvidenceReader.requiresJoinedTeamsGuest(rule: holder.rule, family: family, room: room)
         else { return true }
         return room == episode.room && attribution(for: holder, c).1?.owner == owner
       case .none?, .microphoneOnly?: return true
@@ -1182,7 +1189,8 @@ public struct CallDetectionPolicy: Sendable {
   private func ambiguityPopulation(_ c: Context) -> [Int] {
     episodes.filter { episode in
       guard episode.owner != nil,
-        !c.appsOff.contains(CallAppCatalog.switchID(for: episode.rule))
+        !episode.family.alwaysAsks,
+        !Self.isEffectiveOff(episode.rule, in: c)
       else { return false }
       switch episode.phase {
       case .waiting, .offered: break
@@ -1263,6 +1271,13 @@ public struct CallDetectionPolicy: Sendable {
     }
   }
 
+  /// #5750: a rule is off if its switch is in `appsOff` OR it is a custom app no longer registered.
+  private static func isEffectiveOff(_ rule: CallAppCatalog.Rule, in c: Context) -> Bool {
+    if c.appsOff.contains(CallAppCatalog.switchID(for: rule)) { return true }
+    if case .customApp(let bundleID) = rule, !c.customBundleIDs.contains(bundleID) { return true }
+    return false
+  }
+
   private static func isNative(_ rule: CallAppCatalog.Rule) -> Bool {
     if case .browser = rule { return false }
     return true
@@ -1279,7 +1294,7 @@ public struct CallDetectionPolicy: Sendable {
         default: automaticRecording = nil
         }
         if let m = automaticRecording, c.meeting == .recording(meetingID: m),
-          c.appsOff.contains(CallAppCatalog.switchID(for: episodes[index].rule))
+          Self.isEffectiveOff(episodes[index].rule, in: c)
         {
           episodes[index].phase = .kept(meetingID: m)
           episodes[index].ownershipOverridden = true
@@ -1685,7 +1700,7 @@ public struct CallDetectionPolicy: Sendable {
   private mutating func noticeCalls(_ c: Context) {
     // A switched-off app's calls that are not recording go away, and so do their questions.
     episodes.removeAll { episode in
-      guard c.appsOff.contains(CallAppCatalog.switchID(for: episode.rule)) else { return false }
+      guard Self.isEffectiveOff(episode.rule, in: c) else { return false }
       switch episode.phase {
       case .waiting, .offered: return true
       default: return false
@@ -1696,7 +1711,7 @@ public struct CallDetectionPolicy: Sendable {
     guard isFresh(c), let reading else { return }
     for holder in reading.holders where holder.input == .active {
       guard let (family, shownRoom) = Self.admittedCall(holder.evidence, mode: c.mode),
-        !c.appsOff.contains(CallAppCatalog.switchID(for: holder.rule))
+        !Self.isEffectiveOff(holder.rule, in: c)
       else { continue }
       let room = Self.isNative(holder.rule) ? "app" : shownRoom
       let (source, observed) = attribution(for: holder, c)
@@ -1958,7 +1973,7 @@ public struct CallDetectionPolicy: Sendable {
       guard let index = episodes.firstIndex(where: { $0.id == e }),
         case .confirmingEnd(let m) = episodes[index].phase,
         c.meeting == .recording(meetingID: m), c.setUp, c.mode != .off,
-        !c.appsOff.contains(CallAppCatalog.switchID(for: episodes[index].rule))
+        !Self.isEffectiveOff(episodes[index].rule, in: c)
       else { return }
       let id = newID()
       operations[id] = .stopAfterConfirmation(episode: e, family: family, meetingID: m)
@@ -2167,7 +2182,7 @@ public struct CallDetectionPolicy: Sendable {
       }
     case .switchTo(let e, let family, _):
       if let episode = episode(e), isKnownLive(episode, c), c.meeting == .idle, c.setUp,
-        c.mode != .off, !c.appsOff.contains(CallAppCatalog.switchID(for: episode.rule))
+        c.mode != .off, !Self.isEffectiveOff(episode.rule, in: c)
       {
         startingOperation = id
         out.append(.start(operation: id, family: family))

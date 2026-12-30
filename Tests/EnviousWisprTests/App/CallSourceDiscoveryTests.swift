@@ -58,28 +58,43 @@ import os
       pid: 900_010, bundleID: "us.zoom.xos", input: .active, ownerPID: 900_010)
     private static let zoomTarget = CallSpeakerTarget(pid: 900_010, rule: .callWindow(.zoom))
 
-    @Test("Wake rejects the completed pair and in-flight pre-wake collection until a fresh microphone frame")
+    @Test(
+      "Wake rejects the completed pair and in-flight pre-wake collection until a fresh microphone frame"
+    )
     func wakeInvalidatesSpeakerPairs() async {
       let beforeWake = MeetingCoordinatorTests.Gate()
       let afterWake = MeetingCoordinatorTests.Gate()
-      defer { beforeWake.open(); afterWake.open() }
+      defer {
+        beforeWake.open()
+        afterWake.open()
+      }
       let reads = OSAllocatedUnfairLock(initialState: 0)
       let chrome = CallMicrophoneWatcher.Holder(
         pid: 900_030, bundleID: "com.google.chrome", input: .active, ownerPID: 900_030)
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, _, _ in
-        let count = reads.withLock { $0 += 1; return $0 }
-        if count == 2 { await beforeWake.wait() }
-        if count == 3 { await afterWake.wait() }
-        return .init(startEvidence: .call(family: .googleMeet, room: "wake"),
-          owner: .init(pid: 900_030, bundleIdentifier: "com.google.Chrome",
-            birthSeconds: 1, birthMicroseconds: 0))
-      }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in
+            let count = reads.withLock {
+              $0 += 1
+              return $0
+            }
+            if count == 2 { await beforeWake.wait() }
+            if count == 3 { await afterWake.wait() }
+            return .init(
+              startEvidence: .call(family: .googleMeet, room: "wake"),
+              owner: .init(
+                pid: 900_030, bundleIdentifier: "com.google.Chrome",
+                birthSeconds: 1, birthMicroseconds: 0))
+          }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.promptDemand = true
       sources.beginRecordingDemand()
       sources.deliverWatcherReading([chrome])
       await eventually("initial wake control completed") { !sources.evidenceReadPending }
-      guard case .unique = sources.speakerSource() else { Issue.record("no initial wake pair"); return }
+      guard case .unique = sources.speakerSource() else {
+        Issue.record("no initial wake pair")
+        return
+      }
       let revision = sources.speakerSourceRevision
       sources.deliverWatcherReading([chrome])
       await eventually("pre-wake collection parked") { beforeWake.parked }
@@ -90,11 +105,18 @@ import os
       await eventually("post-wake query parked") { afterWake.parked }
       #expect(sources.speakerSource() == .unavailable)
       afterWake.open()
-      await eventually("post-wake query without microphone refresh completed") { !sources.evidenceReadPending }
-      #expect(sources.speakerSource() == .unavailable, "wake requires fresh microphone context as well as a fresh page")
+      await eventually("post-wake query without microphone refresh completed") {
+        !sources.evidenceReadPending
+      }
+      #expect(
+        sources.speakerSource() == .unavailable,
+        "wake requires fresh microphone context as well as a fresh page")
       sources.deliverWatcherReading([chrome])
       await eventually("fresh post-wake pair completed") { !sources.evidenceReadPending }
-      guard case .unique = sources.speakerSource() else { Issue.record("no fresh wake recovery"); return }
+      guard case .unique = sources.speakerSource() else {
+        Issue.record("no fresh wake recovery")
+        return
+      }
     }
 
     @Test(
@@ -103,11 +125,15 @@ import os
     func callingSiteSpeakerSource(family: CallAppFamily, isSource: Bool) async {
       let chrome = CallMicrophoneWatcher.Holder(
         pid: 900_032, bundleID: "com.google.chrome", input: .active, ownerPID: 900_032)
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, _, _ in
-        .init(startEvidence: .microphoneOnly(family: family, room: "calls"),
-          owner: .init(pid: 900_032, bundleIdentifier: "com.google.Chrome",
-            birthSeconds: 1, birthMicroseconds: 0))
-      }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in
+            .init(
+              startEvidence: .microphoneOnly(family: family, room: "calls"),
+              owner: .init(
+                pid: 900_032, bundleIdentifier: "com.google.Chrome",
+                birthSeconds: 1, birthMicroseconds: 0))
+          }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.promptDemand = true
       sources.beginRecordingDemand()
@@ -129,7 +155,10 @@ import os
     func ordinaryPageChangeDiscardsPartialPair() async {
       let change = MeetingCoordinatorTests.Gate()
       let recovery = MeetingCoordinatorTests.Gate()
-      defer { change.open(); recovery.open() }
+      defer {
+        change.open()
+        recovery.open()
+      }
       let reads = OSAllocatedUnfairLock(initialState: 0)
       let page = OSAllocatedUnfairLock<CallEvidenceReader.Evidence>(
         initialState: .call(family: .googleMeet, room: "ordinary-change"))
@@ -137,33 +166,49 @@ import os
         pid: 900_030, bundleID: "com.google.chrome", input: .active, ownerPID: 900_030)
       let safari = CallMicrophoneWatcher.Holder(
         pid: 900_031, bundleID: "com.apple.safari", input: .active, ownerPID: 900_031)
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, pid, _ in
-        let count = reads.withLock { $0 += 1; return $0 }
-        if count == 4 { await change.wait() }
-        if count == 5 { await recovery.wait() }
-        return .init(startEvidence: pid == chrome.pid ? page.withLock { $0 } : .none,
-          owner: .init(pid: pid, bundleIdentifier: pid == chrome.pid ? "com.google.Chrome" : "com.apple.Safari",
-            birthSeconds: 1, birthMicroseconds: 0))
-      }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, pid, _ in
+            let count = reads.withLock {
+              $0 += 1
+              return $0
+            }
+            if count == 4 { await change.wait() }
+            if count == 5 { await recovery.wait() }
+            return .init(
+              startEvidence: pid == chrome.pid ? page.withLock { $0 } : .none,
+              owner: .init(
+                pid: pid,
+                bundleIdentifier: pid == chrome.pid ? "com.google.Chrome" : "com.apple.Safari",
+                birthSeconds: 1, birthMicroseconds: 0))
+          }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.promptDemand = true
       sources.beginRecordingDemand()
       sources.deliverWatcherReading([chrome, safari])
       await eventually("initial two browser pair completed") { !sources.evidenceReadPending }
-      guard case .unique = sources.speakerSource() else { Issue.record("no initial ordinary pair"); return }
+      guard case .unique = sources.speakerSource() else {
+        Issue.record("no initial ordinary pair")
+        return
+      }
       page.withLock { $0 = .none }
       sources.deliverWatcherReading([chrome, safari])
       await eventually("changed member parked after the other member completed") { change.parked }
       change.open()
       await eventually("change was consumed") { !sources.evidenceReadPending || recovery.parked }
-      #expect(sources.speakerSource() == .unavailable, "a known page change invalidates every partial member")
+      #expect(
+        sources.speakerSource() == .unavailable,
+        "a known page change invalidates every partial member")
       recovery.open()
       sources.deliverWatcherReading([chrome, safari])
-      await eventually("ordinary pair recovered on a complete normal cycle") { !sources.evidenceReadPending }
+      await eventually("ordinary pair recovered on a complete normal cycle") {
+        !sources.evidenceReadPending
+      }
       #expect(sources.speakerSource() == .none)
     }
 
-    @Test("Continuously polled unchanged browser evidence stays usable at the speaker consumer's phase")
+    @Test(
+      "Continuously polled unchanged browser evidence stays usable at the speaker consumer's phase")
     func slowBrowserEvidenceDoesNotStarveSpeakers() async {
       let gates = (0..<4).map { _ in MeetingCoordinatorTests.Gate() }
       defer { gates.forEach { $0.open() } }
@@ -174,13 +219,20 @@ import os
       let value = CallEvidenceReader.Snapshot(
         startEvidence: .call(family: .googleMeet, room: "phase-control"),
         continuity: .ongoing(family: .googleMeet, room: "phase-control"),
-        owner: .init(pid: 900_030, bundleIdentifier: "com.google.Chrome",
+        owner: .init(
+          pid: 900_030, bundleIdentifier: "com.google.Chrome",
           birthSeconds: 1, birthMicroseconds: 0))
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, _, _ in
-        let index = reads.withLock { $0 += 1; return $0 - 1 }
-        if gates.indices.contains(index) { await gates[index].wait() }
-        return value
-      }, now: { Date(timeIntervalSince1970: 2_000_000 + seconds.withLock { $0 }) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in
+            let index = reads.withLock {
+              $0 += 1
+              return $0 - 1
+            }
+            if gates.indices.contains(index) { await gates[index].wait() }
+            return value
+          }, now: { Date(timeIntervalSince1970: 2_000_000 + seconds.withLock { $0 }) },
+          pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.promptDemand = true
       sources.beginRecordingDemand()
@@ -188,7 +240,9 @@ import os
       for frame in 0..<4 {
         seconds.withLock { $0 = Double(frame) }
         sources.deliverWatcherReading([chrome])
-        await eventually("this frame's controlled read started") { reads.withLock { $0 } == frame + 1 }
+        await eventually("this frame's controlled read started") {
+          reads.withLock { $0 } == frame + 1
+        }
         for phase in [0.25, 0.75] {
           seconds.withLock { $0 = Double(frame) + phase }
           if frame > 0, case .unique(let source) = sources.speakerSource() {
@@ -200,7 +254,9 @@ import os
         gates[frame].open()
         await eventually("this successful read completed") { !sources.evidenceReadPending }
       }
-      #expect(usableChecks == 6, "successful reads must not leave every later 500ms speaker check unavailable")
+      #expect(
+        usableChecks == 6,
+        "successful reads must not leave every later 500ms speaker check unavailable")
       #expect(reads.withLock { $0 } == 4)
     }
 
@@ -208,7 +264,10 @@ import os
     func atomicBrowserPairAndRefreshRecovery() async {
       let first = MeetingCoordinatorTests.Gate()
       let second = MeetingCoordinatorTests.Gate()
-      defer { first.open(); second.open() }
+      defer {
+        first.open()
+        second.open()
+      }
       let reads = OSAllocatedUnfairLock(initialState: 0)
       let chromePage = OSAllocatedUnfairLock<CallEvidenceReader.Evidence>(
         initialState: .call(family: .googleMeet, room: "paired"))
@@ -216,14 +275,22 @@ import os
         pid: 900_030, bundleID: "com.google.chrome", input: .active, ownerPID: 900_030)
       let safari = CallMicrophoneWatcher.Holder(
         pid: 900_031, bundleID: "com.apple.safari", input: .active, ownerPID: 900_031)
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, pid, _ in
-        let count = reads.withLock { $0 += 1; return $0 }
-        if count == 1 { await first.wait() }
-        if count == 2 { await second.wait() }
-        return .init(startEvidence: pid == chrome.pid ? chromePage.withLock { $0 } : .none,
-          owner: .init(pid: pid, bundleIdentifier: pid == chrome.pid ? "com.google.Chrome" : "com.apple.Safari",
-            birthSeconds: 1, birthMicroseconds: 0))
-      }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, pid, _ in
+            let count = reads.withLock {
+              $0 += 1
+              return $0
+            }
+            if count == 1 { await first.wait() }
+            if count == 2 { await second.wait() }
+            return .init(
+              startEvidence: pid == chrome.pid ? chromePage.withLock { $0 } : .none,
+              owner: .init(
+                pid: pid,
+                bundleIdentifier: pid == chrome.pid ? "com.google.Chrome" : "com.apple.Safari",
+                birthSeconds: 1, birthMicroseconds: 0))
+          }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.isCurrentTarget = { _ in true }
       sources.promptDemand = true
@@ -232,25 +299,36 @@ import os
       await eventually("first member started") { first.parked }
       first.open()
       await eventually("second member started") { second.parked }
-      #expect(sources.speakerSource() == .unavailable, "one classified browser cannot hide another unread browser")
+      #expect(
+        sources.speakerSource() == .unavailable,
+        "one classified browser cannot hide another unread browser")
       sources.deliverWatcherReading([chrome, safari])
       second.open()
       await eventually("paired browser cycle finished") { !sources.evidenceReadPending }
       if case .unique(let source) = sources.speakerSource() {
         #expect(source.family == .googleMeet)
-      } else { Issue.record("the complete same-graph pair was not published") }
+      } else {
+        Issue.record("the complete same-graph pair was not published")
+      }
       let revision = sources.speakerSourceRevision
       sources.deliverWatcherReading([chrome, safari])
       await eventually("identical pair refreshed") { !sources.evidenceReadPending }
-      #expect(sources.speakerSourceRevision == revision, "identical publications cannot cancel every names capture")
+      #expect(
+        sources.speakerSourceRevision == revision,
+        "identical publications cannot cancel every names capture")
 
       chromePage.withLock { $0 = .none }
-      let target = CallDetectionPolicy.RefreshTarget(reference: .question(token: 1), episode: 1,
+      let target = CallDetectionPolicy.RefreshTarget(
+        reference: .question(token: 1), episode: 1,
         rule: .browser(.chrome), family: .googleMeet, room: "paired")
       await sources.refreshNow(sources.refreshRequest(target))
-      #expect(sources.speakerSource() == .unavailable, "a partial forced query cannot borrow another frame's entry")
+      #expect(
+        sources.speakerSource() == .unavailable,
+        "a partial forced query cannot borrow another frame's entry")
       sources.deliverWatcherReading([chrome, safari])
-      await eventually("normal collection recovered after forced query") { !sources.evidenceReadPending }
+      await eventually("normal collection recovered after forced query") {
+        !sources.evidenceReadPending
+      }
       #expect(sources.speakerSource() == .none)
     }
 
@@ -264,36 +342,55 @@ import os
       let seconds = OSAllocatedUnfairLock<TimeInterval>(initialState: 0)
       let chrome = CallMicrophoneWatcher.Holder(
         pid: 900_030, bundleID: "com.google.chrome", input: .active, ownerPID: 900_030)
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, _, _ in
-        let count = reads.withLock { $0 += 1; return $0 }
-        if count == 2 { await held.wait() }
-        return .init(startEvidence: page.withLock { $0 },
-          owner: .init(pid: 900_030, bundleIdentifier: "com.google.Chrome",
-            birthSeconds: 1, birthMicroseconds: 0))
-      }, now: { Date(timeIntervalSince1970: 2_000_000 + seconds.withLock { $0 }) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in
+            let count = reads.withLock {
+              $0 += 1
+              return $0
+            }
+            if count == 2 { await held.wait() }
+            return .init(
+              startEvidence: page.withLock { $0 },
+              owner: .init(
+                pid: 900_030, bundleIdentifier: "com.google.Chrome",
+                birthSeconds: 1, birthMicroseconds: 0))
+          }, now: { Date(timeIntervalSince1970: 2_000_000 + seconds.withLock { $0 }) },
+          pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.promptDemand = true
       sources.beginRecordingDemand()
       sources.deliverWatcherReading([chrome])
       await eventually("initial paired evidence completed") { !sources.evidenceReadPending }
-      guard case .unique = sources.speakerSource() else { Issue.record("no initial speaker pair"); return }
+      guard case .unique = sources.speakerSource() else {
+        Issue.record("no initial speaker pair")
+        return
+      }
       let firstRevision = sources.speakerSourceRevision
       seconds.withLock { $0 = 1 }
       sources.deliverWatcherReading([chrome])
       await eventually("identical next query parked") { held.parked }
       #expect(sources.speakerSourceRevision == firstRevision)
-      guard case .unique = sources.speakerSource() else { Issue.record("unchanged polling lost its pair"); return }
+      guard case .unique = sources.speakerSource() else {
+        Issue.record("unchanged polling lost its pair")
+        return
+      }
       sources.deliverWatcherReading(nil)
       #expect(sources.speakerSource() == .unavailable)
       #expect(sources.speakerSourceRevision > firstRevision)
       sources.deliverWatcherReading([chrome])
-      #expect(sources.speakerSource() == .unavailable, "change-back must not resurrect the prior pair")
+      #expect(
+        sources.speakerSource() == .unavailable, "change-back must not resurrect the prior pair")
       held.open()
       await eventually("fresh post-change collection completed") { !sources.evidenceReadPending }
-      guard case .unique = sources.speakerSource() else { Issue.record("no post-change recovery"); return }
+      guard case .unique = sources.speakerSource() else {
+        Issue.record("no post-change recovery")
+        return
+      }
       let restoredRevision = sources.speakerSourceRevision
       seconds.withLock { $0 = CallDetectionPolicy.staleAfter + 2 }
-      #expect(sources.speakerSource() == .unavailable, "a newer poll cannot re-date an old observation")
+      #expect(
+        sources.speakerSource() == .unavailable, "a newer poll cannot re-date an old observation")
       #expect(sources.speakerSourceRevision > restoredRevision)
       page.withLock { $0 = .unknown }
       sources.deliverWatcherReading([chrome])
@@ -302,31 +399,49 @@ import os
       page.withLock { $0 = .call(family: .googleMeet, room: "invalidation") }
       sources.deliverWatcherReading([chrome])
       await eventually("fresh page after unknown completed") { !sources.evidenceReadPending }
-      #expect(sources.speakerSource() == .unavailable, "the changed classification retires its collecting context")
+      #expect(
+        sources.speakerSource() == .unavailable,
+        "the changed classification retires its collecting context")
       sources.deliverWatcherReading([chrome])
-      await eventually("normal cycle captured the newly known page") { !sources.evidenceReadPending }
-      guard case .unique = sources.speakerSource() else { Issue.record("no recovery after unknown"); return }
+      await eventually("normal cycle captured the newly known page") {
+        !sources.evidenceReadPending
+      }
+      guard case .unique = sources.speakerSource() else {
+        Issue.record("no recovery after unknown")
+        return
+      }
     }
 
-    @Test("One source preserves policy continuity across a poll without relabelling old browser evidence for speakers")
+    @Test(
+      "One source preserves policy continuity across a poll without relabelling old browser evidence for speakers"
+    )
     func separateConsumerFreshness() async {
       let first = MeetingCoordinatorTests.Gate()
       let second = MeetingCoordinatorTests.Gate()
-      defer { first.open(); second.open() }
+      defer {
+        first.open()
+        second.open()
+      }
       let reads = OSAllocatedUnfairLock(initialState: 0)
       let chrome = CallMicrophoneWatcher.Holder(
         pid: 900_030, bundleID: "com.google.chrome", input: .active, ownerPID: 900_030)
       let value = CallEvidenceReader.Snapshot(
         startEvidence: .call(family: .googleMeet, room: "bridge"),
         continuity: .ongoing(family: .googleMeet, room: "bridge"),
-        owner: .init(pid: 900_030, bundleIdentifier: "com.google.Chrome",
+        owner: .init(
+          pid: 900_030, bundleIdentifier: "com.google.Chrome",
           birthSeconds: 1, birthMicroseconds: 0))
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, _, _ in
-        let count = reads.withLock { $0 += 1; return $0 }
-        if count == 1 { await first.wait() }
-        if count == 2 { await second.wait() }
-        return value
-      }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in
+            let count = reads.withLock {
+              $0 += 1
+              return $0
+            }
+            if count == 1 { await first.wait() }
+            if count == 2 { await second.wait() }
+            return value
+          }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.promptDemand = true
       sources.beginRecordingDemand()
@@ -336,21 +451,30 @@ import os
       first.open()
       await eventually("current-frame read parked") { second.parked }
       let policy = sources.policyReading()
-      #expect(policy.continuity.contains { $0.value == value.continuity && $0.owner == value.owner })
+      #expect(
+        policy.continuity.contains { $0.value == value.continuity && $0.owner == value.owner })
       #expect(policy.holders.first?.evidence == value.startEvidence)
-      #expect(sources.currentEvidence(for: chrome) == nil, "old evidence is never relabelled as the newest frame")
+      #expect(
+        sources.currentEvidence(for: chrome) == nil,
+        "old evidence is never relabelled as the newest frame")
       if case .unique(let source) = sources.speakerSource() {
         #expect(source.family == .googleMeet, "the completed pair survives identical newer polls")
-      } else { Issue.record("completed browser pair became unavailable on an unchanged poll") }
+      } else {
+        Issue.record("completed browser pair became unavailable on an unchanged poll")
+      }
       second.open()
       await eventually("current-frame read completed") { !sources.evidenceReadPending }
       #expect(sources.currentEvidence(for: chrome) == value.startEvidence)
       if case .unique(let source) = sources.speakerSource() {
         #expect(source.family == .googleMeet)
-      } else { Issue.record("current-frame browser evidence did not restore speaker eligibility") }
+      } else {
+        Issue.record("current-frame browser evidence did not restore speaker eligibility")
+      }
     }
 
-    @Test("Prompt restart rejects old policy work while the same recording-demanded source keeps speaker evidence")
+    @Test(
+      "Prompt restart rejects old policy work while the same recording-demanded source keeps speaker evidence"
+    )
     func promptEpochDoesNotStopSpeakers() async {
       let gate = MeetingCoordinatorTests.Gate()
       defer { gate.open() }
@@ -360,13 +484,19 @@ import os
       let value = CallEvidenceReader.Snapshot(
         startEvidence: .call(family: .googleMeet, room: "bridge"),
         continuity: .ongoing(family: .googleMeet, room: "bridge"),
-        owner: .init(pid: 900_030, bundleIdentifier: "com.google.Chrome",
+        owner: .init(
+          pid: 900_030, bundleIdentifier: "com.google.Chrome",
           birthSeconds: 1, birthMicroseconds: 0))
-      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, _, _ in
-        let count = reads.withLock { $0 += 1; return $0 }
-        if count == 1 { await gate.wait() }
-        return value
-      }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { _, _, _ in
+            let count = reads.withLock {
+              $0 += 1
+              return $0
+            }
+            if count == 1 { await gate.wait() }
+            return value
+          }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
       defer { sources.shutDown() }
       sources.promptDemand = true
       sources.beginRecordingDemand()
@@ -375,14 +505,18 @@ import os
       sources.promptDemand = false
       #expect(sources.watching && sources.recordingDemandForTesting == 1)
       sources.promptDemand = true
-      #expect(!sources.policyReading().complete, "enabling cannot reuse a pre-enable microphone frame")
+      #expect(
+        !sources.policyReading().complete, "enabling cannot reuse a pre-enable microphone frame")
       gate.open()
       await eventually("old query completed for the recording") { !sources.evidenceReadPending }
       #expect(sources.policyReading().continuity.isEmpty)
       #expect(!sources.policyReading().complete)
       if case .unique(let source) = sources.speakerSource() {
-        #expect(source.family == .googleMeet, "strict-frame evidence remains usable by speaker capture")
-      } else { Issue.record("prompt-only restart retired recording speaker evidence") }
+        #expect(
+          source.family == .googleMeet, "strict-frame evidence remains usable by speaker capture")
+      } else {
+        Issue.record("prompt-only restart retired recording speaker evidence")
+      }
       sources.deliverWatcherReading([chrome])
       await eventually("fresh enabled frame completed") { !sources.evidenceReadPending }
       #expect(sources.policyReading().complete)
@@ -405,7 +539,9 @@ import os
       #expect(sources.speakerSource() == .unavailable, "an unread or unknown page decides nothing")
       page.withLock { $0 = .call(family: .googleMeet, room: "abc") }
       await sources.refreshNow()
-      #expect(sources.speakerSource() == .unavailable, "changed page invalidates the old collecting context")
+      #expect(
+        sources.speakerSource() == .unavailable,
+        "changed page invalidates the old collecting context")
       await sources.refreshNow()
       #expect(
         sources.speakerSource()
@@ -415,7 +551,9 @@ import os
           ))
       page.withLock { $0 = .none }
       await sources.refreshNow()
-      #expect(sources.speakerSource() == .unavailable, "the call page changed before a new pair was captured")
+      #expect(
+        sources.speakerSource() == .unavailable,
+        "the call page changed before a new pair was captured")
       await sources.refreshNow()
       #expect(sources.speakerSource() == .none, "a tab that is not a call")
     }
@@ -433,7 +571,8 @@ import os
 
     /// Evidence-only fixtures feed the same engine, without inventing continuity or owners.
     private static func dependencies(
-      evidence: @escaping @Sendable (CallAppCatalog.Rule, Int32) async -> CallEvidenceReader.Evidence,
+      evidence: @escaping @Sendable (CallAppCatalog.Rule, Int32) async ->
+        CallEvidenceReader.Evidence,
       now: @escaping @MainActor () -> Date = {
         Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
       },
@@ -606,7 +745,10 @@ import os
           now: { now },
           scan: { scan.read() },
           listens: false))
-      defer { scan.letGo(); sources.shutDown() }
+      defer {
+        scan.letGo()
+        sources.shutDown()
+      }
       sources.promptDemand = true
       await eventually("startup scan parked") { scan.calls.withLock { $0 } == 1 }
       #expect(sources.watching)
@@ -626,7 +768,9 @@ import os
       #expect(sources.pollTimerGenerationForTesting == generation)
     }
 
-    @Test("#5034: poll timer handles forced refresh, tracking change, delayed completion, stale generation, and simulation stop")
+    @Test(
+      "#5034: poll timer handles forced refresh, tracking change, delayed completion, stale generation, and simulation stop"
+    )
     func pollDeadlineLifecycle() async {
       var now = Date(timeIntervalSince1970: 2_000_000)
       var tracking = false
@@ -661,7 +805,9 @@ import os
       now = now.addingTimeInterval(0.3)
       tracking = false
       sources.deliverWatcherReading([])
-      #expect(sources.pollTimerDeadlineForTesting == now.addingTimeInterval(CallSourceDiscovery.unlistenedPollInterval))
+      #expect(
+        sources.pollTimerDeadlineForTesting
+          == now.addingTimeInterval(CallSourceDiscovery.unlistenedPollInterval))
 
       let beforeForce = polls
       now = now.addingTimeInterval(0.5)
@@ -672,6 +818,48 @@ import os
           == now.addingTimeInterval(CallSourceDiscovery.unlistenedPollInterval))
       sources.simulate([.init(holder: Self.zoom, evidence: .call(family: .zoom, room: "sim"))])
       #expect(sources.pollTimerDeadlineForTesting == nil)
+    }
+
+    @Test("Custom and native Ktalk mic holders never reset or ambiguate Zoom's speaker source")
+    func customAndKtalkIgnoredBySpeakerSource() async {
+      let sources = CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: { rule, pid, _ in
+            switch rule {
+            case .callWindow(.zoom):
+              return .init(
+                startEvidence: .call(family: .zoom, room: "zoom"),
+                owner: .init(
+                  pid: pid, bundleIdentifier: "us.zoom.xos", birthSeconds: 1, birthMicroseconds: 0))
+            default:
+              return .init(startEvidence: .microphoneOnly(family: .custom, room: "custom:\(pid)"))
+            }
+          },
+          now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      defer { sources.shutDown() }
+      sources.isCurrentTarget = { _ in true }
+      sources.updateCustomCallApps(["com.vendor.dialer"] as Set<String>)
+      sources.promptDemand = true
+      sources.beginRecordingDemand()
+      let custom = CallMicrophoneWatcher.Holder(
+        pid: 900_090, bundleID: "com.vendor.dialer", input: .active, ownerPID: 900_090)
+      let ktalk = CallMicrophoneWatcher.Holder(
+        pid: 900_091, bundleID: "kontur.talk", input: .active, ownerPID: 900_091)
+      sources.deliverWatcherReading([Self.zoom])
+      await eventually("zoom ready") { !sources.evidenceReadPending }
+      guard case .unique(let initial) = sources.speakerSource(), initial.family == .zoom else {
+        Issue.record("expected unique Zoom speaker source")
+        return
+      }
+      let rev = sources.speakerSourceRevision
+      sources.deliverWatcherReading([Self.zoom, custom, ktalk])
+      await eventually("settled with custom and ktalk") { !sources.evidenceReadPending }
+      #expect(sources.speakerSource() == .unique(initial))
+      #expect(sources.speakerSourceRevision == rev)
+      sources.deliverWatcherReading([Self.zoom])
+      await eventually("settled after custom stopped") { !sources.evidenceReadPending }
+      #expect(sources.speakerSource() == .unique(initial))
+      #expect(sources.speakerSourceRevision == rev)
     }
   }
 #endif

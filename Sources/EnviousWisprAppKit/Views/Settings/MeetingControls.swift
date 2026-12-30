@@ -82,7 +82,8 @@ struct MeetingLivePanel: View {
           WrappingHStack(spacing: DesignSpacing.md) { inputStatus }
         }
       }
-      if let line = MeetingsPresentation.muteLine(meetings.muteState, callApp: meetings.muteCallApp) {
+      if let line = MeetingsPresentation.muteLine(meetings.muteState, callApp: meetings.muteCallApp)
+      {
         Text(line)
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
@@ -187,7 +188,8 @@ struct MeetingLivePanel: View {
       Label("Call audio on", systemImage: "speaker.wave.2")
         .font(.stHelper)
         .foregroundStyle(.stTextSecondary)
-        .help(Text("Call sound", comment: "EnviousMeet: the level meter for the sound the Mac plays."))
+        .help(
+          Text("Call sound", comment: "EnviousMeet: the level meter for the sound the Mac plays."))
     }
   }
 }
@@ -244,11 +246,12 @@ struct MeetingNoticeBanner: View {
         Button {
           Task { await startFlow.fixMicrophone() }
         } label: {
-          EnviousButtonLabel(LocalizedStringResource(
-            "Allow Microphone",
-            comment:
-              "EnviousMeet: asks macOS for microphone access, or opens System Settings if it was refused."
-          ))
+          EnviousButtonLabel(
+            LocalizedStringResource(
+              "Allow Microphone",
+              comment:
+                "EnviousMeet: asks macOS for microphone access, or opens System Settings if it was refused."
+            ))
         }
         .settingsButton(isEnabled: true)
         .settingsArrivalWithoutInheritedPlace()
@@ -788,6 +791,8 @@ struct MeetingCallAppsRow: View {
   @State private var installed: [CallAppFamily] = []
   /// The browser whose logo stands for "Meetings in a browser"; nil shows a globe.
   @State private var browserBundleID: String?
+  @State private var customAppError: LocalizedStringResource?
+  @State private var isPickingCustomApp = false
 
   private static let tileSize: CGFloat = 30
 
@@ -812,12 +817,13 @@ struct MeetingCallAppsRow: View {
         ) {
           browserTile
         }
+        ForEach(customApps, id: \.self) { bundleID in
+          rowDivider
+          customAppRow(bundleID: bundleID)
+        }
       }
-      .disabled(
-        settings.meetingCallDetection == CallDetectionPolicy.Mode.off.rawValue
-          || !CallMicrophoneWatcher.isSupported
-      )
       .environment(\.settingsArrivalRegisteredID, SettingsMapID.meetingCallApps)
+      addCustomAppControls
       Label {
         Text(MeetingsCopy.callAppsPrivacy)
       } icon: {
@@ -898,8 +904,20 @@ struct MeetingCallAppsRow: View {
     return supported.first { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
   }
 
+  private var switchesDisabled: Bool {
+    settings.meetingCallDetection == CallDetectionPolicy.Mode.off.rawValue
+      || !CallMicrophoneWatcher.isSupported
+  }
+
   private func appSwitch<Tile: View>(
     id: String, name: String, detail: LocalizedStringResource?, @ViewBuilder tile: () -> Tile
+  ) -> some View {
+    appSwitch(id: id, name: name, detail: detail, tile: tile, trailing: { EmptyView() })
+  }
+
+  private func appSwitch<Tile: View, Trailing: View>(
+    id: String, name: String, detail: LocalizedStringResource?, @ViewBuilder tile: () -> Tile,
+    @ViewBuilder trailing: () -> Trailing
   ) -> some View {
     HStack(spacing: 12) {
       tile()
@@ -915,6 +933,7 @@ struct MeetingCallAppsRow: View {
         }
       }
       Spacer(minLength: 8)
+      trailing()
       Toggle(
         "",
         isOn: Binding(
@@ -929,8 +948,156 @@ struct MeetingCallAppsRow: View {
       .toggleStyle(BrandedToggleStyle())
       .fixedSize()
       .accessibilityLabel(Text(verbatim: name))
+      .disabled(switchesDisabled)
     }
     .padding(.vertical, 9)
     .accessibilityIdentifier("meetings.callApps.\(id)")
+  }
+
+  private var customApps: [String] {
+    CallAppCatalog.normalizedCustomBundleIDs(
+      settings.meetingCustomCallApps, ownBundleID: Bundle.main.bundleIdentifier)
+  }
+
+  private func customAppRow(bundleID: String) -> some View {
+    let switchID = CallAppCatalog.customSwitchID(for: bundleID)
+    let name = SkippedApps.name(of: bundleID)
+    return appSwitch(
+      id: switchID, name: name, detail: MeetingsCopy.customCallAppDetail,
+      tile: { customAppTile(bundleID: bundleID) },
+      trailing: {
+        Button {
+          removeCustomApp(bundleID)
+        } label: {
+          EnviousButtonLabel(MeetingsCopy.customCallAppRemove, size: .medium)
+        }
+        .fixedSize()
+        .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+        .settingsArrivalWithoutInheritedPlace()
+        .accessibilityLabel(Text(MeetingsCopy.customCallAppRemove))
+        .accessibilityIdentifier("meetings.callApps.remove.\(bundleID)")
+      })
+  }
+
+  @ViewBuilder private func customAppTile(bundleID: String) -> some View {
+    if let image = CallAppIcon.icon(bundleID: bundleID) {
+      Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+        .frame(width: Self.tileSize, height: Self.tileSize)
+        .accessibilityHidden(true)
+    } else {
+      Image(systemName: "app.dashed")
+        .font(.system(size: Self.tileSize * 0.5, weight: .medium))
+        .foregroundStyle(Color.stAccent)
+        .frame(width: Self.tileSize, height: Self.tileSize)
+        .background(Color.stAccentLight, in: RoundedRectangle(cornerRadius: Self.tileSize * 0.25))
+        .accessibilityHidden(true)
+    }
+  }
+
+  private var addCustomAppControls: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Button {
+          pickCustomApp()
+        } label: {
+          EnviousButtonLabel(MeetingsCopy.customCallAppAdd, size: .medium, systemImage: "plus")
+        }
+        .fixedSize()
+        .settingsButton(
+          .outlined, shape: .roundedRect, size: .medium,
+          isEnabled: !isPickingCustomApp && CallMicrophoneWatcher.isSupported
+        )
+        .settingsArrivalWithoutInheritedPlace()
+        .accessibilityIdentifier("meetings.callApps.addApp")
+        Spacer(minLength: 0)
+      }
+      if let customAppError {
+        Text(customAppError)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding(.top, 2)
+    .onDisappear { customAppError = nil }
+  }
+
+  private func pickCustomApp() {
+    guard !isPickingCustomApp else { return }
+    isPickingCustomApp = true
+    Task { @MainActor in
+      defer { isPickingCustomApp = false }
+      let picked = await MainRunLoopModal.runPanel {
+        let panel = NSOpenPanel()
+        panel.prompt = String(localized: MeetingsCopy.customCallAppAdd)
+        panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        return (
+          panel,
+          { response -> Result<String, CustomAppPickError>? in
+            guard response == .OK else { return nil }
+            guard let id = panel.url.flatMap({ Bundle(url: $0)?.bundleIdentifier }) else {
+              return .failure(.noBundleID)
+            }
+            return .success(id)
+          }
+        )
+      }
+      guard let picked else { return }
+      switch picked {
+      case .failure(.noBundleID):
+        customAppError = MeetingsCopy.customCallAppNoBundleID
+      case .success(let raw):
+        addCustomApp(raw)
+      }
+    }
+  }
+
+  private enum CustomAppPickError: Error { case noBundleID }
+
+  private func addCustomApp(_ raw: String) {
+    let id: String
+    switch CallAppCatalog.validateCustomBundleID(raw, ownBundleID: Bundle.main.bundleIdentifier) {
+    case .invalid:
+      customAppError = MeetingsCopy.customCallAppNoBundleID
+      return
+    case .ownApp:
+      customAppError = MeetingsCopy.customCallAppSelfError
+      return
+    case .builtIn:
+      customAppError = MeetingsCopy.customCallAppBuiltInError
+      return
+    case .valid(let normalized):
+      id = normalized
+    }
+    customAppError = nil
+    var updated = customApps
+    if !updated.contains(id) {
+      updated.append(id)
+      settings.meetingCustomCallApps = updated
+    }
+    let switchID = CallAppCatalog.customSwitchID(for: id)
+    var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
+    if off.remove(switchID) != nil {
+      settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
+    }
+  }
+
+  private func removeCustomApp(_ bundleID: String) {
+    let id = bundleID.lowercased()
+    let switchID = CallAppCatalog.customSwitchID(for: id)
+    settings.meetingCustomCallApps = settings.meetingCustomCallApps.filter {
+      $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != id
+    }
+    var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
+    if off.remove(switchID) != nil {
+      settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
+    }
+    var counts = CallDetectionCoordinator.counts(settings.meetingCallNoCounts)
+    if counts.removeValue(forKey: switchID) != nil {
+      settings.meetingCallNoCounts = CallDetectionCoordinator.encode(counts)
+    }
   }
 }

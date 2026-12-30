@@ -71,6 +71,8 @@ enum SettingsDefaultValues {
   static let meetingCallDetection = "ask"
   /// #4012 D5: every app asks.
   static let meetingCallAppsOff = ""
+  /// #5750: user-added custom desktop call-app bundle IDs (lowercased).
+  static let meetingCustomCallApps: [String] = []
   static let meetingCallNoCounts = ""
   static let meetingCallFirstTipShown = false
   /// #3973 (decision 16): the language EnviousMeet transcribes a meeting in, Auto (the engine

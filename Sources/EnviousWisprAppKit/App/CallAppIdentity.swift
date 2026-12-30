@@ -21,17 +21,24 @@ enum CallAppIdentity: Equatable {
   }
 
   /// The name the cards' questions use: the short name people say ("Teams", "Meet").
-  var shortName: String {
-    switch family {
-    case .teams?: "Teams"
-    case .googleMeet?: "Meet"
-    case let family?: family.displayName
-    case nil: ""
+  @MainActor var shortName: String {
+    switch self {
+    case .app(.custom, let bundleID?): SkippedApps.name(of: bundleID)
+    case .app(let family, _), .web(let family, _):
+      switch family {
+      case .teams: "Teams"
+      case .googleMeet: "Meet"
+      default: family.displayName
+      }
+    case .microphone: ""
     }
   }
 
   /// The full product name, for dev control and accessibility.
-  var displayName: String { family?.displayName ?? "" }
+  @MainActor var displayName: String {
+    if case .app(.custom, let bundleID?) = self { return SkippedApps.name(of: bundleID) }
+    return family?.displayName ?? ""
+  }
 
   /// A card's identity for a call the policy tracks, from its rule and owning app run.
   init(_ call: CallDetectionPolicy.CallIdentity) {
@@ -39,6 +46,8 @@ enum CallAppIdentity: Equatable {
     case .browser(let browser):
       self = .web(
         call.family, browserBundleID: call.owner?.bundleIdentifier ?? browser.appBundleIDs.first)
+    case .customApp(let bundleID):
+      self = .app(.custom, bundleID: call.owner?.bundleIdentifier ?? bundleID)
     case .callApp, .callWindow:
       self = .app(call.family, bundleID: call.owner?.bundleIdentifier)
     }

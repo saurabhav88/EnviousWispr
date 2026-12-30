@@ -13,7 +13,7 @@ package enum CallSpeakerSurfaceChoice {
     let inBrowser: Bool
     switch rule {
     case .browser: inBrowser = true
-    case .callApp, .callWindow: inBrowser = false
+    case .callApp, .callWindow, .customApp: inBrowser = false
     }
     switch family {
     case .zoom: return inBrowser ? .zoomWeb : .zoomApp
@@ -33,7 +33,7 @@ package enum CallSpeakerSurfaceChoice {
     // #5458: other calling sites have no talker surface; their meetings keep generic voice groups.
     case .hubspot, .outreach, .trellus, .nooks, .highLevel, .quo, .apollo, .salesloft,
       .simplePractice, .amplemarket, .lemlist, .telemost, .doxy, .justCall, .dialpad, .aircall,
-      .intercom, .ringover, .orum, .close, .pexip:
+      .intercom, .ringover, .orum, .close, .pexip, .ktalk, .custom:
       return nil
     }
   }
@@ -69,7 +69,7 @@ package enum CallSpeakerSurfaceChoice {
   {
     switch rule {
     case .callApp(.teams), .callWindow(.teams): .teamsApp
-    case .callApp, .callWindow, .browser: .standard
+    case .callApp, .callWindow, .browser, .customApp: .standard
     }
   }
 
@@ -92,7 +92,7 @@ package enum CallSpeakerSurfaceChoice {
       // (#4248). The hosts are `CallMeetingURL.teamsHosts` (#4436).
       guard let host = URLComponents(string: url)?.host?.lowercased() else { return false }
       return CallMeetingURL.teamsHosts.contains(host)
-    case .callApp, .callWindow, .browser:
+    case .callApp, .callWindow, .browser, .customApp:
       return isMeetingPage(url, family: family)
     }
   }
