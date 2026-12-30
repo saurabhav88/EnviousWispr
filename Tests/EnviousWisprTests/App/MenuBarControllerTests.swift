@@ -1264,18 +1264,18 @@ struct MenuBarControllerTests {
 
   // MARK: - EnviousMeet (#3972 §3.8)
 
-  @Test("the meeting block follows Transcribe a File: Start or Stop first, then its lines")
-  func meetingItemTitles() {
+  @Test("idle meeting stays below Transcribe a File; active phases promote to the top (#5741)")
+  func meetingItemTitles() throws {
     let controller = makeController(spy: ActionSpy())
     let started = Date(timeIntervalSince1970: 1_000)
     let id = UUID()
-    let cases: [(MeetingCoordinator.Phase, String, Bool)] = [
-      (.idle, "Start Meeting Recording", true),
-      (.starting, "Starting Meeting Recording", false),
-      (.recording(meetingID: id, startedAt: started), "Stop Meeting Recording", true),
-      (.stopping(meetingID: id), "Saving Meeting Recording", false),
+    let cases: [(MeetingCoordinator.Phase, String, Bool, Bool)] = [
+      (.idle, "Start Meeting Recording", true, false),
+      (.starting, "Starting Meeting Recording", false, true),
+      (.recording(meetingID: id, startedAt: started), "Stop Meeting Recording", true, true),
+      (.stopping(meetingID: id), "Saving Meeting Recording", false, true),
     ]
-    for (phase, title, enabled) in cases {
+    for (phase, title, enabled, promoted) in cases {
       var state = fixture(pipelineState: .idle)
       state.meetingItems = MeetingsPresentation.menuItems(
         .init(phase: phase, callSound: .captured), now: started.addingTimeInterval(754))
@@ -1284,25 +1284,35 @@ struct MenuBarControllerTests {
       let meeting = item(menu, id: MenuBarItemID.meeting)
       #expect(meeting?.title == title)
       #expect(meeting?.isEnabled == enabled, "\(title)")
-      let transcribe = menu.items.firstIndex { $0.identifier == MenuBarItemID.transcribeFile }
-      let meetingIndex = menu.items.firstIndex { $0.identifier == MenuBarItemID.meeting }
-      #expect(transcribe.map { $0 + 1 } == meetingIndex)
       let recording = title == "Stop Meeting Recording"
+      if promoted {
+        let openApp = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.openApp })
+        let meetingIndex = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.meeting })
+        #expect(meetingIndex < openApp)
+        #expect(menu.items[meetingIndex + 1].isSeparatorItem)
+      } else {
+        let transcribe = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.transcribeFile })
+        let meetingIndex = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.meeting })
+        #expect(transcribe + 1 == meetingIndex)
+      }
       #expect(
         (item(menu, id: MenuBarItemID.meetingElapsed)?.title == "Recording for 12:34") == recording)
       #expect(item(menu, id: MenuBarItemID.meetingElapsed)?.isEnabled != true)
       #expect(
         (item(menu, id: MenuBarItemID.meetingCallSound)?.title == "Recording the call sound")
           == recording)
+      #expect(
+        (item(menu, id: MenuBarItemID.meetingShowLive)?.title == "Open Live Meeting & Notes")
+          == recording)
       #expect((item(menu, id: MenuBarItemID.meetingShowLive)?.isEnabled == true) == recording)
       if recording {
-        let ids = menu.items.compactMap(\.identifier)
-        let block = Array(ids.drop { $0 != MenuBarItemID.meeting }.prefix(4))
+        let top = Array(menu.items.prefix(6))
         #expect(
-          block == [
-            MenuBarItemID.meeting, MenuBarItemID.meetingElapsed, MenuBarItemID.meetingCallSound,
-            MenuBarItemID.meetingShowLive,
+          top.map(\.identifier) == [
+            MenuBarItemID.meetingShowLive, MenuBarItemID.meetingElapsed,
+            MenuBarItemID.meetingCallSound, nil, MenuBarItemID.meeting, nil,
           ])
+        #expect(top[3].isSeparatorItem && top[5].isSeparatorItem)
       }
     }
     // Before EnviousMeet exists there is no item at all.
@@ -1311,8 +1321,8 @@ struct MenuBarControllerTests {
     #expect(item(menu, id: MenuBarItemID.meeting) == nil)
   }
 
-  @Test("a stopped meeting's transcript work shows its stage and percent and opens History")
-  func meetingProcessingLines() async {
+  @Test("a stopped meeting's transcript work promotes to the top and opens History")
+  func meetingProcessingLines() async throws {
     let spy = ActionSpy()
     let controller = makeController(spy: spy)
     let id = UUID()
@@ -1328,11 +1338,37 @@ struct MenuBarControllerTests {
     #expect(
       item(menu, id: MenuBarItemID.meetingProcessing)?.title == "Writing the transcript (42%)")
     #expect(item(menu, id: MenuBarItemID.meetingProcessing)?.isEnabled == false)
+    let show = try #require(
+      menu.items.firstIndex { $0.identifier == MenuBarItemID.meetingShowInHistory })
+    let openApp = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.openApp })
+    #expect(show == 2 && show < openApp && menu.items[show + 1].isSeparatorItem)
     perform(item(menu, id: MenuBarItemID.meetingShowInHistory))
     #expect(spy.shownMeetings == [id])
   }
 
-  @Test("Show Live Preview opens History on the recording meeting")
+  @Test("Setup Required and overlay card still outrank a promoted active meeting (#5741)")
+  func meetingPromotionPrecedence() throws {
+    let controller = makeController(spy: ActionSpy())
+    let started = Date(timeIntervalSince1970: 1_000)
+    var state = fixture(
+      pipelineState: .idle, onboardingComplete: false, updateAvailable: true, installEnabled: true)
+    state.overlayCard = OverlayCardMenu(
+      presentation: PresentationID(rawValue: UUID()), title: "Card title",
+      choices: [.init(title: "Answer", action: .dismissPolishSetup)])
+    state.meetingItems = MeetingsPresentation.menuItems(
+      .init(phase: .recording(meetingID: UUID(), startedAt: started)), now: started)
+    let menu = NSMenu()
+    controller.renderMenu(into: menu, state: state)
+    let setup = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.continueSetup })
+    let card = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.overlayCardChoice })
+    let showLive = try #require(
+      menu.items.firstIndex { $0.identifier == MenuBarItemID.meetingShowLive })
+    let stop = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.meeting })
+    let update = try #require(menu.items.firstIndex { $0.identifier == MenuBarItemID.installUpdate })
+    #expect(setup < card && card < showLive && showLive < stop && stop < update)
+  }
+
+  @Test("Open Live Meeting & Notes opens History on the recording meeting")
   func meetingShowLive() {
     let spy = ActionSpy()
     let controller = makeController(spy: spy)

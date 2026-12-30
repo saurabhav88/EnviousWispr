@@ -38,16 +38,18 @@ struct MeetingsPresentationTests {
     let recording = P.menuItems(
       .init(phase: .recording(meetingID: id, startedAt: started), callSound: .off),
       now: started.addingTimeInterval(3_725))
-    #expect(recording.map(\.kind) == [.control, .elapsed, .callSound, .showLive])
+    #expect(recording.map(\.kind) == [.showLive, .elapsed, .callSound, .control])
+    #expect(recording[0].title == "Open Live Meeting & Notes")
+    #expect(recording[0].action == .show(id))
     #expect(recording[1].title == "Recording for 1:02:05")
     #expect(recording[2].title == "Recording your microphone only")
-    #expect(recording[3].action == .show(id))
+    #expect(recording[3].action == .stop)
     #expect(recording.filter { $0.action == .none }.allSatisfy { !$0.isEnabled })
 
     // No call-sound line before the recorder reports it; every failure reads the same.
     let noReport = P.menuItems(
       .init(phase: .recording(meetingID: id, startedAt: started)), now: started)
-    #expect(noReport.map(\.kind) == [.control, .elapsed, .showLive])
+    #expect(noReport.map(\.kind) == [.showLive, .elapsed, .control])
     for status: MeetingTrackStatus in [.unsupported, .denied, .failed] {
       #expect(P.menuCallSoundLine(status) == "Call sound not recorded")
     }
@@ -75,6 +77,12 @@ struct MeetingsPresentationTests {
     #expect(waiting.map(\.kind) == [.control, .processing, .showInHistory])
     #expect(waiting[1].title == "Paused while a meeting summary is written")
     #expect(P.menuItems(.init(phase: .idle), now: started).map(\.kind) == [.control])
+    // Only idle without processing stays in the lower menu slot (#5741).
+    #expect(P.shouldPromoteMenuItems(P.menuItems(.init(phase: .idle), now: started)) == false)
+    #expect(P.shouldPromoteMenuItems(P.menuItems(.init(phase: .starting), now: started)))
+    #expect(P.shouldPromoteMenuItems(recording))
+    #expect(P.shouldPromoteMenuItems(P.menuItems(.init(phase: .stopping(meetingID: id)), now: started)))
+    #expect(P.shouldPromoteMenuItems(waiting))
   }
 
   @Test("elapsed time and meters stay sane at the edges")
