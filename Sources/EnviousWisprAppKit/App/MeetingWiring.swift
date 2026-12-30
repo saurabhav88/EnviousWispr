@@ -292,6 +292,23 @@ enum MeetingWiring {
     { report in Task { @MainActor in emit(report) } }
   }
 
+  /// #5742: runs the bounded Start calendar lookup and emits one privacy-safe diagnostic line.
+  static func calendarAtStart(
+    _ startedAt: Date, enabled: Bool, bound: Duration = .seconds(1),
+    lane: MeetingCalendarLookup.Lane = .shared,
+    read: @escaping @Sendable (Date) -> CalendarAccess.LookupResult = {
+      CalendarAccess.eventSnapshotResult(at: $0)
+    },
+    log: @MainActor (String) -> Void
+  ) async -> CalendarEventSnapshot? {
+    let report =
+      enabled
+      ? await MeetingCalendarLookup.lookup(at: startedAt, bound: bound, lane: lane, read: read)
+      : MeetingCalendarLookup.disabledReport()
+    log(report.diagnosticLine)
+    return report.result.snapshot
+  }
+
   static func make(_ inputs: Inputs) -> MeetingCoordinator {
     let store = inputs.store
     // #4893: the meetings' own disk worker, so a slow meeting read never delays dictation
@@ -341,9 +358,9 @@ enum MeetingWiring {
         },
         freeDiskBytes: { await meetingDisk.importantBytesAwaitingRefresh(at: store.root.path) },
         cachedFreeDiskBytes: { meetingDisk.importantBytes(at: store.root.path) },
-        meetingCalendarAtStart: { [settings = inputs.settings] startedAt in
-          guard settings.meetingUseCalendarForNames else { return nil }
-          return await MeetingCalendarLookup.lookup(at: startedAt, bound: .seconds(1))
+        meetingCalendarAtStart: { [settings = inputs.settings, log = inputs.log] startedAt in
+          await MeetingWiring.calendarAtStart(
+            startedAt, enabled: settings.meetingUseCalendarForNames, log: log)
         },
         detectedStartWanted: inputs.detectedStartWanted,
         saveTranscript: {

@@ -40,6 +40,35 @@ public enum CalendarAccess {
     return (try? await store.requestFullAccessToEvents()) ?? false
   }
 
+  /// Closed outcome of a calendar lookup attempt (#5742). Contains no event content.
+  public enum LookupOutcome: String, Sendable, Equatable {
+    case disabled
+    case denied
+    case noMatch = "no_match"
+    case ambiguous
+    case busy
+    case timeout
+    case matched
+  }
+
+  /// Privacy-safe outcome and candidate count from reading the calendar for a meeting Start.
+  public struct LookupResult: Sendable, Equatable {
+    public let snapshot: CalendarEventSnapshot?
+    public let outcome: LookupOutcome
+    public let candidateCount: Int
+    public let authStatus: Status?
+
+    public init(
+      snapshot: CalendarEventSnapshot?, outcome: LookupOutcome, candidateCount: Int,
+      authStatus: Status? = nil
+    ) {
+      self.snapshot = snapshot
+      self.outcome = outcome
+      self.candidateCount = max(0, candidateCount)
+      self.authStatus = authStatus
+    }
+  }
+
   /// The event a meeting that starts at `date` matches, as plain values (#4017 R5; #4286): an
   /// event whose time span contains `date` (with ten minutes of slack each side), skipping
   /// all-day events. When several match, one with a meeting link or a location wins; still
@@ -47,7 +76,16 @@ public enum CalendarAccess {
   /// invited people come from that one event, with the count of other named events near `date`
   /// and whether it is canceled (#5652). Nil without full access.
   public static func eventSnapshot(at date: Date) -> CalendarEventSnapshot? {
-    guard status() == .granted else { return nil }
+    eventSnapshotResult(at: date).snapshot
+  }
+
+  /// Reads the matching event and returns a privacy-safe outcome describing any miss (#5742).
+  public static func eventSnapshotResult(at date: Date) -> LookupResult {
+    let currentStatus = status()
+    guard currentStatus == .granted else {
+      return LookupResult(
+        snapshot: nil, outcome: .denied, candidateCount: 0, authStatus: currentStatus)
+    }
     let store = EKEventStore()
     let slack: TimeInterval = 10 * 60
     let predicate = store.predicateForEvents(
@@ -61,15 +99,23 @@ public enum CalendarAccess {
     let values = candidates.map {
       Candidate(title: $0.title, hasMeetingPlace: $0.url != nil || !($0.location ?? "").isEmpty)
     }
+    let picked = pickResult(values)
     guard
-      let index = pick(values),
+      let index = picked.index,
       let title = cleanTitle(candidates[index].title)
-    else { return nil }
+    else {
+      return LookupResult(
+        snapshot: nil, outcome: picked.outcome, candidateCount: picked.candidateCount,
+        authStatus: currentStatus)
+    }
     let event = candidates[index]
-    return CalendarEventSnapshot(
+    let snapshot = CalendarEventSnapshot(
       title: title, start: event.startDate, end: event.endDate,
       attendees: attendees(of: event), rivalEvents: rivalEvents(values, besides: index),
       isCanceled: event.status == .canceled)
+    return LookupResult(
+      snapshot: snapshot, outcome: .matched, candidateCount: picked.candidateCount,
+      authStatus: currentStatus)
   }
 
   /// The choice rule on plain values, so it can be tested without a calendar.
@@ -85,11 +131,19 @@ public enum CalendarAccess {
   /// The index of the one event to use, or nil: events with a blank title never count; among
   /// the rest, those with a meeting link or a place win; exactly one must remain.
   public static func pick(_ candidates: [Candidate]) -> Int? {
+    pickResult(candidates).index
+  }
+
+  /// Outcome-bearing version of `pick(_:)` for privacy-safe diagnostics (#5742).
+  public static func pickResult(_ candidates: [Candidate]) -> (
+    index: Int?, outcome: LookupOutcome, candidateCount: Int
+  ) {
     let named = candidates.indices.filter { cleanTitle(candidates[$0].title) != nil }
+    guard !named.isEmpty else { return (nil, .noMatch, candidates.count) }
     let preferred = named.filter { candidates[$0].hasMeetingPlace }
     let pool = preferred.isEmpty ? named : preferred
-    guard pool.count == 1 else { return nil }
-    return pool[0]
+    guard pool.count == 1 else { return (nil, .ambiguous, candidates.count) }
+    return (pool[0], .matched, candidates.count)
   }
 
   /// How many events other than the one at `index` have a title, counted before the
