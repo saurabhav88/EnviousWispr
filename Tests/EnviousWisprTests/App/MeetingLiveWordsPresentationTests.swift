@@ -17,7 +17,8 @@ struct MeetingLiveWordsPresentationTests {
 
   static let intro = "Live Preview, as people speak. The full transcript comes after the meeting."
   static let removal = "Live Preview stopped while the Universal engine is being removed."
-  static let skipped = "Some Live Preview text was skipped. The full transcript comes after the meeting."
+  static let skipped =
+    "Some Live Preview text was skipped. The full transcript comes after the meeting."
   /// #4355 PR B: echo is removed while recording, so a recording meeting never says this
   /// sentence again (it was shown while recording before PR B).
   static let retiredEcho = "Echo is hidden when the meeting ends."
@@ -37,7 +38,8 @@ struct MeetingLiveWordsPresentationTests {
   }
 
   static let line = LiveWordsAssembler.Line(
-    id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 900, text: "Hello there.", pieces: MeetingTimedPiece.untimed("Hello there."))
+    id: "m-1", track: .microphone, kind: .confirmed, startMs: 0, endMs: 900, text: "Hello there.",
+    pieces: MeetingTimedPiece.untimed("Hello there."))
 
   /// #4325: when this fails, Apple shows a meeting's live words for a Universal choice and the
   /// page does not say why, so the user thinks Universal is running.
@@ -109,7 +111,9 @@ struct MeetingLiveWordsPresentationTests {
         == [Self.intro, Self.removal])
     #expect(
       P.liveStatusLines(
-        Self.live(.off(.engineNotDownloaded(engine: .universal, languageName: "German")), .off(.engineNotDownloaded(engine: .universal, languageName: "German"))))
+        Self.live(
+          .off(.engineNotDownloaded(engine: .universal, languageName: "German")),
+          .off(.engineNotDownloaded(engine: .universal, languageName: "German"))))
         == [
           Self.intro,
           "Live Preview needs the Universal engine. Download it in EnviousMeet settings, Transcription, Live Preview.",
@@ -149,7 +153,11 @@ struct MeetingLiveWordsPresentationTests {
     #expect(P.emptyLiveWords(Self.live(.starting, .starting)) == Self.noWordsYet)
     #expect(P.emptyLiveWords(Self.live(.running, .off(.notCaptured))) == Self.noWordsYet)
     #expect(P.emptyLiveWords(Self.live(.running, .running, lines: [Self.line])) == nil)
-    #expect(P.emptyLiveWords(Self.live(.off(.engineNotDownloaded(engine: .universal, languageName: "German")), .off(.notCaptured))) == nil)
+    #expect(
+      P.emptyLiveWords(
+        Self.live(
+          .off(.engineNotDownloaded(engine: .universal, languageName: "German")), .off(.notCaptured)
+        )) == nil)
     #expect(P.emptyLiveWords(Self.live(.stopped(.modelRemoved), .stopped(.modelRemoved))) == nil)
     #expect(P.emptyLiveWords(Self.live(.stopped(.engineFailed), .off(.couldNotStart))) == nil)
   }
@@ -184,21 +192,28 @@ struct MeetingLiveWordsPresentationTests {
       ended(Self.live(.off(.previousStillClosing), .off(.previousStillClosing)))
         == [Self.endedIntro, "Live Preview was not available for this meeting."])
     #expect(
-      ended(Self.live(.off(.engineNotDownloaded(engine: .universal, languageName: "German")), .off(.notCaptured)))
+      ended(
+        Self.live(
+          .off(.engineNotDownloaded(engine: .universal, languageName: "German")), .off(.notCaptured)
+        ))
         == [
           Self.endedIntro,
           "Live Preview needed the Universal engine, which was not downloaded.",
         ])
     #expect(
-      ended(Self.live(.off(.engineNotDownloaded(engine: .apple, languageName: "German")), .off(.notCaptured)))
+      ended(
+        Self.live(
+          .off(.engineNotDownloaded(engine: .apple, languageName: "German")), .off(.notCaptured)))
         == [Self.endedIntro, "Live Preview needed Apple's German model, which was not downloaded."])
     #expect(
       ended(Self.live(.off(.notSetUp), .off(.notCaptured)))
         == [Self.endedIntro, "Live Preview was not set up for this meeting."])
     // No sentence after Stop speaks of a recording that goes on or words still to come.
     let every: [MeetingLiveWords.Status] = [
-      .starting, .running, .off(.notCaptured), .off(.notSetUp), .off(.engineNotDownloaded(engine: .universal, languageName: "German")),
-      .off(.engineNotDownloaded(engine: .apple, languageName: "German")), .off(.previousStillClosing),
+      .starting, .running, .off(.notCaptured), .off(.notSetUp),
+      .off(.engineNotDownloaded(engine: .universal, languageName: "German")),
+      .off(.engineNotDownloaded(engine: .apple, languageName: "German")),
+      .off(.previousStillClosing),
       .off(.couldNotStart), .off(.unavailable), .off(.modelBeingRemoved), .stopped(.engineFailed),
       .stopped(.restartTimedOut), .stopped(.restartFailed), .stopped(.modelRemoved),
     ]
@@ -232,7 +247,8 @@ struct MeetingLiveWordsPresentationTests {
     #expect(V.speakerRailColor(for: .unresolved) == nil)
     #expect(V.speakerNameColor(for: .you, colorScheme: .dark) == Color.speakerColor(forIndex: 0))
     #expect(V.speakerNameColor(for: .you, colorScheme: .light) == .stTextPrimary)
-    #expect(V.speakerNameColor(for: .remote("2"), colorScheme: .dark) == Color.speakerColor(forIndex: 2))
+    #expect(
+      V.speakerNameColor(for: .remote("2"), colorScheme: .dark) == Color.speakerColor(forIndex: 2))
     #expect(V.speakerNameColor(for: .remote("2"), colorScheme: .light) == .stTextPrimary)
     #expect(V.speakerNameColor(for: .unresolved, colorScheme: .dark) == .stTextSecondary)
     #expect(V.speakerNameColor(for: .you, colorScheme: .dark, superseded: true) == .stTextSecondary)
@@ -252,5 +268,33 @@ struct MeetingLiveWordsPresentationTests {
       ])
     #expect(V.rowRailColor(for: singleRow, superseded: true) != nil)
     #expect(V.rowRailColor(for: mixedRow, superseded: true) == nil)
+  }
+
+  @Test("sticky auto-scroll follows within 80 pt of the bottom and detaches past 80 pt")
+  func stickyAutoScrollThreshold() {
+    #expect(MeetingScrollPolicy.liveStickyBottomThreshold == 80)
+    #expect(MeetingScrollPolicy.shouldFollowLive(distanceFromBottom: 0))
+    #expect(MeetingScrollPolicy.shouldFollowLive(distanceFromBottom: 79.9))
+    #expect(MeetingScrollPolicy.shouldFollowLive(distanceFromBottom: 80))
+    #expect(!MeetingScrollPolicy.shouldFollowLive(distanceFromBottom: 80.1))
+    #expect(!MeetingScrollPolicy.shouldFollowLive(distanceFromBottom: 240))
+  }
+
+  @Test("liveRows pins separate mic and call provisional rows at the bottom and keeps their IDs")
+  func separateProvisionalRowsPinnedAtBottom() {
+    let micProvisional = LiveWordsAssembler.Line(
+      id: "microphone-provisional", track: .microphone, kind: .provisional, startMs: 100,
+      endMs: 400, text: "I think we", pieces: MeetingTimedPiece.untimed("I think we"))
+    let callConfirmed = LiveWordsAssembler.Line(
+      id: "callSound-line-1", track: .callSound, kind: .confirmed, startMs: 500, endMs: 900,
+      text: "Sounds good.", pieces: MeetingTimedPiece.untimed("Sounds good."))
+    let callProvisional = LiveWordsAssembler.Line(
+      id: "callSound-provisional", track: .callSound, kind: .provisional, startMs: 950,
+      endMs: 1_100, text: "Let me check", pieces: MeetingTimedPiece.untimed("Let me check"))
+    let rows = P.liveRows(
+      P.liveBlocks([micProvisional, callConfirmed, callProvisional], labels: .init()))
+    #expect(
+      rows.map(\.id) == ["callSound-line-1", "microphone-provisional", "callSound-provisional"])
+    #expect(rows.map(\.kind) == [.confirmed, .provisional, .provisional])
   }
 }

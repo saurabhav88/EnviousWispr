@@ -2,6 +2,18 @@ import AppKit
 import EnviousWisprServices
 import SwiftUI
 
+enum MeetingScrollPolicy {
+  /// #5749: within this distance from the bottom, the live transcript stays sticky-scrolled
+  /// (FluidVoice / Wispr Flow pattern); scrolling further up pauses auto-scroll.
+  static let liveStickyBottomThreshold: CGFloat = 80
+
+  static func shouldFollowLive(
+    distanceFromBottom: CGFloat, threshold: CGFloat = liveStickyBottomThreshold
+  ) -> Bool {
+    distanceFromBottom <= threshold
+  }
+}
+
 extension View {
   /// #3147 PR4A: a deliberate user scroll (trackpad, wheel, scroller) suspends Follow playback.
   /// Programmatic scrolls do not count, and neither does a gesture that moves nothing: on a
@@ -14,6 +26,60 @@ extension View {
     } else {
       modifier(MeetingWheelScrollObserver(action: action))
     }
+  }
+
+  /// #5749: sticky live-transcript auto-scroll with an 80 pt bottom threshold. Re-attaches
+  /// automatically when the user scrolls back near the bottom; ignores transcript growth and
+  /// safe-area inset changes so layout shifts never flip follow state.
+  @ViewBuilder
+  func meetingLiveStickyScroll(
+    enabled: Bool,
+    threshold: CGFloat = MeetingScrollPolicy.liveStickyBottomThreshold,
+    followsLive: Binding<Bool>
+  ) -> some View {
+    if !enabled {
+      self
+    } else if #available(macOS 15.0, *) {
+      modifier(MeetingStickyScrollObserver(threshold: threshold, followsLive: followsLive))
+    } else {
+      modifier(MeetingWheelScrollObserver(action: { followsLive.wrappedValue = false }))
+    }
+  }
+}
+
+/// macOS 15+: tracks whether the user scrolled beyond `threshold` points from the bottom, or
+/// back inside it, strictly on real user-driven offset changes with unchanged layout metrics.
+@available(macOS 15.0, *)
+private struct MeetingStickyScrollObserver: ViewModifier {
+  let threshold: CGFloat
+  @Binding var followsLive: Bool
+  @State private var userDriven = false
+  @State private var distance: CGFloat = 0
+
+  func body(content: Content) -> some View {
+    content
+      .onScrollPhaseChange { _, phase in
+        let next = phase == .interacting || phase == .decelerating
+        if !next || !userDriven { distance = 0 }
+        userDriven = next
+      }
+      .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { old, new in
+        guard old.contentSize == new.contentSize, old.containerSize == new.containerSize,
+          old.contentInsets == new.contentInsets, userDriven
+        else {
+          distance = 0
+          return
+        }
+        let oldOffset = MeetingScrollPhaseObserver.clampedOffset(old)
+        let newOffset = MeetingScrollPhaseObserver.clampedOffset(new)
+        distance += abs(newOffset - oldOffset)
+        if distance >= 1 {
+          distance = 0
+          let range = MeetingScrollPhaseObserver.scrollableRange(new)
+          followsLive = MeetingScrollPolicy.shouldFollowLive(
+            distanceFromBottom: max(0, range - newOffset), threshold: threshold)
+        }
+      }
   }
 }
 
@@ -50,13 +116,16 @@ private struct MeetingScrollPhaseObserver: ViewModifier {
       }
   }
 
-  nonisolated private static func clampedOffset(_ geometry: ScrollGeometry) -> CGFloat {
-    let top = geometry.contentInsets.top
-    let range = max(
+  nonisolated fileprivate static func scrollableRange(_ geometry: ScrollGeometry) -> CGFloat {
+    max(
       0,
-      geometry.contentSize.height + top + geometry.contentInsets.bottom
+      geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
         - geometry.containerSize.height)
-    return min(max(geometry.contentOffset.y + top, 0), range)
+  }
+
+  nonisolated fileprivate static func clampedOffset(_ geometry: ScrollGeometry) -> CGFloat {
+    let top = geometry.contentInsets.top
+    return min(max(geometry.contentOffset.y + top, 0), scrollableRange(geometry))
   }
 }
 

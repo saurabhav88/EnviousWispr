@@ -562,7 +562,9 @@ struct LiveWordsTranscriptSessionTests {
       recording: recording, track: .callSound, run: run, startSample: start, sampleCount: count)
   }
 
-  @Test("admitted chunks map the session's absolute input onto their written audio; holes, run changes and plain samples do not")
+  @Test(
+    "admitted chunks map the session's absolute input onto their written audio; holes, run changes and plain samples do not"
+  )
   func admittedChunksMap() async {
     let handle = Self.handle(Received())
     await handle.feed(Self.chunk(written: 48_000))  // input 0..<1,600
@@ -577,7 +579,8 @@ struct LiveWordsTranscriptSessionTests {
     await handle.end()
   }
 
-  @Test("releasing audio keeps absolute offsets: later ranges stay exact, released ones map to nothing")
+  @Test(
+    "releasing audio keeps absolute offsets: later ranges stay exact, released ones map to nothing")
   func releaseKeepsAbsoluteOffsets() async {
     let handle = Self.handle(Received())
     for i in 0..<4 { await handle.feed(Self.chunk(written: 10_000 + i * 1_600)) }
@@ -592,7 +595,8 @@ struct LiveWordsTranscriptSessionTests {
   func teardownEmptiesPositions() async {
     let handle = Self.handle(Received())
     await handle.feed(Self.chunk(written: 0))
-    #expect(handle.projectSpan(start: 0, end: 0.1) == Self.span(0, 1_600), "control, before the end")
+    #expect(
+      handle.projectSpan(start: 0, end: 0.1) == Self.span(0, 1_600), "control, before the end")
     await handle.end()
     #expect(handle.mapRecordCountForTests == 0, "emptied by the teardown")
     await handle.feed(Self.chunk(written: 1_600))
@@ -695,7 +699,8 @@ struct LiveWordsTranscriptSessionTests {
     }
     #expect(
       received.all == [
-        .update(finalized: MeetingTimedPiece.untimed("x"), inProgress: ""), .update(finalized: big, inProgress: ""),
+        .update(finalized: MeetingTimedPiece.untimed("x"), inProgress: ""),
+        .update(finalized: big, inProgress: ""),
         .ended(.failed("backlog")),
       ])
     await PreviewWait.within("the end") { await handle.end() }
@@ -726,7 +731,10 @@ struct LiveWordsTranscriptSessionTests {
     guard received.all.count >= 2, case .update(let merged, _) = received.all[1] else { return }
     #expect(MeetingTimedPiece.text(of: merged) == "One two three four.")
     #expect(merged.map(\.text) == ["One", " two", " three", " four."])
-    #expect(merged.map(\.span) == [timed("One", 0).span, timed(" two", 1_600).span, nil, timed(" four.", 4_800).span])
+    #expect(
+      merged.map(\.span) == [
+        timed("One", 0).span, timed(" two", 1_600).span, nil, timed(" four.", 4_800).span,
+      ])
   }
 
   @Test("queued finals merge with the assembler's spacing, never running words together")
@@ -761,7 +769,9 @@ struct LiveWordsTranscriptSessionTests {
       await received.until(1)
     }
     handle.publish(.update(finalized: MeetingTimedPiece.untimed(" Also kept."), inProgress: "x"))
-    handle.publish(.update(finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: ""))
+    handle.publish(
+      .update(
+        finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: ""))
     handle.publish(.update(finalized: MeetingTimedPiece.untimed(" After."), inProgress: ""))
     received.release()
     await PreviewWait.within("the end", onExpiry: received.release) { await handle.end() }
@@ -783,7 +793,9 @@ struct LiveWordsTranscriptSessionTests {
     }
     let room = (LiveWordsQueue.budget - LiveWordsQueue.entryCost) / LiveWordsQueue.entryCost
     for i in 0..<(room + 50) {
-      handle.publish(i.isMultiple(of: 2) ? .update(finalized: MeetingTimedPiece.untimed(""), inProgress: "") : .discontinuity)
+      handle.publish(
+        i.isMultiple(of: 2)
+          ? .update(finalized: MeetingTimedPiece.untimed(""), inProgress: "") : .discontinuity)
     }
     received.release()
     await PreviewWait.within("the end", onExpiry: received.release) { await handle.end() }
@@ -806,7 +818,10 @@ struct LiveWordsTranscriptSessionTests {
     handle.publish(.update(finalized: MeetingTimedPiece.untimed(" After."), inProgress: ""))
     await PreviewWait.within("the end") { await handle.end() }
     #expect(
-      received.all == [.update(finalized: MeetingTimedPiece.untimed("Before."), inProgress: ""), .ended(.failed("ceiling"))])
+      received.all == [
+        .update(finalized: MeetingTimedPiece.untimed("Before."), inProgress: ""),
+        .ended(.failed("ceiling")),
+      ])
     #expect(session.cancelCount == 1, "decoding stopped once")
   }
 
@@ -815,14 +830,17 @@ struct LiveWordsTranscriptSessionTests {
     let received = Received(holdFirst: true)
     let handle = Self.handle(received)
     let session = IdleSession()
-    await PreviewWait.within("the attach", onExpiry: received.release) { await handle.attach(session) }
+    await PreviewWait.within("the attach", onExpiry: received.release) {
+      await handle.attach(session)
+    }
     handle.publish(.update(finalized: MeetingTimedPiece.untimed("First."), inProgress: ""))
     await PreviewWait.within("the first delivery", onExpiry: received.release) {
       await received.until(1)
     }
     let overCap = [Float](repeating: 0, count: TranscribeCppPreviewSession.maxRetainedSamples + 1)
     async let backlog: Void = handle.publish(
-      .update(finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: ""))
+      .update(
+        finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: ""))
     async let ceiling: Void = handle.feed(overCap)
     let ends = (0..<3).map { _ in Task { await handle.end() } }
     _ = await (backlog, ceiling)
@@ -832,7 +850,8 @@ struct LiveWordsTranscriptSessionTests {
     }
     let terminals = received.all.filter { if case .ended = $0 { true } else { false } }
     #expect(terminals.count == 1, "one terminal: \(received.all)")
-    #expect(received.all.first == .update(finalized: MeetingTimedPiece.untimed("First."), inProgress: ""))
+    #expect(
+      received.all.first == .update(finalized: MeetingTimedPiece.untimed("First."), inProgress: ""))
     #expect(session.cancelCount == 1, "one physical cleanup")
   }
 
@@ -887,7 +906,9 @@ struct LiveWordsTranscriptSessionTests {
     }
     // Queued tail an oversized update would merge into.
     handle.publish(.update(finalized: MeetingTimedPiece.untimed(" Queued."), inProgress: "held"))
-    handle.publish(.update(finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: "y"))
+    handle.publish(
+      .update(
+        finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: "y"))
     received.release()
     await PreviewWait.within("the end", onExpiry: received.release) { await handle.end() }
     #expect(
@@ -917,14 +938,33 @@ struct LiveWordsTranscriptSessionTests {
       _ = await teardownStarted.value()
     }
     handle.publish(.update(finalized: MeetingTimedPiece.untimed(" Late."), inProgress: ""))
-    handle.publish(.update(finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: ""))
+    handle.publish(
+      .update(
+        finalized: MeetingTimedPiece.untimed(Self.text(LiveWordsQueue.budget)), inProgress: ""))
     session.open()
     await PreviewWait.within("attach and end", onExpiry: session.open) {
       await attaching.value
       await ending.value
     }
     #expect(
-      received.all == [.update(finalized: MeetingTimedPiece.untimed("Accepted."), inProgress: ""), .ended(.requested)])
+      received.all == [
+        .update(finalized: MeetingTimedPiece.untimed("Accepted."), inProgress: ""),
+        .ended(.requested),
+      ])
+  }
+
+  @Test("transcript session wake stream yields after non-empty append and finishes on end")
+  func wakeStreamYieldsAndFinishes() async {
+    let handle = Self.handle(Received())
+    let stream = handle.audioAvailable
+    #expect(stream != nil)
+    var iterator = stream!.makeAsyncIterator()
+    await handle.feed(Self.chunk(written: 0, count: 1_600))
+    let first: Void? = await iterator.next()
+    #expect(first != nil)
+    await handle.end()
+    let afterEnd: Void? = await iterator.next()
+    #expect(afterEnd == nil)
   }
 
   /// `start` signals entry and holds until `open()`; every signal comes from the subject.

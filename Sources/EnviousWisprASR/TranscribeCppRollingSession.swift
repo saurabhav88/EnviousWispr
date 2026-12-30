@@ -119,6 +119,9 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
   private let cadence: Duration
   private let publication: Publication?
   private let meetingSpeech: MeetingSpeech?
+  private let audioAvailable: AsyncStream<Void>?
+  /// Minimum loop interval when a meeting preview wakes on incoming audio (#5749).
+  static let previewMinLoopGap: Duration = .milliseconds(200)
   /// This run's speech detection (meeting sessions only).
   private var speechGate: MeetingLiveSpeechGate?
   /// #4254 plan §18 point 7, meeting sessions only: the absolute input interval of the last
@@ -224,12 +227,13 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
 
   init(
     decode: @escaping Decode, cadence: Duration = .seconds(1), publication: Publication? = nil,
-    meetingSpeech: MeetingSpeech? = nil
+    meetingSpeech: MeetingSpeech? = nil, audioAvailable: AsyncStream<Void>? = nil
   ) {
     self.decode = decode
     self.cadence = cadence
     self.publication = publication
     self.meetingSpeech = meetingSpeech
+    self.audioAvailable = audioAvailable
   }
 
   // MARK: Test observability (actor state, not decoder timing)
@@ -472,8 +476,24 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
     let run = generation
     // `live` after every suspension: this loop's run is current and nothing ended it.
     var live: Bool { run == generation && running && !finished && !Task.isCancelled }
+    let wakeStream = publication?.onTranscript != nil ? audioAvailable : nil
+    var wakeIterator = wakeStream?.makeAsyncIterator()
+    var lastCycleStart: ContinuousClock.Instant?
     while live {
-      try? await Task.sleep(for: cadence)
+      if wakeIterator != nil {
+        guard await wakeIterator?.next() != nil else { break }
+        guard live else { break }
+        if let lastCycleStart {
+          let elapsed = ContinuousClock.now - lastCycleStart
+          if elapsed < Self.previewMinLoopGap {
+            try? await Task.sleep(for: Self.previewMinLoopGap - elapsed)
+            guard live else { break }
+          }
+        }
+        lastCycleStart = ContinuousClock.now
+      } else {
+        try? await Task.sleep(for: cadence)
+      }
       guard live, let provider = audioSamplesProvider else { break }
       let (samples, count) = await provider()
       guard live else { break }
@@ -575,7 +595,8 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
       if apply(segments, realAudioEnd: Float(realEnd) / Self.sampleRate) {
         lastDecodeSampleCount = max(lastDecodeSampleCount, realEnd)
         if speechGate != nil, forcedOriginMoves == forcedBefore {
-          recognizedInput = slice.map { (originSample + $0.from)..<(originSample + $0.to) }
+          recognizedInput =
+            slice.map { (originSample + $0.from)..<(originSample + $0.to) }
             ?? (originSample..<count)
         }
         if speechGate != nil {

@@ -1,7 +1,7 @@
 import EnviousWisprASR
+import EnviousWisprCore
 import EnviousWisprLivePreview
 import EnviousWisprPostProcessing
-import EnviousWisprCore
 import Foundation
 import os
 
@@ -90,9 +90,17 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
 
   private enum Output {
     case display(AsyncStream<String>.Continuation, publisher: Task<Void, Never>)
-    case transcript(LiveWordsQueue)
+    case transcript(LiveWordsQueue, wake: AsyncStream<Void>.Continuation)
+  }
+  private enum AdmitOutcome {
+    case ignored
+    case appended
+    case capped
   }
   private let output: Output
+  /// Non-nil for meeting transcript sessions (#5749): wakes the rolling loop after new audio
+  /// is appended and its timeline map is updated.
+  package let audioAvailable: AsyncStream<Void>?
   /// Test seam: fires when teardown begins, before it joins a pending start (nil in the app).
   private let onTeardownStarted: (@Sendable () -> Void)?
 
@@ -143,6 +151,7 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
       }
     }
     self.output = .display(continuation, publisher: publisher)
+    self.audioAvailable = nil
   }
 
   /// A transcript session (#3973): every event reaches `onEvent` in order, from the queue's
@@ -152,7 +161,11 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
     onTeardownStarted: (@Sendable () -> Void)? = nil
   ) {
     self.onTeardownStarted = onTeardownStarted
-    self.output = .transcript(LiveWordsQueue(lookups: lookups, onEvent: onEvent))
+    let (wakeStream, wakeContinuation) = AsyncStream<Void>.makeStream(
+      of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    self.audioAvailable = wakeStream
+    self.output = .transcript(
+      LiveWordsQueue(lookups: lookups, onEvent: onEvent), wake: wakeContinuation)
   }
 
   /// The callback the runtime hands to the rolling session. **Enqueue only.**
@@ -179,14 +192,17 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
   /// The runtime's transcript callback for a transcript session. **Enqueue only**, like
   /// `enqueue`: the queue takes a lock and never waits on its consumer.
   nonisolated func publish(_ event: TranscriptEvent) {
-    guard case .transcript(let queue) = output else { return }
+    guard case .transcript(let queue, _) = output else { return }
     queue.publish(event)
   }
 
   /// A transcript session that was never handed to its owner (the open failed): delivers
   /// nothing, not even a terminal, and releases everything.
   func discard() async {
-    if case .transcript(let queue) = output { await queue.silence() }
+    if case .transcript(let queue, let wake) = output {
+      wake.finish()
+      await queue.silence()
+    }
     await end()
   }
 
@@ -205,7 +221,8 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
         await session.start { [weak self] in
           guard let self else { return (samples: [], count: 0) }
           // `count` is absolute (everything fed so far); the array holds only its tail.
-          return self.state.withLock { s in (samples: s.samples, count: s.origin + s.samples.count) }
+          return self.state.withLock { s in (samples: s.samples, count: s.origin + s.samples.count)
+          }
         }
       }
       s.attaching = task
@@ -277,23 +294,32 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
   }
 
   private func admit(_ newSamples: [Float], slices: [MeetingLiveAudioSlice]?) async {
-    let justCapped: Bool = state.withLock { s in
-      guard !s.ended, !s.capped else { return false }
+    let outcome: AdmitOutcome = state.withLock { s in
+      guard !s.ended, !s.capped else { return .ignored }
       guard s.samples.count + newSamples.count <= Self.maxRetainedSamples else {
         s.capped = true
         // In the same transition: a transcript owner is told its live words stop here, after
         // the accepted finals, and no publication can slip in before the ceiling terminal.
         // The queue's lock nests inside this one and never calls the owner.
-        if case .transcript(let queue) = output { queue.fail("ceiling") }
-        return true
+        if case .transcript(let queue, _) = output { queue.fail("ceiling") }
+        return .capped
       }
       s.samples.append(contentsOf: newSamples)
       if case .transcript = output { s.map.commit(frames: newSamples.count, slices: slices) }
-      return false
+      return .appended
     }
-    // Stop the decode loop rather than letting it re-decode a frozen buffer
-    // forever. The display keeps its last text; the recording continues normally.
-    if justCapped { await endDecoding() }
+    switch outcome {
+    case .ignored:
+      break
+    case .appended:
+      if !newSamples.isEmpty, case .transcript(_, let wake) = output {
+        wake.yield(())
+      }
+    case .capped:
+      // Finish the wake stream so a loop awaiting audio exits promptly, then stop decoding.
+      if case .transcript(_, let wake) = output { wake.finish() }
+      await endDecoding()
+    }
   }
 
   /// Stop decoding but keep the handle alive, so `end()` stays the single
@@ -341,7 +367,10 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
       // A transcript session refuses publications from this transition on, so a decode landing
       // before the teardown task runs can neither add words nor turn this stop into a backlog
       // failure. Accepted finals stay queued and drain below. (Nested queue lock; no callback.)
-      if case .transcript(let queue) = output { queue.closeInput() }
+      if case .transcript(let queue, let wake) = output {
+        wake.finish()
+        queue.closeInput()
+      }
       s.samples = []
       let live = s.session
       s.session = nil
@@ -366,7 +395,7 @@ package final class TranscribeCppPreviewSession: LiveTranscriptSession, @uncheck
         // accepted piece was projected when the core published it (#4355). The positions go.
         state.withLock { $0.map = MeetingAudioFeedMap(sampleRate: 16_000) }
         // Deliver what was accepted, then the one terminal.
-        if case .transcript(let queue) = output { await queue.finish() }
+        if case .transcript(let queue, _) = output { await queue.finish() }
       }
       s.teardown = task
       return task

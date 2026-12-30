@@ -206,7 +206,8 @@ package actor TranscribeCppPreviewRuntime {
     onAudioReleased: @escaping @Sendable (Int) -> Void,
     onTranscript: (@Sendable (TranscriptEvent) -> Void)? = nil,
     admitDecode: @escaping @Sendable () async throws -> Void = {},
-    liveSpeechDetector: (@Sendable () -> any LiveSpeechDetecting)? = nil
+    liveSpeechDetector: (@Sendable () -> any LiveSpeechDetecting)? = nil,
+    audioAvailable: AsyncStream<Void>? = nil
   ) async throws -> any WhisperIncrementalSession {
     let model = try await model()
     var publication = TranscribeCppRollingSession.Publication(
@@ -234,7 +235,8 @@ package actor TranscribeCppPreviewRuntime {
       publication: publication,
       meetingSpeech: liveSpeechDetector.map {
         TranscribeCppRollingSession.MeetingSpeech(makeDetector: $0, decodeFrom: decodeFrom)
-      })
+      },
+      audioAvailable: onTranscript != nil ? audioAvailable : nil)
   }
 
   /// Whether a model is currently held. Lets a caller assert residency rather than infer it.
