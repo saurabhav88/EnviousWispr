@@ -97,7 +97,7 @@ struct MeetingSummaryTemplatesSheet: View {
                       .padding(.vertical, DesignSpacing.xs)
                       .padding(.horizontal, DesignSpacing.sm)
                       .background(
-                        RoundedRectangle(cornerRadius: 6)
+                        RoundedRectangle(cornerRadius: DesignRadius.sm)
                           .fill(editingID == template.id ? Color.stAccent.opacity(0.14) : .clear)
                       )
                     }
@@ -217,7 +217,7 @@ struct MeetingSummaryTemplatesSheet: View {
               .font(.stBody)
               .frame(height: 76)
               .overlay(
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: DesignRadius.sm)
                   .stroke(Color.stTextSecondary.opacity(0.25), lineWidth: 1)
               )
               .accessibilityIdentifier("history.meeting.templatesSheet.guidance")

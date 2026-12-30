@@ -2082,7 +2082,8 @@ extension HistoryMeetingAfterView {
             .font(.stHelper)
             .lineLimit(1)
           Image(systemName: "chevron.up.chevron.down")
-            .font(.system(size: 9, weight: .semibold))
+            .font(.stHelper)
+            .imageScale(.small)
         }
         .foregroundStyle(.stTextSecondary)
         .padding(.horizontal, DesignSpacing.sm)
@@ -2242,7 +2243,7 @@ extension HistoryMeetingAfterView {
       }
       .padding(DesignSpacing.sm)
       .background(
-        RoundedRectangle(cornerRadius: 8)
+        RoundedRectangle(cornerRadius: DesignRadius.md)
           .fill(Color.stWarning.opacity(0.10))
       )
       .accessibilityIdentifier("history.meeting.templateError")
