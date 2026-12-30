@@ -514,29 +514,6 @@
         }
       }
     },
-    "Don't ask for %@" : {
-      "comment" : "EnviousMeet: quiet mute button on the Ask card after repeated dismissals; %@ is the switch name.\nEnviousMeet: primary action on the 3-in-14-days backoff card to turn off prompts for that app.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht mehr nach %@ fragen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ne plus demander pour %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No volver a preguntar por %@"
-          }
-        }
-      }
-    },
     "Download and switch to EG-M" : {
       "comment" : "EnviousMeet EG-M upgrade card: button when EG-M must download first.",
       "localizations" : {
@@ -2428,6 +2405,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La traducción ahora está en Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Turn off call detection for %@" : {
+      "comment" : "EnviousMeet: turns off call detection (including automatic recording) for the named app switch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anruferkennung für %@ ausschalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactiver la détection d’appels pour %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar la detección de llamadas para %@"
           }
         }
       }
@@ -56227,31 +56227,31 @@
         }
       }
     },
-    "You skipped %@ 3 times in the last 14 days. You can turn off prompts for %@ right here." : {
-      "comment" : "EnviousMeet: shown after the third Not now for one app within 14 days; the app's name twice.",
+    "You skipped %@ 3 times in the last 14 days. Turning off call detection for %@ also stops automatic recording for it." : {
+      "comment" : "EnviousMeet: shown after the third Not now for one app within 14 days; the app's name twice. Explains automatic recording stops too.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "You skipped %1$@ 3 times in the last 14 days. You can turn off prompts for %2$@ right here."
+            "value" : "You skipped %1$@ 3 times in the last 14 days. Turning off call detection for %2$@ also stops automatic recording for it."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du hast %1$@ in den letzten 14 Tagen 3-mal übersprungen. Du kannst die Hinweise für %2$@ direkt hier ausschalten."
+            "value" : "Du hast %1$@ in den letzten 14 Tagen 3-mal übersprungen. Wenn du die Anruferkennung für %2$@ ausschaltest, endet auch die automatische Aufnahme dafür."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous avez ignoré %1$@ 3 fois au cours des 14 derniers jours. Vous pouvez désactiver les invites pour %2$@ ici même."
+            "value" : "Vous avez ignoré %1$@ 3 fois au cours des 14 derniers jours. Désactiver la détection d’appels pour %2$@ arrête aussi son enregistrement automatique."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Has omitido %1$@ 3 veces en los últimos 14 días. Puedes desactivar los avisos para %2$@ aquí mismo."
+            "value" : "Has omitido %1$@ 3 veces en los últimos 14 días. Desactivar la detección de llamadas para %2$@ también detiene su grabación automática."
           }
         }
       }

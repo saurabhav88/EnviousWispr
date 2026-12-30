@@ -236,9 +236,9 @@ private struct CallPromptCard: View {
         comment: "EnviousMeet: shown once after the first No to Record this call?")
     case .lastTip(let app):
       LocalizedStringResource(
-        "You skipped \(app) 3 times in the last 14 days. You can turn off prompts for \(app) right here.",
+        "You skipped \(app) 3 times in the last 14 days. Turning off call detection for \(app) also stops automatic recording for it.",
         comment:
-          "EnviousMeet: shown after the third Not now for one app within 14 days; the app's name twice."
+          "EnviousMeet: shown after the third Not now for one app within 14 days; the app's name twice. Explains automatic recording stops too."
       )
     case .stillInMeeting:
       LocalizedStringResource(
@@ -291,11 +291,7 @@ private struct CallPromptCard: View {
           Button(action: actions.disableApp) {
             Text(
               resource(
-                LocalizedStringResource(
-                  "Don't ask for \(disableAppName)",
-                  comment:
-                    "EnviousMeet: quiet mute button on the Ask card after repeated dismissals; %@ is the switch name."
-                ))
+                Self.disableAppLabel(disableAppName))
             )
             .font(.stHelper)
             .foregroundStyle(Color.stTextSecondary)
@@ -358,11 +354,7 @@ private struct CallPromptCard: View {
     case .lastTip(let app):
       VStack(alignment: .leading, spacing: DesignSpacing.sm) {
         button(
-          LocalizedStringResource(
-            "Don't ask for \(app)",
-            comment:
-              "EnviousMeet: primary action on the 3-in-14-days backoff card to turn off prompts for that app."
-          ),
+          Self.disableAppLabel(app),
           primary: true, action: actions.disableApp)
         button(
           LocalizedStringResource(
@@ -372,6 +364,14 @@ private struct CallPromptCard: View {
     case .notesWriting, .manualStart:
       EmptyView()
     }
+  }
+
+  private static func disableAppLabel(_ app: String) -> LocalizedStringResource {
+    LocalizedStringResource(
+      "Turn off call detection for \(app)",
+      comment:
+        "EnviousMeet: turns off call detection (including automatic recording) for the named app switch."
+    )
   }
 
   private func startButton(_ action: @escaping @MainActor () -> Void) -> some View {

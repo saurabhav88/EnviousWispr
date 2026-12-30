@@ -943,15 +943,7 @@ struct MeetingCallAppsRow: View {
         isOn: Binding(
           get: { !CallAppCatalog.appsOff(from: settings.meetingCallAppsOff).contains(id) },
           set: { on in
-            var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
-            if on {
-              off.remove(id)
-              settings.meetingCallNoTimestamps = CallDismissalWindow.removing(
-                switchID: id, from: settings.meetingCallNoTimestamps)
-            } else {
-              off.insert(id)
-            }
-            settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
+            settings.setCallAppEnabled(id, enabled: on)
           })
       )
       .labelsHidden()
@@ -1089,10 +1081,7 @@ struct MeetingCallAppsRow: View {
       settings.meetingCustomCallApps = updated
     }
     let switchID = CallAppCatalog.customSwitchID(for: id)
-    var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
-    if off.remove(switchID) != nil {
-      settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
-    }
+    settings.setCallAppEnabled(switchID, enabled: true)
   }
 
   private func removeCustomApp(_ bundleID: String) {
@@ -1101,11 +1090,6 @@ struct MeetingCallAppsRow: View {
     settings.meetingCustomCallApps = settings.meetingCustomCallApps.filter {
       $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != id
     }
-    var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
-    if off.remove(switchID) != nil {
-      settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
-    }
-    settings.meetingCallNoTimestamps = CallDismissalWindow.removing(
-      switchID: switchID, from: settings.meetingCallNoTimestamps)
+    settings.setCallAppEnabled(switchID, enabled: true, clearDismissals: true)
   }
 }

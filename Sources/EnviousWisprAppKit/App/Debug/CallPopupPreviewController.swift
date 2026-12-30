@@ -272,7 +272,8 @@
         yes: press("Start recording"), no: press("Not now"),
         stopRecording: press("Stop recording"), keepRecording: press("Keep recording"),
         endRecording: press("End recording"), startNewRecording: press("Start recording"),
-        openSettings: press("Open settings"), disableApp: press("Don't ask for this app"),
+        openSettings: press("Open settings"),
+        disableApp: press("Turn off call detection for this app"),
         open: press("Open"), dismiss: press("Close"))
     }
   }

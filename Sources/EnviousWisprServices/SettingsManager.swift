@@ -1324,6 +1324,22 @@ public final class SettingsManager {
     }
   }
 
+  /// #5748: single owner for updating a per-app call-detection switch and clearing its rolling
+  /// dismissal history when re-enabled or explicitly cleared (prompt mute, custom-app removal).
+  public func setCallAppEnabled(_ switchID: String, enabled: Bool, clearDismissals: Bool = false) {
+    var off = CallAppCatalog.appsOff(from: meetingCallAppsOff)
+    let changedOff = enabled ? (off.remove(switchID) != nil) : off.insert(switchID).inserted
+    if enabled || clearDismissals {
+      let cleaned = CallDismissalWindow.removing(switchID: switchID, from: meetingCallNoTimestamps)
+      if cleaned != meetingCallNoTimestamps {
+        meetingCallNoTimestamps = cleaned
+      }
+    }
+    if changedOff {
+      meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
+    }
+  }
+
   /// #4012 D6: the first "you can turn off call prompts" tip was shown once.
   public var meetingCallFirstTipShown: Bool {
     didSet {

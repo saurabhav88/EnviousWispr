@@ -3324,6 +3324,28 @@
       #expect(rig.events.map(\.answer) == [.no])
     }
 
+    @Test("re-enabling a call-app switch via SettingsManager clears its rolling dismissal history")
+    func setCallAppEnabledClearsDismissalHistory() throws {
+      let rig = try Rig()
+      let switchID = CallAppCatalog.customSwitchID(for: "com.example.ktalk")
+      let t = Int64(rig.clock.timeIntervalSince1970)
+      rig.settings.meetingCallNoTimestamps = "\(switchID)=\(t - 120)|\(t - 60)"
+      rig.settings.setCallAppEnabled(switchID, enabled: false)
+      #expect(CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains(switchID))
+      #expect(
+        !rig.settings.meetingCallNoTimestamps.isEmpty,
+        "manual off leaves history until re-enabled")
+
+      rig.settings.setCallAppEnabled(switchID, enabled: true)
+      #expect(!CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains(switchID))
+      #expect(rig.settings.meetingCallNoTimestamps.isEmpty)
+
+      rig.settings.meetingCallNoTimestamps = "\(switchID)=\(t - 30)"
+      rig.settings.setCallAppEnabled(switchID, enabled: false, clearDismissals: true)
+      #expect(CallAppCatalog.appsOff(from: rig.settings.meetingCallAppsOff).contains(switchID))
+      #expect(rig.settings.meetingCallNoTimestamps.isEmpty)
+    }
+
     @Test("a switch whose new call goes unknown after the stop says so and offers a Start")
     func switchThatCannotConfirmSaysSo() async throws {
       let rig = try Rig()

@@ -821,17 +821,9 @@ final class CallDetectionCoordinator {
         cachedNoTimestamps = (encoded, updated)
         deps.settings.meetingCallNoTimestamps = encoded
       case .disableApp(let switchID):
-        var off = currentAppsOff(from: deps.settings.meetingCallAppsOff)
-        off.insert(switchID)
-        let encodedOff = CallAppCatalog.encodeAppsOff(off)
-        cachedAppsOff = (encodedOff, off)
-        deps.settings.meetingCallAppsOff = encodedOff
-        var history = currentNoTimestamps(from: deps.settings.meetingCallNoTimestamps)
-        if history.removeValue(forKey: switchID) != nil {
-          let encodedHistory = CallDismissalWindow.encode(history)
-          cachedNoTimestamps = (encodedHistory, history)
-          deps.settings.meetingCallNoTimestamps = encodedHistory
-        }
+        deps.settings.setCallAppEnabled(switchID, enabled: false, clearDismissals: true)
+        cachedAppsOff = nil
+        cachedNoTimestamps = nil
       case .markFirstTipShown:
         deps.settings.meetingCallFirstTipShown = true
       case .openMeetingPage:
