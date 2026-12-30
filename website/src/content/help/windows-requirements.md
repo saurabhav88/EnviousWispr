@@ -9,11 +9,11 @@ related: ["windows-setup", "windows-privacy"]
 updated: 2026-12-30
 deflection: "never_intervene"
 ---
-EnviousWispr for Windows runs on Windows 11, on a PC with a 64-bit Intel or AMD processor. You need a microphone, and an internet connection for setup. After setup, dictation and EG-1 polish work offline.
+EnviousWispr for Windows runs on Windows 11 PCs with a 64-bit Intel or AMD processor. You'll need a microphone, plus an internet connection for setup. After setup, dictation and EG-1 polish work offline.
 
 ### Do I need a graphics card?
 
-No. Parakeet Ultra runs on the processor. With a supported AMD, Intel or NVIDIA graphics card, Cohere, Whisper and EG-1 can use the card. Setup checks your PC and suggests models that fit it.
+No. Parakeet Ultra runs on your processor. With a supported AMD, Intel or NVIDIA graphics card, Cohere, Whisper and EG-1 can use it. Setup checks your PC and suggests models that fit.
 
 ### How much space do the models take?
 
