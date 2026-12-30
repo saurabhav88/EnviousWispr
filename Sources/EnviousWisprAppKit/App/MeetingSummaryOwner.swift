@@ -698,7 +698,7 @@ final class MeetingSummaryOwner {
         templateFingerprint: templateRequest.spec?.fingerprintSHA256, text: candidate.text,
         inputs: candidate.inputs.summaryInputs, writtenInParts: candidate.answer.inParts,
         writer: candidate.answer.writer, references: matchingDoc,
-        approvedUserEdit: candidate.base?.sha256)
+        approvedUserEdit: candidate.base?.sha256, publication: .replacing(candidate.base))
       if case .comparing(let current) = previews[meetingID], current.id == candidateID {
         previews[meetingID] = nil
       }
@@ -714,7 +714,7 @@ final class MeetingSummaryOwner {
           end: end, kind: candidate.providerKind, provider: candidate.choice.provider,
           fallback: recoveryFallback, failureReason: recovery)
         return true
-      case .userEditKept?, .notesChanged?:
+      case .userEditKept?, .notesChanged?, .baseChanged?:
         emitAndLogFinished(
           end: .stale, kind: candidate.providerKind, provider: candidate.choice.provider,
           fallback: recoveryFallback, failureReason: recovery)
@@ -1329,7 +1329,7 @@ final class MeetingSummaryOwner {
         return Ending(
           end: unchanged ? .written : .stale, savedMark: true,
           failureReason: recovery, fallback: recoveryFallback)
-      case .userEditKept?, .notesChanged?:
+      case .userEditKept?, .notesChanged?, .baseChanged?:
         return Ending(
           end: .stale, savedMark: true, failureReason: recovery, fallback: recoveryFallback)
       case nil:

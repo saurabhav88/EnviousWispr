@@ -883,4 +883,81 @@ struct MeetingSummaryTemplatesTests {
     #expect(cache?.entries[syncSpec.key]?.markdown == syncText)
     #expect(cache?.entries[syncSpec.key]?.origin == .generated)
   }
+
+  // MARK: - Cloud Codex P2 Regressions
+
+  @Test("Successful template save clears summaryPending and summaryMissed")
+  func templateSaveClearsMissedAndPending() async throws {
+    let (store, docs, id) = try makeRig()
+    _ = try store.setSummaryPending(true, missed: true, meeting: id)
+    #expect(await docs.load(id))
+    #expect(docs.manifest(id)?.summaryMissed == true)
+
+    let spec = MeetingSummaryTemplateBuiltIn.clientSales.spec!
+    let inputs = sampleInputs(templateKey: spec.key, templateFingerprint: spec.fingerprintSHA256)
+    let res = await docs.saveTemplateSummary(
+      id, templateKey: spec.key, templateName: spec.name,
+      templateFingerprint: spec.fingerprintSHA256,
+      text: "## Overview\nFresh sales summary.", inputs: inputs,
+      writtenInParts: false, writer: .model, references: nil)
+    if case .saved? = res {} else { Issue.record("Expected .saved") }
+    #expect(docs.manifest(id)?.summaryPending == nil)
+    #expect(docs.manifest(id)?.summaryMissed == nil)
+    let onDisk = try store.loadDocuments(meeting: id).manifest
+    #expect(onDisk.summaryPending == nil)
+    #expect(onDisk.summaryMissed == nil)
+  }
+
+  @Test("Editing old summary during template regeneration preserves original provenance")
+  func pendingDraftPreservesOriginalProvenance() async throws {
+    let (store, docs, id) = try makeRig()
+    let v1Inputs = sampleInputs(configHash: "cfg-v1")
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nOriginal v1.", inputs: v1Inputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+
+    let v2Inputs = sampleInputs(configHash: "cfg-v2")
+    let v2Entry = MeetingSummaryTemplateCache.CachedSummary(
+      templateKey: "auto", templateName: "Auto", markdown: "## Overview\nNew v2.",
+      origin: .generated, inputs: v2Inputs, writtenInParts: true, writer: .excerpts)
+    if case .saved = try store.saveTemplateSummaryEntry(v2Entry, approvedUserEdit: nil, meeting: id)
+    {} else { Issue.record("Expected .saved") }
+
+    // User edits the old v1 draft still displayed in memory and flushes it.
+    let edited = "## Overview\nEdited v1 draft."
+    docs.setSummary(id, edited)
+    #expect(await docs.flushSummary(id))
+    let cache = try store.loadSummaryTemplateCache(meeting: id)
+    #expect(cache?.entries["auto"]?.markdown == edited)
+    #expect(cache?.entries["auto"]?.origin == .userEdited)
+    #expect(cache?.entries["auto"]?.inputs == v1Inputs)
+    #expect(cache?.entries["auto"]?.writtenInParts == false)
+    #expect(cache?.entries["auto"]?.writer == .model)
+  }
+
+  @Test("Checked template publication rejects stale base summary")
+  func templateSaveReplacingRejectsChangedBase() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nAuto v1.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    let staleBase = try store.loadDocuments(meeting: id).manifest.summary
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nAuto v2.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+
+    let spec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(templateKey: spec.key, templateFingerprint: spec.fingerprintSHA256)
+    let res = await docs.saveTemplateSummary(
+      id, templateKey: spec.key, templateName: spec.name,
+      templateFingerprint: spec.fingerprintSHA256,
+      text: "## Overview\nSync.", inputs: syncInputs,
+      writtenInParts: false, writer: .model, references: nil,
+      publication: .replacing(staleBase))
+    #expect(res == .baseChanged)
+    #expect(!FileManager.default.fileExists(atPath: store.summaryTemplatesURL(for: id).path))
+  }
 }

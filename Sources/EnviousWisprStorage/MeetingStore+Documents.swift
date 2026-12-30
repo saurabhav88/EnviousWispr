@@ -458,6 +458,7 @@ extension MeetingStore {
     case saved(CommittedTemplateCache)
     case userEditKept
     case notesChanged
+    case baseChanged
   }
 
   public func commitSummaryTemplateCache(
@@ -500,12 +501,20 @@ extension MeetingStore {
   /// checks user-edit approval and notes revision, then commits via the single projection path.
   public func saveTemplateSummaryEntry(
     _ entry: MeetingSummaryTemplateCache.CachedSummary,
-    approvedUserEdit: String?, meeting id: UUID
+    approvedUserEdit: String?, meeting id: UUID,
+    publication: SummaryPublication = .automatic
   ) throws -> TemplateSaveResult {
     historyChanges?.begin()
     defer { historyChanges?.finish(.meeting(id)) }
     try refuseDocumentWrite(id)
     let read = try readDocuments(meeting: id)
+    if case .replacing(let expected) = publication {
+      guard read.loaded.manifest.summary == expected,
+        let inputs = entry.inputs,
+        try load(id: id).committedTranscriptGeneration
+          == (inputs.transcriptAttemptID ?? MeetingRecord.legacyTranscriptAttemptID)
+      else { return .baseChanged }
+    }
     var cache = try reconciledOrSeededTemplateCache(from: read, meeting: id)
     if let dest = cache.entries[entry.templateKey], dest.origin == .userEdited,
       dest.manifestSummary.sha256 != approvedUserEdit
@@ -525,17 +534,22 @@ extension MeetingStore {
       }
       return .notesChanged
     }
+    var baseManifest = read.loaded.manifest
+    baseManifest.summaryPending = nil
+    baseManifest.summaryMissed = nil
     cache.entries[entry.templateKey] = entry
     cache.activeTemplateKey = entry.templateKey
     return .saved(
       try writeTemplateCacheProjection(
-        cache, baseManifest: read.loaded.manifest, priorProjectedSHA256: read.rawSummarySHA256,
+        cache, baseManifest: baseManifest, priorProjectedSHA256: read.rawSummarySHA256,
         meeting: id))
   }
 
   /// #5747: updates an edited template entry from reconciled disk cache and activates it.
   public func saveEditedTemplateSummary(
-    _ text: String, templateKey: String, checkboxesBaselineSHA256: String?, meeting id: UUID
+    _ text: String, templateKey: String, checkboxesBaselineSHA256: String?,
+    provenance: (inputs: SummaryInputs?, writtenInParts: Bool?, writer: MeetingDocumentsManifest.Writer?)? = nil,
+    meeting id: UUID
   ) throws -> CommittedTemplateCache? {
     historyChanges?.begin()
     defer { historyChanges?.finish(.meeting(id)) }
@@ -546,6 +560,12 @@ extension MeetingStore {
     }
     target.markdown = text
     target.origin = .userEdited
+    if let provenance {
+      target.inputs = provenance.inputs
+      target.templateFingerprint = provenance.inputs?.templateFingerprint
+      target.writtenInParts = provenance.inputs == nil ? nil : provenance.writtenInParts
+      target.writer = provenance.inputs == nil ? nil : provenance.writer
+    }
     target.checkboxesBaselineSHA256 = checkboxesBaselineSHA256
     if checkboxesBaselineSHA256 == nil { target.references = nil }
     target.updatedAt = Date()

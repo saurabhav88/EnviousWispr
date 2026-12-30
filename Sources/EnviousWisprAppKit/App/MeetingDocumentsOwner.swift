@@ -549,7 +549,9 @@ final class MeetingDocumentsOwner {
       store -> (MeetingDocumentsManifest, MeetingSummaryTemplateCache?) in
       if let key = savedTemplateKey,
         let committed = try store.saveEditedTemplateSummary(
-          text, templateKey: key, checkboxesBaselineSHA256: baselineSHA, meeting: meetingID)
+          text, templateKey: key, checkboxesBaselineSHA256: baselineSHA,
+          provenance: (inputs: inputs, writtenInParts: writtenInParts, writer: summaryWriter),
+          meeting: meetingID)
       {
         return (committed.manifest, committed.cache)
       }
@@ -672,11 +674,13 @@ final class MeetingDocumentsOwner {
     _ meetingID: UUID, templateKey: String, templateName: String, templateFingerprint: String?,
     text: String, inputs: SummaryInputs, writtenInParts: Bool,
     writer: MeetingDocumentsManifest.Writer, references: MeetingSummaryDocument?,
-    approvedUserEdit: String? = nil
+    approvedUserEdit: String? = nil,
+    publication: MeetingStore.SummaryPublication = .automatic
   ) async -> MeetingStore.TemplateSaveResult? {
     guard !forgotten.contains(meetingID), let entry = entries[meetingID], entry.load == .loaded
     else { return nil }
     if hasUnsavedSummary(meetingID) {
+      if case .replacing = publication { return .baseChanged }
       guard await flushSummary(meetingID) else { return nil }
     }
     let newEntry = MeetingSummaryTemplateCache.CachedSummary(
@@ -688,7 +692,7 @@ final class MeetingDocumentsOwner {
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
       try $0.saveTemplateSummaryEntry(
-        newEntry, approvedUserEdit: approvedUserEdit, meeting: meetingID)
+        newEntry, approvedUserEdit: approvedUserEdit, meeting: meetingID, publication: publication)
     }
     await deps.afterGeneratedWrite()
     guard generation(meetingID) == gen, var updated = entries[meetingID] else { return nil }
@@ -699,6 +703,8 @@ final class MeetingDocumentsOwner {
     case .success(let outcome):
       if case .saved(let committed) = outcome, let active = committed.cache.activeEntry {
         updated.summaryTemplateCache = committed.cache
+        updated.manifest.summaryPending = committed.manifest.summaryPending
+        updated.manifest.summaryMissed = committed.manifest.summaryMissed
         if updated.summaryEditRevision == editRevision {
           updated.summary = active.markdown
           updated.summaryReferences = active.references
@@ -895,7 +901,9 @@ final class MeetingDocumentsOwner {
         {
           if let key = savedTemplateKey,
             (try $0.saveEditedTemplateSummary(
-              text, templateKey: key, checkboxesBaselineSHA256: baselineSHA, meeting: meetingID))
+              text, templateKey: key, checkboxesBaselineSHA256: baselineSHA,
+              provenance: (inputs: inputs, writtenInParts: writtenInParts, writer: summaryWriter),
+              meeting: meetingID))
               != nil
           {
             return
