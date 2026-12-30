@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "measuredOn": "Apple M5 Max",
-  "note": "Every number a size card shows comes from here. The numbers are guidance for choosing a size, not research results (founder 2026-11-11): rounded values from our own measurements; each carries its receipt and states how it was reached and any difference from the shipped setup. A number belongs to the model files it was measured on: when a size's files change, its numbers go until there are numbers for the new files. Receipts are paths inside run 20261228-135617-ew-ios-eg1-1-1-training-4f3b (AgentArtifacts/enviouswispr-ios/runs/2026/12) unless they name another place. measuredOn is the Mac the polish time and memory were measured on.",
+  "note": "Every number a size card shows comes from here. The numbers are guidance for choosing a size, not research results (founder 2026-11-11): rounded values from our own measurements; each carries its receipt and states how it was reached and any difference from the shipped setup. A number belongs to the model files it was measured on: when a size's files change, its numbers go until there are numbers for the new files. Receipts are paths inside run 20261228-135617-ew-ios-eg1-1-1-training-4f3b (AgentArtifacts/enviouswispr-ios/runs/2026/12) unless they name another place. measuredOn is the Mac the polish time and memory were measured on, on 2026-12-30, with the engine of the dev build of 2026-12-29 (envious-decode sha256 1711fb28).",
   "sizes": {
     "full": {
       "englishPercent": {
@@ -13,6 +13,16 @@
         "value": 86,
         "receipt": "new/mac/full-m50/final-codex.txt; the replaced files' score: main checkout scripts/eval/runs/intl-sealed-2026-11/grading/<set>_newcore_full/summary.json",
         "measures": "pass + minor on the sealed exam in the ten languages other than English (de, es, fr, hi, it, nl, pl, pt, ru, zh), 2,890 dictations, reached in two steps: the replaced files' November score (2,488, blind Sol 6.1 low judge) plus the net change on the same dictations. The new files answer 249 of them differently; Codex (gpt-6.2-sol) read the old and the new answer of each blind: 21 better, 25 worse, net -4. 2,484 of 2,890 = 86.0%. Email dictations are a separate set and are not counted"
+      },
+      "polishMilliseconds": {
+        "value": 107,
+        "receipt": "facts/receipt-new_full.json:speed_fb_short40.p50_ms",
+        "measures": "p50 of 40 short English dictations (fb_short40), 80 timed requests, through the shipped helper, installed q6 files. A different engine build and day than the replaced files' November number (101), so the two are not a before and after; timed turn about on one engine with another, longer short set, the new files took 200.5 ms and the replaced ones 201.4 ms (new/mac/full-m50/speed-today-helper.json:result.short)"
+      },
+      "memoryBytes": {
+        "value": 5990322448,
+        "receipt": "facts/receipt-new_full.json:memory.peak_physical_footprint_bytes",
+        "measures": "peak physical footprint of the helper process (macOS count, polled every 20 ms) over the whole exam run, including the longest dictations; typical short dictations use less"
       }
     },
     "mini": {
@@ -25,6 +35,16 @@
         "value": 82,
         "receipt": "new/mac/mini-m70/final-codex.txt; the replaced files' score: main checkout scripts/eval/runs/intl-sealed-2026-11/grading/<set>_newcore_mini/summary.json",
         "measures": "pass + minor on the sealed exam in the ten languages other than English (de, es, fr, hi, it, nl, pl, pt, ru, zh), 2,890 dictations, reached in two steps: the replaced files' November score (2,375, blind Sol 6.1 low judge) plus the net change on the same dictations. The new files answer 373 of them differently; Codex (gpt-6.2-sol) read the old and the new answer of each blind: 47 better, 56 worse, net -9. 2,366 of 2,890 = 81.9%. Email dictations are a separate set and are not counted"
+      },
+      "polishMilliseconds": {
+        "value": 62,
+        "receipt": "facts/receipt-new_mini.json:speed_fb_short40.p50_ms",
+        "measures": "p50 of 40 short English dictations (fb_short40), 80 timed requests, through the shipped helper, installed q6 files. A different engine build and day than the replaced files' November number (55), so the two are not a before and after"
+      },
+      "memoryBytes": {
+        "value": 3096218312,
+        "receipt": "facts/receipt-new_mini.json:memory.peak_physical_footprint_bytes",
+        "measures": "peak physical footprint of the helper process (macOS count, polled every 20 ms) over the whole exam run, including the longest dictations; typical short dictations use less"
       }
     },
     "micro": {
@@ -37,6 +57,16 @@
         "value": 78,
         "receipt": "grader/final-mac-micro-j3q/changed.jsonl; the replaced files' score: main checkout scripts/eval/runs/intl-sealed-2026-11/grading/<set>_newcore_micro/summary.json",
         "measures": "pass + minor on the sealed exam in the ten languages other than English (de, es, fr, hi, it, nl, pl, pt, ru, zh), 2,890 dictations, reached in two steps: the replaced files' November score (2,040, blind Sol 6.1 low judge) plus the net change on the same dictations. The new files answer 1,121 of them differently; Codex (gpt-6.2-sol) read the old and the new answer of each blind: 333 better, 109 worse, net +224. 2,264 of 2,890 = 78.3%. Email dictations are a separate set and are not counted"
+      },
+      "polishMilliseconds": {
+        "value": 41,
+        "receipt": "facts/receipt-new_micro.json:speed_fb_short40.p50_ms",
+        "measures": "p50 of 40 short English dictations (fb_short40), 80 timed requests, through the shipped helper, installed q6 files. A different engine build and day than the replaced files' November number (35), so the two are not a before and after; timed turn about on one engine with another, longer short set, the new files took 48.8 ms and the replaced ones 52.4 ms (ship/eg1-micro-1.1-j3q/speed.json:result.short)"
+      },
+      "memoryBytes": {
+        "value": 1643792304,
+        "receipt": "facts/receipt-new_micro.json:memory.peak_physical_footprint_bytes",
+        "measures": "peak physical footprint of the helper process (macOS count, polled every 20 ms) over the whole exam run, including the longest dictations; typical short dictations use less"
       }
     }
   }
