@@ -42,8 +42,9 @@ public enum MeetingSummary {
   /// 3 (#4012 D8): the final answer starts with a "Title:" line naming the meeting.
   /// 4 (#4286): the final and combine calls carry the meeting facts block; new instructions.
   /// 5 (#4298): restores "never add" and says speaker labels are not linked to invitees.
-  /// 6 (#5745): natural 2-5 word titles, optional work-profile line, fact-first tone, adaptive Auto layout.
-  public static let promptVersion = 6
+  /// 6 (#3147 PR4A): reserved by `MeetingSummaryReferences.promptVersion` for qualified citations.
+  /// 7 (#5745): natural 2-5 word titles, optional work-profile line, fact-first tone, adaptive Auto layout.
+  public static let promptVersion = 7
 
   /// Whether the selected provider and model can write a summary, and why not (R44 capability
   /// matrix).

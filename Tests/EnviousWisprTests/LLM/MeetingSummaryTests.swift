@@ -1346,7 +1346,8 @@ struct MeetingSummaryTests {
     #expect(MeetingSummary.finalShape.contains("Title:"))
     #expect(MeetingSummary.finalShape.contains("2 to 5 word"))
     #expect(MeetingSummary.finalShape.contains("Open questions"))
-    #expect(MeetingSummary.promptVersion == 6)
+    #expect(MeetingSummary.promptVersion == 7)
+    #expect(MeetingSummary.promptVersion != MeetingSummaryReferences.promptVersion)
   }
 
   @Test("#5745: EG-M prompts enforce natural titles, optional work profile, and fact-first tone")
