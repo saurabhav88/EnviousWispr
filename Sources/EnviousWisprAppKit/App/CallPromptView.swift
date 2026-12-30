@@ -295,8 +295,8 @@ private struct CallPromptCard: View {
             )
             .font(.stHelper)
             .foregroundStyle(Color.stTextSecondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
@@ -355,7 +355,7 @@ private struct CallPromptCard: View {
       VStack(alignment: .leading, spacing: DesignSpacing.sm) {
         button(
           Self.disableAppLabel(app),
-          primary: true, action: actions.disableApp)
+          primary: true, allowWrap: true, action: actions.disableApp)
         button(
           LocalizedStringResource(
             "Open settings", comment: "EnviousMeet: opens the EnviousMeet settings page."),
@@ -392,7 +392,7 @@ private struct CallPromptCard: View {
   }
 
   private func button(
-    _ title: LocalizedStringResource, primary: Bool, dot: Bool = false,
+    _ title: LocalizedStringResource, primary: Bool, dot: Bool = false, allowWrap: Bool = false,
     action: @escaping @MainActor () -> Void
   ) -> some View {
     Button(action: action) {
@@ -403,13 +403,22 @@ private struct CallPromptCard: View {
             .frame(width: 8, height: 8)
             .accessibilityHidden(true)
         }
-        Text(resource(title))
-          .font(.system(size: 14, weight: .semibold))
-          .lineLimit(1)
-          .minimumScaleFactor(0.85)
+        Group {
+          if allowWrap {
+            Text(resource(title))
+              .multilineTextAlignment(.center)
+              .fixedSize(horizontal: false, vertical: true)
+          } else {
+            Text(resource(title))
+              .lineLimit(1)
+              .minimumScaleFactor(0.85)
+          }
+        }
+        .font(.system(size: 14, weight: .semibold))
       }
       .foregroundStyle(primary ? Color.white : Color.stTextPrimary)
       .padding(.horizontal, primary ? 12 : 16)
+      .padding(.vertical, allowWrap ? DesignSpacing.sm : 0)
       .frame(maxWidth: primary ? .infinity : nil, minHeight: 36)
       .background(
         primary ? Color.stAccentSolid : Color.clear, in: RoundedRectangle(cornerRadius: 10)

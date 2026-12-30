@@ -109,7 +109,9 @@ struct OverlayPanelSizeOwnershipTests {
     var countdownID: Int?
     var initialPresentationID: Int?
     let contents: [CallPromptContent] = [
-      .ask(zoom), .ask(zoom, disableAppName: "Zoom"), .countdown(zoom, secondsLeft: 10),
+      .ask(zoom), .ask(zoom, disableAppName: "Zoom"),
+      .ask(meet, disableAppName: "Réunions dans un navigateur"),
+      .countdown(zoom, secondsLeft: 10),
       .countdown(zoom, secondsLeft: 9),
       .lastTip(appName: "Microsoft Teams (Geschäfts- oder Schulkonto)"), .endConfirmation(meet),
       .notesWriting, .notesReady(meetingID: UUID()), .manualStart(.microphone(withCallSound: true)),
@@ -129,12 +131,19 @@ struct OverlayPanelSizeOwnershipTests {
       #expect(view.frame.size == container.bounds.size, "the card must follow its window")
       let identity = view.rootView.model.presentationID
       switch content {
-      case .ask:
-        shortHeight = placed.height
-        initialPresentationID = identity
-        prompt.show(content, actions: .init())
-        #expect(
-          view.rootView.model.presentationID == identity, "action refreshes do not replay entrance")
+      case .ask(_, let disableAppName):
+        if disableAppName == nil {
+          shortHeight = placed.height
+          initialPresentationID = identity
+          prompt.show(content, actions: .init())
+          #expect(
+            view.rootView.model.presentationID == identity,
+            "action refreshes do not replay entrance")
+        } else if disableAppName == "Réunions dans un navigateur" {
+          #expect(
+            placed.height > shortHeight,
+            "long wrapped mute label grows before the host places the card")
+        }
       case .countdown(_, secondsLeft: 10): countdownID = identity
       case .countdown(_, secondsLeft: 9):
         #expect(identity == countdownID, "countdown ticks do not recreate entrance motion")
