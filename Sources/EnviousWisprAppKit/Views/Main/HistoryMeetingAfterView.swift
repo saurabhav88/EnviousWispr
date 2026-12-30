@@ -1996,6 +1996,9 @@ extension HistoryMeetingAfterView {
     let summaryText = !summaryEdit.editingSummary ? meetings.documents.summary(meetingID) : nil
     if structuredDocument != nil || summaryText != nil {
       summaryProviderCreditLine
+      if meetings.documents.summarySaveFailed(meetingID) {
+        summarySaveFailedNotice
+      }
     }
     let lookupFeedbackFn: (String) -> (text: String, isMatch: Bool)? = { rowKey in
       guard let fb = relatedSourceFeedback, fb.rowKey == rowKey else { return nil }
@@ -2048,6 +2051,28 @@ extension HistoryMeetingAfterView {
 
   /// A summary with no validated structure (an edited, older or unqualified summary), read
   /// only, with no links. Edit summary opens the full summary controls.
+  fileprivate var summarySaveFailedNotice: some View {
+    HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+      Text(
+        "Your summary changes could not be saved.",
+        comment:
+          "History, a meeting: saving the user's edits to the summary failed; the edits stay in the app until a save works."
+      )
+      .foregroundStyle(.stError)
+      .fixedSize(horizontal: false, vertical: true)
+      Button {
+        Task { await meetings.documents.flushSummary(meetingID) }
+      } label: {
+        EnviousButtonLabel(
+          LocalizedStringResource(
+            "Try again", comment: "History, a meeting: saves the summary changes again."),
+          size: .medium)
+      }
+      .settingsButton(.quiet, size: .medium, isEnabled: true)
+    }
+    .font(.stHelper)
+  }
+
   fileprivate func readableSummary(
     _ text: String, refreshItems: @escaping () -> [HistoryMenuItem],
     onToggleTask: ((Int) -> Void)? = nil,
@@ -2057,27 +2082,6 @@ extension HistoryMeetingAfterView {
     let documents = meetings.documents
     return VStack(alignment: .leading, spacing: DesignSpacing.md) {
       MeetingSummaryStaleNotice(meetingID: meetingID, refreshItems: refreshItems)
-      if documents.summarySaveFailed(meetingID) {
-        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-          Text(
-            "Your summary changes could not be saved.",
-            comment:
-              "History, a meeting: saving the user's edits to the summary failed; the edits stay in the app until a save works."
-          )
-          .foregroundStyle(.stError)
-          .fixedSize(horizontal: false, vertical: true)
-          Button {
-            Task { await documents.flushSummary(meetingID) }
-          } label: {
-            EnviousButtonLabel(
-              LocalizedStringResource(
-                "Try again", comment: "History, a meeting: saves the summary changes again."),
-              size: .medium)
-          }
-          .settingsButton(.quiet, size: .medium, isEnabled: true)
-        }
-        .font(.stHelper)
-      }
       MeetingReadableSummary(
         blocks: MeetingReadableSummary.readableBlocks(text),
         onToggleTask: onToggleTask,
@@ -2143,6 +2147,7 @@ extension HistoryMeetingAfterView {
   ) {
     switch target {
     case .turn(let id):
+      notesPane.narrowPane = .transcript
       followState.showTurn(id)
       withAnimation(reduceMotion ? nil : .default) {
         proxy.scrollTo(TurnRowKey(turnID: id, occurrence: 0), anchor: .center)

@@ -299,6 +299,37 @@ public enum MeetingSummaryReferences {
     return title.trimmingCharacters(in: .whitespaces)
   }
 
+  /// Exact 0-based raw line index in `markdown` for each `(sectionIndex, itemIndex)` parsed by
+  /// `document(...)`, using the exact same heading/item rules so callers never guess ordinally.
+  public static func itemLineIndices(in markdown: String) -> [[Int]] {
+    var sections: [[Int]] = []
+    var title = ""
+    var itemLines: [Int] = []
+    func closeSection() {
+      if !itemLines.isEmpty || !title.isEmpty {
+        sections.append(itemLines)
+      }
+      itemLines = []
+    }
+    let lines = markdown.replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
+    for (rawIndex, line) in lines.enumerated() {
+      let (stripped, _) = strip(line)
+      let content = stripped.trimmingCharacters(in: .whitespaces)
+      if content.isEmpty { continue }
+      if let heading = headingTitle(content) {
+        closeSection()
+        title = heading
+        continue
+      }
+      let text = itemText(content)
+      guard !text.isEmpty else { continue }
+      itemLines.append(rawIndex)
+    }
+    closeSection()
+    return sections
+  }
+
   /// A bullet's text after its marker (`- `, `* `, `+ `, `1. `, `1) `); a paragraph unchanged.
   private static func itemText(_ line: String) -> String {
     for marker in ["- ", "* ", "+ "] where line.hasPrefix(marker) {

@@ -180,8 +180,9 @@ public enum MeetingSummarySourceLookup {
       let sharedNumbers = claimNumbers.intersection(c.numbers)
       let hasMultiDigitAnchor = sharedNumbers.contains(where: { $0.count >= 2 })
 
-      // Require >= 2 distinct informative matches OR 1 exact multi-digit numeric anchor.
-      guard overlap.count >= 2 || hasMultiDigitAnchor else { continue }
+      // Require >= 2 distinct informative matches including at least 1 non-numeric token so a
+      // shared dollar amount alone never links an unrelated topic (#5747 Codex R1).
+      guard overlap.count >= 2, overlap.contains(where: { !isNumericToken($0) }) else { continue }
 
       // Reject clear polarity/negation contradictions on anchored claims.
       if hasNegation(c.tokens) != claimNegated {

@@ -72,7 +72,6 @@ final class MeetingSummaryReferenceValidator: MeetingSummaryReferencing {
     }
     // #5747: preserve validated links across checkbox-only toggles.
     guard saved.origin == .userEdited,
-      saved.checkboxesOnlyEdit == true,
       let baseline = saved.checkboxesBaselineSHA256,
       MeetingDocumentHash.sameBytes(saved.sha256, shownHash),
       MeetingDocumentHash.sameBytes(

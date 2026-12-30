@@ -86,6 +86,8 @@ final class MeetingDocumentsOwner {
     /// there is none or it cannot be read. Never trusted alone: the reference validator checks
     /// it against the summary shown.
     var summaryReferences: MeetingSummaryDocument?
+    /// #5747: baseline hash for a pending checkbox-only edit; cleared on any regular text edit.
+    var pendingCheckboxBaselineSHA256: String?
   }
 
   /// What `ensureNotesDurable` found.
@@ -459,6 +461,7 @@ final class MeetingDocumentsOwner {
       entry.summary != text
     else { return }
     entry.summary = text
+    entry.pendingCheckboxBaselineSHA256 = nil
     entry.unsavedSummaryEdits += 1
     entry.summaryEditRevision += 1
     entries[meetingID] = entry
@@ -505,12 +508,12 @@ final class MeetingDocumentsOwner {
     let inputs = entry.manifest.summary?.inputs
     let writtenInParts = entry.manifest.summary?.writtenInParts
     let summaryWriter = entry.manifest.summary?.writer
+    let baselineSHA = entry.pendingCheckboxBaselineSHA256
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
       try $0.saveSummary(
         text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-        writer: summaryWriter, checkboxesOnlyEdit: nil, checkboxesBaselineSHA256: nil,
-        meeting: meetingID)
+        writer: summaryWriter, checkboxesBaselineSHA256: baselineSHA, meeting: meetingID)
     }
     await deps.afterEditWrite()
     guard generation(meetingID) == gen, var current = entries[meetingID] else { return }
@@ -525,84 +528,45 @@ final class MeetingDocumentsOwner {
       current.manifest.summaryMissed = manifest.summaryMissed
       current.manifest.summaryNoticeDismissed = manifest.summaryNoticeDismissed
       current.unsavedSummaryEdits = max(0, current.unsavedSummaryEdits - edits)
+      if current.unsavedSummaryEdits == 0 { current.pendingCheckboxBaselineSHA256 = nil }
       current.summarySaveFailed =
         current.summarySaveFailed && current.unsavedSummaryEdits > 0
       entries[meetingID] = current
     }
   }
 
-  /// #5747: toggles one task checkbox by its exact 0-based raw line index in `summary.md`,
-  /// saves immediately, keeps `inputs` unchanged (no false stale banner), and preserves
-  /// validated reference links when ONLY task-marker state changed.
+  /// #5747: toggles one task checkbox by its exact 0-based raw line index in `summary.md`
+  /// and routes the change immediately through the existing summary draft save path so
+  /// failure keeps the toggled draft and baseline pending for Try again and quit retry.
   @discardableResult
   func toggleSummaryCheckbox(_ meetingID: UUID, lineIndex: Int) async -> Bool {
-    guard !forgotten.contains(meetingID), let loadedEntry = entries[meetingID],
-      loadedEntry.load == .loaded
-    else { return false }
-    // Flush any pending summary text edit first so provenance matches the text on screen.
-    if hasUnsavedSummary(meetingID) {
-      guard await flushSummary(meetingID) else { return false }
-    }
     guard !forgotten.contains(meetingID), var entry = entries[meetingID],
       entry.load == .loaded, let current = entry.summary,
       let nextText = MeetingSummaryCheckboxes.toggle(in: current, lineIndex: lineIndex)
     else { return false }
-    summaryDebounceTasks.removeValue(forKey: meetingID)?.cancel()
-    let prevSummary = entry.summary
-    let prevManifestSummary = entry.manifest.summary
-    let onlyCheckboxes: Bool?
     let baselineSHA: String?
-    if let saved = prevManifestSummary, saved.origin == .generated,
+    if let pending = entry.pendingCheckboxBaselineSHA256 {
+      baselineSHA = pending
+    } else if entry.unsavedSummaryEdits == 0,
+      let saved = entry.manifest.summary, saved.origin == .generated,
       let refs = entry.summaryReferences,
       MeetingDocumentHash.sameBytes(saved.sha256, refs.renderedMarkdownSHA256)
     {
-      onlyCheckboxes = true
       baselineSHA = MeetingDocumentHash.sha256(
         MeetingSummaryCheckboxes.normalizingTaskMarkers(current))
-    } else if let saved = prevManifestSummary, saved.checkboxesOnlyEdit == true,
-      let existingBaseline = saved.checkboxesBaselineSHA256
+    } else if entry.unsavedSummaryEdits == 0,
+      let existingBaseline = entry.manifest.summary?.checkboxesBaselineSHA256
     {
-      onlyCheckboxes = true
       baselineSHA = existingBaseline
     } else {
-      onlyCheckboxes = nil
       baselineSHA = nil
     }
-    let inputs = prevManifestSummary?.inputs
-    let writtenInParts = prevManifestSummary?.writtenInParts
-    let summaryWriter = prevManifestSummary?.writer
     entry.summary = nextText
+    entry.pendingCheckboxBaselineSHA256 = baselineSHA
     entry.summaryEditRevision += 1
     entry.unsavedSummaryEdits += 1
     entries[meetingID] = entry
-    let gen = generation(meetingID)
-    var savedResult: Result<MeetingDocumentsManifest, Error> = .failure(
-      MeetingStore.DocumentError.meetingMissing)
-    await enqueueSave(meetingID) { owner in
-      savedResult = await owner.perform(meetingID) { store in
-        try store.saveSummary(
-          nextText, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-          writer: summaryWriter, checkboxesOnlyEdit: onlyCheckboxes,
-          checkboxesBaselineSHA256: baselineSHA, meeting: meetingID)
-      }
-    }
-    guard generation(meetingID) == gen, var updated = entries[meetingID] else { return false }
-    switch savedResult {
-    case .failure(let error):
-      deps.log("meeting summary checkbox save failed error=\(type(of: error))")
-      updated.summary = prevSummary
-      updated.manifest.summary = prevManifestSummary
-      updated.unsavedSummaryEdits = max(0, updated.unsavedSummaryEdits - 1)
-      updated.summarySaveFailed = true
-      entries[meetingID] = updated
-      return false
-    case .success(let manifest):
-      updated.manifest.summary = manifest.summary
-      updated.unsavedSummaryEdits = max(0, updated.unsavedSummaryEdits - 1)
-      updated.summarySaveFailed = false
-      entries[meetingID] = updated
-      return true
-    }
+    return await flushSummary(meetingID)
   }
 
   /// Saves a generated summary through the store's checked write (#3972 R46): never over the
@@ -755,12 +719,13 @@ final class MeetingDocumentsOwner {
       let inputs = entry.manifest.summary?.inputs
       let writtenInParts = entry.manifest.summary?.writtenInParts
       let summaryWriter = entry.manifest.summary?.writer
+      let baselineSHA = entry.pendingCheckboxBaselineSHA256
       let outcome = writer.runBounded(
         until: deadline,
         {
           _ = try $0.saveSummary(
             text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-            writer: summaryWriter, checkboxesOnlyEdit: nil, checkboxesBaselineSHA256: nil,
+            writer: summaryWriter, checkboxesBaselineSHA256: baselineSHA,
             meeting: meetingID)
         },
         late: { _ in })

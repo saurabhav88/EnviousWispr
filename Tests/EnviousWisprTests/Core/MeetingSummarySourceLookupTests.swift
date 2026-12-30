@@ -175,6 +175,15 @@ struct MeetingSummarySourceLookupTests {
         notes: [],
         expected: nil),
 
+      Case(
+        name: "shared dollar amount alone never links unrelated topic (Codex R1 P2)",
+        claim: "Acme renewal approved at $15,000",
+        turns: [
+          Self.turn("t1", "For Acme, that gets the green light. It comes to fifteen thousand.", 100),
+          Self.turn("t2", "The office catering estimate is $15,000.", 200),
+        ],
+        notes: [],
+        expected: nil),
       // Weak overlap (must reject)
       Case(
         name: "weak unrelated claim",

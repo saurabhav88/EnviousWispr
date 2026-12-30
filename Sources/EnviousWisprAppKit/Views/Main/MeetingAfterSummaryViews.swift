@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprServices
 import SwiftUI
 
@@ -190,14 +191,16 @@ struct MeetingAfterSummarySections: View {
 
   private var taskLineIndicesByItemID: [UUID: Int] {
     guard let summaryMarkdown else { return [:] }
-    let rawLines = MeetingSummaryCheckboxes.taskLines(in: summaryMarkdown).map(\.lineIndex)
+    let matrix = MeetingSummaryReferences.itemLineIndices(in: summaryMarkdown)
+    guard matrix.count == document.sections.count else { return [:] }
     var map: [UUID: Int] = [:]
-    var cursor = 0
-    for section in document.sections {
-      for item in section.items {
-        if case .task = Self.displayItem(item.text), cursor < rawLines.count {
-          map[item.id] = rawLines[cursor]
-          cursor += 1
+    for (sIdx, section) in document.sections.enumerated() {
+      guard matrix[sIdx].count == section.items.count else { continue }
+      for (iIdx, item) in section.items.enumerated() {
+        let rawLine = matrix[sIdx][iIdx]
+        // Only wire toggle when the shared checkbox parser recognizes this exact raw line.
+        if MeetingSummaryCheckboxes.isDone(in: summaryMarkdown, lineIndex: rawLine) != nil {
+          map[item.id] = rawLine
         }
       }
     }

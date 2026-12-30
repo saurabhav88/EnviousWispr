@@ -144,7 +144,7 @@ struct MeetingSummaryCheckboxesTests {
     let toggled = await owner.toggleSummaryCheckbox(meetingID, lineIndex: 2)
     #expect(toggled)
     #expect(owner.manifest(meetingID)?.summary?.origin == MeetingDocumentsManifest.Origin.userEdited)
-    #expect(owner.manifest(meetingID)?.summary?.checkboxesOnlyEdit == true)
+    #expect(owner.manifest(meetingID)?.summary?.checkboxesBaselineSHA256 != nil)
     #expect(owner.manifest(meetingID)?.summary?.inputs == inputs)
     #expect(validator.document(for: meetingID) != nil)
     #expect(validator.validatedSource(for: item1.id, meetingID: meetingID) != nil)
@@ -170,7 +170,7 @@ struct MeetingSummaryCheckboxesTests {
       meetingID,
       "## Action items\n- [x] Send updated proposal to Diana\n- [x] Schedule kickoff call")
     #expect(await owner2.flushSummary(meetingID))
-    #expect(owner2.manifest(meetingID)?.summary?.checkboxesOnlyEdit == nil)
+    #expect(owner2.manifest(meetingID)?.summary?.checkboxesBaselineSHA256 == nil)
     #expect(validator2.document(for: meetingID) == nil)
   }
 
@@ -190,5 +190,69 @@ struct MeetingSummaryCheckboxesTests {
     #expect(
       MeetingAfterSummarySections.resolvedTaskDone(
         fallbackDone: true, summaryMarkdown: toggled, lineIndex: 99) == true)
+  }
+
+  @Test("itemLineIndices maps numbered and bulleted lines without ordinal drift (Codex R1 P1)")
+  func itemLineIndicesMapsExactRawLines() {
+    let markdown = "## Action items\n1. [ ] Send deck\n- [ ] Book room"
+    let matrix = MeetingSummaryReferences.itemLineIndices(in: markdown)
+    #expect(matrix == [[1, 2]])
+    #expect(MeetingSummaryCheckboxes.isDone(in: markdown, lineIndex: 1) == nil)
+    #expect(MeetingSummaryCheckboxes.isDone(in: markdown, lineIndex: 2) == false)
+  }
+
+  @MainActor
+  @Test("failed checkbox save keeps toggled draft and baseline pending for Try again (Codex R1 P2)")
+  func failedCheckboxSaveKeepsDraftForRetry() async throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("ew-5747-cb-fail-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+
+    let store = MeetingStore(root: tempDir)
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    record.state = .ready
+    try store.create(record)
+    let meetingID = record.id
+
+    let turnSource = MeetingSummaryTurnSource(id: "t1", speaker: "You", text: "[ ] Send deck")
+    let sources = MeetingSummaryReferenceSources(turns: [turnSource], notes: [])
+    let inputs = SummaryInputs(
+      transcriptSHA256: "tx", notesRevision: 0, speakerNamesSHA256: "sp",
+      promptVersion: MeetingSummaryReferences.promptVersion,
+      providerID: "appleIntelligence", configurationSHA256: "cfg")
+    let tagged = "## Action items\n- [ ] Send deck [T1]"
+    let summary = "## Action items\n- [ ] Send deck"
+    let refDoc = try #require(
+      MeetingSummaryReferences.document(
+        taggedSummary: tagged, summary: summary, sources: sources, inputs: inputs))
+    _ = try store.saveGeneratedSummary(
+      summary, inputs: inputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: meetingID)
+    try store.saveSummaryReferences(try MeetingSummaryReferences.encode(refDoc), meeting: meetingID)
+
+    let writer = MeetingFileWriter(store: store, writeRecord: { try $0.save($1) })
+    let owner = MeetingDocumentsOwner(
+      writer: writer, dependencies: .init(debounce: {}, log: { _ in }))
+    #expect(await owner.load(meetingID))
+
+    // Simulate temporary write failure by marking meeting deleting, then restore for retry.
+    var blocked = record
+    blocked.deletionRequested = true
+    try store.save(blocked)
+
+    let ok1 = await owner.toggleSummaryCheckbox(meetingID, lineIndex: 1)
+    #expect(ok1 == false)
+    #expect(owner.summary(meetingID)?.contains("- [x] Send deck") == true)
+    #expect(owner.hasUnsavedSummary(meetingID) == true)
+    #expect(owner.summarySaveFailed(meetingID) == true)
+
+    // Restore folder writability and call Try again (flushSummary).
+    try store.save(record)
+    let ok2 = await owner.flushSummary(meetingID)
+    #expect(ok2 == true)
+    #expect(owner.hasUnsavedSummary(meetingID) == false)
+    #expect(owner.summarySaveFailed(meetingID) == false)
+    #expect(owner.manifest(meetingID)?.summary?.checkboxesBaselineSHA256 != nil)
   }
 }

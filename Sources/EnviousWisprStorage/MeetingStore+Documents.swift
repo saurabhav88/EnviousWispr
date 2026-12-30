@@ -137,7 +137,7 @@ extension MeetingStore {
         manifest.summary = MeetingDocumentsManifest.Summary(
           sha256: summaryHash, origin: .userEdited, inputs: manifest.summary?.inputs,
           writtenInParts: manifest.summary?.writtenInParts, writer: manifest.summary?.writer,
-          checkboxesOnlyEdit: nil, checkboxesBaselineSHA256: nil)
+          checkboxesBaselineSHA256: nil)
         repaired = true
       }
     } else if manifest.summary != nil {
@@ -256,8 +256,7 @@ extension MeetingStore {
   public func saveSummary(
     _ text: String, origin: MeetingDocumentsManifest.Origin, inputs: SummaryInputs?,
     writtenInParts: Bool? = nil, writer: MeetingDocumentsManifest.Writer? = nil,
-    checkboxesOnlyEdit: Bool? = nil, checkboxesBaselineSHA256: String? = nil,
-    meeting id: UUID
+    checkboxesBaselineSHA256: String? = nil, meeting id: UUID
   ) throws -> MeetingDocumentsManifest {
     historyChanges?.begin()
     defer { historyChanges?.finish(.meeting(id)) }
@@ -268,7 +267,6 @@ extension MeetingStore {
       sha256: MeetingDocumentHash.sha256(text), origin: origin, inputs: inputs,
       writtenInParts: inputs == nil ? nil : writtenInParts,
       writer: inputs == nil ? nil : writer,
-      checkboxesOnlyEdit: checkboxesOnlyEdit,
       checkboxesBaselineSHA256: checkboxesBaselineSHA256)
     try Self.atomicWrite(Data(text.utf8), to: summaryURL(for: id))
     try writeManifest(next, meeting: id)
