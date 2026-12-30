@@ -189,8 +189,9 @@ public enum MeetingSummarySourceLookup {
         continue
       }
 
-      // Reject numeric/period/currency conflicts (e.g. "$120/year" vs "$120/month", "$50" vs "£50").
-      if !claimNumbers.isEmpty, !c.numbers.isEmpty, sharedNumbers.isEmpty {
+      // Reject numeric/period/currency conflicts (e.g. "$120/year" vs "$120/month", "$50" vs "£50",
+      // or "Q3 ... 25 percent" vs "Q3 ... 10 percent").
+      if !claimNumbers.isEmpty, !c.numbers.isEmpty, !claimNumbers.isSubset(of: c.numbers) {
         continue
       }
       if !claimPeriods.isEmpty {
@@ -261,6 +262,10 @@ public enum MeetingSummarySourceLookup {
   }
 
   private static func tokenize(_ text: String) -> [String] {
+    let normalized = text
+      .replacingOccurrences(of: "\u{2019}", with: "'")
+      .replacingOccurrences(of: "\u{2018}", with: "'")
+      .replacingOccurrences(of: "\u{02BC}", with: "'")
     var tokens: [String] = []
     var current = ""
     func flush() {
@@ -269,7 +274,7 @@ public enum MeetingSummarySourceLookup {
         current.removeAll(keepingCapacity: true)
       }
     }
-    for ch in text {
+    for ch in normalized {
       if ch.isLetter || ch.isNumber || ch == "'" {
         current.append(ch)
       } else if (ch == "," || ch == ".") && current.last?.isNumber == true {
@@ -316,6 +321,7 @@ public enum MeetingSummarySourceLookup {
 
   private static func isNumericToken(_ token: String) -> Bool {
     token.contains(where: \.isNumber)
+      && token.allSatisfy { $0.isNumber || $0 == "," || $0 == "." }
   }
 
   private static func normalizeNumber(_ token: String) -> String {

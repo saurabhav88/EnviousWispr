@@ -184,6 +184,22 @@ struct MeetingSummarySourceLookupTests {
         ],
         notes: [],
         expected: nil),
+      Case(
+        name: "conflicting figure rejected even when Q3 label matches (Cloud Codex P2)",
+        claim: "Q3 contract renewal increased by 25 percent",
+        turns: [
+          Self.turn("t1", "Q3 contract renewal increased by 10 percent after discount.", 100),
+        ],
+        notes: [],
+        expected: nil),
+      Case(
+        name: "curly apostrophe negation rejected (Cloud Codex P2)",
+        claim: "Ship the legacy importer this week",
+        turns: [
+          Self.turn("t1", "We don\u{2019}t ship the legacy importer this week.", 100),
+        ],
+        notes: [],
+        expected: nil),
       // Weak overlap (must reject)
       Case(
         name: "weak unrelated claim",
