@@ -13,7 +13,7 @@
  */
 
 import {
-  ENV_ONLY,
+  MAC_PRODUCTION_CLAUSE,
   PER_USER_LIST_LIMIT,
   PostHogQueryError,
   RETRYABLE_POSTHOG_STATUSES,
@@ -36,7 +36,7 @@ const DEFAULT_PROVIDER = "appleIntelligence";
 
 /** The day's active-user population (successful dictators), used once as an
  * IN-membership test inside onboardActivateSql's `activated` column - see
- * that query below. Deliberately ${ENV_ONLY}, not the full production
+ * that query below. Deliberately ${MAC_PRODUCTION_CLAUSE}, not the full production
  * predicate: every row this set is tested against already came from
  * onboardActivateSql's own outer `WHERE ... AND ${prod}` on
  * onboarding.completed, so a dev-tainted id can never appear on the outer
@@ -51,20 +51,20 @@ const DEFAULT_PROVIDER = "appleIntelligence";
 function activeUsersSubquery(win) {
   return `SELECT DISTINCT distinct_id FROM events
     WHERE event = 'dictation.completed' AND properties.result = 'success'
-      AND ${ENV_ONLY} AND ${win}`;
+      AND ${MAC_PRODUCTION_CLAUSE} AND ${win}`;
 }
 
 /** Polish tier-a: latest llm_provider across settings.snapshot and
  * settings.changed, restricted to a literal list of already-known active-user
  * ids (rather than a re-evaluated subquery, which timed out).
  *
- * Deliberately uses ${ENV_ONLY} rather than the full production predicate.
+ * Deliberately uses ${MAC_PRODUCTION_CLAUSE} rather than the full production predicate.
  * Every active id came from engineAndTierBSql, which already applied the
  * full predicate, including the whole-history dev-ID exclusion. Repeating
  * that exclusion twice inside this UNION adds substantial work without
  * changing results. Live A/B verification found identical provider
  * attribution for all active users. This argument is local to tier-a and to
- * activeUsersSubquery's own, separately-derived use of ${ENV_ONLY} below;
+ * activeUsersSubquery's own, separately-derived use of ${MAC_PRODUCTION_CLAUSE} below;
  * every other query keeps the full dev-exclusion via
  * `productionClauseFor`. */
 function tierASqlFor(activeIds, endTs) {
@@ -74,13 +74,13 @@ function tierASqlFor(activeIds, endTs) {
     FROM (
       SELECT distinct_id, properties.llm_provider AS value, timestamp AS ts
       FROM events
-      WHERE event = 'settings.snapshot' AND ${ENV_ONLY}
+      WHERE event = 'settings.snapshot' AND ${MAC_PRODUCTION_CLAUSE}
         AND distinct_id IN (${ids})
         AND timestamp < '${endTs}'
       UNION ALL
       SELECT distinct_id, properties.to AS value, timestamp AS ts
       FROM events
-      WHERE event = 'settings.changed' AND properties.setting = 'llm_provider' AND ${ENV_ONLY}
+      WHERE event = 'settings.changed' AND properties.setting = 'llm_provider' AND ${MAC_PRODUCTION_CLAUSE}
         AND distinct_id IN (${ids})
         AND timestamp < '${endTs}'
     )

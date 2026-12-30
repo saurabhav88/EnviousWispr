@@ -49,6 +49,7 @@ import {
   runLimited,
   resolveDevIds as rawResolveDevIds,
   productionClauseFor,
+  MAC_PRODUCTION_CLAUSE,
   querySection as rawQuerySection,
   rowsToObjects,
   sqlIdList,
@@ -249,7 +250,7 @@ test("resolveBuckets: zero active users is not a divide-by-zero / throw case", (
 
 // ---- productionClauseFor (#1720) ----
 
-test("productionClauseFor: empty dev-id list uses bare ENV_ONLY, never NOT IN ()", () => {
+test("productionClauseFor: empty dev-id list uses the bare Mac production clause, never NOT IN ()", () => {
   const clause = productionClauseFor([]);
   assert.doesNotMatch(clause, /NOT IN/);
   assert.match(clause, /properties\.environment = 'production'/);
@@ -258,6 +259,15 @@ test("productionClauseFor: empty dev-id list uses bare ENV_ONLY, never NOT IN ()
 test("productionClauseFor: non-empty list appends a literal NOT IN exclusion", () => {
   const clause = productionClauseFor(["dev-1", "dev-2"]);
   assert.match(clause, /NOT IN \('dev-1', 'dev-2'\)/);
+});
+
+test("productionClauseFor: counts the Mac app only, keeping rows with no app, with and without dev ids", () => {
+  const mac = "properties.environment = 'production' AND coalesce(properties.app, 'enviouswispr') = 'enviouswispr'";
+  assert.equal(productionClauseFor([]), mac);
+  const withDev = productionClauseFor(["dev-1"]);
+  assert.ok(withDev.startsWith(mac), withDev);
+  assert.match(withDev, /AND distinct_id NOT IN \('dev-1'\)$/);
+  assert.doesNotMatch(withDev, /\bOR\b/);
 });
 
 // ---- adoption section formatting ----
@@ -1275,7 +1285,7 @@ function mockPostHog({ failQuery, failWith, appcast, discordStatus, onDiscord } 
       return fakeResponse(failWith);
     }
     // dev_ids: empty list is the common, valid case - keeps every downstream
-    // query's ${prod} predicate as plain ENV_ONLY in these tests.
+    // query's ${prod} predicate as the bare Mac production clause in these tests.
     if (queryName === "dev_ids") {
       // `columns` is REQUIRED: a real PostHog response always carries it, and
       // resolveDevIds checks it because zero rows is a legitimate state and a
@@ -1608,7 +1618,7 @@ test("source guardrail: tier-a may omit dev exclusion only while active ids come
 
   const tierAFunction = src.match(/function tierASqlFor\([\s\S]*?\n}\n/)?.[0];
   assert.ok(tierAFunction, "expected tierASqlFor");
-  assert.match(tierAFunction, /\$\{ENV_ONLY\}/);
+  assert.match(tierAFunction, /\$\{MAC_PRODUCTION_CLAUSE\}/);
   assert.doesNotMatch(tierAFunction, /\$\{prod\}/);
   assert.equal(
     (tierAFunction.match(/distinct_id IN \(\$\{ids\}\)/g) || []).length,
@@ -1623,7 +1633,7 @@ test("source guardrail: onboard-activate's active-user lookup may omit dev exclu
 
   const activeUsersFunction = src.match(/function activeUsersSubquery\([\s\S]*?\n}\n/)?.[0];
   assert.ok(activeUsersFunction, "expected activeUsersSubquery");
-  assert.match(activeUsersFunction, /\$\{ENV_ONLY\}/);
+  assert.match(activeUsersFunction, /\$\{MAC_PRODUCTION_CLAUSE\}/);
   assert.doesNotMatch(activeUsersFunction, /\$\{prod\}/);
 
   const onboardActivateQuery = src.match(/const onboardActivateSql = `([\s\S]*?)`;/)?.[1];
@@ -1631,8 +1641,16 @@ test("source guardrail: onboard-activate's active-user lookup may omit dev exclu
   assert.match(
     onboardActivateQuery,
     /WHERE event = 'onboarding\.completed' AND \$\{prod\} AND \$\{win\}/,
-    "the outer onboarding.completed filter must keep the full production predicate - activeUsersSubquery's env-only shortcut depends on it"
+    "the outer onboarding.completed filter must keep the full production predicate - activeUsersSubquery's shorter Mac production clause depends on it"
   );
+});
+
+test("adoption inner subqueries use the Mac production clause", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../src/adoption.js", import.meta.url), "utf8");
+  const tierAFunction = src.match(/function tierASqlFor\([\s\S]*?\n}\n/)?.[0];
+  assert.equal((tierAFunction.match(/\$\{MAC_PRODUCTION_CLAUSE\}/g) || []).length, 2, "both UNION branches");
+  assert.match(MAC_PRODUCTION_CLAUSE, /coalesce\(properties\.app, 'enviouswispr'\) = 'enviouswispr'/);
 });
 
 test("source guardrail: all 6 primary *Sql builders reference the shared ${prod} predicate, none re-embeds a raw dev-exclusion subquery", async () => {
