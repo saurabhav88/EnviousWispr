@@ -353,7 +353,7 @@ test("never more than 2 PostHog requests in flight, and the cap is actually reac
   assert.equal(h.state.peakInFlight, 2, "cap must be reached, not merely never exceeded");
 });
 
-test("a clean run makes exactly 8 PostHog requests: 1 preflight + 7 metrics", async () => {
+test("a clean run makes exactly 14 PostHog requests: 1 preflight + 13 metrics", async () => {
   const h = harness();
   await h.run();
   // Equality, so both an added query and a silently dropped one fail.
