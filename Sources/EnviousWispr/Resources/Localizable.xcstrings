@@ -40248,6 +40248,29 @@
         }
       }
     },
+    "Long meeting: this summary was written in parts. Local EG-M or some cloud models can fit longer meetings in one piece." : {
+      "comment" : "History, a meeting summarized in parts by Apple Intelligence on a 16 GB or larger Mac. Explains that local EG-M or some cloud AI models (OpenAI, Gemini, Claude) can summarize longer meetings in a single pass. Says some, not all, and does not promise unlimited meeting length.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langes Meeting: Diese Zusammenfassung wurde in Teilen erstellt. Lokales EG-M oder manche Cloud-Modelle fassen auch längere Meetings in einem Durchgang zusammen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reunión larga: este resumen se creó por partes. EG-M local o algunos modelos en la nube pueden resumir reuniones más largas de una sola vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunion longue\u00a0: ce résumé a été rédigé en plusieurs parties. EG-M local ou certains modèles cloud peuvent résumer des réunions plus longues en une seule fois."
+          }
+        }
+      }
+    },
     "Long meeting: this summary was written in parts. Some cloud models can fit longer meetings in one piece." : {
       "comment" : "History, a meeting summarized in parts by Apple Intelligence. Explains that some cloud AI models (OpenAI, Gemini, Claude) can summarize longer meetings in a single pass. Says some, not all, and does not promise unlimited meeting length.",
       "localizations" : {
