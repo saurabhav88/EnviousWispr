@@ -88,10 +88,11 @@ final class EGOneSizeUpgrades {
 
   private func retryFailedSizes() async {
     guard pass == nil, sizes.contains(where: \.coordinator.awaitsRetry) else { return }
+    // Only new files wake the size's runtime: its check of a missing model would replace the
+    // reason of a failure that now needs the user.
     await runPass {
       guard $0.awaitsRetry else { return false }
-      await $0.runLaunch()
-      return !$0.awaitsRetry
+      return await $0.runLaunch()
     }
   }
 

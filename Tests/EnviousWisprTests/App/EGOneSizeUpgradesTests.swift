@@ -73,6 +73,13 @@ struct EGOneSizeUpgradesTests {
     }
   }
 
+  private final class FreeDisk: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes = Int64.max
+    func set(_ value: Int64) { lock.withLock { bytes = value } }
+    var value: Int64 { lock.withLock { bytes } }
+  }
+
   private final class Mac {
     let root = TestTemporaryDirectory.url.appendingPathComponent(
       "eg1-size-upgrades-\(UUID().uuidString)", isDirectory: true)
@@ -80,6 +87,7 @@ struct EGOneSizeUpgradesTests {
     let settings: SettingsManager
     let controller: ModelDeliveryController
     let log = DeliveryLog()
+    let freeDisk = FreeDisk()
     let scope = "/eg1-size-upgrades-\(UUID().uuidString)/"
     let retryWaits: RetryWaits
     var installs: [EGOneSizeUpgrades.Install] = []
@@ -91,7 +99,9 @@ struct EGOneSizeUpgradesTests {
       retryWaits = RetryWaits()
       let suite = "eg1-size-upgrades-\(UUID().uuidString)"
       store = try #require(TestDefaults.suite(suite))
-      controller = ModelDeliveryController(defaults: TestDefaults.suite(suite)!)
+      controller = ModelDeliveryController(
+        defaults: TestDefaults.suite(suite)!,
+        availableDiskBytes: { [freeDisk] _ in freeDisk.value })
       settings = SettingsManager(defaults: store)
       settings.onboardingState = onboarding
       DeliveryStubProtocol.beginScope(pathPrefix: scope)
@@ -153,21 +163,24 @@ struct EGOneSizeUpgradesTests {
       try #require(installs.first { $0.size == size })
     }
 
-    /// An older revision was admitted: its record, and a file the new revision does not have.
+    /// An older revision was admitted: its record and its files. With the new files in place, one
+    /// file the new revision does not have; otherwise the older version of every file.
     @MainActor
     func putOlderRevision(_ sizes: EGOneSize..., newFilesInPlace: Bool = true) throws {
       for size in sizes {
         let registration = try install(size).registration
-        let files =
-          newFilesInPlace ? EGOneMLXDeliveryTests.modelFiles.map { ($0.path, $0.content) } : []
-        for (path, content) in files + [("older.safetensors", Data("older".utf8))] {
+        let older = Data("older".utf8)
+        let recorded =
+          newFilesInPlace ? ["older.safetensors"] : EGOneMLXDeliveryTests.modelFiles.map(\.path)
+        let new = EGOneMLXDeliveryTests.modelFiles.map { ($0.path, $0.content) }
+        for (path, content) in (newFilesInPlace ? new : []) + recorded.map({ ($0, older) }) {
           let url = registration.installDirectory.appendingPathComponent(path)
           try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
           try content.write(to: url)
         }
         let current = registration.manifest.identity
-        let older = ModelIdentity(
+        let prior = ModelIdentity(
           family: current.family, name: current.name, revision: "rev-a", variant: current.variant,
           runtimeABI: current.runtimeABI)
         try FileManager.default.createDirectory(
@@ -175,10 +188,10 @@ struct EGOneSizeUpgradesTests {
         try JSONEncoder().encode(
           CacheAdmission.AdmissionMarker(
             manifestDigest: "older", admittedAt: Date(timeIntervalSince1970: 1),
-            files: [.init(path: "older.safetensors", sizeBytes: 5, mtime: 1)])
+            files: recorded.map { .init(path: $0, sizeBytes: 5, mtime: 1) })
         ).write(
           to: registration.metadataDirectory.appendingPathComponent(
-            "\(older.cacheKey).admission.json"))
+            "\(prior.cacheKey).admission.json"))
       }
     }
 
@@ -277,6 +290,15 @@ struct EGOneSizeUpgradesTests {
     await upgrades.runLaunch()
     #expect(await mac.admitted().isEmpty, "precondition: the server refused both sizes")
     #expect(mac.requests(.full) > 0 && mac.requests(.mini) > 0)
+    for size in [EGOneSize.full, .mini] {
+      let folder = try mac.install(size).registration.installDirectory
+      for file in EGOneMLXDeliveryTests.modelFiles {
+        #expect(
+          FileManager.default.fileExists(atPath: folder.appendingPathComponent(file.path).path)
+            == false,
+          "precondition: the first attempt deleted every older file")
+      }
+    }
 
     mac.activated = []
     mac.serve(.full)
@@ -312,6 +334,26 @@ struct EGOneSizeUpgradesTests {
 
     #expect(await finished.wait())
     #expect(await mac.admitted() == [.mini])
+  }
+
+  @Test("a retry stopped by a full disk is left to the user, its reason untouched")
+  func aFullDiskIsNotAskedAgain() async throws {
+    let mac = try await Mac()
+    defer { try? FileManager.default.removeItem(at: mac.root) }
+    try mac.putOlderRevision(.mini, newFilesInPlace: false)
+    let upgrades = mac.launch()
+    await upgrades.runLaunch()
+    let asked = mac.requests(.mini)
+    mac.activated = []
+    mac.serve(.mini)
+
+    mac.freeDisk.set(0)
+    await upgrades.networkDidReturn()
+    #expect(mac.activated.isEmpty, "asking the runtime would replace the disk message")
+
+    mac.freeDisk.set(.max)
+    await upgrades.networkDidReturn()
+    #expect(mac.requests(.mini) == asked)
   }
 
   enum Refusal: CaseIterable { case cancel, remove }
