@@ -62,16 +62,21 @@ public struct MeetingDocumentsManifest: Sendable, Equatable, Codable {
     /// Who wrote the generated text this came from (#5652); edits keep it. Nil when unknown: no
     /// inputs, or a file written before this field.
     public var writer: Writer?
+    /// #5747: SHA-256 of the validated original summary with all task markers normalized to `[ ]`.
+    /// Non-nil ONLY when this `.userEdited` summary differs from its validated original in
+    /// task-checkbox state alone; cleared on any non-checkbox edit.
+    public var checkboxesBaselineSHA256: String?
 
     public init(
       sha256: String, origin: Origin, inputs: SummaryInputs?, writtenInParts: Bool? = nil,
-      writer: Writer? = nil
+      writer: Writer? = nil, checkboxesBaselineSHA256: String? = nil
     ) {
       self.sha256 = sha256
       self.origin = origin
       self.inputs = inputs
       self.writtenInParts = writtenInParts
       self.writer = writer
+      self.checkboxesBaselineSHA256 = checkboxesBaselineSHA256
     }
   }
 

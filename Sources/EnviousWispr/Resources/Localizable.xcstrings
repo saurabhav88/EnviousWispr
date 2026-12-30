@@ -882,6 +882,29 @@
         }
       }
     },
+    "No close match found" : {
+      "comment" : "History meeting summary: shown when no reliable local passage matches a bullet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passende Stelle gefunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró un pasaje cercano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun passage proche trouvé"
+          }
+        }
+      }
+    },
     "Not active: Start / stop meeting (%@) uses these keys. Choose another." : {
       "comment" : "Keybinds settings: a conflict warning. Start / stop meeting is the name of a keybind. %@ is a key combination, such as Right ⌘.",
       "localizations" : {
@@ -1922,6 +1945,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atajo para “Grabar y traducir”"
+          }
+        }
+      }
+    },
+    "Related passage" : {
+      "comment" : "History meeting summary: label shown after an approximate local source jump.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugehörige Stelle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasaje relacionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passage associé"
           }
         }
       }
@@ -3132,6 +3178,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utilisez votre forfait Plus ou Pro."
+          }
+        }
+      }
+    },
+    "View source" : {
+      "comment" : "History meeting summary: on-demand approximate source lookup button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver fuente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir la source"
           }
         }
       }

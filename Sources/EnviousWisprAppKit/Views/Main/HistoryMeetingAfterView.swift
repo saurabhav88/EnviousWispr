@@ -102,6 +102,7 @@ struct HistoryMeetingAfterView: View {
   /// #4611 D1: which pane's Copy just copied, and when (its Copied shows for 2 s).
   @State private var copiedPane: PaneCopy?
   @State private var copiedPaneAt: Date?
+  @State private var relatedSourceFeedback: (rowKey: String, message: String, isMatch: Bool)?
   @State private var openedDuringRecording: UUID?
 
   // Actions
@@ -272,6 +273,10 @@ struct HistoryMeetingAfterView: View {
       commands.notice = nil
       orphanRowID = nil
       completedTranscriptRead = nil
+      relatedSourceFeedback = nil
+    }
+    .onChange(of: meetings.documents.summary(meetingID)) { _, _ in
+      relatedSourceFeedback = nil
     }
     .confirmationDialog(
       Text(Self.confirmationTitle(commands.confirming)), isPresented: confirmingBinding,
@@ -1991,6 +1996,19 @@ extension HistoryMeetingAfterView {
     let summaryText = !summaryEdit.editingSummary ? meetings.documents.summary(meetingID) : nil
     if structuredDocument != nil || summaryText != nil {
       summaryProviderCreditLine
+      if meetings.documents.summarySaveFailed(meetingID) {
+        summarySaveFailedNotice
+      }
+    }
+    let lookupFeedbackFn: (String) -> (text: String, isMatch: Bool)? = { rowKey in
+      guard let fb = relatedSourceFeedback, fb.rowKey == rowKey else { return nil }
+      return (fb.message, fb.isMatch)
+    }
+    let onToggleTask: (Int) -> Void = { lineIndex in
+      Task { await meetings.documents.toggleSummaryCheckbox(meetingID, lineIndex: lineIndex) }
+    }
+    let onLookupSource: (String, String) -> Void = { rowKey, claim in
+      lookupRelatedSource(rowKey: rowKey, claim: claim, record: record, snapshot: snapshot, proxy: proxy)
     }
     if let document = structuredDocument {
       MeetingAfterSummarySections(
@@ -1998,9 +2016,15 @@ extension HistoryMeetingAfterView {
         visibleTurnIDs: visibleTurnIDs,
         noteBlockIDs: Set(snapshot.document.blocks.map(\.id)),
         sourceMs: { target in sourceMs(target, record: record, snapshot: snapshot) },
-        onViewSource: { target in viewSource(target, proxy: proxy) })
+        onViewSource: { target in viewSource(target, proxy: proxy) },
+        summaryMarkdown: meetings.documents.summary(meetingID),
+        onToggleTask: onToggleTask,
+        onLookupSource: onLookupSource,
+        lookupFeedback: lookupFeedbackFn)
     } else if let text = summaryText {
-      readableSummary(text, refreshItems: refreshItems)
+      readableSummary(
+        text, refreshItems: refreshItems, onToggleTask: onToggleTask,
+        onLookupSource: onLookupSource, lookupFeedback: lookupFeedbackFn)
     } else {
       // Editing, writing, problems, save failure and edited-summary protection; also every
       // state before a summary exists. Edit summary and Done editing sit on the tab row.
@@ -2027,34 +2051,93 @@ extension HistoryMeetingAfterView {
 
   /// A summary with no validated structure (an edited, older or unqualified summary), read
   /// only, with no links. Edit summary opens the full summary controls.
+  fileprivate var summarySaveFailedNotice: some View {
+    HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+      Text(
+        "Your summary changes could not be saved.",
+        comment:
+          "History, a meeting: saving the user's edits to the summary failed; the edits stay in the app until a save works."
+      )
+      .foregroundStyle(.stError)
+      .fixedSize(horizontal: false, vertical: true)
+      Button {
+        Task { await meetings.documents.flushSummary(meetingID) }
+      } label: {
+        EnviousButtonLabel(
+          LocalizedStringResource(
+            "Try again", comment: "History, a meeting: saves the summary changes again."),
+          size: .medium)
+      }
+      .settingsButton(.quiet, size: .medium, isEnabled: true)
+    }
+    .font(.stHelper)
+  }
+
   fileprivate func readableSummary(
-    _ text: String, refreshItems: @escaping () -> [HistoryMenuItem]
+    _ text: String, refreshItems: @escaping () -> [HistoryMenuItem],
+    onToggleTask: ((Int) -> Void)? = nil,
+    onLookupSource: ((String, String) -> Void)? = nil,
+    lookupFeedback: ((String) -> (text: String, isMatch: Bool)?)? = nil
   ) -> some View {
     let documents = meetings.documents
     return VStack(alignment: .leading, spacing: DesignSpacing.md) {
       MeetingSummaryStaleNotice(meetingID: meetingID, refreshItems: refreshItems)
-      if documents.summarySaveFailed(meetingID) {
-        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-          Text(
-            "Your summary changes could not be saved.",
-            comment:
-              "History, a meeting: saving the user's edits to the summary failed; the edits stay in the app until a save works."
-          )
-          .foregroundStyle(.stError)
-          .fixedSize(horizontal: false, vertical: true)
-          Button {
-            Task { await documents.flushSummary(meetingID) }
-          } label: {
-            EnviousButtonLabel(
-              LocalizedStringResource(
-                "Try again", comment: "History, a meeting: saves the summary changes again."),
-              size: .medium)
-          }
-          .settingsButton(.quiet, size: .medium, isEnabled: true)
-        }
-        .font(.stHelper)
+      MeetingReadableSummary(
+        blocks: MeetingReadableSummary.readableBlocks(text),
+        onToggleTask: onToggleTask,
+        onLookupSource: onLookupSource,
+        lookupFeedback: lookupFeedback)
+    }
+  }
+
+  /// #5747: runs local on-demand matcher across visible transcript turns and notes.
+  /// Jumps with honest "Related passage" feedback on match, or "No close match found".
+  fileprivate func lookupRelatedSource(
+    rowKey: String, claim: String, record: MeetingRecord, snapshot: MeetingNotesSnapshot,
+    proxy: ScrollViewProxy
+  ) {
+    var turnCandidates: [MeetingSummarySourceLookup.TurnCandidate] = []
+    if let row = committedRow(record),
+      case .visible(let turns, _) = transcripts.meetingPresenter.meetingProjection(of: row)
+    {
+      let utf16 = Array(row.text.utf16)
+      let names = row.speakerNames ?? [:]
+      turnCandidates = turns.compactMap { turn in
+        let words = MeetingTranscriptProjection.displayWords(in: turn, originalUTF16: utf16)
+        guard !words.isEmpty else { return nil }
+        return MeetingSummarySourceLookup.TurnCandidate(
+          id: turn.id, speaker: names[turn.speakerId], text: words, startMs: turn.startMs ?? 0)
       }
-      MeetingReadableSummary(blocks: MeetingReadableSummary.readableBlocks(text))
+    }
+    let noteCandidates = snapshot.document.blocks.compactMap { block -> MeetingSummarySourceLookup.NoteCandidate? in
+      let text = block.text.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !text.isEmpty else { return nil }
+      return MeetingSummarySourceLookup.NoteCandidate(
+        blockID: block.id, text: text, startedAtMs: block.startedAtMs)
+    }
+    if let match = MeetingSummarySourceLookup.bestMatch(
+      for: claim, turns: turnCandidates, notes: noteCandidates)
+    {
+      let target: MeetingAfterPresentation.SourceTarget = {
+        switch match.target {
+        case .turn(let id): return .turn(id)
+        case .note(let id): return .note(id)
+        }
+      }()
+      viewSource(target, proxy: proxy)
+      relatedSourceFeedback = (
+        rowKey: rowKey,
+        message: String(
+          localized: "Related passage",
+          comment: "History meeting summary: label shown after an approximate local source jump."),
+        isMatch: true)
+    } else {
+      relatedSourceFeedback = (
+        rowKey: rowKey,
+        message: String(
+          localized: "No close match found",
+          comment: "History meeting summary: shown when no reliable local passage matches a bullet."),
+        isMatch: false)
     }
   }
 
@@ -2064,6 +2147,7 @@ extension HistoryMeetingAfterView {
   ) {
     switch target {
     case .turn(let id):
+      notesPane.narrowPane = .transcript
       followState.showTurn(id)
       withAnimation(reduceMotion ? nil : .default) {
         proxy.scrollTo(TurnRowKey(turnID: id, occurrence: 0), anchor: .center)

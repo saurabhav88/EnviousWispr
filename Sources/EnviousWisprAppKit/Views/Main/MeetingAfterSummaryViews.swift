@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprLLM
 import EnviousWisprServices
 import SwiftUI
 
@@ -8,10 +9,16 @@ import SwiftUI
 /// Also draws both sides of the summary comparison sheet (#4611).
 struct MeetingReadableSummary: View {
   let blocks: [ReadableBlock]
+  var onToggleTask: ((Int) -> Void)? = nil
+  var onLookupSource: ((String, String) -> Void)? = nil
+  var lookupFeedback: ((String) -> (text: String, isMatch: Bool)?)? = nil
+  @State private var hoveredRow: Int? = nil
+  @FocusState private var focusedRow: Int?
 
   var body: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.sm) {
-      ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+      ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+        let rowKey = "readable:\(index)"
         switch block {
         case .heading(let title):
           Text(verbatim: title.uppercased())
@@ -23,12 +30,29 @@ struct MeetingReadableSummary: View {
         case .bullet(let line):
           HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
             Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
-            lineText(line)
+            VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+              lineText(line)
+              feedbackPill(for: rowKey)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailingLookupButton(rowKey: rowKey, claim: line, row: index)
           }
-        case .task(let done, let line):
+          .onHover { hovering in
+            if hovering { hoveredRow = index } else if hoveredRow == index { hoveredRow = nil }
+          }
+        case .task(let done, let line, let lineIndex):
           HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-            MeetingSummaryCheckbox(done: done)
-            lineText(line)
+            MeetingSummaryCheckbox(
+              done: done, onToggle: onToggleTask.map { toggle in { toggle(lineIndex) } })
+            VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+              lineText(line)
+              feedbackPill(for: rowKey)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailingLookupButton(rowKey: rowKey, claim: line, row: index)
+          }
+          .onHover { hovering in
+            if hovering { hoveredRow = index } else if hoveredRow == index { hoveredRow = nil }
           }
         case .paragraph(let line):
           lineText(line)
@@ -38,6 +62,34 @@ struct MeetingReadableSummary: View {
       }
     }
     .textSelection(.enabled)
+  }
+
+  @ViewBuilder
+  private func feedbackPill(for rowKey: String) -> some View {
+    if let feedback = lookupFeedback?(rowKey) {
+      Text(verbatim: feedback.text)
+        .font(.stHelper)
+        .foregroundStyle(feedback.isMatch ? Color.stAccent : Color.stTextSecondary)
+    }
+  }
+
+  @ViewBuilder
+  private func trailingLookupButton(rowKey: String, claim: String, row: Int) -> some View {
+    if let onLookupSource {
+      let revealed = hoveredRow == row || focusedRow == row || lookupFeedback?(rowKey) != nil
+      Button {
+        onLookupSource(rowKey, claim)
+      } label: {
+        Text("View source", comment: "History meeting summary: on-demand approximate source lookup button.")
+          .font(.stHelper)
+          .foregroundStyle(.stTextSecondary)
+      }
+      .buttonStyle(.plain)
+      .focused($focusedRow, equals: row)
+      .opacity(revealed ? 1 : 0.001)
+      .accessibilityLabel(
+        Text("View source", comment: "History meeting summary: on-demand approximate source lookup button."))
+    }
   }
 
   private func lineText(_ line: String) -> some View {
@@ -53,7 +105,7 @@ struct MeetingReadableSummary: View {
   enum ReadableBlock: Equatable {
     case heading(String)
     case bullet(String)
-    case task(done: Bool, String)
+    case task(done: Bool, String, lineIndex: Int)
     case paragraph(String)
     case gap
   }
@@ -70,7 +122,7 @@ struct MeetingReadableSummary: View {
   /// Runs of blank lines become one gap; leading and trailing gaps are dropped.
   static func readableBlocks(_ markdown: String) -> [ReadableBlock] {
     var blocks: [ReadableBlock] = []
-    for raw in markdown.split(separator: "\n", omittingEmptySubsequences: false) {
+    for (rawIndex, raw) in markdown.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
       let line = raw.trimmingCharacters(in: .whitespaces)
       let block: ReadableBlock
       if line.isEmpty {
@@ -80,7 +132,7 @@ struct MeetingReadableSummary: View {
       } else if let marker = ["- ", "* ", "+ "].first(where: line.hasPrefix) {
         let rest = String(line.dropFirst(marker.count))
         if let task = taskMarker(rest.trimmingCharacters(in: .whitespaces)) {
-          block = .task(done: task.done, task.text)
+          block = .task(done: task.done, task.text, lineIndex: rawIndex)
         } else {
           block = .bullet(rest)
         }
@@ -130,8 +182,33 @@ struct MeetingAfterSummarySections: View {
   /// The meeting time of a source, for its link's words.
   let sourceMs: (MeetingAfterPresentation.SourceTarget) -> Int?
   let onViewSource: (MeetingAfterPresentation.SourceTarget) -> Void
+  var summaryMarkdown: String? = nil
+  var onToggleTask: ((Int) -> Void)? = nil
+  var onLookupSource: ((String, String) -> Void)? = nil
+  var lookupFeedback: ((String) -> (text: String, isMatch: Bool)?)? = nil
+  @State private var hoveredItemID: UUID? = nil
+  @FocusState private var focusedItemID: UUID?
+
+  private var taskLineIndicesByItemID: [UUID: Int] {
+    guard let summaryMarkdown else { return [:] }
+    let matrix = MeetingSummaryReferences.itemLineIndices(in: summaryMarkdown)
+    guard matrix.count == document.sections.count else { return [:] }
+    var map: [UUID: Int] = [:]
+    for (sIdx, section) in document.sections.enumerated() {
+      guard matrix[sIdx].count == section.items.count else { continue }
+      for (iIdx, item) in section.items.enumerated() {
+        let rawLine = matrix[sIdx][iIdx]
+        // Only wire toggle when the shared checkbox parser recognizes this exact raw line.
+        if MeetingSummaryCheckboxes.isDone(in: summaryMarkdown, lineIndex: rawLine) != nil {
+          map[item.id] = rawLine
+        }
+      }
+    }
+    return map
+  }
 
   var body: some View {
+    let lineMap = taskLineIndicesByItemID
     VStack(alignment: .leading, spacing: DesignSpacing.xl) {
       ForEach(document.sections) { section in
         VStack(alignment: .leading, spacing: DesignSpacing.md) {
@@ -140,22 +217,35 @@ struct MeetingAfterSummarySections: View {
             .tracking(0.6)
             .foregroundStyle(.stAccent)
           ForEach(section.items) { item in
-            itemRow(item)
+            itemRow(item, lineIndex: lineMap[item.id])
           }
         }
       }
     }
   }
 
-  private func itemRow(_ item: MeetingSummaryItem) -> some View {
+  private func itemRow(_ item: MeetingSummaryItem, lineIndex: Int?) -> some View {
     let sources = references.validatedSource(for: item.id, meetingID: meetingID)?.sources ?? []
     let target = MeetingAfterPresentation.sourceTarget(
       sources, visibleTurnIDs: visibleTurnIDs, noteBlockIDs: noteBlockIDs)
     let display = Self.displayItem(item.text)
+    let rowKey = "item:\(item.id.uuidString)"
+    let hasVerifiedLink = target != nil || MeetingAfterPresentation.isFromNotes(sources)
+    let claimText: String = {
+      switch display {
+      case .task(_, let text): return text
+      case .bullet(let text): return text
+      }
+    }()
     return HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
       switch display {
       case .task(let done, _):
-        MeetingSummaryCheckbox(done: done)
+        let liveDone = Self.resolvedTaskDone(
+          fallbackDone: done, summaryMarkdown: summaryMarkdown, lineIndex: lineIndex)
+        let action: (() -> Void)? = lineIndex.flatMap { idx in
+          onToggleTask.map { toggle in { toggle(idx) } }
+        }
+        MeetingSummaryCheckbox(done: liveDone, onToggle: action)
       case .bullet:
         Text(verbatim: "•").foregroundStyle(.stTextSecondary).accessibilityHidden(true)
       }
@@ -173,7 +263,7 @@ struct MeetingAfterSummarySections: View {
         .textSelection(.enabled)
         .fixedSize(horizontal: false, vertical: true)
         // #4611 D12: one small link naming the place ("Your notes · 0:28", "Transcript · 0:00");
-        // it shows and highlights the source and never starts playback.
+        // validated links always win over approximate lookup.
         if let target {
           MeetingSourceLink(place: Self.place(target, ms: sourceMs(target))) {
             onViewSource(target)
@@ -185,8 +275,31 @@ struct MeetingAfterSummarySections: View {
           )
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
+        } else if let feedback = lookupFeedback?(rowKey) {
+          Text(verbatim: feedback.text)
+            .font(.stHelper)
+            .foregroundStyle(feedback.isMatch ? Color.stAccent : Color.stTextSecondary)
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if !hasVerifiedLink, let onLookupSource {
+        let revealed = hoveredItemID == item.id || focusedItemID == item.id || lookupFeedback?(rowKey) != nil
+        Button {
+          onLookupSource(rowKey, claimText)
+        } label: {
+          Text("View source", comment: "History meeting summary: on-demand approximate source lookup button.")
+            .font(.stHelper)
+            .foregroundStyle(.stTextSecondary)
+        }
+        .buttonStyle(.plain)
+        .focused($focusedItemID, equals: item.id)
+        .opacity(revealed ? 1 : 0.001)
+        .accessibilityLabel(
+          Text("View source", comment: "History meeting summary: on-demand approximate source lookup button."))
+      }
+    }
+    .onHover { hovering in
+      if hovering { hoveredItemID = item.id } else if hoveredItemID == item.id { hoveredItemID = nil }
     }
   }
 }
@@ -195,6 +308,15 @@ extension MeetingAfterSummarySections {
   enum DisplayItem: Equatable {
     case bullet(String)
     case task(done: Bool, String)
+  }
+
+  /// Reads the live checked state from `summaryMarkdown` so toggled validated summaries show
+  /// the current checkbox state while `document` keeps its original text for citation matching.
+  nonisolated static func resolvedTaskDone(
+    fallbackDone: Bool, summaryMarkdown: String?, lineIndex: Int?
+  ) -> Bool {
+    guard let summaryMarkdown, let lineIndex else { return fallbackDone }
+    return MeetingSummaryCheckboxes.isDone(in: summaryMarkdown, lineIndex: lineIndex) ?? fallbackDone
   }
 
   /// Structured summary items already had their leading `- `, `* `, or `+ ` stripped by
@@ -228,21 +350,38 @@ extension MeetingAfterSummarySections {
 /// `MeetingAfterNotesPane` styling and existing VoiceOver labels.
 struct MeetingSummaryCheckbox: View {
   let done: Bool
+  var onToggle: (() -> Void)? = nil
 
-  var body: some View {
+  private var labelText: Text {
+    Text(
+      done
+        ? LocalizedStringResource(
+          "Action item done",
+          comment: "History meeting: VoiceOver label of a ticked action item's checkbox.")
+        : LocalizedStringResource(
+          "Action item not done",
+          comment: "History meeting: VoiceOver label of an unticked action item's checkbox.")
+    )
+  }
+
+  private var icon: some View {
     Image(systemName: done ? "checkmark.square.fill" : "square")
       .font(.stCardText)
       .foregroundStyle(done ? Color.stAccent : Color.stTextSecondary)
-      .accessibilityLabel(
-        Text(
-          done
-            ? LocalizedStringResource(
-              "Action item done",
-              comment: "History meeting: VoiceOver label of a ticked action item's checkbox.")
-            : LocalizedStringResource(
-              "Action item not done",
-              comment: "History meeting: VoiceOver label of an unticked action item's checkbox.")
-        ))
+  }
+
+  var body: some View {
+    if let onToggle {
+      Button(action: onToggle) {
+        icon
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(labelText)
+      .accessibilityAddTraits(.isButton)
+    } else {
+      icon
+        .accessibilityLabel(labelText)
+    }
   }
 }
 
