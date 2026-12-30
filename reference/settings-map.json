@@ -7,7 +7,7 @@
   "fingerprints" : {
     "mapSHA256" : "f053d430e6ce8eac397a9a4db1a14fe853eb374a5a1922b6d3e9c29b3635badf",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "421863f07b92555396e6ccb1e5d35ad0d0a5fb379b1e794a28c204c8add2fdb6"
+    "vocabularySHA256" : "02dbeca2ccf7320fd67583a1ebeeee60b0e7bfbe6ceae6028f2ff20760477195"
   },
   "interfaceLanguages" : [
     "en",
@@ -36470,12 +36470,12 @@
         "de" : {
           "phrases" : [
             "globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme",
-            "starte oder stoppe die Meetingaufnahme per Tastenkürzel aus einer anderen App"
+            "starte oder stoppe die Meetingaufnahme aus einer anderen App"
           ],
           "words" : [
             "Meetingaufnahme",
             "Besprechung aufzeichnen",
-            "EnviousMeet-Tastenkürzel",
+            "EnviousMeet",
             "Meeting-Shortcut"
           ]
         },

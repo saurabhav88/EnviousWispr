@@ -209,7 +209,7 @@ struct MeetingLiveOverlayControllerTests {
   func modeChangeClearsSessionOverride() {
     let meetingID = UUID()
     let startedAt = Date(timeIntervalSince1970: 1_700_000_000)
-    let suite = UserDefaults(suiteName: "ew.tests.5746.override.\(UUID().uuidString)")!
+    let suite = TestDefaults.suite( "ew.tests.5746.override.\(UUID().uuidString)")!
     let settings = SettingsManager(defaults: suite)
     settings.meetingLiveOverlayMode = MeetingLiveOverlayMode.notesOverlay.rawValue
     var phase: MeetingCoordinator.Phase = .recording(meetingID: meetingID, startedAt: startedAt)

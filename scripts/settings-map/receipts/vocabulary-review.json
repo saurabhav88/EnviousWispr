@@ -420,7 +420,7 @@
     {
       "id": "toggleMeetingKeybind",
       "review": "additions/toggleMeetingKeybind.json",
-      "reviewSHA256": "b748ed218b171830d88d43542495dde2e792a40db087dbc237a1162550f212e8"
+      "reviewSHA256": "0b89ad83e69ed656a34ccd67ea0f6da919ab1be927763cfba3e8b527208d1ded"
     }
   ],
   "retiredIDs": [
@@ -541,8 +541,8 @@
     }
   ],
   "resource": {
-    "sha256": "421863f07b92555396e6ccb1e5d35ad0d0a5fb379b1e794a28c204c8add2fdb6",
-    "bytes": 2084458
+    "sha256": "02dbeca2ccf7320fd67583a1ebeeee60b0e7bfbe6ceae6028f2ff20760477195",
+    "bytes": 2084426
   },
   "sources": [
     {
@@ -8799,7 +8799,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "5abceaf78935643a2274c8565dec8da90e0d2a42bfc10dc01da20e5c2ec7af87",
+      "contentSHA256": "c050d474f6e6a2666518217faace3d4a2739c73e04573264dd84e97ca54874a1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11408,7 +11408,7 @@
           },
           "output": {
             "path": "additions/toggleMeetingKeybind/council-de-digest.md",
-            "sha256": "da19bbccb75fe518e6f3b33589291f5c731ef3dd5a10efb6ba2ceca437eed102"
+            "sha256": "5a18372c42091f8c5f307fe2e8044d0d8191abcd322f2f24c84911b1c4b80d12"
           },
           "disposition": "Adopted the German edits recorded in additions/toggleMeetingKeybind/council-de-digest.md."
         }

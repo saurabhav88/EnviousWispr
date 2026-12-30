@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 344 nodes, 315 searchable, 10080 vocabulary blocks.
 
-Fingerprints: mapSHA256 `f053d430e6ce8eac397a9a4db1a14fe853eb374a5a1922b6d3e9c29b3635badf`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `421863f07b92555396e6ccb1e5d35ad0d0a5fb379b1e794a28c204c8add2fdb6`
+Fingerprints: mapSHA256 `f053d430e6ce8eac397a9a4db1a14fe853eb374a5a1922b6d3e9c29b3635badf`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `02dbeca2ccf7320fd67583a1ebeeee60b0e7bfbe6ceae6028f2ff20760477195`
 
 ## Structure
 
@@ -2672,7 +2672,7 @@ Fingerprints: mapSHA256 `f053d430e6ce8eac397a9a4db1a14fe853eb374a5a1922b6d3e9c29
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: meeting recording, EnviousMeet hotkey<br>phrases: keyboard shortcut to start and stop meeting recording; stop recording a meeting from another app |
-| Search (de) | words: Meetingaufnahme, Besprechung aufzeichnen, EnviousMeet-Tastenkürzel, Meeting-Shortcut<br>phrases: globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme; starte oder stoppe die Meetingaufnahme per Tastenkürzel aus einer anderen App |
+| Search (de) | words: Meetingaufnahme, Besprechung aufzeichnen, EnviousMeet, Meeting-Shortcut<br>phrases: globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme; starte oder stoppe die Meetingaufnahme aus einer anderen App |
 | Search (es) | words: grabación de reuniones, grabación de llamadas, atajo de EnviousMeet<br>phrases: atajo para empezar a grabar una reunión desde cualquier app; cómo detener la grabación de tu reunión desde otra app |
 | Search (fr) | words: enregistrement de réunion, raccourci EnviousMeet<br>phrases: raccourci clavier pour démarrer l’enregistrement d’une réunion; comment arrêter l’enregistrement de votre réunion depuis n’importe quelle appli |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |

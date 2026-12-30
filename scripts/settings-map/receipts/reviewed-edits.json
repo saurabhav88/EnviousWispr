@@ -37202,12 +37202,12 @@
           "words": [
             "Meetingaufnahme",
             "Besprechung aufzeichnen",
-            "EnviousMeet-Tastenkürzel",
+            "EnviousMeet",
             "Meeting-Shortcut"
           ],
           "phrases": [
             "globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme",
-            "starte oder stoppe die Meetingaufnahme per Tastenkürzel aus einer anderen App"
+            "starte oder stoppe die Meetingaufnahme aus einer anderen App"
           ]
         },
         "el": {
@@ -37534,7 +37534,7 @@
         }
       },
       "review": "additions/toggleMeetingKeybind.json",
-      "reviewSHA256": "b748ed218b171830d88d43542495dde2e792a40db087dbc237a1162550f212e8"
+      "reviewSHA256": "0b89ad83e69ed656a34ccd67ea0f6da919ab1be927763cfba3e8b527208d1ded"
     }
   },
   "retired": {
