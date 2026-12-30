@@ -42,7 +42,9 @@ public enum MeetingSummary {
   /// 3 (#4012 D8): the final answer starts with a "Title:" line naming the meeting.
   /// 4 (#4286): the final and combine calls carry the meeting facts block; new instructions.
   /// 5 (#4298): restores "never add" and says speaker labels are not linked to invitees.
-  public static let promptVersion = 5
+  /// 6 (#3147 PR4A): reserved by `MeetingSummaryReferences.promptVersion` for qualified citations.
+  /// 7 (#5745): natural 2-5 word titles, optional work-profile line, fact-first tone, adaptive Auto layout.
+  public static let promptVersion = 7
 
   /// Whether the selected provider and model can write a summary, and why not (R44 capability
   /// matrix).
@@ -201,13 +203,19 @@ public enum MeetingSummary {
 
   /// The instructions every call carries.
   static let instructions = """
-    Write a short, plain summary in the transcript's language. Use only what the transcript and \
-    the notes say; never add facts, names, decisions or action items that are not there. An \
-    action item belongs to the person who said they would do it; name an owner only when the \
-    transcript makes clear who it is. Speaker labels such as "Speaker 1" are not linked to the \
-    invited people, and "You" is the user. Use the meeting facts only to spell names and \
-    companies and to name the meeting; never report them as something that was said.
+    Write plain, fact-first notes in the transcript's language. Lead bullets with facts, not \
+    "You noted"; address the user as "You" only when needed (never third-person by name or \
+    "the user"/"the host"), and use verified names for others. Use only the transcript and \
+    notes; never invent facts, names, decisions or owners. "Speaker 1" is not linked to \
+    invitees; "You" is the user. Facts only spell names and match calendar titles.
     """
+
+  /// Shared natural-title instruction across final writers and auditor (#5745).
+  static func titleInstruction(languagePhrase: String) -> String {
+    "Start with \"Title: \" (keep \"Title:\" in English) and a natural 2 to 5 word topic title \(languagePhrase); "
+      + "no dates, and avoid generic words like Discussion, Meeting, Planning, Review, Updates, Sync, Summary, or Notes "
+      + "unless in the calendar title."
+  }
 
   /// #3147 PR4A (D5): the instructions of every call, with the source-tag clause on a route
   /// that writes summary references.
@@ -217,13 +225,13 @@ public enum MeetingSummary {
 
   /// The final shape, asked for in the last call.
   static let finalShape = """
-    Start with one line "Title: " followed by a short name for this meeting, at most eight \
-    words, in the language of the transcript (keep the English word "Title:"). Then write the \
-    summary in Markdown with these sections, leaving out a section that has nothing:
-    ## Overview (two or three sentences)
+    \(titleInstruction(languagePhrase: "in the transcript's language")) Markdown (or one brief \
+    paragraph if very short), omitting empty sections:
+    ## Overview (2-3 crisp sentences)
     ## Key points (bullets)
     ## Decisions (bullets)
-    ## Action items (bullets; name the owner when someone said they would do it)
+    ## Action items (bullets; owner if stated)
+    ## Open questions (bullets)
     """
 
   /// #5747: returns byte-identical `finalShape` for Auto (`template == nil`).
@@ -231,12 +239,13 @@ public enum MeetingSummary {
     guard let template else { return finalShape }
     let sectionLines = template.sections.map { section -> String in
       if section.caseInsensitiveCompare("Overview") == .orderedSame {
-        return "## \(section) (two or three sentences)"
+        return "## \(section) (two or three crisp, fact-first sentences)"
       }
       if let action = template.actionSectionTitle,
         section.caseInsensitiveCompare(action) == .orderedSame
       {
-        return "## \(section) (bullets using \"- [ ] \"; name the owner only when someone said they would do it)"
+        return
+          "## \(section) (bullets using \"- [ ] \"; name the owner only when someone said they would do it)"
       }
       return "## \(section) (bullets)"
     }.joined(separator: "\n")
@@ -245,8 +254,7 @@ public enum MeetingSummary {
       ? ""
       : "\n\nTEMPLATE FOCUS (\(template.name), subordinate to the grounding rules above): \(template.guidance)"
     return """
-      Start with one line "Title: " followed by a short name for this meeting, at most eight \
-      words, in the language of the transcript (keep the English word "Title:"). Then write the \
+      \(titleInstruction(languagePhrase: "in the language of the transcript")) Then write the \
       summary in Markdown using only these sections, leaving out a section that has nothing:
       \(sectionLines)\(focus)
       """
@@ -274,19 +282,36 @@ public enum MeetingSummary {
     guard let index = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
     else { return (nil, answer) }
     var line = lines[index].trimmingCharacters(in: .whitespaces)
-    // A model may head or bold the line ("# Title: ...", "**Title:** ..."): only those marks
-    // go, never characters of the title itself ("C#", "*nix", review r11 F5).
+    // A model may head, bullet, or bold the line ("# Title: ...", "**Title:** ...",
+    // "Meeting Title: ...", "- Title: ...", "Title - ..."): only those outer markers go,
+    // never characters of the title itself ("C#", "*nix", "Yahoo!", review r11 F5, #5745).
     while line.hasPrefix("#") { line.removeFirst() }
     line = line.trimmingCharacters(in: .whitespaces)
+    if line.hasPrefix("- ") || line.hasPrefix("* ") {
+      line = String(line.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+    }
     // A bold line ("**Title: Launch plan**"): the pair goes first (review r13 F4).
     for mark in ["**", "__"] where line.count > 4 && line.hasPrefix(mark) && line.hasSuffix(mark) {
       line = String(line.dropFirst(2).dropLast(2)).trimmingCharacters(in: .whitespaces)
     }
     if line.hasPrefix("**") || line.hasPrefix("__") { line.removeFirst(2) }
-    guard line.lowercased().hasPrefix("title:") else { return (nil, answer) }
+    let lowered = line.lowercased()
+    let matchedPrefix: String?
+    if lowered.hasPrefix("meeting title:") {
+      matchedPrefix = "meeting title:"
+    } else if lowered.hasPrefix("title:") {
+      matchedPrefix = "title:"
+    } else if lowered.hasPrefix("title - ") {
+      matchedPrefix = "title - "
+    } else if lowered.hasPrefix("meeting title - ") {
+      matchedPrefix = "meeting title - "
+    } else {
+      matchedPrefix = nil
+    }
+    guard let matchedPrefix else { return (nil, answer) }
     lines.remove(at: index)
     let summary = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-    var title = String(line.dropFirst("title:".count)).trimmingCharacters(in: .whitespaces)
+    var title = String(line.dropFirst(matchedPrefix.count)).trimmingCharacters(in: .whitespaces)
     // The bold's closing marks right after "Title:" ("**Title:** Launch").
     if title.hasPrefix("**") || title.hasPrefix("__") {
       title = String(title.dropFirst(2)).trimmingCharacters(in: .whitespaces)
@@ -299,6 +324,11 @@ public enum MeetingSummary {
         title = String(title.dropFirst(open.count).dropLast(close.count))
           .trimmingCharacters(in: .whitespaces)
       }
+    }
+    // Strip trailing sentence periods only; preserve meaningful marks like C#, *nix, Yahoo!.
+    while title.hasSuffix(".") || title.hasSuffix(":") {
+      title.removeLast()
+      title = title.trimmingCharacters(in: .whitespaces)
     }
     guard !title.isEmpty, title.count <= maxTitleLength, !title.contains("\n") else {
       return (nil, summary)
@@ -400,7 +430,8 @@ public enum MeetingSummary {
     let budget =
       window.contextTokens - window.outputReserveTokens
       - tokens(systemInstructions(referencing: referencing), counting)
-      - tokens(finalShapePrompt(for: window.template), counting) - framingTokens - safetyMarginTokens
+      - tokens(finalShapePrompt(for: window.template), counting) - framingTokens
+      - safetyMarginTokens
       - factsTokens(facts, counting) - reminderTokens
     guard budget >= minimumInputTokens else { throw Failure.windowTooSmall }
     return budget
@@ -717,7 +748,8 @@ public enum MeetingSummary {
 
   private static func write(
     _ plan: Plan, transcript: String, facts: String, referencing: Bool, listTarget: ListTarget,
-    endReminder: Bool, template: MeetingSummaryTemplateSpec?, timeoutSeconds: Double, abandonsTimedOutCall: Bool,
+    endReminder: Bool, template: MeetingSummaryTemplateSpec?, timeoutSeconds: Double,
+    abandonsTimedOutCall: Bool,
     waitForDeadline: (@Sendable () async throws -> Void)? = nil,
     attempts: AttemptCounter, admit: Admit, complete: @escaping Complete
   ) async throws -> Written {
@@ -876,12 +908,13 @@ public enum MeetingSummary {
     if let app = facts.callAppName { head.append("Call app: \(app)") }
     // #5466: the other party's name a calling site showed; never a phone number.
     if !facts.callPartyNames.isEmpty {
-      head.append("Call with: " + facts.callPartyNames.prefix(5).map { clip($0, 80) }.joined(separator: ", "))
+      head.append(
+        "Call with: " + facts.callPartyNames.prefix(5).map { clip($0, 80) }.joined(separator: ", "))
     }
     if let title = facts.calendarTitle {
       head.append("Calendar event: \(clip(title, 200))")
     }
-    if facts.userName != nil || facts.userContext != nil || facts.selfEmailDomain != nil {
+    if facts.userName != nil || facts.selfEmailDomain != nil || facts.selfIsOrganizer {
       var selfMarks: [String] = []
       if let domain = facts.selfEmailDomain, !domain.isEmpty { selfMarks.append(domain) }
       if facts.selfIsOrganizer { selfMarks.append("organizer") }
@@ -892,17 +925,17 @@ public enum MeetingSummary {
         } ?? "you, the user"
       let identity =
         selfMarks.isEmpty ? nameBase : "\(nameBase) (\(selfMarks.joined(separator: ", ")))"
-      let contextSuffix: String
-      if let ctx = facts.userContext.flatMap({
-        let t = $0.trimmingCharacters(in: .whitespacesAndNewlines)
-        return t.isEmpty ? nil : clip(t, 160)
-      }) {
-        contextSuffix =
-          " — \(ctx) (background profile; follow this meeting's calendar invite if domains differ)"
-      } else {
-        contextSuffix = ""
-      }
-      head.append("About you: \(identity)\(contextSuffix)")
+      head.append("About you: \(identity)")
+    }
+    // #5745: keep optional day-job background separate from speaker identity so personal or
+    // unrelated calls do not pick up corporate framing.
+    if let ctx = facts.userContext.flatMap({
+      let t = $0.trimmingCharacters(in: .whitespacesAndNewlines)
+      return t.isEmpty ? nil : clip(t, 160)
+    }) {
+      head.append(
+        "Optional work profile (ignore completely unless corroborated by this conversation): \(ctx)"
+      )
     }
     let people = facts.participants.map(personText)
     func render(named count: Int) -> String {

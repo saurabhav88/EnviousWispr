@@ -374,11 +374,13 @@ final class MeetingSummaryOwner {
   /// "Write again": a new attempt. `replacing` is the SHA-256 of the user's own summary the
   /// user confirmed replacing; nil keeps any user-edited summary.
   /// Audit Fix 3: regenerates using the active template's CURRENT definition if non-Auto.
-  private func resolveActiveTemplateRequest(_ meetingID: UUID) -> (ok: Bool, req: TemplateRequest?) {
+  private func resolveActiveTemplateRequest(_ meetingID: UUID) -> (ok: Bool, req: TemplateRequest?)
+  {
     let activeKey = documents.activeSummaryTemplateKey(meetingID)
     guard activeKey != MeetingSummaryTemplateBuiltIn.auto.rawValue else { return (true, nil) }
-    guard let resolved = MeetingSummaryTemplatesCodec.resolve(
-      key: activeKey, customTemplates: deps.customTemplates())
+    guard
+      let resolved = MeetingSummaryTemplatesCodec.resolve(
+        key: activeKey, customTemplates: deps.customTemplates())
     else {
       templateError[meetingID] = String(
         localized: "That custom template was deleted. Your previous summary is unchanged.",
@@ -431,8 +433,9 @@ final class MeetingSummaryOwner {
         return switched
       }
     }
-    guard let resolved = MeetingSummaryTemplatesCodec.resolve(
-      key: templateKey, customTemplates: deps.customTemplates())
+    guard
+      let resolved = MeetingSummaryTemplatesCodec.resolve(
+        key: templateKey, customTemplates: deps.customTemplates())
     else {
       templateError[meetingID] = String(
         localized: "That custom template was deleted. Your previous summary is unchanged.",
@@ -441,7 +444,7 @@ final class MeetingSummaryOwner {
     }
     let req: TemplateRequest? =
       templateKey == MeetingSummaryTemplateBuiltIn.auto.rawValue
-      && documents.summaryTemplateCache(meetingID) == nil
+        && documents.summaryTemplateCache(meetingID) == nil
       ? nil
       : TemplateRequest(key: templateKey, name: resolved.name, spec: resolved.spec)
     start(
@@ -574,6 +577,8 @@ final class MeetingSummaryOwner {
     let id: UUID
     let current: String?
     let text: String
+    /// #5745: parsed AI title carried so manual first-summary saves can name untitled meetings.
+    let title: String?
     let choice: HistoryPolishChoice
     fileprivate let providerKind: MeetingSummaryFinishedTelemetry.ProviderKind
     fileprivate let base: MeetingDocumentsManifest.Summary?
@@ -717,6 +722,9 @@ final class MeetingSummaryOwner {
           currentInputs(
             meetingID, selection: selection, override: candidate.choice, withSources: true,
             template: templateRequest.spec) == candidate.inputs
+        await assignTitleIfWanted(
+          meetingID, title: candidate.title, unchanged: unchanged,
+          allowed: candidate.replacesNoSummary, writer: candidate.answer.writer)
         let end: End =
           documents.isForgotten(meetingID) ? .cancelled : (unchanged ? .written : .stale)
         emitAndLogFinished(
@@ -757,6 +765,13 @@ final class MeetingSummaryOwner {
         provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
+      let unchangedForTitle =
+        currentInputs(
+          meetingID, selection: selection, override: candidate.choice, withSources: true)
+        == candidate.inputs
+      await assignTitleIfWanted(
+        meetingID, title: candidate.title, unchanged: unchangedForTitle,
+        allowed: candidate.replacesNoSummary, writer: candidate.answer.writer)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
       emitAndLogFinished(
@@ -966,14 +981,17 @@ final class MeetingSummaryOwner {
     // Read after that wait: a newer attempt may have replaced this one meanwhile.
     // Audit Fix 3: on a failed alternate-template attempt, keep the previous summary active
     // and surface templateError instead of sticking activity in .failed.
-    let isTemplateFailure = templateRequest != nil && {
-      if case .problem = ending.end { return true }
-      return ending.end == .stale
-    }()
+    let isTemplateFailure =
+      templateRequest != nil
+      && {
+        if case .problem = ending.end { return true }
+        return ending.end == .stale
+      }()
     if isTemplateFailure, currentAttempt[meetingID] == attempt, !documents.isForgotten(meetingID) {
       if templateError[meetingID] == nil {
         templateError[meetingID] = String(
-          localized: "Couldn't write this summary with the selected template. Your previous summary is unchanged.",
+          localized:
+            "Couldn't write this summary with the selected template. Your previous summary is unchanged.",
           comment: "History meeting summary: alternate template run failed.")
       }
       currentAttempt[meetingID] = nil
@@ -1148,6 +1166,7 @@ final class MeetingSummaryOwner {
       }
       if Task.isCancelled { return Ending(end: .cancelled) }
     }
+    let hadNoSavedSummary = documents.manifest(meetingID)?.summary == nil
     let baseSummary = preview == nil ? nil : documents.manifest(meetingID)?.summary
     if preview != nil { firstAttempts[attempt] = baseSummary == nil }
     let currentSummary = preview == nil ? nil : documents.summary(meetingID)
@@ -1196,7 +1215,9 @@ final class MeetingSummaryOwner {
     }
 
     // R11: an AI title only when "Write a summary when a meeting ends" is on, here and again
-    // after the save; a Write again with it off writes the summary alone.
+    // after the save; a Write again with it off writes the summary alone (#4012). Manual
+    // first-summary previews (`keepPreview` with `replacesNoSummary`) name untitled meetings
+    // even when auto-summary is off (#5745).
     let titleWanted = preview == nil && templateRequest == nil && deps.isEnabled()
     // #3147 PR4A (D5): on a qualified route the model reads tagged turns and note blocks; the
     // notes are tagged only when their blocks are known, so no notes are lost.
@@ -1282,9 +1303,11 @@ final class MeetingSummaryOwner {
     // #5747: reject fallback Highlights (.excerpts) as a failed alternate-template attempt.
     if templateRequest?.spec != nil, answer.writer == .excerpts {
       templateError[meetingID] = String(
-        localized: "Couldn't write this summary with the selected template. Your previous summary is unchanged.",
+        localized:
+          "Couldn't write this summary with the selected template. Your previous summary is unchanged.",
         comment: "History meeting summary: alternate template run failed.")
-      return Ending(end: .problem(.providerFailed), failureReason: answer.recoveryReason ?? .providerFailed)
+      return Ending(
+        end: .problem(.providerFailed), failureReason: answer.recoveryReason ?? .providerFailed)
     }
     // The title line is never part of the saved summary, usable or not (R6).
     let (title, text) = MeetingSummary.splitTitle(answer.text)
@@ -1314,7 +1337,7 @@ final class MeetingSummaryOwner {
       // #4722: shown by `run` once the attempt has ended, so Keep new is never refused as
       // still writing while the model cleans up.
       pendingCandidates[attempt] = Candidate(
-        id: attempt, current: currentSummary, text: text, choice: preview,
+        id: attempt, current: currentSummary, text: text, title: title, choice: preview,
         providerKind: local ? .local : .hosted, base: baseSummary, inputs: inputs, answer: answer,
         templateRequest: templateRequest)
       return Ending(end: .preview)
@@ -1339,6 +1362,9 @@ final class MeetingSummaryOwner {
           currentInputs(
             meetingID, selection: deps.selection(), withSources: true,
             template: templateRequest.spec) == inputs
+        await assignTitleIfWanted(
+          meetingID, title: title, unchanged: unchanged, allowed: hadNoSavedSummary,
+          writer: answer.writer)
         return Ending(
           end: unchanged ? .written : .stale, savedMark: true,
           failureReason: recovery, fallback: recoveryFallback)
@@ -1362,9 +1388,9 @@ final class MeetingSummaryOwner {
       // show as out of date (its recorded inputs differ), and the attempt counts as stale.
       let unchanged =
         currentInputs(meetingID, selection: deps.selection(), withSources: true) == inputs
-      if unchanged, titleWanted, deps.isEnabled(), let title, !Task.isCancelled {
-        await deps.assignTitle(meetingID, title)
-      }
+      await assignTitleIfWanted(
+        meetingID, title: title, unchanged: unchanged, allowed: titleWanted && deps.isEnabled(),
+        writer: answer.writer)
       return Ending(
         end: unchanged ? .written : .stale, savedMark: true,
         failureReason: recovery, fallback: recoveryFallback)
@@ -1377,6 +1403,16 @@ final class MeetingSummaryOwner {
         end: forgottenOrCancelled ? .cancelled : .problem(.storageFailed),
         fallback: forgottenOrCancelled ? nil : recoveryFallback)
     }
+  }
+
+  /// Single owner for AI title assignment checks across scheduled, Write again, template, and
+  /// manual preview save paths (#5745).
+  private func assignTitleIfWanted(
+    _ meetingID: UUID, title: String?, unchanged: Bool, allowed: Bool,
+    writer: MeetingDocumentsManifest.Writer
+  ) async {
+    guard unchanged, allowed, writer != .excerpts, let title, !Task.isCancelled else { return }
+    await deps.assignTitle(meetingID, title)
   }
 
   /// Publish links only for the exact accepted text. A failed save costs only the links.
@@ -1535,8 +1571,9 @@ final class MeetingSummaryOwner {
     }
     var activeTemplateSpec: MeetingSummaryTemplateSpec? = nil
     if let key = recorded.templateKey {
-      guard let resolved = MeetingSummaryTemplatesCodec.resolve(
-        key: key, customTemplates: deps.customTemplates())
+      guard
+        let resolved = MeetingSummaryTemplatesCodec.resolve(
+          key: key, customTemplates: deps.customTemplates())
       else {
         guard let current = currentInputs(meetingID, selection: selection, override: choice) else {
           return true
@@ -1550,8 +1587,9 @@ final class MeetingSummaryOwner {
       }
       activeTemplateSpec = resolved.spec
     }
-    guard let current = currentInputs(
-      meetingID, selection: selection, override: choice, template: activeTemplateSpec)
+    guard
+      let current = currentInputs(
+        meetingID, selection: selection, override: choice, template: activeTemplateSpec)
     else { return true }
     return recorded != current.summaryInputs || documents.hasUnsavedNotes(meetingID)
   }
@@ -1591,13 +1629,15 @@ final class MeetingSummaryOwner {
     }
     let isDeletedCustom =
       recorded.templateKey.map {
-        MeetingSummaryTemplatesCodec.resolve(key: $0, customTemplates: deps.customTemplates()) == nil
+        MeetingSummaryTemplatesCodec.resolve(key: $0, customTemplates: deps.customTemplates())
+          == nil
       } ?? false
     let activeTemplateSpec = recorded.templateKey.flatMap {
       MeetingSummaryTemplatesCodec.resolve(key: $0, customTemplates: deps.customTemplates())?.spec
     }
     var current = currentInputs(
-      meetingID, selection: selection, override: choice, template: activeTemplateSpec)?.summaryInputs
+      meetingID, selection: selection, override: choice, template: activeTemplateSpec)?
+      .summaryInputs
     if isDeletedCustom, var adjusted = current {
       adjusted.configurationSHA256 = recorded.configurationSHA256
       adjusted.templateKey = recorded.templateKey
