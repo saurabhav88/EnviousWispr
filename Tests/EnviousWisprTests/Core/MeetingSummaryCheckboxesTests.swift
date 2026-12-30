@@ -1,3 +1,4 @@
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprStorage
@@ -71,7 +72,7 @@ struct MeetingSummaryCheckboxesTests {
     "validated links survive checkbox toggles even when original summary already has a checked task, and invalidate on claim edit"
   )
   func validatedLinksSurviveToggleAndInvalidateOnClaimEdit() async throws {
-    let tempDir = FileManager.default.temporaryDirectory
+    let tempDir = TestTemporaryDirectory.url
       .appendingPathComponent("ew-5747-cb-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -204,7 +205,7 @@ struct MeetingSummaryCheckboxesTests {
   @MainActor
   @Test("failed checkbox save keeps toggled draft and baseline pending for Try again (Codex R1 P2)")
   func failedCheckboxSaveKeepsDraftForRetry() async throws {
-    let tempDir = FileManager.default.temporaryDirectory
+    let tempDir = TestTemporaryDirectory.url
       .appendingPathComponent("ew-5747-cb-fail-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: tempDir) }
