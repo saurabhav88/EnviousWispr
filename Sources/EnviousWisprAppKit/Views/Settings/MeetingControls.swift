@@ -483,6 +483,15 @@ struct MeetingLiveWordsView: View {
     }
   }
 
+  /// Rail color for a compact (`addQuote == nil`) live row. Only single-speaker rows carry a
+  /// rail so one speaker's color never runs beside another speaker's words after a mid-line switch.
+  static func rowRailColor(
+    for row: MeetingsPresentation.LiveRow, superseded: Bool = false
+  ) -> Color? {
+    guard row.segments.count == 1, let speaker = row.segments.first?.run.speaker else { return nil }
+    return speakerRailColor(for: speaker, superseded: superseded)
+  }
+
   /// Speaker header color per `DESIGN.md`: dark mode uses the speaker color, while light mode
   /// keeps `stTextPrimary` for 4.5:1 contrast on Sunlit cards (#5452).
   static func speakerNameColor(
@@ -581,9 +590,7 @@ struct MeetingLiveWordsView: View {
                     }
                   }
                 } else {
-                  let railColor = (row.header?.speaker ?? row.segments.first?.run.speaker).flatMap {
-                    Self.speakerRailColor(for: $0, superseded: superseded)
-                  }
+                  let railColor = Self.rowRailColor(for: row, superseded: superseded)
                   VStack(alignment: .leading, spacing: 2) {
                     if let header = row.header {
                       liveHeaderText(header)
@@ -612,7 +619,7 @@ struct MeetingLiveWordsView: View {
           .onChange(of: followsLive) {
             if followsLive { proxy.scrollTo(liveEnd, anchor: .bottom) }
           }
-          .overlay(alignment: .bottom) {
+          .safeAreaInset(edge: .bottom, spacing: 0) {
             jumpToLiveOverlay
           }
           .animation(reduceMotion ? nil : DesignMotion.quick, value: followsLive)
@@ -643,7 +650,8 @@ struct MeetingLiveWordsView: View {
         .fixedSize()
       )
       .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
-      .padding(.bottom, DesignSpacing.md)
+      .padding(.top, DesignSpacing.sm)
+      .padding(.bottom, DesignSpacing.xs)
       .allowsHitTesting(true)
       .transition(.opacity)
     }
@@ -659,35 +667,33 @@ struct MeetingLiveWordsView: View {
   ) -> some View {
     let railColor = Self.speakerRailColor(for: segment.run.speaker, superseded: superseded)
     let showsQuote = showsQuoteButton(for: segment.run.id)
-    VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
-      if let header {
-        liveHeaderText(header)
+    HStack(alignment: .top, spacing: DesignSpacing.sm) {
+      VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+        if let header {
+          liveHeaderText(header)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+        }
+        styledLiveText(Text(verbatim: segment.text), kind: kind)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .accessibilityAddTraits(.isHeader)
       }
-      styledLiveText(Text(verbatim: segment.text), kind: kind)
-        .frame(maxWidth: .infinity, alignment: .leading)
+      if let quote = segment.quote {
+        Button {
+          addQuote(quote)
+        } label: {
+          EnviousButtonLabel("Add quote", size: .regular, systemImage: "quote.bubble")
+        }
+        .settingsButton(.quiet, size: .regular, isEnabled: true)
+        .fixedSize()
+        .focused($focusedQuoteID, equals: segment.run.id)
+        .opacity(showsQuote ? 1 : 0)
+        .allowsHitTesting(showsQuote)
+      }
     }
     .padding(.leading, railColor == nil ? 0 : DesignSpacing.lg)
     .padding(.vertical, DesignSpacing.xxs)
     .overlay(alignment: .leading) {
       speakerRail(railColor)
-    }
-    .overlay(alignment: .topTrailing) {
-      if let quote = segment.quote {
-        withFloatingSurface(
-          Button {
-            addQuote(quote)
-          } label: {
-            EnviousButtonLabel("Add quote", size: .regular, systemImage: "quote.bubble")
-          }
-          .settingsButton(.quiet, size: .regular, isEnabled: true)
-          .fixedSize()
-          .focused($focusedQuoteID, equals: segment.run.id)
-        )
-        .opacity(showsQuote ? 1 : 0)
-        .allowsHitTesting(showsQuote)
-      }
     }
     .padding(.top, topPadding)
     .contentShape(Rectangle())
@@ -715,23 +721,9 @@ struct MeetingLiveWordsView: View {
   private func withFloatingSurface<Content: View>(_ content: Content) -> some View {
     switch buttonShape {
     case .capsule:
-      content
-        .background(Color.stSectionBg, in: Capsule())
-        .overlay {
-          Capsule()
-            .strokeBorder(Color.stInputBorder, lineWidth: 1)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
+      content.background(Color.stSectionBg, in: Capsule())
     case .roundedRect:
-      content
-        .background(Color.stSectionBg, in: EnviousButtonFace.roundedRectangle)
-        .overlay {
-          EnviousButtonFace.roundedRectangle
-            .strokeBorder(Color.stInputBorder, lineWidth: 1)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
+      content.background(Color.stSectionBg, in: EnviousButtonFace.roundedRectangle)
     }
   }
 
