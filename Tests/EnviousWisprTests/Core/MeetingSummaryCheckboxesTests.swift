@@ -256,4 +256,16 @@ struct MeetingSummaryCheckboxesTests {
     #expect(owner.summarySaveFailed(meetingID) == false)
     #expect(owner.manifest(meetingID)?.summary?.checkboxesBaselineSHA256 != nil)
   }
+
+  @Test("CRLF line endings split accurately and preserve CRLF separators (Cloud Codex P2)")
+  func crlfLineEndingsSupported() {
+    let crlf = "## Actions\r\n- [ ] Send deck\r\n- [x] Book room"
+    #expect(MeetingSummaryCheckboxes.taskLines(in: crlf).map(\.lineIndex) == [1, 2])
+    #expect(MeetingSummaryCheckboxes.isDone(in: crlf, lineIndex: 1) == false)
+    #expect(MeetingSummaryCheckboxes.isDone(in: crlf, lineIndex: 2) == true)
+    let toggled = MeetingSummaryCheckboxes.toggle(in: crlf, lineIndex: 1)
+    #expect(toggled == "## Actions\r\n- [x] Send deck\r\n- [x] Book room")
+    let norm = MeetingSummaryCheckboxes.normalizingTaskMarkers(crlf)
+    #expect(norm == "## Actions\r\n- [ ] Send deck\r\n- [ ] Book room")
+  }
 }

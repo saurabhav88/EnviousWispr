@@ -200,6 +200,14 @@ struct MeetingSummarySourceLookupTests {
         ],
         notes: [],
         expected: nil),
+      Case(
+        name: "unit conflict ms vs seconds rejected (Cloud Codex P2)",
+        claim: "Decoder latency averaged 420 ms",
+        turns: [
+          Self.turn("t1", "Decoder latency averaged 420 seconds during testing.", 100),
+        ],
+        notes: [],
+        expected: nil),
       // Weak overlap (must reject)
       Case(
         name: "weak unrelated claim",

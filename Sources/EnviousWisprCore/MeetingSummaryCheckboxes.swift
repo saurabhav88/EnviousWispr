@@ -50,11 +50,28 @@ public enum MeetingSummaryCheckboxes {
     return (stateIdx, ch == "x" || ch == "X", String(line[textStart...]))
   }
 
+  /// Splits `markdown` on LF (`U+000A`) scalar boundaries so CRLF (`\r\n`) lines are separated
+  /// accurately while preserving each line's trailing `\r` byte-for-byte.
+  private static func splitLines(_ markdown: String) -> [String] {
+    var lines: [String] = []
+    var current = String.UnicodeScalarView()
+    for scalar in markdown.unicodeScalars {
+      if scalar.value == 0x0A {
+        lines.append(String(current))
+        current = String.UnicodeScalarView()
+      } else {
+        current.append(scalar)
+      }
+    }
+    lines.append(String(current))
+    return lines
+  }
+
   /// Toggles `[ ]` <-> `[x]` on the exact 0-based raw line index in `markdown`.
   /// Returns nil when `lineIndex` is out of bounds or does not refer to a Markdown task line.
   public static func toggle(in markdown: String, lineIndex: Int) -> String? {
     guard lineIndex >= 0 else { return nil }
-    let parts = markdown.split(separator: "\n", omittingEmptySubsequences: false)
+    let parts = splitLines(markdown)
     guard lineIndex < parts.count else { return nil }
     var raw = String(parts[lineIndex])
     let hasCR = raw.hasSuffix("\r")
@@ -62,14 +79,14 @@ public enum MeetingSummaryCheckboxes {
     guard let match = markerMatch(in: body) else { return nil }
     let replacement = match.done ? " " : "x"
     raw.replaceSubrange(match.stateIndex...match.stateIndex, with: replacement)
-    var lines = parts.map(String.init)
+    var lines = parts
     lines[lineIndex] = raw
     return lines.joined(separator: "\n")
   }
 
   /// Lists every task line in `markdown` in document order with its exact 0-based raw line index.
   public static func taskLines(in markdown: String) -> [TaskLine] {
-    let parts = markdown.split(separator: "\n", omittingEmptySubsequences: false)
+    let parts = splitLines(markdown)
     var result: [TaskLine] = []
     for (idx, part) in parts.enumerated() {
       let body = part.hasSuffix("\r") ? part.dropLast() : part[...]
@@ -83,7 +100,7 @@ public enum MeetingSummaryCheckboxes {
   /// Normalizes ONLY task-marker state (`[x]`/`[X]` -> `[ ]`) on Markdown task lines, leaving
   /// headings, bullet chars, indentation, inline formatting, claim text, and line endings exact.
   public static func normalizingTaskMarkers(_ markdown: String) -> String {
-    let parts = markdown.split(separator: "\n", omittingEmptySubsequences: false)
+    let parts = splitLines(markdown)
     var changed = false
     let normalized = parts.map { part -> String in
       var copy = String(part)
@@ -119,7 +136,7 @@ public enum MeetingSummaryCheckboxes {
   /// Returns the current checked state of a task line at `lineIndex`, or nil if not a task line.
   public static func isDone(in markdown: String, lineIndex: Int) -> Bool? {
     guard lineIndex >= 0 else { return nil }
-    let parts = markdown.split(separator: "\n", omittingEmptySubsequences: false)
+    let parts = splitLines(markdown)
     guard lineIndex < parts.count else { return nil }
     let body =
       parts[lineIndex].hasSuffix("\r") ? parts[lineIndex].dropLast() : parts[lineIndex][...]

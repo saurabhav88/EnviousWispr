@@ -88,6 +88,21 @@ public enum MeetingSummarySourceLookup {
     ("hour", ["hour", "hourly", "hr", "hrs"]),
   ]
 
+  private static let unitGroups: [(name: String, symbols: [String], words: Set<String>)] = [
+    ("ms", [], ["ms", "msec", "msecs", "millisecond", "milliseconds"]),
+    ("sec", [], ["sec", "secs", "second", "seconds"]),
+    ("min", [], ["min", "mins", "minute", "minutes"]),
+    ("percent", ["%"], ["percent", "percentage", "pct"]),
+    ("kb", [], ["kb", "kilobyte", "kilobytes"]),
+    ("mb", [], ["mb", "megabyte", "megabytes"]),
+    ("gb", [], ["gb", "gigabyte", "gigabytes"]),
+    ("tb", [], ["tb", "terabyte", "terabytes"]),
+    ("px", [], ["px", "pixel", "pixels"]),
+    ("pt", [], ["pt", "pts", "point", "points"]),
+    ("celsius", ["°c"], ["celsius"]),
+    ("fahrenheit", ["°f"], ["fahrenheit"]),
+  ]
+
   private static let currencyMarkers: [(name: String, symbols: [String], words: Set<String>)] = [
     ("usd", ["$"], ["usd", "dollar", "dollars"]),
     ("gbp", ["£"], ["gbp", "pound", "pounds"]),
@@ -112,6 +127,7 @@ public enum MeetingSummarySourceLookup {
     let claimNegated = hasNegation(claimTokens)
     let claimPeriods = matchedPeriods(in: claimTokens)
     let claimCurrencies = matchedCurrencies(raw: cleanedClaim, tokens: claimTokens)
+    let claimUnits = matchedUnits(raw: cleanedClaim, tokens: claimTokens)
 
     var candidates: [Candidate] = []
     candidates.reserveCapacity(turns.count + notes.count)
@@ -203,6 +219,12 @@ public enum MeetingSummarySourceLookup {
       if !claimCurrencies.isEmpty {
         let candCurrencies = matchedCurrencies(raw: c.text, tokens: c.tokens)
         if !candCurrencies.isEmpty, candCurrencies.isDisjoint(with: claimCurrencies) {
+          continue
+        }
+      }
+      if !claimUnits.isEmpty {
+        let candUnits = matchedUnits(raw: c.text, tokens: c.tokens)
+        if !candUnits.isEmpty, candUnits.isDisjoint(with: claimUnits) {
           continue
         }
       }
@@ -348,6 +370,18 @@ public enum MeetingSummarySourceLookup {
     var found = Set<String>()
     for group in periodGroups where !set.isDisjoint(with: group.tokens) {
       found.insert(group.name)
+    }
+    return found
+  }
+
+  private static func matchedUnits(raw: String, tokens: [String]) -> Set<String> {
+    let lower = raw.lowercased()
+    let set = Set(tokens)
+    var found = Set<String>()
+    for group in unitGroups {
+      if group.symbols.contains(where: { lower.contains($0) }) || !set.isDisjoint(with: group.words) {
+        found.insert(group.name)
+      }
     }
     return found
   }
