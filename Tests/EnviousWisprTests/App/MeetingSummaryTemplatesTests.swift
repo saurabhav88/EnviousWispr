@@ -739,4 +739,148 @@ struct MeetingSummaryTemplatesTests {
     #expect(writeCount.withLock { $0 } == 0)
     #expect(!FileManager.default.fileExists(atPath: store.summaryTemplatesURL(for: id).path))
   }
+
+  @Test("Typing during an in-flight template switch saves the draft to its original template")
+  func typingDuringInFlightSwitchSavesToOriginalTemplate() async throws {
+    let root = TestTemporaryDirectory.url
+      .appendingPathComponent("MeetingSummaryTemplatesTests-\(UUID().uuidString)", isDirectory: true)
+    let store = MeetingStore(root: root)
+    try store.prepareRoot()
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    try store.create(record)
+    record.state = .ready
+    try store.save(record)
+    let id = record.id
+
+    let gateEnabled = OSAllocatedUnfairLock(initialState: false)
+    var parkedContinuation: CheckedContinuation<Void, Never>?
+    var enteredContinuation: CheckedContinuation<Void, Never>?
+    let docs = MeetingDocumentsOwner(
+      writer: MeetingFileWriter(store: store, writeRecord: { try $0.save($1) }),
+      dependencies: .init(
+        debounce: {},
+        log: { _ in },
+        afterGeneratedWrite: { @MainActor in
+          guard gateEnabled.withLock({ $0 }) else { return }
+          gateEnabled.withLock { $0 = false }
+          await withCheckedContinuation { cont in
+            parkedContinuation = cont
+            enteredContinuation?.resume()
+            enteredContinuation = nil
+          }
+        }))
+
+    let autoInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nOriginal Auto.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    let syncText = "## Overview\nTeam Sync original."
+    if case .saved? = await docs.saveTemplateSummary(
+      id, templateKey: syncSpec.key, templateName: syncSpec.name,
+      templateFingerprint: syncSpec.fingerprintSHA256,
+      text: syncText, inputs: syncInputs,
+      writtenInParts: false, writer: .model, references: nil)
+    {} else { Issue.record("Expected .saved") }
+    #expect(await docs.switchSummaryTemplate(id, to: "auto"))
+
+    // Park switchSummaryTemplate AFTER disk commit and BEFORE MainActor adoption.
+    gateEnabled.withLock { $0 = true }
+    let entered = Task { @MainActor in
+      await withCheckedContinuation { enteredContinuation = $0 }
+    }
+    let switchTask = Task { @MainActor in
+      await docs.switchSummaryTemplate(id, to: syncSpec.key)
+    }
+    await entered.value
+
+    let autoDraft = "## Overview\nMy in-flight Auto edit."
+    docs.setSummary(id, autoDraft)
+    parkedContinuation?.resume()
+    parkedContinuation = nil
+    _ = await switchTask.value
+
+    #expect(docs.activeSummaryTemplateKey(id) == "auto")
+    #expect(docs.summary(id) == autoDraft)
+    #expect(await docs.flushSummary(id))
+    let cache = try store.loadSummaryTemplateCache(meeting: id)
+    #expect(cache?.entries["auto"]?.markdown == autoDraft)
+    #expect(cache?.entries["auto"]?.origin == .userEdited)
+    #expect(cache?.entries[syncSpec.key]?.markdown == syncText)
+    #expect(cache?.entries[syncSpec.key]?.origin == .generated)
+  }
+
+  @Test("Typing during an in-flight saveTemplateSummary saves the draft to its original template")
+  func typingDuringInFlightTemplateSaveSavesToOriginalTemplate() async throws {
+    let root = TestTemporaryDirectory.url
+      .appendingPathComponent("MeetingSummaryTemplatesTests-\(UUID().uuidString)", isDirectory: true)
+    let store = MeetingStore(root: root)
+    try store.prepareRoot()
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    try store.create(record)
+    record.state = .ready
+    try store.save(record)
+    let id = record.id
+
+    let gateEnabled = OSAllocatedUnfairLock(initialState: false)
+    var parkedContinuation: CheckedContinuation<Void, Never>?
+    var enteredContinuation: CheckedContinuation<Void, Never>?
+    let docs = MeetingDocumentsOwner(
+      writer: MeetingFileWriter(store: store, writeRecord: { try $0.save($1) }),
+      dependencies: .init(
+        debounce: {},
+        log: { _ in },
+        afterGeneratedWrite: { @MainActor in
+          guard gateEnabled.withLock({ $0 }) else { return }
+          gateEnabled.withLock { $0 = false }
+          await withCheckedContinuation { cont in
+            parkedContinuation = cont
+            enteredContinuation?.resume()
+            enteredContinuation = nil
+          }
+        }))
+
+    let autoInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nOriginal Auto.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id)
+    #expect(await docs.load(id))
+
+    let syncSpec = MeetingSummaryTemplateBuiltIn.teamSync.spec!
+    let syncInputs = sampleInputs(
+      templateKey: syncSpec.key, templateFingerprint: syncSpec.fingerprintSHA256)
+    let syncText = "## Overview\nTeam Sync generated."
+
+    gateEnabled.withLock { $0 = true }
+    let entered = Task { @MainActor in
+      await withCheckedContinuation { enteredContinuation = $0 }
+    }
+    let saveTask = Task { @MainActor in
+      await docs.saveTemplateSummary(
+        id, templateKey: syncSpec.key, templateName: syncSpec.name,
+        templateFingerprint: syncSpec.fingerprintSHA256,
+        text: syncText, inputs: syncInputs,
+        writtenInParts: false, writer: .model, references: nil)
+    }
+    await entered.value
+
+    let autoDraft = "## Overview\nAuto draft during template save."
+    docs.setSummary(id, autoDraft)
+    parkedContinuation?.resume()
+    parkedContinuation = nil
+    if case .saved? = await saveTask.value {} else { Issue.record("Expected .saved") }
+
+    #expect(docs.activeSummaryTemplateKey(id) == "auto")
+    #expect(docs.summary(id) == autoDraft)
+    #expect(await docs.flushSummary(id))
+    let cache = try store.loadSummaryTemplateCache(meeting: id)
+    #expect(cache?.entries["auto"]?.markdown == autoDraft)
+    #expect(cache?.entries["auto"]?.origin == .userEdited)
+    #expect(cache?.entries[syncSpec.key]?.markdown == syncText)
+    #expect(cache?.entries[syncSpec.key]?.origin == .generated)
+  }
 }
