@@ -1343,48 +1343,25 @@ struct HistoryMeetingAfterView: View {
           let progress = summaries.writeProgress[meetingID]
           let providerName =
             summaries.writingProvider(for: meetingID)?.displayName ?? "EG-M"
-          InsetNotice(
-            verbatim: waiting
-              ? P.summaryWaitsForTurnLine
-              : first
-                ? String(
-                  localized: "It shows here when it's ready.",
-                  comment:
-                    "History meeting: under Writing a summary, for a meeting with no summary yet."
-                )
-                : String(
-                  localized: "Your current summary stays until you pick.",
-                  comment: "History meeting: under Writing a new summary; nothing is replaced yet."),
-            title: waiting
-              ? nil
-              : progress.map { MeetingSummaryProgressCopy.line($0, providerName: providerName) }
-                ?? (first
-                  ? String(
-                    localized: "Writing a summary…",
-                    comment: "History meeting: the first summary of a meeting is being written.")
-                  : String(
-                    localized: "Writing a new summary…",
-                    comment: "History meeting: a new summary is being written for comparison.")),
-            busy: true
-          ) {
-            VStack(alignment: .leading, spacing: DesignSpacing.sm) {
-              if !waiting, let progress {
-                ProgressView(value: progress.fraction)
-                  .progressViewStyle(.linear)
-                  .tint(.stAccent)
-                  .frame(maxWidth: 240)
-              }
-              Button {
-                summaryEdit.discardPreview(meetingID, summaries: summaries)
-              } label: {
-                EnviousButtonLabel(
-                  LocalizedStringResource(
-                    "Cancel", comment: "History meeting: stops writing the new summary."),
-                  size: .medium)
-              }
-              .settingsButton(.quiet, size: .medium, isEnabled: true)
-            }
-          }
+          summaryProgressNotice(
+            waiting: waiting, progress: progress, providerName: providerName,
+            detail: first
+              ? String(
+                localized: "It shows here when it's ready.",
+                comment:
+                  "History meeting: under Writing a summary, for a meeting with no summary yet."
+              )
+              : String(
+                localized: "Your current summary stays until you pick.",
+                comment: "History meeting: under Writing a new summary; nothing is replaced yet."),
+            fallbackTitle: first
+              ? String(
+                localized: "Writing a summary…",
+                comment: "History meeting: the first summary of a meeting is being written.")
+              : String(
+                localized: "Writing a new summary…",
+                comment: "History meeting: a new summary is being written for comparison."),
+            cancel: { summaryEdit.discardPreview(meetingID, summaries: summaries) })
         case .comparing:
           EmptyView()
         case .modelLimit(let limit):
@@ -1415,6 +1392,38 @@ struct HistoryMeetingAfterView: View {
             summaryEdit.dismissKeepFailure(meetingID)
             summaries.dismissFirstSaveRefusal(meetingID)
           })
+      }
+    }
+  }
+
+  private func summaryProgressNotice(
+    waiting: Bool, progress: SummaryWriteProgress?, providerName: String,
+    detail: String, fallbackTitle: String, cancelAccessibilityID: String? = nil,
+    cancel: @escaping () -> Void
+  ) -> some View {
+    InsetNotice(
+      verbatim: waiting ? P.summaryWaitsForTurnLine : detail,
+      title: waiting
+        ? nil
+        : progress.map { MeetingSummaryProgressCopy.line($0, providerName: providerName) }
+          ?? fallbackTitle,
+      busy: true
+    ) {
+      VStack(alignment: .leading, spacing: DesignSpacing.sm) {
+        if !waiting, let progress {
+          ProgressView(value: progress.fraction)
+            .progressViewStyle(.linear)
+            .tint(.stAccent)
+            .frame(maxWidth: 240)
+        }
+        Button(action: cancel) {
+          EnviousButtonLabel(
+            LocalizedStringResource(
+              "Cancel", comment: "History meeting: stops writing the new summary."),
+            size: .medium)
+        }
+        .settingsButton(.quiet, size: .medium, isEnabled: true)
+        .accessibilityIdentifier(cancelAccessibilityID ?? "")
       }
     }
   }
@@ -2199,39 +2208,16 @@ extension HistoryMeetingAfterView {
       let waiting = summaries.waitsForLocalTurn(meetingID)
       let progress = summaries.writeProgress[meetingID]
       let providerName = summaries.writingProvider(for: meetingID)?.displayName ?? "EG-M"
-      InsetNotice(
-        verbatim: waiting
-          ? P.summaryWaitsForTurnLine
-          : String(
-            localized: "Your current summary stays until the new version is ready.",
-            comment: "History meeting summary: shown while an alternate template generates."),
-        title: waiting
-          ? nil
-          : progress.map { MeetingSummaryProgressCopy.line($0, providerName: providerName) }
-            ?? String(
-              localized: "Writing summary…",
-              comment: "Meeting summary progress: generating summary text."),
-        busy: true
-      ) {
-        VStack(alignment: .leading, spacing: DesignSpacing.sm) {
-          if !waiting, let progress {
-            ProgressView(value: progress.fraction)
-              .progressViewStyle(.linear)
-              .tint(.stAccent)
-              .frame(maxWidth: 240)
-          }
-          Button {
-            Task { await summaries.cancelAndWait(meetingID) }
-          } label: {
-            EnviousButtonLabel(
-              LocalizedStringResource(
-                "Cancel", comment: "History meeting: stops writing the new summary."),
-              size: .medium)
-          }
-          .settingsButton(.quiet, size: .medium, isEnabled: true)
-          .accessibilityIdentifier("history.meeting.templateProgress.cancel")
-        }
-      }
+      summaryProgressNotice(
+        waiting: waiting, progress: progress, providerName: providerName,
+        detail: String(
+          localized: "Your current summary stays until the new version is ready.",
+          comment: "History meeting summary: shown while an alternate template generates."),
+        fallbackTitle: String(
+          localized: "Writing summary…",
+          comment: "Meeting summary progress: generating summary text."),
+        cancelAccessibilityID: "history.meeting.templateProgress.cancel",
+        cancel: { Task { await summaries.cancelAndWait(meetingID) } })
       .accessibilityIdentifier("history.meeting.templateProgress")
     }
     if let error = meetings.summaries?.templateError[meetingID], !summaryEdit.editingSummary {

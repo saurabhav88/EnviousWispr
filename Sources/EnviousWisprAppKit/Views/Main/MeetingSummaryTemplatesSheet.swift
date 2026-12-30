@@ -7,12 +7,13 @@ struct MeetingSummaryTemplatesSheet: View {
   @Environment(SettingsManager.self) private var settings
   @Environment(\.dismiss) private var dismiss
 
-  @State private var templates: [MeetingSummaryCustomTemplate] = []
   @State private var editingID: UUID?
   @State private var draftName = ""
   @State private var draftSections = ["Overview", "Key points", "Action items"]
   @State private var draftGuidance = ""
   @State private var validationMessage: String?
+
+  private var templates: [MeetingSummaryCustomTemplate] { settings.meetingSummaryCustomTemplates }
 
   var body: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.lg) {
@@ -254,7 +255,6 @@ struct MeetingSummaryTemplatesSheet: View {
     .padding(DesignSpacing.xl)
     .frame(width: 620)
     .onAppear {
-      templates = settings.meetingSummaryCustomTemplates
       if let first = templates.first { select(first) }
     }
   }
@@ -288,12 +288,13 @@ struct MeetingSummaryTemplatesSheet: View {
         comment: "Meeting summary templates sheet: validation error.")
       return
     }
-    if let idx = templates.firstIndex(where: { $0.id == clean.id }) {
-      templates[idx] = clean
+    var updated = templates
+    if let idx = updated.firstIndex(where: { $0.id == clean.id }) {
+      updated[idx] = clean
     } else {
-      templates.append(clean)
+      updated.append(clean)
     }
-    settings.meetingSummaryCustomTemplates = templates
+    settings.meetingSummaryCustomTemplates = updated
     editingID = clean.id
     draftName = clean.name
     draftSections = clean.sections
@@ -302,10 +303,11 @@ struct MeetingSummaryTemplatesSheet: View {
   }
 
   private func delete(_ template: MeetingSummaryCustomTemplate) {
-    templates.removeAll { $0.id == template.id }
-    settings.meetingSummaryCustomTemplates = templates
+    var updated = templates
+    updated.removeAll { $0.id == template.id }
+    settings.meetingSummaryCustomTemplates = updated
     if editingID == template.id {
-      if let next = templates.first {
+      if let next = updated.first {
         select(next)
       } else {
         startNew()
