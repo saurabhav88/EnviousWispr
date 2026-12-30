@@ -55,6 +55,8 @@ public final class SettingsManager {
     case meetingCallDetection
     /// #4012 D5: the call apps switched off in "Ask in these apps".
     case meetingCallAppsOff
+    /// #5750: user-added custom call-app bundle identifiers (Ask-only, never auto-start).
+    case meetingCustomCallApps
     /// #4012 D6: how many times the user answered No, per app, and whether the first tip showed.
     case meetingCallNoCounts
     case meetingCallFirstTipShown
@@ -207,7 +209,8 @@ public final class SettingsManager {
     "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
     "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingSummaryUserName",
     "meetingSummaryUserContext", "meetingCallDetection",
-    "meetingCallAppsOff", "meetingCallNoCounts", "meetingCallFirstTipShown", "meetingLanguageMode",
+    "meetingCallAppsOff", "meetingCustomCallApps", "meetingCallNoCounts",
+    "meetingCallFirstTipShown", "meetingLanguageMode",
     "meetingTranscriptEngine", "meetingLiveWordsEngine", "meetingLiveWordsLanguage",
     "hotkeyEnabled", "vadAutoStop", "vadSilenceTimeout",
     "vadSensitivity", "vadEnergyGate", "silentMicWarnings", "onboardingState",
@@ -1281,6 +1284,14 @@ public final class SettingsManager {
     didSet {
       defaults.set(meetingCallAppsOff, forKey: "meetingCallAppsOff")
       onChange?(.meetingCallAppsOff)
+    }
+  }
+
+  /// #5750: user-added custom desktop call-app bundle IDs. Ask-only, never auto-start.
+  public var meetingCustomCallApps: [String] {
+    didSet {
+      defaults.set(meetingCustomCallApps, forKey: "meetingCustomCallApps")
+      onChange?(.meetingCustomCallApps)
     }
   }
 
@@ -2690,6 +2701,9 @@ public final class SettingsManager {
       defaults.string(forKey: "meetingCallDetection") ?? SettingsDefaultValues.meetingCallDetection
     meetingCallAppsOff =
       defaults.string(forKey: "meetingCallAppsOff") ?? SettingsDefaultValues.meetingCallAppsOff
+    meetingCustomCallApps =
+      defaults.stringArray(forKey: "meetingCustomCallApps")
+      ?? SettingsDefaultValues.meetingCustomCallApps
     meetingCallNoCounts =
       defaults.string(forKey: "meetingCallNoCounts") ?? SettingsDefaultValues.meetingCallNoCounts
     meetingCallFirstTipShown =
@@ -2950,7 +2964,7 @@ public final class SettingsManager {
     inputChannelByDeviceUID = Self.loadInputChannelByDeviceUID(from: defaults)
     fastBluetoothByDeviceUID =
       (defaults.dictionary(forKey: "fastBluetoothByDeviceUID") as? [String: String])?
-        .filter { !$0.key.isEmpty && !$0.value.isEmpty }
+      .filter { !$0.key.isEmpty && !$0.value.isEmpty }
       ?? SettingsDefaultValues.fastBluetoothByDeviceUID
     #if DEBUG
       // PER-BUILD EXCEPTION (#923): AFM adapter PoC dev knob, read from the

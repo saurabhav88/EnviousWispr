@@ -3,6 +3,7 @@ import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprServices
 import Foundation
+import os
 
 /// Which call apps hold the microphone now, and what each one's window or page shows (#4013
 /// 13B, from #4012's call detection). The one owner of the microphone watcher and its evidence
@@ -17,7 +18,9 @@ import Foundation
 /// dictation go on unchanged.
 @MainActor
 final class CallSourceDiscovery {
-  typealias SnapshotRead = @Sendable (CallAppCatalog.Rule, Int32, CallEvidenceReader.RetainedTarget?) async -> CallEvidenceReader.Snapshot
+  typealias SnapshotRead = @Sendable (
+    CallAppCatalog.Rule, Int32, CallEvidenceReader.RetainedTarget?
+  ) async -> CallEvidenceReader.Snapshot
 
   struct Dependencies {
     var snapshot: SnapshotRead
@@ -27,10 +30,14 @@ final class CallSourceDiscovery {
     /// Controlled frames without real hardware, used by the existing coordinator fixtures.
     var pollMicrophone: (@MainActor () -> Void)?
 
-    init(snapshot: @escaping SnapshotRead,
-      now: @escaping @MainActor () -> Date = { Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime) },
+    init(
+      snapshot: @escaping SnapshotRead,
+      now: @escaping @MainActor () -> Date = {
+        Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
+      },
       scan: CallMicrophoneWatcher.Scan? = nil, listens: Bool = true,
-      pollMicrophone: (@MainActor () -> Void)? = nil) {
+      pollMicrophone: (@MainActor () -> Void)? = nil
+    ) {
       self.snapshot = snapshot
       self.now = now
       self.scan = scan
@@ -43,14 +50,42 @@ final class CallSourceDiscovery {
   static let unlistenedPollInterval: TimeInterval = 10
 
   private let deps: Dependencies
+  /// #5750: thread-safe snapshot of normalized user-added custom call-app bundle IDs.
+  nonisolated private let customBundleIDsLock = OSAllocatedUnfairLock<Set<String>>(initialState: [])
   private lazy var watcher = CallMicrophoneWatcher(
-    candidateBundleID: { bundle, path in Self.callBundleID(bundle: bundle, executablePath: path) },
-    mayBeCandidate: { CallAppCatalog.mayBeCallApp(bundleID: $0) },
+    candidateBundleID: { [customBundleIDsLock] bundle, path in
+      let custom = customBundleIDsLock.withLock { $0 }
+      return Self.callBundleID(bundle: bundle, executablePath: path, customBundleIDs: custom)
+    },
+    mayBeCandidate: { [customBundleIDsLock] bundle in
+      let custom = customBundleIDsLock.withLock { $0 }
+      return CallAppCatalog.mayBeCallApp(bundleID: bundle, customBundleIDs: custom)
+    },
     // The owning app is read with the reading, off the main actor, so a speaker tick only looks.
     owner: { CallSpeakerTarget.owner(ofHolder: $0, bundleID: $1) },
     scan: deps.scan,
     listens: deps.listens,
     onReading: { [weak self] reading in self?.received(reading) })
+
+  nonisolated private func currentCustomBundleIDs() -> Set<String> {
+    customBundleIDsLock.withLock { $0 }
+  }
+
+  /// #5750: updates the custom call-app set read by the watcher queue and speaker-source checks.
+  func updateCustomCallApps(_ raw: [String], ownBundleID: String? = Bundle.main.bundleIdentifier) {
+    let normalized = Set(
+      CallAppCatalog.normalizedCustomBundleIDs(raw, ownBundleID: ownBundleID))
+    let changed = customBundleIDsLock.withLock { current -> Bool in
+      guard current != normalized else { return false }
+      current = normalized
+      return true
+    }
+    guard changed else { return }
+    invalidatePolicyProjection()
+    // Re-check speaker frames with the updated custom filter, then nudge policy evaluation.
+    noteSpeakerSources()
+    onChange()
+  }
   private var timer: Timer?
   private var timerGeneration = 0
   private var timerDeadline: Date?
@@ -142,7 +177,9 @@ final class CallSourceDiscovery {
   /// A projection changes without running policy commands reentrantly inside a read launch.
   var onProjectionChange: @MainActor () -> Void = {}
 
-  private func isTrackingRule(_ rule: CallAppCatalog.Rule) -> Bool { promptDemand && tracksRule(rule) }
+  private func isTrackingRule(_ rule: CallAppCatalog.Rule) -> Bool {
+    promptDemand && tracksRule(rule)
+  }
   private func isTrackingTarget(_ target: CallEvidenceReader.RetainedTarget) -> Bool {
     promptDemand && tracksTarget(target)
   }
@@ -381,8 +418,10 @@ final class CallSourceDiscovery {
     self.ambiguous = ambiguous
     holders = list
     var seen: Set<Int32> = []
+    let custom = currentCustomBundleIDs()
     for holder in list {
-      guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID) else { continue }
+      guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID, customBundleIDs: custom)
+      else { continue }
       seen.insert(holder.pid)
       if var state = sources[holder.pid], Self.sameProcess(state.holder, holder) {
         if !state.present || state.holder.input != holder.input { state.activityRevision += 1 }
@@ -395,7 +434,8 @@ final class CallSourceDiscovery {
           publishContinuity(.unknown, owner: nil, for: previous.source, beganAt: deps.now())
         }
         nextSourceID += 1
-        sources[holder.pid] = .init(holder: holder,
+        sources[holder.pid] = .init(
+          holder: holder,
           source: .init(id: nextSourceID, pid: holder.pid, rule: rule))
       }
     }
@@ -430,9 +470,11 @@ final class CallSourceDiscovery {
       var sourceList: [CallDetectionPolicy.Source] = []
       list.reserveCapacity(holders.count)
       sourceList.reserveCapacity(holders.count)
+      let custom = currentCustomBundleIDs()
       for holder in holders {
         if let source = sources[holder.pid]?.source { sourceList.append(source) }
-        guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID) else { continue }
+        guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID, customBundleIDs: custom)
+        else { continue }
         let input: CallDetectionPolicy.Input =
           switch holder.input {
           case .active: .active
@@ -452,7 +494,8 @@ final class CallSourceDiscovery {
           return age >= 0 && age <= CallDetectionPolicy.staleAfter ? cached.value : nil
         }
         list.append(
-          .init(pid: holder.pid, rule: rule, input: input, evidence: read, ownerPID: holder.ownerPID))
+          .init(
+            pid: holder.pid, rule: rule, input: input, evidence: read, ownerPID: holder.ownerPID))
       }
       mappedHolders = list
       mappedSources = sourceList
@@ -486,24 +529,29 @@ final class CallSourceDiscovery {
   }
 
   private func eligibleTargets() -> [ReadTarget] {
+    let custom = currentCustomBundleIDs()
     let listed = holders.filter { holder in
-      let tracked = CallAppCatalog.rule(forBundleID: holder.bundleID)
+      let tracked =
+        CallAppCatalog.rule(forBundleID: holder.bundleID, customBundleIDs: custom)
         .map { isTrackingRule($0) } ?? false
       return holder.input == .active || evidence[holder.pid]?.value == .unknown || tracked
     }.compactMap { holder -> SourceState? in
       guard let state = sources[holder.pid], state.present,
-        Self.sameProcess(state.holder, holder) else { return nil }
+        Self.sameProcess(state.holder, holder)
+      else { return nil }
       return state
     }
     var targets = listed.map { ReadTarget(state: $0, retained: nil) }
     for state in sources.values.sorted(by: { $0.source.id < $1.source.id })
-      where !state.present || state.retainedAfterWake {
+    where !state.present || state.retainedAfterWake {
       for target in state.knownCalls where target.owner == state.owner && isTrackingTarget(target) {
         targets.append(.init(state: state, retained: target))
       }
     }
     var unique: [ReadTarget] = []
-    for target in targets where !unique.contains(where: { $0.key == target.key }) { unique.append(target) }
+    for target in targets where !unique.contains(where: { $0.key == target.key }) {
+      unique.append(target)
+    }
     return unique.sorted {
       if $0.state.source.id != $1.state.source.id { return $0.state.source.id < $1.state.source.id }
       return ($0.retained?.room ?? "") < ($1.retained?.room ?? "")
@@ -523,7 +571,9 @@ final class CallSourceDiscovery {
       start = (previous + 1) % group.count
     } else if let lastCycleStart {
       start = group.firstIndex { $0.state.source.id > lastCycleStart.sourceID } ?? 0
-    } else { start = 0 }
+    } else {
+      start = 0
+    }
     lastCycleStart = group[start].key
     let rotated = Array(group[start...]) + Array(group[..<start])
     let ordered = primary.isEmpty ? rotated : rotated + secondary
@@ -537,12 +587,17 @@ final class CallSourceDiscovery {
 
   private func scheduleNextRead() {
     guard evidenceTask == nil, !refreshInProgress, !hasQueuedPress(),
-      updateReadLifetime(), !readStopped else { return }
+      updateReadLifetime(), !readStopped
+    else { return }
     // At most the leftover captured cycle and one newly requested cycle. New arrivals never
     // restart a finite cycle or push its already-enrolled targets behind them forever.
     for _ in 0..<2 {
       if cycle.isEmpty {
-        guard cycleWanted else { pendingSources = []; observe(); return }
+        guard cycleWanted else {
+          pendingSources = []
+          observe()
+          return
+        }
         cycleWanted = false
         cycle = makeCycle()
       }
@@ -550,8 +605,10 @@ final class CallSourceDiscovery {
       for _ in 0..<bound {
         let target = cycle.removeFirst()
         guard let state = sources[target.state.source.pid], state.source == target.state.source,
-          canQuery(state, retained: target.retained) else { continue }
-        launchRead(.init(state: state, retained: target.retained, speakerFrameID: target.speakerFrameID))
+          canQuery(state, retained: target.retained)
+        else { continue }
+        launchRead(
+          .init(state: state, retained: target.retained, speakerFrameID: target.speakerFrameID))
         return
       }
     }
@@ -573,7 +630,8 @@ final class CallSourceDiscovery {
       defer { self.finishRead(requestID) }
       do {
         guard self.currentReadID == requestID, self.readLifetime == lifetime,
-          !Task.isCancelled, self.updateReadLifetime() else { return }
+          !Task.isCancelled, self.updateReadLifetime()
+        else { return }
         guard let current = self.sources[target.state.source.pid],
           current.source == target.state.source,
           self.canQuery(current, retained: target.retained)
@@ -584,12 +642,16 @@ final class CallSourceDiscovery {
         let beganAt = self.deps.now()
         let value = await read(current.source.rule, current.holder.pid, target.retained)
         guard self.currentReadID == requestID, self.readLifetime == lifetime,
-          !Task.isCancelled, self.updateReadLifetime() else { return }
+          !Task.isCancelled, self.updateReadLifetime()
+        else { return }
         self.removePending(current.source)
         if let retained = target.retained {
-          self.acceptRetained(value, requested: current, target: retained, beganAt: beganAt, epoch: capturedPolicyEpoch)
+          self.acceptRetained(
+            value, requested: current, target: retained, beganAt: beganAt,
+            epoch: capturedPolicyEpoch)
         } else {
-          self.accept(value, requested: current, beganAt: beganAt, frame: capturedFrame,
+          self.accept(
+            value, requested: current, beganAt: beganAt, frame: capturedFrame,
             epoch: capturedPolicyEpoch, speakerFrameID: target.speakerFrameID)
         }
         // A healthy early source is useful now, not after every other app has answered.
@@ -599,7 +661,8 @@ final class CallSourceDiscovery {
     }
   }
 
-  private func canQuery(_ state: SourceState, retained: CallEvidenceReader.RetainedTarget?) -> Bool {
+  private func canQuery(_ state: SourceState, retained: CallEvidenceReader.RetainedTarget?) -> Bool
+  {
     if let retained {
       return (!state.present || state.retainedAfterWake)
         && state.owner == retained.owner && state.knownCalls.contains(retained)
@@ -637,20 +700,29 @@ final class CallSourceDiscovery {
       return
     }
     let sameRun = requested.owner == nil || requested.owner == value.owner
-    publishContinuity(sameRun && value.owner != nil ? value.continuity : .unknown,
+    publishContinuity(
+      sameRun && value.owner != nil ? value.continuity : .unknown,
       owner: sameRun ? value.owner : nil, for: requested.source, beganAt: beganAt, epoch: epoch)
     if let owner = value.owner { current.owner = owner }
-    if sameRun, let target = capturedTarget(value, source: current.source), !current.knownCalls.contains(target) {
+    if sameRun, let target = capturedTarget(value, source: current.source),
+      !current.knownCalls.contains(target)
+    {
       current.knownCalls.append(target)
     }
     sources[pid] = current
     if current.activityRevision == requested.activityRevision {
       let start: CallEvidenceReader.Evidence
-      if !sameRun, case .call = value.startEvidence { start = .unknown }
-      else { start = value.startEvidence }
-      evidence[pid] = .init(holder: current.holder, value: start, reading: frame,
-        source: current.source, activityRevision: current.activityRevision, beganAt: beganAt, policyEpoch: epoch)
-      acceptSpeakerEvidence(start, source: current.source, frameID: speakerFrameID, beganAt: beganAt)
+      if !sameRun, case .call = value.startEvidence {
+        start = .unknown
+      } else {
+        start = value.startEvidence
+      }
+      evidence[pid] = .init(
+        holder: current.holder, value: start, reading: frame,
+        source: current.source, activityRevision: current.activityRevision, beganAt: beganAt,
+        policyEpoch: epoch)
+      acceptSpeakerEvidence(
+        start, source: current.source, frameID: speakerFrameID, beganAt: beganAt)
     }
   }
 
@@ -668,7 +740,8 @@ final class CallSourceDiscovery {
       case .none, .unknown: return nil
       }
     }
-    return .init(rule: source.rule, holderPID: source.pid, owner: owner, family: call.0, room: call.1)
+    return .init(
+      rule: source.rule, holderPID: source.pid, owner: owner, family: call.0, room: call.1)
   }
 
   private func acceptRetained(
@@ -679,7 +752,8 @@ final class CallSourceDiscovery {
       current.owner == target.owner, current.knownCalls.contains(target), isTrackingTarget(target)
     else { return }
     let valid = value.owner == target.owner && target.accepts(value.continuity)
-    publishContinuity(valid ? value.continuity : .unknown, owner: valid ? value.owner : nil,
+    publishContinuity(
+      valid ? value.continuity : .unknown, owner: valid ? value.owner : nil,
       for: requested.source, beganAt: beganAt, retainedTarget: target, epoch: epoch)
     // No start cache or microphone field is written by a retained completion.
   }
@@ -692,8 +766,10 @@ final class CallSourceDiscovery {
     guard promptDemand, epoch == nil || epoch == policyEpoch else { return }
     nextObservationID += 1
     continuity.removeAll { $0.source == source && $0.retainedTarget == retainedTarget }
-    continuity.append(.init(id: nextObservationID, source: source, beganAt: beganAt,
-      completedAt: deps.now(), owner: owner, value: value, retainedTarget: retainedTarget))
+    continuity.append(
+      .init(
+        id: nextObservationID, source: source, beganAt: beganAt,
+        completedAt: deps.now(), owner: owner, value: value, retainedTarget: retainedTarget))
   }
 
   private func finishRead(_ id: Int) {
@@ -718,10 +794,12 @@ final class CallSourceDiscovery {
     let selected: ReadTarget?
     if !choices.isEmpty {
       let owners = choices.compactMap(\.state.owner)
-      let unambiguous = choices.count == 1
+      let unambiguous =
+        choices.count == 1
         || (owners.count == choices.count && owners.allSatisfy { $0 == owners.first })
       // Ambiguity is checked across every matching owner before preferring activity.
-      selected = unambiguous
+      selected =
+        unambiguous
         ? (choices.first { $0.state.holder.input == .active } ?? choices.first) : nil
     } else {
       selected = candidates.first { $0.retained.map(target.matches) == true }
@@ -730,7 +808,9 @@ final class CallSourceDiscovery {
   }
 
   private func discardStartProof(for target: CallDetectionPolicy.RefreshTarget) {
-    for pid in Array(evidence.keys) where sources[pid]?.source.rule == target.rule { evidence[pid] = nil }
+    for pid in Array(evidence.keys) where sources[pid]?.source.rule == target.rule {
+      evidence[pid] = nil
+    }
     observe()
   }
 
@@ -738,8 +818,13 @@ final class CallSourceDiscovery {
     #if DEBUG
       guard simulation == nil else { return }
     #endif
-    guard promptDemand, let request, updateReadLifetime(), isCurrentTarget(request.target) else { return }
-    guard !refreshInProgress else { discardStartProof(for: request.target); return }
+    guard promptDemand, let request, updateReadLifetime(), isCurrentTarget(request.target) else {
+      return
+    }
+    guard !refreshInProgress else {
+      discardStartProof(for: request.target)
+      return
+    }
     let lifetime = readLifetime
     let epoch = policyEpoch
     refreshInProgress = true
@@ -751,7 +836,8 @@ final class CallSourceDiscovery {
     }
     // A task is one bounded request, never the rest of the ordinary cycle.
     if let running = evidenceTask { await running.value }
-    guard epoch == policyEpoch, lifetime == readLifetime, updateReadLifetime(), isCurrentTarget(request.target)
+    guard epoch == policyEpoch, lifetime == readLifetime, updateReadLifetime(),
+      isCurrentTarget(request.target)
     else { return }
     if watching { await pollAndWait() }
     // A forced target can remove a member of the ordinary cycle. Never leave its partial
@@ -760,13 +846,14 @@ final class CallSourceDiscovery {
     discardStartProof(for: request.target)
     // The captured read pins identity, not the microphone choice: this poll may
     // have handed input to another already-verified source of the same call.
-    guard epoch == policyEpoch, lifetime == readLifetime, isCurrentTarget(request.target), let previous = request.read,
+    guard epoch == policyEpoch, lifetime == readLifetime, isCurrentTarget(request.target),
+      let previous = request.read,
       let captured = refreshRequest(request.target)?.read,
       let current = sources[captured.state.source.pid], current.source == captured.state.source,
-      (previous.state.owner == nil || current.owner == previous.state.owner),
-      (current.source == previous.state.source
+      previous.state.owner == nil || current.owner == previous.state.owner,
+      current.source == previous.state.source
         || (previous.state.owner != nil && current.owner == previous.state.owner
-          && current.knownCalls.contains(where: request.target.matches))),
+          && current.knownCalls.contains(where: request.target.matches)),
       canQuery(current, retained: captured.retained)
     else { return }
     cycle.removeAll { $0.key == captured.key }
@@ -846,22 +933,46 @@ final class CallSourceDiscovery {
     speakerSourceRevision += 1
   }
 
+  /// #5750: ONE predicate excluding custom apps and native Ktalk from speaker-frame invalidation
+  /// and speaker-source selection so they never reset or ambiguate Zoom, Teams, or Meet.
+  private static func participatesInSpeakerSource(
+    _ holder: CallMicrophoneWatcher.Holder, customBundleIDs: Set<String>
+  ) -> Bool {
+    guard
+      let rule = CallAppCatalog.rule(forBundleID: holder.bundleID, customBundleIDs: customBundleIDs)
+    else { return true }
+    switch rule {
+    case .customApp, .callApp(.ktalk): return false
+    default: return true
+    }
+  }
+
   private func noteSpeakerSources() {
+    let custom = currentCustomBundleIDs()
     // Whether the reading may name a source at all is part of what changed.
     var microphones: Set<String> = ["complete=\(complete) ambiguous=\(ambiguous)"]
-    for holder in holders where holder.input != .inactive {
-      microphones.insert("\(holder.pid)|\(holder.bundleID)|\(holder.input)|\(holder.object)|\(holder.ownerPID ?? -1)")
+    for holder in holders
+    where holder.input != .inactive
+      && Self.participatesInSpeakerSource(holder, customBundleIDs: custom)
+    {
+      microphones.insert(
+        "\(holder.pid)|\(holder.bundleID)|\(holder.input)|\(holder.object)|\(holder.ownerPID ?? -1)"
+      )
     }
     if microphones != speakerMicrophones {
       speakerMicrophones = microphones
       invalidateSpeakerFrames()
     }
     var signature = microphones
-    for holder in holders where holder.input != .inactive {
+    for holder in holders
+    where holder.input != .inactive
+      && Self.participatesInSpeakerSource(holder, customBundleIDs: custom)
+    {
       // A start-proof eviction is pending work, not an observed page change. Actual completed
       // unknown/none/call results update this signature and invalidate any old readable pair.
       if let cached = evidence[holder.pid], Self.sameProcess(cached.holder, holder),
-        cached.holder.ownerPID == holder.ownerPID {
+        cached.holder.ownerPID == holder.ownerPID
+      {
         if let previous = observedSpeakerPages[holder.pid], previous != cached.value {
           // Every member belongs to the pre-change context, even if the changing member
           // has not contributed yet. The next ordinary cycle captures the new context;
@@ -882,17 +993,21 @@ final class CallSourceDiscovery {
 
   private func makeSpeakerFrame() -> SpeakerFrame? {
     guard complete, !ambiguous, sequence >= minimumSpeakerSequence else { return nil }
+    let custom = currentCustomBundleIDs()
     var required: [Int32: CallDetectionPolicy.Source] = [:]
     for holder in holders where holder.input == .active {
-      guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID) else { continue }
+      guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID, customBundleIDs: custom)
+      else { continue }
       if case .browser = rule {
         guard let state = sources[holder.pid], state.present,
-          Self.sameProcess(state.holder, holder) else { return nil }
+          Self.sameProcess(state.holder, holder)
+        else { return nil }
         required[holder.pid] = state.source
       }
     }
     nextSpeakerFrameID += 1
-    return .init(id: nextSpeakerFrameID, graphGeneration: speakerGraphGeneration,
+    return .init(
+      id: nextSpeakerFrameID, graphGeneration: speakerGraphGeneration,
       holders: holders, complete: complete, ambiguous: ambiguous,
       capturedAt: takenAt, required: required)
   }
@@ -913,7 +1028,8 @@ final class CallSourceDiscovery {
   private func publishSpeakerFrame(_ frame: SpeakerFrame) {
     expireCompletedSpeakerFrame()
     guard frame.graphGeneration == speakerGraphGeneration, speakerFrameIsFresh(frame),
-      frame.required.keys.allSatisfy({ frame.values[$0] != nil }) else { return }
+      frame.required.keys.allSatisfy({ frame.values[$0] != nil })
+    else { return }
     // Identical successful refreshes advance freshness, not logical source identity.
     completedSpeakerFrame = frame
   }
@@ -935,25 +1051,35 @@ final class CallSourceDiscovery {
   private func beginSpeakerFrame(queries: [ReadTarget]) -> Int? {
     collectingSpeakerFrame = nil
     guard let frame = makeSpeakerFrame() else { return nil }
-    guard frame.required.values.allSatisfy({ source in
-      queries.contains { $0.retained == nil && $0.state.source == source }
-    }) else { return nil }
-    if frame.required.isEmpty { publishSpeakerFrame(frame); return nil }
+    guard
+      frame.required.values.allSatisfy({ source in
+        queries.contains { $0.retained == nil && $0.state.source == source }
+      })
+    else { return nil }
+    if frame.required.isEmpty {
+      publishSpeakerFrame(frame)
+      return nil
+    }
     collectingSpeakerFrame = frame
     return frame.id
   }
 
-  private func acceptSpeakerEvidence(_ value: CallEvidenceReader.Evidence,
-    source: CallDetectionPolicy.Source, frameID: Int?, beganAt: Date) {
+  private func acceptSpeakerEvidence(
+    _ value: CallEvidenceReader.Evidence,
+    source: CallDetectionPolicy.Source, frameID: Int?, beganAt: Date
+  ) {
     guard var frame = collectingSpeakerFrame, frame.id == frameID,
       frame.graphGeneration == speakerGraphGeneration,
-      frame.required[source.pid] == source else { return }
+      frame.required[source.pid] == source
+    else { return }
     frame.values[source.pid] = value
     frame.oldestReadAt = min(frame.oldestReadAt ?? beganAt, beganAt)
     if frame.required.keys.allSatisfy({ frame.values[$0] != nil }) {
       collectingSpeakerFrame = nil
       publishSpeakerFrame(frame)
-    } else { collectingSpeakerFrame = frame }
+    } else {
+      collectingSpeakerFrame = frame
+    }
   }
 
   /// #4013 13B: the one call a recording's speaker session reads now, whatever started the
@@ -966,16 +1092,20 @@ final class CallSourceDiscovery {
   func speakerSource() -> CallSpeakerSourceAnswer {
     expireCompletedSpeakerFrame()
     guard complete, !ambiguous, let frame = completedSpeakerFrame,
-      frame.graphGeneration == speakerGraphGeneration else { return .unavailable }
+      frame.graphGeneration == speakerGraphGeneration
+    else { return .unavailable }
     return speakerSource(in: frame)
   }
 
   private func speakerSource(in frame: SpeakerFrame) -> CallSpeakerSourceAnswer {
     guard frame.complete, !frame.ambiguous else { return .unavailable }
+    let custom = currentCustomBundleIDs()
     var candidates: [CallSpeakerSourceAnswer.Source] = []
     var undecided = false
     for holder in frame.holders where holder.input != .inactive {
-      guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID) else { continue }
+      guard Self.participatesInSpeakerSource(holder, customBundleIDs: custom) else { continue }
+      guard let rule = CallAppCatalog.rule(forBundleID: holder.bundleID, customBundleIDs: custom)
+      else { continue }
       // It may be holding the microphone for a second call.
       guard holder.input == .active else {
         undecided = true
@@ -984,6 +1114,7 @@ final class CallSourceDiscovery {
       let family: CallAppFamily
       switch rule {
       case .callApp(let ruleFamily), .callWindow(let ruleFamily): family = ruleFamily
+      case .customApp: continue
       case .browser:
         switch frame.values[holder.pid] {
         case .call(let pageFamily, _)?: family = pageFamily
@@ -1023,15 +1154,20 @@ final class CallSourceDiscovery {
 
     func simulate(_ list: [SimulatedHolder]?) {
       invalidatePolicyProjection()
-    invalidateSharedWork()
-    sources = [:]
-    continuity = []
-    simulation = list
+      invalidateSharedWork()
+      sources = [:]
+      continuity = []
+      simulation = list
       if let list {
         // The real watcher stops while a simulation owns the readings.
         stopCollecting()
         evidence = Dictionary(
-          list.map { ($0.holder.pid, CachedEvidence(holder: $0.holder, value: $0.evidence, reading: sequence)) },
+          list.map {
+            (
+              $0.holder.pid,
+              CachedEvidence(holder: $0.holder, value: $0.evidence, reading: sequence)
+            )
+          },
           uniquingKeysWith: { a, _ in a })
         record(holders: list.map(\.holder), complete: true, ambiguous: false)
       } else {
@@ -1063,7 +1199,10 @@ final class CallSourceDiscovery {
     }
 
     func tickForTesting() { tick() }
-    func enablePollingForTesting() { readStopped = false; watching = true }
+    func enablePollingForTesting() {
+      readStopped = false
+      watching = true
+    }
     var recordingDemandForTesting: Int { recordingDemand }
     var waitingForNextScanForTesting: Int { watcher.waitingForNextScanForTesting }
     var pollTimerIntervalForTesting: TimeInterval? { timer?.timeInterval }
@@ -1087,14 +1226,18 @@ final class CallSourceDiscovery {
   /// audio process) or inside an app the catalog does not know keeps its own id.
   nonisolated static func callBundleID(
     bundle: String, executablePath: String?,
+    customBundleIDs: Set<String> = [],
     bundleIDAt: (String) -> String? = { Bundle(path: $0)?.bundleIdentifier }
   ) -> String? {
     if let path = executablePath, let app = CallAppCatalog.owningAppPath(ofExecutable: path),
-      let owner = bundleIDAt(app), CallAppCatalog.rule(forBundleID: owner) != nil
+      let owner = bundleIDAt(app),
+      CallAppCatalog.rule(forBundleID: owner, customBundleIDs: customBundleIDs) != nil
     {
       return owner.lowercased()
     }
-    if !bundle.isEmpty, CallAppCatalog.rule(forBundleID: bundle) != nil {
+    if !bundle.isEmpty,
+      CallAppCatalog.rule(forBundleID: bundle, customBundleIDs: customBundleIDs) != nil
+    {
       return bundle.lowercased()
     }
     return nil

@@ -45,18 +45,47 @@ public enum CallAppCatalog {
     case callApp(CallAppFamily)
     case callWindow(CallAppFamily)
     case browser(Browser)
+    /// #5750: a user-added desktop call app matched by its exact lowercased bundle identifier.
+    case customApp(bundleID: String)
   }
 
   /// The per-app switch a rule belongs to (`SettingsManager.meetingCallAppsOff`): each native
-  /// app has its own, every browser shares "browser".
+  /// app has its own, every browser shares "browser", each custom app uses "custom:<bundleID>".
   public static func switchID(for rule: Rule) -> String {
     switch rule {
     case .callApp(let family), .callWindow(let family): family.rawValue
     case .browser: browserSwitchID
+    case .customApp(let bundleID): customSwitchID(for: bundleID)
     }
   }
 
   public static let browserSwitchID = "browser"
+  public static let customSwitchPrefix = "custom:"
+
+  public static func customSwitchID(for bundleID: String) -> String {
+    customSwitchPrefix + bundleID.lowercased()
+  }
+
+  /// Normalizes user-added custom call-app bundle IDs: trims whitespace, lowercases, drops empty
+  /// entries and entries containing commas or whitespace, optionally excludes built-in catalog IDs,
+  /// excludes EnviousWispr itself when supplied, and deduplicates preserving order.
+  public static func normalizedCustomBundleIDs(
+    _ raw: [String], excludingBuiltIns: Bool = true, ownBundleID: String? = nil
+  ) -> [String] {
+    let own = ownBundleID?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    var seen: Set<String> = []
+    var result: [String] = []
+    for entry in raw {
+      let id = entry.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      guard !id.isEmpty, !id.contains(","),
+        id.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
+      else { continue }
+      if let own, !own.isEmpty, id == own { continue }
+      if excludingBuiltIns, rule(forBundleID: id) != nil { continue }
+      if seen.insert(id).inserted { result.append(id) }
+    }
+    return result
+  }
 
   /// The native call apps, in settings order, with the bundle identifiers of the app itself
   /// (not its helpers): the settings page lists a switch for each one installed (D5).
@@ -70,6 +99,7 @@ public enum CallAppCatalog {
     (.gather, ["com.gather.Gather"]),
     (.lark, ["com.larksuite.larkApp"]),
     (.voov, ["com.tencent.tencentmeeting"]),
+    (.ktalk, ["kontur.talk"]),
   ]
 
   /// The switched-off ids stored in `SettingsManager.meetingCallAppsOff` ("zoom,browser").
@@ -103,6 +133,7 @@ public enum CallAppCatalog {
     add(.callApp(.gather), ["com.gather.gather", "com.gather.gather.helper"])
     add(.callApp(.lark), ["com.larksuite.larkapp", "com.larksuite.larkapp.helper"])
     add(.callApp(.voov), ["com.tencent.tencentmeeting"])
+    add(.callApp(.ktalk), ["kontur.talk", "kontur.talk.helper", "kontur.talk.helper.renderer"])
     add(.callWindow(.slack), ["com.tinyspeck.slackmacgap", "com.tinyspeck.slackmacgap.helper"])
     for browser in Browser.allCases {
       add(.browser(browser), browser.appBundleIDs)
@@ -128,7 +159,16 @@ public enum CallAppCatalog {
 
   /// The rule for a microphone-holding process, or nil when it is not a call app.
   public static func rule(forBundleID bundleID: String) -> Rule? {
-    rules[bundleID.lowercased()]
+    rule(forBundleID: bundleID, customBundleIDs: [])
+  }
+
+  /// Built-in catalog rules always win; user-added custom apps match strictly by exact lowercased
+  /// bundle identifier (no generic prefix matching; helpers resolve via their enclosing `.app`).
+  public static func rule(forBundleID bundleID: String, customBundleIDs: Set<String>) -> Rule? {
+    let id = bundleID.lowercased()
+    if let builtIn = rules[id] { return builtIn }
+    if customBundleIDs.contains(id) { return .customApp(bundleID: id) }
+    return nil
   }
 
   /// Every bundle identifier in the table, for the watcher's candidate filter.
@@ -138,7 +178,12 @@ public enum CallAppCatalog {
   /// no bundle identifier, or one inside a call app's (a helper not in the table). Such a
   /// process, holding the microphone, keeps every call from being confirmed over.
   public static func mayBeCallApp(bundleID: String?) -> Bool {
+    mayBeCallApp(bundleID: bundleID, customBundleIDs: [])
+  }
+
+  public static func mayBeCallApp(bundleID: String?, customBundleIDs: Set<String>) -> Bool {
     guard let id = bundleID?.lowercased(), !id.isEmpty else { return true }
+    if customBundleIDs.contains(id) { return true }
     return rules.keys.contains { id == $0 || id.hasPrefix($0 + ".") }
   }
 
@@ -303,6 +348,13 @@ public enum CallMeetingURL {
     }
     if hostIs("slack.com"), path.contains("/huddle/") {
       return Match(family: .slack, room: path)
+    }
+    // #5750: Ktalk (Kontur Talk) room URLs are single-segment tenant routes (`https://<tenant>.ktalk.ru/<room>`).
+    // Exclude entry pages (`app.ktalk.ru`, `www.ktalk.ru`), bare `ktalk.ru`, root `/`, and multi-segment paths.
+    if host.hasSuffix(".ktalk.ru"), host != "app.ktalk.ru", host != "www.ktalk.ru",
+      segments.count == 1, !segments[0].isEmpty
+    {
+      return Match(family: .ktalk, room: "\(host)/\(segments[0].lowercased())")
     }
     if let family = callingSiteHosts[host] {
       return Match(family: family, room: host)

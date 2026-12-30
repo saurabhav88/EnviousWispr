@@ -98,6 +98,33 @@ struct CallBundleIDTests {
         holderPID: 63046, ancestorPIDs: [61785], copies: copies, holderAppPath: yab) == 61785)
   }
 
+  @Test("Custom call apps match enclosing app or exact ID only, never unrelated prefixes")
+  func customAppExactMatchAndOwner() {
+    let custom: Set<String> = ["com.vendor.dialer"]
+    #expect(
+      CallSourceDiscovery.callBundleID(
+        bundle: "com.vendor.dialer.helper",
+        executablePath: "/Applications/Dialer.app/Contents/MacOS/helper",
+        customBundleIDs: custom,
+        bundleIDAt: { $0 == "/Applications/Dialer.app" ? "com.vendor.dialer" : nil })
+        == "com.vendor.dialer")
+    #expect(
+      CallAppCatalog.rule(forBundleID: "com.vendor.dialer", customBundleIDs: custom)
+        == .customApp(bundleID: "com.vendor.dialer"))
+    #expect(
+      CallAppCatalog.rule(forBundleID: "com.vendor.dialer.other", customBundleIDs: custom) == nil)
+    #expect(
+      CallSourceDiscovery.callBundleID(
+        bundle: "com.vendor.dialer.other",
+        executablePath: "/Applications/Other.app/Contents/MacOS/Other",
+        customBundleIDs: custom,
+        bundleIDAt: { _ in "com.vendor.other" }) == nil)
+    #expect(
+      CallAppCatalog.normalizedCustomBundleIDs(
+        [" COM.Vendor.Dialer ", "us.zoom.xos", "com.vendor.dialer", "bad,id", "com.me.app"],
+        ownBundleID: "com.me.app") == ["com.vendor.dialer"])
+  }
+
   /// #5319 review: Yab's Teams guest lobby is unverified, so Start by itself needs the joined
   /// proof there, as in Chrome and Brave; Ask is unaffected.
   @Test("Yab's Teams guest page needs proof of joining before an automatic start")

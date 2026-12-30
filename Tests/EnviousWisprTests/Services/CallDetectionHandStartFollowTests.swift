@@ -257,4 +257,44 @@ struct CallDetectionHandStartFollowTests {
     s.ongoing(Self.main)
     #expect(Self.isLinked(s, id))
   }
+
+  @Test("custom and Ktalk mic holders never link to a hand start or make Zoom ambiguous")
+  func askOnlyExcludedFromHandStart() {
+    let customHolder = Policy.Holder(
+      pid: 400, rule: .customApp(bundleID: "com.vendor.dialer"), input: .active,
+      evidence: .microphoneOnly(family: .custom, room: "custom:com.vendor.dialer"), ownerPID: 400)
+    let ktalkHolder = Policy.Holder(
+      pid: 401, rule: .callApp(.ktalk), input: .active,
+      evidence: .microphoneOnly(family: .ktalk, room: "pid-401"), ownerPID: 401)
+    var alone = Story()
+    alone.customBundleIDs = ["com.vendor.dialer"]
+    alone.observeCall(
+      .unknown, holder: customHolder,
+      owner: .init(
+        pid: 400, bundleIdentifier: "com.vendor.dialer", birthSeconds: 1, birthMicroseconds: 0))
+    alone.observeCall(
+      .unknown, holder: ktalkHolder,
+      owner: .init(pid: 401, bundleIdentifier: "kontur.talk", birthSeconds: 1, birthMicroseconds: 0)
+    )
+    let req1 = alone.acceptManual()
+    let id1 = UUID()
+    alone.meeting = .recording(meetingID: id1)
+    alone.settleManual(req1, recordingID: id1)
+    alone.read([customHolder, ktalkHolder])
+    #expect(!Self.isLinked(alone, id1))
+
+    var withZoom = Story()
+    withZoom.customBundleIDs = ["com.vendor.dialer"]
+    withZoom.observeCall(
+      .unknown, holder: customHolder,
+      owner: .init(
+        pid: 400, bundleIdentifier: "com.vendor.dialer", birthSeconds: 1, birthMicroseconds: 0))
+    withZoom.observeCall(.ongoing(family: .zoom, room: "w"), holder: Self.main)
+    let req2 = withZoom.acceptManual()
+    let id2 = UUID()
+    withZoom.meeting = .recording(meetingID: id2)
+    withZoom.settleManual(req2, recordingID: id2)
+    withZoom.read([Self.main, customHolder])
+    #expect(Self.isLinked(withZoom, id2))
+  }
 }

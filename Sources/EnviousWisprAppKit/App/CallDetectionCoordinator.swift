@@ -1,5 +1,5 @@
-import AppKit
 import AVFoundation
+import AppKit
 import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprServices
@@ -36,10 +36,11 @@ final class CallDetectionCoordinator {
     var showMeetingModels: @MainActor () -> Void
     var emit: @MainActor (MeetingCallPromptTelemetry) -> Void
     /// The evidence for one holder, read off the main actor with its own bound.
-    var snapshot: @Sendable (CallAppCatalog.Rule, Int32, CallEvidenceReader.RetainedTarget?) async
-      -> CallEvidenceReader.Snapshot = { rule, pid, retained in
-        await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, retained: retained)
-      }
+    var snapshot:
+      @Sendable (CallAppCatalog.Rule, Int32, CallEvidenceReader.RetainedTarget?) async
+        -> CallEvidenceReader.Snapshot = { rule, pid, retained in
+          await CallEvidenceRead.boundedSnapshot(rule: rule, pid: pid, retained: retained)
+        }
     /// Seconds since the Mac started, as a Date: the countdown and timeouts measure elapsed
     /// time, so changing the Mac's clock never moves them (review r15 F4).
     var now: @MainActor () -> Date = {
@@ -67,13 +68,16 @@ final class CallDetectionCoordinator {
     /// #4249: `MeetingCoordinator.noteCallFacts`, for `meeting.ended`.
     var noteCallFacts: @MainActor (UUID, CallDetectionPolicy.CallFacts) -> Void = { _, _ in }
     /// Bounded off-main microphone check run for a switch Yes press.
-    var checkSwitchMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? = nil
+    var checkSwitchMicrophone:
+      (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? = nil
     /// Non-microphone switch blocker check (setup, explainer, disk); mic authority comes from the press.
     var switchStartIsBlockedIgnoringMicrophone: (@MainActor () -> Bool)? = nil
     /// Starts a detected call carrying the confirmed switch microphone grant without a second read.
     var requestConfirmedStart:
-      (@MainActor (CallAppFamily?, PermissionQueryOutcome<AVAuthorizationStatus>) async ->
-        MeetingStartFlow.Outcome)? = nil
+      (
+        @MainActor (CallAppFamily?, PermissionQueryOutcome<AVAuthorizationStatus>) async ->
+          MeetingStartFlow.Outcome
+      )? = nil
   }
 
   /// #4232 card lifetimes: the writing card's cap, the ready card, the menu-bar start card.
@@ -175,9 +179,12 @@ final class CallDetectionCoordinator {
 
   init(dependencies: Dependencies, discovery: CallSourceDiscovery? = nil) {
     deps = dependencies
-    self.discovery = discovery ?? CallSourceDiscovery(dependencies: .init(
-      snapshot: dependencies.snapshot, now: dependencies.now,
-      pollMicrophone: dependencies.pollMicrophone))
+    self.discovery =
+      discovery
+      ?? CallSourceDiscovery(
+        dependencies: .init(
+          snapshot: dependencies.snapshot, now: dependencies.now,
+          pollMicrophone: dependencies.pollMicrophone))
     self.discovery.keepPolling = { [weak self] in self?.policy.isTrackingCalls ?? false }
     self.discovery.tracksRule = { [weak self] in self?.policy.isTracking($0) ?? false }
     self.discovery.tracksTarget = { [weak self] in self?.policy.isTracking($0) ?? false }
@@ -188,6 +195,7 @@ final class CallDetectionCoordinator {
     self.discovery.hasQueuedPress = { [weak self] in self?.queuedPress != nil }
     self.discovery.onProjectionChange = { [weak self] in self?.observe() }
     self.discovery.onChange = { [weak self] in self?.step() }
+    self.discovery.updateCustomCallApps(dependencies.settings.meetingCustomCallApps)
   }
 
   /// Starts call detection, waking its presentation clock only on demand.
@@ -226,6 +234,12 @@ final class CallDetectionCoordinator {
 
   /// Re-evaluates call-detection settings immediately when `SettingsManager` changes a relevant key.
   func settingsChanged() {
+    step()
+  }
+
+  /// #5750: syncs user-added custom call-app bundle IDs into discovery and re-evaluates policy.
+  func customCallAppsChanged() {
+    discovery.updateCustomCallApps(deps.settings.meetingCustomCallApps)
     step()
   }
 
@@ -279,7 +293,8 @@ final class CallDetectionCoordinator {
     tick()
   }
 
-  private static func policyMeeting(from phase: MeetingCoordinator.Phase) -> CallDetectionPolicy.Meeting
+  private static func policyMeeting(from phase: MeetingCoordinator.Phase)
+    -> CallDetectionPolicy.Meeting
   {
     switch phase {
     case .idle: .idle
@@ -507,6 +522,9 @@ final class CallDetectionCoordinator {
     return .init(
       now: now, meeting: meeting, dictationActive: deps.dictationActive(), mode: mode,
       appsOff: currentAppsOff(from: settings.meetingCallAppsOff),
+      customBundleIDs: Set(
+        CallAppCatalog.normalizedCustomBundleIDs(
+          settings.meetingCustomCallApps, ownBundleID: Bundle.main.bundleIdentifier)),
       setUp: settings.meetingOnboardingComplete,
       startBlocked: startBlocked,
       firstTipShown: settings.meetingCallFirstTipShown,
@@ -679,7 +697,9 @@ final class CallDetectionCoordinator {
   private func reportCallFacts(_ current: CallDetectionPolicy.Context) {
     guard case .recording(let meetingID) = current.meeting else { return }
     let facts = policy.callFacts(for: meetingID)
-    if let reportedFacts, reportedFacts.meetingID == meetingID, reportedFacts.facts == facts { return }
+    if let reportedFacts, reportedFacts.meetingID == meetingID, reportedFacts.facts == facts {
+      return
+    }
     reportedFacts = (meetingID, facts)
     deps.noteCallFacts(meetingID, facts)
   }
@@ -704,7 +724,8 @@ final class CallDetectionCoordinator {
       guard case .recording(link.recordingID, _) = deps.meetingPhase() else { continue }
       ownGeneration += 1
       manualCard = ManualCard(
-        recordingID: link.recordingID, call: policy.linkedCall(link.recordingID).map(CallAppIdentity.init),
+        recordingID: link.recordingID,
+        call: policy.linkedCall(link.recordingID).map(CallAppIdentity.init),
         until: deps.now().addingTimeInterval(Self.manualStartLength), generation: ownGeneration)
       #if DEBUG
         let reason = CallDetectionPolicy.ManualLinkReason.linkedLater.rawValue
@@ -736,7 +757,8 @@ final class CallDetectionCoordinator {
         }
       case .stop(let operation, let meetingID, let reason):
         let target = refreshRequest(policy.refreshTarget(operation: operation))
-        let expectedTarget = reason == .callSwitch ? policy.refreshTarget(operation: operation) : nil
+        let expectedTarget =
+          reason == .callSwitch ? policy.refreshTarget(operation: operation) : nil
         if reason == .callSwitch, let active = activePress, let mic = pressMicOutcome,
           mic.token == active.token, case .value(.authorized) = mic.outcome
         {
@@ -817,15 +839,16 @@ final class CallDetectionCoordinator {
 
   /// Asked by the meeting start after each of its waits (review r4 F1, r12 F1).
   func detectedStartStillWanted() async -> Bool {
-    let check: (wanted: Bool, target: CallDetectionPolicy.RefreshTarget?, request: RefreshRequest?) =
-      runDecision {
-        let current = preflightDrainAndContext(refreshLifetime: true)
-        guard policy.isStartWanted(current) else { return ((false, nil, nil), current.meeting) }
-        guard let target = policy.automaticGuestStartRefreshTarget() else {
-          return ((true, nil, nil), current.meeting)
+    let check:
+      (wanted: Bool, target: CallDetectionPolicy.RefreshTarget?, request: RefreshRequest?) =
+        runDecision {
+          let current = preflightDrainAndContext(refreshLifetime: true)
+          guard policy.isStartWanted(current) else { return ((false, nil, nil), current.meeting) }
+          guard let target = policy.automaticGuestStartRefreshTarget() else {
+            return ((true, nil, nil), current.meeting)
+          }
+          return ((true, target, refreshRequest(target)), current.meeting)
         }
-        return ((true, target, refreshRequest(target)), current.meeting)
-      }
     guard check.wanted else { return false }
     guard let target = check.target else { return true }
     await refreshNow(check.request)
@@ -841,13 +864,20 @@ final class CallDetectionCoordinator {
   /// card, then the notes follow-up (#4232). Every card's clock runs whether or not it is drawn,
   /// and a card that expired while covered never comes back.
   private func draw() {
-    guard !readStopped else { panel.hide(); return }
+    guard !readStopped else {
+      panel.hide()
+      return
+    }
     let now = deps.now()
     let followed = followContent(now)
     if let card = manualCard {
       // It says a recording is running: gone the moment that recording is not.
       let running: Bool
-      if case .recording(card.recordingID, _) = deps.meetingPhase() { running = true } else { running = false }
+      if case .recording(card.recordingID, _) = deps.meetingPhase() {
+        running = true
+      } else {
+        running = false
+      }
       if now >= card.until || !running { manualCard = nil }
     }
     if let content = content(policy.interaction) {
@@ -855,7 +885,9 @@ final class CallDetectionCoordinator {
         hidePanel()
         return
       }
-      show(content, key: .policy(policy.token)) { self.actions(token: self.policy.token, for: content) }
+      show(content, key: .policy(policy.token)) {
+        self.actions(token: self.policy.token, for: content)
+      }
     } else if let card = manualCard {
       let identity =
         card.call ?? .microphone(withCallSound: deps.callSoundCaptured(card.recordingID))
@@ -946,7 +978,11 @@ final class CallDetectionCoordinator {
       dismiss: { [weak self] in
         guard let self, let followed = current() else { return }
         // × on Writing only hides it; × on Ready ends the follow-up.
-        if followed.readySince == nil { self.follow?.writingHidden = true } else { self.follow = nil }
+        if followed.readySince == nil {
+          self.follow?.writingHidden = true
+        } else {
+          self.follow = nil
+        }
         self.draw()
         self.reconcileClock(meetingPhase: Self.policyMeeting(from: self.deps.meetingPhase()))
       })
@@ -971,9 +1007,12 @@ final class CallDetectionCoordinator {
     case .note(.lastTip(let rule, let family), _):
       // Named by the switch the user can turn off: a browser meeting's is "Meetings in a
       // browser", not the meeting service (review r15 F6).
-      if case .browser = rule {
+      switch rule {
+      case .browser:
         .lastTip(appName: String(localized: MeetingsCopy.browserMeetings))
-      } else {
+      case .customApp(let bundleID):
+        .lastTip(appName: SkippedApps.name(of: bundleID))
+      case .callApp, .callWindow:
         .lastTip(appName: family.displayName)
       }
     case .note(.needsAttention, _): .needsAttention
@@ -1011,7 +1050,8 @@ final class CallDetectionCoordinator {
       return
     }
     guard let target = policy.refreshTarget(token: token),
-      activePress?.token != token, queuedPress?.token != token else { return }
+      activePress?.token != token, queuedPress?.token != token
+    else { return }
     var readsCapacity = false
     if case .switchCall = policy.interaction { readsCapacity = true }
     let request = PendingPress(
@@ -1093,8 +1133,11 @@ final class CallDetectionCoordinator {
     activePress = nil
     let next = queuedPress
     queuedPress = nil
-    if let next, !readStopped, policy.refreshTarget(token: next.token) != nil { beginPress(next) }
-    else { discovery.resumeReads() }
+    if let next, !readStopped, policy.refreshTarget(token: next.token) != nil {
+      beginPress(next)
+    } else {
+      discovery.resumeReads()
+    }
   }
 
   // MARK: - Dev control (DEBUG)
@@ -1130,7 +1173,10 @@ final class CallDetectionCoordinator {
     /// The policy's consumed frame, not an observer of the injected reader or its cache.
     var inputForTesting: CallDetectionPolicy.Reading? { policy.inputForTesting }
     var refreshPendingForTesting: Bool { discovery.refreshPending || pressRefreshTask != nil }
-    func enablePollingForTesting() { updateReadLifetime(); discovery.enablePollingForTesting() }
+    func enablePollingForTesting() {
+      updateReadLifetime()
+      discovery.enablePollingForTesting()
+    }
     func wakeForTesting() { handleWake() }
 
     /// Hands the coordinator a watcher reading (nil: the read failed), through the same path
@@ -1143,7 +1189,11 @@ final class CallDetectionCoordinator {
     }
 
     /// The once-a-second check, for tests that move the clock.
-    func tickForTesting() { updateReadLifetime(); discovery.tickForTesting(); tick() }
+    func tickForTesting() {
+      updateReadLifetime()
+      discovery.tickForTesting()
+      tick()
+    }
 
     /// Exercise the same decision ingress without starting a real microphone watcher.
     func stepForTesting() { step() }

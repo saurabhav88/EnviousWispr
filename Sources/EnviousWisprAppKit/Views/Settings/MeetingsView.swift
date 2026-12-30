@@ -237,7 +237,8 @@ private struct MeetingCallSoundPermissionRow: View {
     SettingsRow(
       notInSettingsMap: .statusLine, icon: "speaker.wave.2.circle",
       title: LocalizedStringResource(
-        "Call sound", comment: "EnviousMeet page: the permission row for recording the sound the Mac plays."),
+        "Call sound",
+        comment: "EnviousMeet page: the permission row for recording the sound the Mac plays."),
       short: LocalizedStringResource(
         "Needed to record the other people on a call.",
         comment: "EnviousMeet page: what the call sound permission is for."),
@@ -249,7 +250,8 @@ private struct MeetingCallSoundPermissionRow: View {
       case .granted:
         PermissionAllowedBadge(
           spoken: LocalizedStringResource(
-            "Call sound access granted", comment: "EnviousMeet page: status when the call sound permission is granted."))
+            "Call sound access granted",
+            comment: "EnviousMeet page: status when the call sound permission is granted."))
       case .request:
         PermissionRequestButton(spoken: Self.requestSpoken) { ask() }
           .disabled(asking)
@@ -258,7 +260,7 @@ private struct MeetingCallSoundPermissionRow: View {
         PermissionRequestButton(spoken: Self.requestSpoken) {
           permissions.openSystemAudioRecordingSettings()
         }
-          .settingsArrivalWithoutInheritedPlace()
+        .settingsArrivalWithoutInheritedPlace()
       case .notUsed, .olderMac:
         EmptyView()
       }
@@ -278,7 +280,8 @@ private struct MeetingCallSoundPermissionRow: View {
       case .notUsed:
         Text(
           "Not used while Record only my voice is on.",
-          comment: "EnviousMeet page: the call sound is not recorded, so its permission is not needed."
+          comment:
+            "EnviousMeet page: the call sound is not recorded, so its permission is not needed."
         ).settingsHelperCopy()
       case .olderMac:
         Text(
@@ -290,7 +293,8 @@ private struct MeetingCallSoundPermissionRow: View {
       }
     }
     .task(id: settings.meetingCaptureCallSound) { await refresh() }
-    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in
       Task { await refresh() }
     }
   }
@@ -350,7 +354,8 @@ private struct MeetingCalendarPermissionRow: View {
       case .granted:
         PermissionAllowedBadge(
           spoken: LocalizedStringResource(
-            "Calendar access granted", comment: "EnviousMeet page: status when calendar access is granted."))
+            "Calendar access granted",
+            comment: "EnviousMeet page: status when calendar access is granted."))
       case .request:
         PermissionRequestButton(spoken: Self.requestSpoken) {
           guard !asking else { return }
@@ -423,17 +428,21 @@ enum MeetingsCopy {
     case .day30:
       LocalizedStringResource(
         "Meeting audio is kept for 30 days, then removed. The transcript stays. A recording still in use may be kept longer.",
-        comment: "EnviousMeet page: how long meeting audio is kept when Recordings is set to 30 days.")
+        comment:
+          "EnviousMeet page: how long meeting audio is kept when Recordings is set to 30 days.")
     case .day90:
       LocalizedStringResource(
         "Meeting audio is kept for 90 days, then removed. The transcript stays. A recording still in use may be kept longer.",
-        comment: "EnviousMeet page: how long meeting audio is kept when Recordings is set to 90 days.")
+        comment:
+          "EnviousMeet page: how long meeting audio is kept when Recordings is set to 90 days.")
     case .forever: keptUntilDeleted
     }
   }
   static let changeKeepPeriod = LocalizedStringResource(
     "Change in Recordings",
-    comment: "EnviousMeet page: opens App Settings, Recordings, where the meeting audio keep period is set.")
+    comment:
+      "EnviousMeet page: opens App Settings, Recordings, where the meeting audio keep period is set."
+  )
   static let keptUntilDeleted = LocalizedStringResource(
     "Each recording keeps its audio until you delete it. Delete the audio alone to keep the transcript.",
     comment: "EnviousMeet page: how long recordings and their audio are kept.")
@@ -474,7 +483,8 @@ enum MeetingsCopy {
   static let chooseSummaryEngine = LocalizedStringResource(
     "Choose summary model",
     comment:
-      "EnviousMeet Summaries tab: VoiceOver name of the Choose model button while no summary engine is chosen.")
+      "EnviousMeet Summaries tab: VoiceOver name of the Choose model button while no summary engine is chosen."
+  )
   static let changeSummaryEngine = LocalizedStringResource(
     "Change summary engine",
     comment:
@@ -563,13 +573,19 @@ enum MeetingsCopy {
   )
   static let liveWordsChooseEngine = LocalizedStringResource(
     "Choose an engine to see words while a meeting records.",
-    comment: "EnviousMeet Transcription tab, Live Preview: the one line that asks for an engine when none is chosen.")
+    comment:
+      "EnviousMeet Transcription tab, Live Preview: the one line that asks for an engine when none is chosen."
+  )
   static let liveLanguageNeedsEngine = LocalizedStringResource(
     "Choose a Live Preview engine first.",
-    comment: "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable when no engine is chosen.")
+    comment:
+      "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable when no engine is chosen."
+  )
   static let liveLanguageChecking = LocalizedStringResource(
     "Available once the engine has checked its languages.",
-    comment: "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable while the engine's languages are not known yet.")
+    comment:
+      "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable while the engine's languages are not known yet."
+  )
   static let chooseLanguage = LocalizedStringResource(
     "Choose a language",
     comment: "EnviousMeet page, Live Preview: the language menu before a language is chosen.")
@@ -746,9 +762,28 @@ enum MeetingsCopy {
     "Turn off an app to never be asked about its calls.",
     comment: "EnviousMeet page: the short line under Notice calls in.")
   static let callAppsHelp = LocalizedStringResource(
-    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, plus calling sites like Google Voice, HubSpot and Aircall, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab.",
+    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Added apps are watched by microphone use without needing Accessibility window inspection, and they always ask before recording. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, plus calling sites like Google Voice, HubSpot and Aircall, and Ktalk room pages, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab.",
     comment: "EnviousMeet page: help for Notice calls in. App and browser names are not translated."
   )
+  static let customCallAppAdd = LocalizedStringResource(
+    "Add app...",
+    comment: "EnviousMeet Call Apps tab: opens a picker to add a desktop calling app.")
+  static let customCallAppRemove = LocalizedStringResource(
+    "Remove",
+    comment: "EnviousMeet Call Apps tab: removes a user-added calling app from the list.")
+  static let customCallAppDetail = LocalizedStringResource(
+    "Always asks before recording. Uses your microphone only.",
+    comment: "EnviousMeet Call Apps tab: short line under a user-added calling app.")
+  static let customCallAppNoBundleID = LocalizedStringResource(
+    "Couldn't read that app's identifier.",
+    comment:
+      "EnviousMeet Call Apps tab: inline error when the selected app has no bundle identifier.")
+  static let customCallAppSelfError = LocalizedStringResource(
+    "EnviousWispr can't be added as a call app.",
+    comment: "EnviousMeet Call Apps tab: inline error when the user picks EnviousWispr itself.")
+  static let customCallAppBuiltInError = LocalizedStringResource(
+    "That app is already in the list above.",
+    comment: "EnviousMeet Call Apps tab: inline error when the user picks a built-in call app.")
   static let browserMeetings = LocalizedStringResource(
     "Meetings in a browser",
     comment:
@@ -760,10 +795,14 @@ enum MeetingsCopy {
   )
   static let callAppsPausedByGeneral = LocalizedStringResource(
     "Call detection is off, so these switches are paused. Your choices are kept.",
-    comment: "EnviousMeet Call Apps tab: why every app switch is disabled; call detection is Off on the General tab.")
+    comment:
+      "EnviousMeet Call Apps tab: why every app switch is disabled; call detection is Off on the General tab."
+  )
   static let openGeneral = LocalizedStringResource(
     "Open General",
-    comment: "EnviousMeet Call Apps tab: goes to the General tab, where call detection is set. It changes nothing.")
+    comment:
+      "EnviousMeet Call Apps tab: goes to the General tab, where call detection is set. It changes nothing."
+  )
   static let callAppsPrivacy = LocalizedStringResource(
     "EnviousMeet checks for calls on your Mac and never sends this anywhere.",
     comment: "EnviousMeet Call Apps tab: the privacy line under the list of call apps.")

@@ -1641,7 +1641,9 @@ package final class WisprBootstrapper {
         }
       }
       // #5034: call-detection setting changes arm or park the demand-driven presentation clock.
-      if key == .meetingOnboardingComplete || key == .meetingCallDetection
+      if key == .meetingCustomCallApps {
+        meetingBox.callDetection?.customCallAppsChanged()
+      } else if key == .meetingOnboardingComplete || key == .meetingCallDetection
         || key == .meetingCallAppsOff || key == .meetingCallNoCounts
         || key == .meetingCallFirstTipShown
       {

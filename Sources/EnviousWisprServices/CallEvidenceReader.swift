@@ -1,7 +1,7 @@
 import AppKit
 import ApplicationServices
-import EnviousWisprCore
 import Darwin
+import EnviousWisprCore
 import Foundation
 
 /// Reads, through Accessibility, whether a call app is really in a call (#4012 §3.3, R4, C2):
@@ -35,7 +35,9 @@ public enum CallEvidenceReader {
     package let birthSeconds: UInt64
     package let birthMicroseconds: UInt64
 
-    package init(pid: Int32, bundleIdentifier: String, birthSeconds: UInt64, birthMicroseconds: UInt64) {
+    package init(
+      pid: Int32, bundleIdentifier: String, birthSeconds: UInt64, birthMicroseconds: UInt64
+    ) {
       self.pid = pid
       self.bundleIdentifier = bundleIdentifier.lowercased()
       self.birthSeconds = birthSeconds
@@ -52,7 +54,8 @@ public enum CallEvidenceReader {
     package let room: String
 
     package init(
-      rule: CallAppCatalog.Rule, holderPID: Int32, owner: AppRun, family: CallAppFamily, room: String
+      rule: CallAppCatalog.Rule, holderPID: Int32, owner: AppRun, family: CallAppFamily,
+      room: String
     ) {
       self.rule = rule
       self.holderPID = holderPID
@@ -131,21 +134,51 @@ public enum CallEvidenceReader {
     for rule: CallAppCatalog.Rule, holderPID: Int32, access: Access = .live
   ) -> Snapshot {
     let deadline = scanDeadline(access)
-    guard access.isTrusted(), access.now() < deadline else { return .init(startEvidence: .unknown) }
+    guard access.now() < deadline else { return .init(startEvidence: .unknown) }
+    // #5750: native mic-only Ask rules perform zero Accessibility reads; resolve them before the
+    // Accessibility trust check while staying within the same read deadline.
     switch rule {
+    case .customApp(let bundleID):
+      let evidence = CallEvidenceReader.Evidence.microphoneOnly(
+        family: .custom, room: "custom:\(bundleID)")
+      guard let selected = access.appOwner(rule, holderPID) else {
+        return .init(startEvidence: evidence)
+      }
+      return attributed(selected, rule: rule, until: deadline, access: access) {
+        .init(startEvidence: evidence)
+      }
+    case .callApp(let family) where family.alwaysAsks:
+      let evidence = CallEvidenceReader.Evidence.microphoneOnly(
+        family: family, room: "pid-\(holderPID)")
+      guard let selected = access.appOwner(rule, holderPID) else {
+        return .init(startEvidence: evidence)
+      }
+      return attributed(selected, rule: rule, until: deadline, access: access) {
+        .init(startEvidence: evidence)
+      }
+    default: break
+    }
+    guard access.isTrusted() else { return .init(startEvidence: .unknown) }
+    switch rule {
+    case .customApp:
+      return .init(startEvidence: .unknown)
     case .callApp(let family):
       let selected: (pid: Int32, unambiguous: Bool)?
       if family == .teams {
         selected = teamsOwnerPID(holderPID: holderPID, regularTeamsPIDs: access.regularTeamsPIDs())
           .map { (pid: $0, unambiguous: true) }
-      } else { selected = access.appOwner(rule, holderPID) }
+      } else {
+        selected = access.appOwner(rule, holderPID)
+      }
       guard let selected else {
-        return .init(startEvidence: family == .teams
-          ? .microphoneOnly(family: family, room: "pid-\(holderPID)")
-          : .call(family: family, room: "pid-\(holderPID)"))
+        return .init(
+          startEvidence: family == .teams
+            ? .microphoneOnly(family: family, room: "pid-\(holderPID)")
+            : .call(family: family, room: "pid-\(holderPID)"))
       }
       return attributed(selected, rule: rule, until: deadline, access: access) {
-        nativeCallSnapshot(family: family, holderPID: holderPID, ownerPID: selected.pid,
+        nativeCallSnapshot(
+          family: family, holderPID: holderPID, ownerPID: selected.pid,
           until: deadline, access: access)
       }
     case .callWindow(let family):
@@ -167,21 +200,30 @@ public enum CallEvidenceReader {
   package static func snapshot(for target: RetainedTarget, access: Access = .live) -> Snapshot {
     let deadline = scanDeadline(access)
     guard access.isTrusted(), access.now() < deadline else { return .init(startEvidence: .unknown) }
-    let value = attributed((pid: target.owner.pid, unambiguous: true), rule: target.rule,
-      until: deadline, access: access, requiredOwner: target.owner) {
-        switch target.rule {
-        case .callApp(let family):
-          return nativeCallSnapshot(family: family, holderPID: target.holderPID,
-            ownerPID: target.owner.pid, until: deadline, access: access, fixedOwner: true)
-        case .callWindow(let family):
-          return callWindowSnapshot(family: family, appPID: target.owner.pid,
-            until: deadline, access: access)
-        case .browser:
-          return meetingPageSnapshot(appPID: target.owner.pid, until: deadline, access: access)
-        }
+    let value = attributed(
+      (pid: target.owner.pid, unambiguous: true), rule: target.rule,
+      until: deadline, access: access, requiredOwner: target.owner
+    ) {
+      switch target.rule {
+      case .callApp(let family):
+        if family.alwaysAsks { return .init(startEvidence: .unknown) }
+        return nativeCallSnapshot(
+          family: family, holderPID: target.holderPID,
+          ownerPID: target.owner.pid, until: deadline, access: access, fixedOwner: true)
+      case .customApp:
+        return .init(startEvidence: .unknown)
+      case .callWindow(let family):
+        return callWindowSnapshot(
+          family: family, appPID: target.owner.pid,
+          until: deadline, access: access)
+      case .browser:
+        return meetingPageSnapshot(appPID: target.owner.pid, until: deadline, access: access)
       }
-    return .init(startEvidence: .unknown,
-      continuity: target.accepts(value.continuity) ? value.continuity : .unknown, owner: value.owner)
+    }
+    return .init(
+      startEvidence: .unknown,
+      continuity: target.accepts(value.continuity) ? value.continuity : .unknown, owner: value.owner
+    )
   }
 
   private static func attributed(
@@ -240,15 +282,19 @@ public enum CallEvidenceReader {
         .flatMap(\.appBundleIDs).contains { $0.lowercased() == bundle }
     case .browser(let browser):
       return browser.appBundleIDs.contains { $0.lowercased() == bundle }
+    case .customApp(let id):
+      return bundle.lowercased() == id
     }
   }
 
   package static func nativeCallSnapshot(
     family: CallAppFamily, holderPID: Int32, access: Access = .live
   ) -> Snapshot {
-    let owner = family == .teams
+    let owner =
+      family == .teams
       ? teamsOwnerPID(holderPID: holderPID, regularTeamsPIDs: access.regularTeamsPIDs()) : nil
-    return nativeCallSnapshot(family: family, holderPID: holderPID, ownerPID: owner,
+    return nativeCallSnapshot(
+      family: family, holderPID: holderPID, ownerPID: owner,
       until: scanDeadline(access), access: access)
   }
 
@@ -272,8 +318,9 @@ public enum CallEvidenceReader {
       access.now() < deadline
     else { return unproven }
     let app = AXUIElementCreateApplication(owner)
-    guard case .value(let value) = boundedCopy(
-      app, kAXWindowsAttribute as CFString, until: deadline, access: access),
+    guard
+      case .value(let value) = boundedCopy(
+        app, kAXWindowsAttribute as CFString, until: deadline, access: access),
       let windows = value as? [AXUIElement]
     else { return unproven }
     var allHome = !windows.isEmpty
@@ -281,7 +328,8 @@ public enum CallEvidenceReader {
       guard access.now() < deadline else { return unproven }
       switch teamsWindow(in: window, until: deadline, access: access) {
       case .ongoing:
-        return .init(startEvidence: .call(family: family, room: room),
+        return .init(
+          startEvidence: .call(family: family, room: room),
           continuity: .ongoing(family: family, room: room))
       case .home: break
       case .unknown: allHome = false
@@ -289,7 +337,9 @@ public enum CallEvidenceReader {
     }
     // A home marker never substitutes for the other windows or an unchanged owner/window set.
     guard allHome,
-      (fixedOwner || teamsOwnerPID(holderPID: holderPID, regularTeamsPIDs: access.regularTeamsPIDs()) == owner),
+      fixedOwner
+        || teamsOwnerPID(holderPID: holderPID, regularTeamsPIDs: access.regularTeamsPIDs())
+          == owner,
       sameWindows(windows, in: app, until: deadline, access: access)
     else { return unproven }
     return .init(startEvidence: .none, continuity: .ended(family: family, room: room))
@@ -299,8 +349,9 @@ public enum CallEvidenceReader {
     _ windows: [AXUIElement], in app: AXUIElement,
     until deadline: ContinuousClock.Instant, access: Access
   ) -> Bool {
-    guard case .value(let value) = boundedCopy(
-      app, kAXWindowsAttribute as CFString, until: deadline, access: access),
+    guard
+      case .value(let value) = boundedCopy(
+        app, kAXWindowsAttribute as CFString, until: deadline, access: access),
       let current = value as? [AXUIElement], current.count == windows.count
     else { return false }
     return windows.enumerated().allSatisfy { index, window in
@@ -325,8 +376,11 @@ public enum CallEvidenceReader {
     if case .value(let minimized) = boundedCopy(
       window, kAXMinimizedAttribute as CFString, until: deadline, access: access),
       CFGetTypeID(minimized) == CFBooleanGetTypeID(), (minimized as? Bool) == false
-    { visible = true }
-    else { visible = false }
+    {
+      visible = true
+    } else {
+      visible = false
+    }
     // `structural`: only the window and plain layout containers lie above this node.
     var queue: [(node: AXUIElement, level: Int, structural: Bool, inWebArea: Bool)] =
       [(window, 0, true, false)]
@@ -338,15 +392,21 @@ public enum CallEvidenceReader {
       if case .value(let rawRole) = boundedCopy(
         node, kAXRoleAttribute as CFString, until: deadline, access: access),
         let text = rawRole as? String, !text.isEmpty
-      { role = text }
-      else { role = nil; complete = false }
+      {
+        role = text
+      } else {
+        role = nil
+        complete = false
+      }
       if CFEqual(node, window) { recognizedWindow = role == "AXWindow" }
       // A readable subtree is not necessarily supported non-call UI. Modal, nested-window
       // and embedded-document scopes cannot borrow a home table elsewhere in this window.
       // Keep searching them for positive hang-up proof, but never infer end from them.
       if role == "AXSheet" || role == "AXDialog" || role == "AXSystemDialog"
         || role == "AXDrawer" || (role == "AXWindow" && !CFEqual(node, window))
-      { supportedScope = false }
+      {
+        supportedScope = false
+      }
       // New Teams draws its own UI in one web document reached only through layout
       // containers (#4142). Any other web document is embedded content.
       if role == "AXWebArea" {
@@ -361,7 +421,9 @@ public enum CallEvidenceReader {
             if subrole == "AXApplicationDialog" || subrole == "AXApplicationAlertDialog" {
               supportedScope = false
             }
-          } else { complete = false }
+          } else {
+            complete = false
+          }
         case .missing: break
         case .failed, .unavailable: complete = false
         }
@@ -372,12 +434,15 @@ public enum CallEvidenceReader {
           if let identifier = value as? String {
             if identifier == "hangup-button" { return .ongoing }
             if identifier == "prejoin-join-button" { preview = true }
-          } else { complete = false }
+          } else {
+            complete = false
+          }
         case .missing: break
         case .failed, .unavailable: complete = false
         }
       } else if role == "AXTable" {
-        let title = controlText(node, kAXTitleAttribute as CFString, until: deadline, access: access)
+        let title = controlText(
+          node, kAXTitleAttribute as CFString, until: deadline, access: access)
         let description = controlText(
           node, kAXDescriptionAttribute as CFString, until: deadline, access: access)
         if !title.valid || !description.valid { complete = false }
@@ -388,14 +453,20 @@ public enum CallEvidenceReader {
       }
       switch boundedCopy(node, kAXChildrenAttribute as CFString, until: deadline, access: access) {
       case .value(let value):
-        guard let children = value as? [AXUIElement] else { complete = false; continue }
-        let childStructural = structural
+        guard let children = value as? [AXUIElement] else {
+          complete = false
+          continue
+        }
+        let childStructural =
+          structural
           && (CFEqual(node, window) || role == "AXGroup" || role == "AXScrollArea")
         let childInWebArea = inWebArea || role == "AXWebArea"
         if level < 32 {
-          queue.append(contentsOf: children.map { ($0, level + 1, childStructural, childInWebArea) })
+          queue.append(
+            contentsOf: children.map { ($0, level + 1, childStructural, childInWebArea) })
+        } else if !children.isEmpty {
+          complete = false
         }
-        else if !children.isEmpty { complete = false }
       case .missing: break
       case .failed, .unavailable: complete = false
       }
@@ -414,8 +485,9 @@ public enum CallEvidenceReader {
   }
 
   private static func liveTeamsPIDs() -> [Int32] {
-    let ids = Set(CallAppCatalog.nativeApps.filter { $0.family == .teams }
-      .flatMap(\.appBundleIDs).map { $0.lowercased() })
+    let ids = Set(
+      CallAppCatalog.nativeApps.filter { $0.family == .teams }
+        .flatMap(\.appBundleIDs).map { $0.lowercased() })
     return NSWorkspace.shared.runningApplications.compactMap { app in
       guard app.activationPolicy == .regular,
         let id = app.bundleIdentifier, ids.contains(id.lowercased())
@@ -429,8 +501,18 @@ public enum CallEvidenceReader {
   ) -> (pid: Int32, unambiguous: Bool)? {
     switch rule {
     case .callApp(let family), .callWindow(let family):
+      if family.alwaysAsks {
+        let ids = Set(
+          CallAppCatalog.nativeApps.filter { $0.family == family }
+            .flatMap(\.appBundleIDs).map { $0.lowercased() })
+        return resolvedApp(bundleIDs: ids, holderPID: holderPID)
+          .map { (pid: $0.processIdentifier, unambiguous: true) }
+      }
       return runningApp(family: family, holderPID: holderPID)
         .map { (pid: $0.app.processIdentifier, unambiguous: $0.unambiguous) }
+    case .customApp(let bundleID):
+      return resolvedApp(bundleIDs: [bundleID], holderPID: holderPID)
+        .map { (pid: $0.processIdentifier, unambiguous: true) }
     case .browser(let browser):
       return browserApp(browser, holderPID: holderPID)
         .map { (pid: $0.processIdentifier, unambiguous: true) }
@@ -451,7 +533,8 @@ public enum CallEvidenceReader {
     guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
       info.pbi_start_tvsec > 0, info.pbi_start_tvusec < 1_000_000
     else { return nil }
-    return .init(pid: pid, bundleIdentifier: bundle, birthSeconds: UInt64(info.pbi_start_tvsec),
+    return .init(
+      pid: pid, bundleIdentifier: bundle, birthSeconds: UInt64(info.pbi_start_tvsec),
       birthMicroseconds: UInt64(info.pbi_start_tvusec))
   }
 
@@ -465,7 +548,7 @@ public enum CallEvidenceReader {
   package static func app(for rule: CallAppCatalog.Rule, holderPID: Int32) -> NSRunningApplication?
   {
     switch rule {
-    case .callApp: return nil
+    case .callApp, .customApp: return nil
     case .callWindow(let family):
       guard let selected = runningApp(family: family, holderPID: holderPID), selected.unambiguous
       else { return nil }
@@ -477,23 +560,40 @@ public enum CallEvidenceReader {
   private static func browserApp(_ browser: CallAppCatalog.Browser, holderPID: Int32)
     -> NSRunningApplication?
   {
+    resolvedApp(bundleIDs: Set(browser.appBundleIDs.map { $0.lowercased() }), holderPID: holderPID)
+  }
+
+  /// Resolves the running copy owning a microphone-holding process using PID, ancestor chain,
+  /// enclosing `.app` bundle path, or sole running copy (`chooseRunningCopy`).
+  private static func resolvedApp(bundleIDs: Set<String>, holderPID: Int32)
+    -> NSRunningApplication?
+  {
     let running = NSWorkspace.shared.runningApplications.filter {
-      browser.appBundleIDs.contains(($0.bundleIdentifier ?? "").lowercased())
+      bundleIDs.contains(($0.bundleIdentifier ?? "").lowercased())
     }
     let appPath = executablePath(holderPID).flatMap(CallAppCatalog.owningAppPath(ofExecutable:))
-    let chosen = chooseBrowserCopy(
+    let chosen = chooseRunningCopy(
       holderPID: holderPID, ancestorPIDs: ancestorPIDs(of: holderPID),
       copies: running.map { (pid: $0.processIdentifier, bundlePath: $0.bundleURL?.path) },
       holderAppPath: appPath)
     return chosen.flatMap { pid in running.first { $0.processIdentifier == pid } }
   }
 
-  /// #4168: which running copy of a browser owns a microphone-holding process. Order: the holder
-  /// itself, else the nearest ancestor that is a running copy (a Chromium helper's parent is the
-  /// copy that started it, which tells two copies of one app bundle apart), else the copy at the
-  /// holder's app path when exactly one copy is there, else the only running copy. Several copies
-  /// at that path with no parent link is unknown, never the first one listed.
+  /// #4168: which running copy of an app owns a microphone-holding process. Order: the holder
+  /// itself, else the nearest ancestor that is a running copy (a Chromium/Electron helper's parent
+  /// is the copy that started it, which tells two copies of one app bundle apart), else the copy
+  /// at the holder's app path when exactly one copy is there, else the only running copy. Several
+  /// copies at that path with no parent link is unknown, never the first one listed.
   package static func chooseBrowserCopy(
+    holderPID: Int32, ancestorPIDs: [Int32],
+    copies: [(pid: Int32, bundlePath: String?)], holderAppPath: String?
+  ) -> Int32? {
+    chooseRunningCopy(
+      holderPID: holderPID, ancestorPIDs: ancestorPIDs, copies: copies,
+      holderAppPath: holderAppPath)
+  }
+
+  package static func chooseRunningCopy(
     holderPID: Int32, ancestorPIDs: [Int32],
     copies: [(pid: Int32, bundlePath: String?)], holderAppPath: String?
   ) -> Int32? {
@@ -581,7 +681,9 @@ public enum CallEvidenceReader {
       access.now() < deadline
     else { return .init(startEvidence: .unknown) }
     let app = AXUIElementCreateApplication(appPID)
-    guard case .value(let value) = boundedCopy(app, kAXWindowsAttribute as CFString, until: deadline, access: access),
+    guard
+      case .value(let value) = boundedCopy(
+        app, kAXWindowsAttribute as CFString, until: deadline, access: access),
       let windows = value as? [AXUIElement]
     else { return .init(startEvidence: .unknown) }
     let call = Evidence.call(family: .slack, room: "pid-\(appPID)")
@@ -597,14 +699,16 @@ public enum CallEvidenceReader {
           return read
         },
         title: { _ in
-          switch boundedCopy(window, kAXTitleAttribute as CFString, until: deadline, access: access) {
+          switch boundedCopy(window, kAXTitleAttribute as CFString, until: deadline, access: access)
+          {
           case .value(let value): (value as? String).map { .value($0) } ?? .failed
           case .missing: .missing
           case .failed, .unavailable: .failed
           }
         })
       if exact {
-        return .init(startEvidence: call, continuity: .ongoing(family: .slack, room: "pid-\(appPID)"))
+        return .init(
+          startEvidence: call, continuity: .ongoing(family: .slack, room: "pid-\(appPID)"))
       }
       switch verdict {
       // Preserve immediate admission at the outer worker boundary. Optional lookahead
@@ -670,7 +774,10 @@ public enum CallEvidenceReader {
       }
       switch boundedCopy(node, kAXChildrenAttribute as CFString, until: deadline, access: access) {
       case .value(let value):
-        guard let children = value as? [AXUIElement] else { complete = false; continue }
+        guard let children = value as? [AXUIElement] else {
+          complete = false
+          continue
+        }
         guard level < 32 else {
           if !children.isEmpty { complete = false }
           continue
@@ -711,8 +818,9 @@ public enum CallEvidenceReader {
     appPID: pid_t, until deadline: ContinuousClock.Instant, access: Access
   ) -> Snapshot {
     let app = AXUIElementCreateApplication(appPID)
-    guard case .value(let value) = boundedCopy(
-      app, kAXWindowsAttribute as CFString, until: deadline, access: access),
+    guard
+      case .value(let value) = boundedCopy(
+        app, kAXWindowsAttribute as CFString, until: deadline, access: access),
       let windows = value as? [AXUIElement]
     else { return .init(startEvidence: .unknown) }
     let call = Evidence.call(family: .zoom, room: "pid-\(appPID)")
@@ -729,7 +837,8 @@ public enum CallEvidenceReader {
         identifier: { _ in
           // Legacy start fallback may project malformed metadata to missing. Terminal
           // support must retain the raw distinction, not inherit that projection.
-          let read = boundedCopy(window, kAXIdentifierAttribute as CFString, until: deadline, access: access)
+          let read = boundedCopy(
+            window, kAXIdentifierAttribute as CFString, until: deadline, access: access)
           switch read {
           case .value(let raw):
             guard let value = raw as? String else { return .missing }
@@ -746,12 +855,15 @@ public enum CallEvidenceReader {
           stringRead(window, kAXTitleAttribute as CFString, until: deadline, access: access)
         })
       if exact {
-        return .init(startEvidence: call, continuity: .ongoing(family: .zoom, room: "pid-\(appPID)"))
+        return .init(
+          startEvidence: call, continuity: .ongoing(family: .zoom, room: "pid-\(appPID)"))
       }
       switch verdict {
       case .call:
-        return .init(startEvidence: call, continuity: leaveOngoing
-          ? .ongoing(family: .zoom, room: "pid-\(appPID)") : .unknown)
+        return .init(
+          startEvidence: call,
+          continuity: leaveOngoing
+            ? .ongoing(family: .zoom, room: "pid-\(appPID)") : .unknown)
       case .unknown: failed = true
       case .none: break
       }
@@ -762,13 +874,16 @@ public enum CallEvidenceReader {
     }
     // A minimized live Zoom call can lose its main identifier and report minimized=false.
     // Only a positively scoped Home control, never missing call UI, can establish end.
-    guard !failed, windows.count == 1, homeIdentifierMissing else { return .init(startEvidence: start) }
+    guard !failed, windows.count == 1, homeIdentifierMissing else {
+      return .init(startEvidence: start)
+    }
     switch zoomHomeWindow(windows[0], until: deadline, access: access) {
     case .ongoing:
       return .init(startEvidence: start, continuity: .ongoing(family: .zoom, room: "pid-\(appPID)"))
     case .home:
-      guard case .value(let current) = boundedCopy(
-        app, kAXWindowsAttribute as CFString, until: deadline, access: access),
+      guard
+        case .value(let current) = boundedCopy(
+          app, kAXWindowsAttribute as CFString, until: deadline, access: access),
         let current = current as? [AXUIElement], current.count == 1, CFEqual(current[0], windows[0])
       else { return .init(startEvidence: start) }
       return .init(startEvidence: .none, continuity: .ended(family: .zoom, room: "pid-\(appPID)"))
@@ -787,22 +902,25 @@ public enum CallEvidenceReader {
     func role(_ element: AXUIElement) -> String? {
       guard remainingNodes > 0 else { return nil }
       remainingNodes -= 1
-      guard case .value(let raw) = boundedCopy(
-        element, kAXRoleAttribute as CFString, until: deadline, access: access),
+      guard
+        case .value(let raw) = boundedCopy(
+          element, kAXRoleAttribute as CFString, until: deadline, access: access),
         let value = raw as? String
       else { return nil }
       return value
     }
     func children(_ element: AXUIElement) -> [AXUIElement]? {
-      guard case .value(let raw) = boundedCopy(
-        element, kAXChildrenAttribute as CFString, until: deadline, access: access),
+      guard
+        case .value(let raw) = boundedCopy(
+          element, kAXChildrenAttribute as CFString, until: deadline, access: access),
         let value = raw as? [AXUIElement], value.count <= 800
       else { return nil }
       return value
     }
     func homeURL(_ root: AXUIElement) -> Bool {
-      guard case .value(let raw) = boundedCopy(
-        root, kAXURLAttribute as CFString, until: deadline, access: access),
+      guard
+        case .value(let raw) = boundedCopy(
+          root, kAXURLAttribute as CFString, until: deadline, access: access),
         let address = (raw as? URL)?.absoluteString ?? (raw as? String)
       else { return false }
       // Match only the fixed observed route spellings. Decoding URL components could
@@ -815,7 +933,8 @@ public enum CallEvidenceReader {
         case .value(let rawSubrole) = boundedCopy(
           window, kAXSubroleAttribute as CFString, until: deadline, access: access),
         (rawSubrole as? String) == "AXStandardWindow",
-        case .missing = boundedCopy(window, kAXIdentifierAttribute as CFString, until: deadline, access: access),
+        case .missing = boundedCopy(
+          window, kAXIdentifierAttribute as CFString, until: deadline, access: access),
         case .value(let minimized) = boundedCopy(
           window, kAXMinimizedAttribute as CFString, until: deadline, access: access),
         CFGetTypeID(minimized) == CFBooleanGetTypeID(), (minimized as? Bool) == false
@@ -829,7 +948,8 @@ public enum CallEvidenceReader {
             guard let valueRole = role(value) else { return nil }
             // Zoom Home includes readable empty-role chrome; it cannot be a typed path node.
             if valueRole.isEmpty { continue }
-            if ["AXWindow", "AXSheet", "AXDialog", "AXSystemDialog", "AXDrawer"].contains(valueRole) {
+            if ["AXWindow", "AXSheet", "AXDialog", "AXSystemDialog", "AXDrawer"].contains(valueRole)
+            {
               return nil
             }
             if valueRole == required {
@@ -850,21 +970,32 @@ public enum CallEvidenceReader {
       var backs: [AXUIElement] = []
       var uncertain = false
       for value in values {
-        guard let valueRole = role(value) else { uncertain = true; continue }
+        guard let valueRole = role(value) else {
+          uncertain = true
+          continue
+        }
         guard ["AXGroup", "AXButton", "AXStaticText", "AXPopUpButton"].contains(valueRole) else {
-          uncertain = true; continue
+          uncertain = true
+          continue
         }
         guard valueRole == "AXButton" else { continue }
-        let title = controlText(value, kAXTitleAttribute as CFString, until: deadline, access: access)
-        let description = controlText(value, kAXDescriptionAttribute as CFString, until: deadline, access: access)
+        let title = controlText(
+          value, kAXTitleAttribute as CFString, until: deadline, access: access)
+        let description = controlText(
+          value, kAXDescriptionAttribute as CFString, until: deadline, access: access)
         guard title.valid, description.valid, let titleText = title.text,
           let descriptionText = description.text
-        else { uncertain = true; continue }
+        else {
+          uncertain = true
+          continue
+        }
         let mentionsMeet = titleText == "Meet" || descriptionText == "Meet"
         let mentionsBack = titleText == "Back to meeting" || descriptionText == "Back to meeting"
-        if titleText == "Back to meeting", descriptionText == "Back to meeting" { backs.append(value) }
-        else if titleText == "Meet", descriptionText == "Meet" { meets.append(value) }
-        else if mentionsMeet || mentionsBack {
+        if titleText == "Back to meeting", descriptionText == "Back to meeting" {
+          backs.append(value)
+        } else if titleText == "Meet", descriptionText == "Meet" {
+          meets.append(value)
+        } else if mentionsMeet || mentionsBack {
           uncertain = true
         }
       }
@@ -879,7 +1010,8 @@ public enum CallEvidenceReader {
     // connection and the root's direct children, then require the same unique button.
     guard let currentPath = pathToHome(), currentPath.count == path.count,
       zip(path, currentPath).allSatisfy({ CFEqual($0.0, $0.1) }),
-      let current = control(root), !current.ongoing, CFEqual(current.button, first.button), homeURL(root)
+      let current = control(root), !current.ongoing, CFEqual(current.button, first.button),
+      homeURL(root)
     else { return .unknown }
     return .home
   }
@@ -911,7 +1043,9 @@ public enum CallEvidenceReader {
     // preserve the old quick-error continuation, but never message without a checked allowance.
     if case .unavailable = boundedCopy(
       app, kAXRoleAttribute as CFString, until: deadline, access: access)
-    { return .init(startEvidence: .unknown) }
+    {
+      return .init(startEvidence: .unknown)
+    }
     let focused = focusedBrowserSnapshot(app, until: deadline, access: access, rule: rule)
     guard let rule, readsTeamsGuestJoin(in: rule), focused.continuity == .unknown else {
       return focused
@@ -936,15 +1070,17 @@ public enum CallEvidenceReader {
     _ app: AXUIElement, until deadline: ContinuousClock.Instant, access: Access,
     rule: CallAppCatalog.Rule?
   ) -> Snapshot {
-    guard case .value(let windowRef) = boundedCopy(
-      app, kAXFocusedWindowAttribute as CFString, until: deadline, access: access),
+    guard
+      case .value(let windowRef) = boundedCopy(
+        app, kAXFocusedWindowAttribute as CFString, until: deadline, access: access),
       CFGetTypeID(windowRef) == AXUIElementGetTypeID()
     else { return .init(startEvidence: .unknown) }
     let window = windowRef as! AXUIElement
     let walk = url(in: window, until: deadline, access: access)
     var address = walk.url
     if address == nil {
-      switch boundedCopy(window, kAXDocumentAttribute as CFString, until: deadline, access: access) {
+      switch boundedCopy(window, kAXDocumentAttribute as CFString, until: deadline, access: access)
+      {
       case .value(let value): address = value as? String
       case .missing: break
       case .failed, .unavailable: return .init(startEvidence: .unknown)
@@ -971,10 +1107,12 @@ public enum CallEvidenceReader {
     let returnReserve: Duration = .milliseconds(100)
     let stateBudget = Duration.seconds(Double(messagingTimeout))
     let revalidationDeadline = deadline.advanced(by: .zero - returnReserve)
-    let stateDeadline = min(access.now().advanced(by: stateBudget),
+    let stateDeadline = min(
+      access.now().advanced(by: stateBudget),
       revalidationDeadline.advanced(by: .zero - stateBudget))
     guard access.now() < stateDeadline else { return .init(startEvidence: start) }
-    return meetSnapshot(in: page, match: match, until: stateDeadline,
+    return meetSnapshot(
+      in: page, match: match, until: stateDeadline,
       revalidateUntil: revalidationDeadline, access: access)
   }
 
@@ -982,14 +1120,16 @@ public enum CallEvidenceReader {
     _ app: AXUIElement, rule: CallAppCatalog.Rule,
     until deadline: ContinuousClock.Instant, access: Access
   ) -> Evidence {
-    guard case .value(let value) = boundedCopy(
-      app, kAXWindowsAttribute as CFString, until: deadline, access: access),
+    guard
+      case .value(let value) = boundedCopy(
+        app, kAXWindowsAttribute as CFString, until: deadline, access: access),
       let windows = value as? [AXUIElement]
     else { return .unknown }
     var joined: Evidence?
     var observations: [TeamsGuestWindowRead] = []
     for window in windows {
-      guard let observation = readTeamsGuestWindow(window, rule: rule, until: deadline, access: access)
+      guard
+        let observation = readTeamsGuestWindow(window, rule: rule, until: deadline, access: access)
       else { return .unknown }
       observations.append(observation)
       if case .call = observation.evidence {
@@ -1001,7 +1141,8 @@ public enum CallEvidenceReader {
     // A tab can change inside an unchanged window while its old page remains readable.
     guard sameWindows(windows, in: app, until: deadline, access: access),
       zip(windows, observations).allSatisfy({ window, previous in
-        guard let current = readTeamsGuestWindow(window, rule: rule, until: deadline, access: access)
+        guard
+          let current = readTeamsGuestWindow(window, rule: rule, until: deadline, access: access)
         else { return false }
         return previous.matches(current)
       })
@@ -1045,14 +1186,17 @@ public enum CallEvidenceReader {
     in page: AXUIElement, match: CallMeetingURL.Match,
     until deadline: ContinuousClock.Instant, access: Access
   ) -> Evidence {
-    let joined = callButton(in: page, until: deadline, access: access,
-      attribute: "AXDOMIdentifier" as CFString, samePageOnly: true) { value in
+    let joined = callButton(
+      in: page, until: deadline, access: access,
+      attribute: "AXDOMIdentifier" as CFString, samePageOnly: true
+    ) { value in
       (value as? String).map { $0 == "hangup-button" }
     }
     guard joined != .failed, sameRoom(page, match: match, until: deadline, access: access)
     else { return .unknown }
     // The Teams preview already holds the microphone. Its URL can offer Ask but cannot auto-start.
-    return joined == .found ? .call(family: match.family, room: match.room)
+    return joined == .found
+      ? .call(family: match.family, room: match.room)
       : .microphoneOnly(family: match.family, room: match.room)
   }
 
@@ -1063,7 +1207,8 @@ public enum CallEvidenceReader {
   /// Only the matched page's own UI is eligible. No body-text or nested-document search.
   private static func meetSnapshot(
     in page: AXUIElement, match: CallMeetingURL.Match,
-    until deadline: ContinuousClock.Instant, revalidateUntil revalidationDeadline: ContinuousClock.Instant,
+    until deadline: ContinuousClock.Instant,
+    revalidateUntil revalidationDeadline: ContinuousClock.Instant,
     access: Access
   ) -> Snapshot {
     let start = Evidence.call(family: match.family, room: match.room)
@@ -1074,19 +1219,26 @@ public enum CallEvidenceReader {
     while cursor < queue.count, cursor < 800, access.now() < deadline {
       let (node, level) = queue[cursor]
       cursor += 1
-      guard case .value(let rawRole) = boundedCopy(
-        node, kAXRoleAttribute as CFString, until: deadline, access: access),
+      guard
+        case .value(let rawRole) = boundedCopy(
+          node, kAXRoleAttribute as CFString, until: deadline, access: access),
         let role = rawRole as? String
-      else { complete = false; continue }
+      else {
+        complete = false
+        continue
+      }
       if CFEqual(node, page), role != "AXWebArea" { return .init(startEvidence: .unknown) }
       if role == "AXWebArea", !CFEqual(node, page) {
         complete = false
         continue
       }
       if role == "AXButton" {
-        let title = controlText(node, kAXTitleAttribute as CFString, until: deadline, access: access)
+        let title = controlText(
+          node, kAXTitleAttribute as CFString, until: deadline, access: access)
         if !title.valid { complete = false }
-        let description: (text: String?, valid: Bool) = title.text == "Leave call" ? (text: nil, valid: true)
+        let description: (text: String?, valid: Bool) =
+          title.text == "Leave call"
+          ? (text: nil, valid: true)
           : controlText(node, kAXDescriptionAttribute as CFString, until: deadline, access: access)
         if !description.valid { complete = false }
         if title.text == "Leave call" || description.text == "Leave call" {
@@ -1097,7 +1249,8 @@ public enum CallEvidenceReader {
         }
         if (title.text ?? "").isEmpty, (description.text ?? "").isEmpty { complete = false }
       } else if role == "AXHeading" {
-        let title = controlText(node, kAXTitleAttribute as CFString, until: deadline, access: access)
+        let title = controlText(
+          node, kAXTitleAttribute as CFString, until: deadline, access: access)
         if !title.valid { complete = false }
         if let text = title.text, meetEndTitles.contains(text) {
           if case .value(let rawLevel) = boundedCopy(
@@ -1113,9 +1266,15 @@ public enum CallEvidenceReader {
       }
       switch boundedCopy(node, kAXChildrenAttribute as CFString, until: deadline, access: access) {
       case .value(let value):
-        guard let children = value as? [AXUIElement] else { complete = false; continue }
-        if level < 32 { queue.append(contentsOf: children.map { ($0, level + 1) }) }
-        else if !children.isEmpty { complete = false }
+        guard let children = value as? [AXUIElement] else {
+          complete = false
+          continue
+        }
+        if level < 32 {
+          queue.append(contentsOf: children.map { ($0, level + 1) })
+        } else if !children.isEmpty {
+          complete = false
+        }
       case .missing: break
       case .failed, .unavailable: complete = false
       }
@@ -1146,8 +1305,9 @@ public enum CallEvidenceReader {
     _ page: AXUIElement, match: CallMeetingURL.Match,
     until deadline: ContinuousClock.Instant, access: Access
   ) -> Bool {
-    guard case .value(let value) = boundedCopy(
-      page, kAXURLAttribute as CFString, until: deadline, access: access),
+    guard
+      case .value(let value) = boundedCopy(
+        page, kAXURLAttribute as CFString, until: deadline, access: access),
       let address = (value as? URL)?.absoluteString ?? (value as? String)
     else { return false }
     return CallMeetingURL.classify(address) == match
@@ -1179,7 +1339,9 @@ public enum CallEvidenceReader {
             guard eligibleRoot, found == nil, URL(string: link)?.scheme != nil
             else { return (nil, nil, false) }
             found = (link, node)
-          } else if requireUniqueDocument { complete = false }
+          } else if requireUniqueDocument {
+            complete = false
+          }
         case .missing:
           if requireUniqueDocument { complete = false }
         case .failed, .unavailable: complete = false

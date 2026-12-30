@@ -209,7 +209,7 @@ enum SettingsProjection {
     // Never emit personal user name or company profile text to telemetry.
     case .meetingSummaryUserName, .meetingSummaryUserContext: return []
     // #4012: `meeting.call_prompt` carries the mode with every answer; the counters are state.
-    case .meetingCallDetection, .meetingCallAppsOff, .meetingCallNoCounts,
+    case .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoCounts,
       .meetingCallFirstTipShown:
       return []
     // #3973: no settings delta in PR 1 (no screen writes it yet); its Language row arrives with

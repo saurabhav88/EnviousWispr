@@ -103,7 +103,12 @@
       case "call":
         switch rule {
         case .callApp(let family), .callWindow(let family):
-          evidence = .call(family: family, room: "pid-\(pid)")
+          evidence =
+            family.alwaysAsks
+            ? .microphoneOnly(family: family, room: "pid-\(pid)")
+            : .call(family: family, room: "pid-\(pid)")
+        case .customApp(let id):
+          evidence = .microphoneOnly(family: .custom, room: "custom:\(id)")
         case .browser:
           guard let url = row["url"] as? String, let match = CallMeetingURL.classify(url) else {
             return .failure("a browser call needs a url the meeting rules recognise")
