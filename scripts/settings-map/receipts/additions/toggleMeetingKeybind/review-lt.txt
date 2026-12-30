@@ -1,0 +1,13 @@
+{
+  "language": "lt",
+  "title": "pradėti / baigti susitikimo įrašymą",
+  "words": [
+    "susitikimo įrašymas",
+    "skambučio įrašymas",
+    "EnviousMeet klavišų derinys"
+  ],
+  "phrases": [
+    "nustatyti klavišų derinį susitikimo įrašymui pradėti ir baigti",
+    "kaip sustabdyti susitikimo įrašymą iš bet kurios programos"
+  ]
+}

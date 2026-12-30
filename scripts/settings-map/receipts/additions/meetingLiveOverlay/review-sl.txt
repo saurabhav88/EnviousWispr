@@ -1,0 +1,15 @@
+{
+  "language": "sl",
+  "title": "plavajoča plošča med snemanjem",
+  "words": [
+    "plavajoča ploščica",
+    "časovnik snemanja",
+    "deljenje zaslona",
+    "overlay"
+  ],
+  "phrases": [
+    "ali se plavajoča plošča vidi pri deljenju zaslona",
+    "med snemanjem prikaži samo ikono v menijski vrstici",
+    "plavajoče okno za zapiske med snemanjem"
+  ]
+}

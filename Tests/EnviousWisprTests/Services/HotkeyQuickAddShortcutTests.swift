@@ -303,7 +303,10 @@ struct HotkeyQuickAddShortcutTests {
     // relabels that telemetry instead of failing to compile. Pinned here so it cannot.
     #expect(
       ShortcutRole.allCases
-        == [.record, .cancel, .recordUnpolished, .recordTranslated, .quickAdd, .pasteLast, .copyLast])
+        == [
+          .record, .cancel, .recordUnpolished, .recordTranslated, .quickAdd, .pasteLast, .copyLast,
+          .toggleMeeting,
+        ])
   }
 
   // MARK: - Telemetry names the right subject
@@ -432,7 +435,9 @@ struct HotkeyQuickAddShortcutTests {
   /// #2743 found the gap: narrowing one side only is a NO-OP against the case above, because Quick
   /// Add is the side that carries the extra bit there. The mutant survived, the test was not weak,
   /// and the missing half is this.
-  @Test("A chord Quick Add holds is cancel's even when CANCEL is the side carrying the dropped modifier")
+  @Test(
+    "A chord Quick Add holds is cancel's even when CANCEL is the side carrying the dropped modifier"
+  )
   func carbonEquivalentChordsContendWhenCancelCarriesTheLatch() {
     let quickAdd = ShortcutBinding.keyboard(keyCode: 13, modifiers: [.control, .shift])
     let cancel = ShortcutBinding.keyboard(

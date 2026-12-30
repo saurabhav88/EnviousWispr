@@ -9,6 +9,8 @@ public enum MeetingEntryPoint: String, Sendable, Equatable {
   case menu
   /// Started for a call EnviousMeet noticed (#4012): the user's Yes, or Start by itself.
   case detected
+  /// Started with the user's global Start/Stop meeting shortcut (#5746, ENVIOUSWISPR-88).
+  case hotkey
 }
 
 /// #4248: what following the call's mute button did in one recording, frozen at capture stop.

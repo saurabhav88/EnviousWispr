@@ -477,6 +477,26 @@ struct HistoryMeetingAfterView: View {
     return false
   }
 
+  /// #5746: compact live transcript snippet for narrow stacked windows (`stacksPanes(width:)`).
+  /// Shown only while Live Preview has a `.starting` or `.running` track for this recording.
+  private var narrowLiveStripText: String? {
+    Self.narrowLiveStripText(for: meetings.liveTranscript, recordingMeetingID: meetingID)
+  }
+
+  static func narrowLiveStripText(
+    for live: MeetingLiveWords.Transcript?, recordingMeetingID: UUID
+  ) -> String? {
+    guard let live, live.meetingID == recordingMeetingID,
+      live.tracks.values.contains(where: { $0.status == .starting || $0.status == .running })
+    else { return nil }
+    if let lastText = live.lines.last?.text.trimmingCharacters(in: .whitespacesAndNewlines),
+      !lastText.isEmpty
+    {
+      return lastText
+    }
+    return MeetingsPresentation.emptyLiveWords(live)
+  }
+
   @ViewBuilder
   private func panes(
     _ record: MeetingRecord, row: Transcript?, projection: MeetingHistoryPresentation.Projection?,
@@ -488,7 +508,9 @@ struct HistoryMeetingAfterView: View {
     let visibleTurnIDs = Set(visibleTurns.map(\.id))
     if isRecordingThisMeeting || openedDuringRecording == meetingID {
       MeetingSessionPanes(
-        width: width, recording: isRecordingThisMeeting, selection: $notesPane.narrowPane
+        width: width, recording: isRecordingThisMeeting,
+        liveStripText: isRecordingThisMeeting ? narrowLiveStripText : nil,
+        selection: $notesPane.narrowPane
       ) {
         leftColumn(
           record, snapshot: snapshot, visibleTurnIDs: visibleTurnIDs, proxy: proxy,
@@ -706,9 +728,9 @@ struct HistoryMeetingAfterView: View {
             used: used, requested: requested, reason: reason,
             language: record.transcriptEngineFallbackLanguage)
         )
-          .font(.stHelper)
-          .foregroundStyle(.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
       }
       if let failure = MeetingsPresentation.failureLine(record) {
         Text(verbatim: failure)

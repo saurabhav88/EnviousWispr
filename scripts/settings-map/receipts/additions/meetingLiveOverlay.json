@@ -1,0 +1,471 @@
+{
+  "id": "meetingLiveOverlay",
+  "blocks": {
+    "ar": {
+      "title": "واجهة التسجيل على الشاشة",
+      "words": [
+        "شريط التسجيل العائم",
+        "مؤقت التسجيل",
+        "بطاقة الملاحظات العائمة",
+        "وضع التخفي",
+        "مشاركة الشاشة"
+      ],
+      "phrases": [
+        "هل تظهر نافذة التسجيل عند مشاركة الشاشة بالكامل؟",
+        "إظهار أيقونة التسجيل في شريط القوائم فقط",
+        "كتابة ملاحظات في نافذة عائمة أثناء التسجيل"
+      ]
+    },
+    "bg": {
+      "title": "плаващ панел по време на запис",
+      "words": [
+        "споделяне на екрана",
+        "овърлей",
+        "таймер за запис",
+        "плаващи бележки",
+        "лента с менюта"
+      ],
+      "phrases": [
+        "вижда ли се панелът за запис при споделяне на екрана",
+        "само икона в лентата с менюта по време на запис",
+        "плаващ прозорец за бележки по време на запис"
+      ]
+    },
+    "cs": {
+      "title": "plovoucí panel při nahrávání",
+      "words": [
+        "plovoucí lišta",
+        "časovač nahrávání",
+        "plovoucí poznámky",
+        "sdílení obrazovky",
+        "overlay"
+      ],
+      "phrases": [
+        "uvidí ostatní panel nahrávání při sdílení celé obrazovky",
+        "při nahrávání zobrazit jen ikonu v řádku nabídek",
+        "psát poznámky v plovoucím okně během nahrávání"
+      ]
+    },
+    "da": {
+      "title": "optagepanel under møder",
+      "words": [
+        "skærmdeling",
+        "overlay",
+        "optagepanel",
+        "optagetimer"
+      ],
+      "phrases": [
+        "flydende optagepanel ved skærmdeling",
+        "flydende noter under optagelse",
+        "kun ikon i menulinjen under optagelse"
+      ]
+    },
+    "de": {
+      "words": [
+        "Bildschirmfreigabe",
+        "Aufnahmefenster",
+        "Aufnahme-Overlay",
+        "Notizfenster",
+        "Menüleiste",
+        "Maximale Diskretion"
+      ],
+      "phrases": [
+        "sehen andere das Aufnahmefenster, wenn du deinen ganzen Bildschirm teilst",
+        "zeige den Aufnahmetimer in einem schwebenden Fenster",
+        "zeige während der Aufnahme nur das Symbol in der Menüleiste"
+      ]
+    },
+    "el": {
+      "title": "αιωρούμενο πλαίσιο κατά την εγγραφή",
+      "words": [
+        "κοινή χρήση οθόνης",
+        "overlay",
+        "χρονόμετρο εγγραφής",
+        "αιωρούμενες σημειώσεις",
+        "Max Stealth"
+      ],
+      "phrases": [
+        "φαίνεται το πλαίσιο εγγραφής όταν μοιράζομαι την οθόνη μου;",
+        "να φαίνεται μόνο το εικονίδιο εγγραφής στη γραμμή μενού",
+        "να κρατάω σημειώσεις σε αιωρούμενο παράθυρο όσο γράφω τη συνάντηση"
+      ]
+    },
+    "en": {
+      "words": [
+        "recording overlay",
+        "floating pill",
+        "notes overlay",
+        "max stealth",
+        "screen sharing"
+      ],
+      "phrases": [
+        "can others see the recording overlay when sharing my screen",
+        "show only the menu bar icon while recording",
+        "take notes in a floating window while recording"
+      ]
+    },
+    "es": {
+      "words": [
+        "panel flotante",
+        "píldora flotante",
+        "temporizador de grabación",
+        "notas flotantes",
+        "barra de menús",
+        "overlay"
+      ],
+      "phrases": [
+        "¿se ve el panel de grabación cuando compartes toda tu pantalla?",
+        "mostrar solo el icono de grabación en la barra de menús",
+        "tomar notas en una ventana flotante mientras grabas"
+      ]
+    },
+    "et": {
+      "title": "ujuvpaneel salvestamise ajal",
+      "words": [
+        "salvestuspaneel",
+        "salvestustaimer",
+        "ekraani jagamine",
+        "overlay"
+      ],
+      "phrases": [
+        "kas salvestuspaneel on ekraani jagamisel nähtav",
+        "tee salvestamise ajal ujuvpaneelil märkmeid",
+        "näita salvestamise ajal ainult menüüriba ikooni"
+      ]
+    },
+    "fi": {
+      "title": "kelluva paneeli tallennuksen aikana",
+      "words": [
+        "näytönjako",
+        "overlay",
+        "tallennuspaneeli",
+        "tallennusajastin",
+        "valikkorivi"
+      ],
+      "phrases": [
+        "näkyykö tallennuspaneeli näytönjaossa",
+        "näytä tallennus vain valikkorivillä",
+        "kirjoita muistiinpanoja kelluvaan ikkunaan"
+      ]
+    },
+    "fr": {
+      "words": [
+        "partage d’écran",
+        "fenêtre flottante",
+        "overlay",
+        "pastille flottante",
+        "notes flottantes",
+        "barre des menus"
+      ],
+      "phrases": [
+        "la fenêtre d’enregistrement est-elle visible quand vous partagez tout votre écran ?",
+        "afficher uniquement l’icône d’enregistrement dans la barre des menus",
+        "prendre des notes dans une fenêtre flottante pendant l’enregistrement"
+      ]
+    },
+    "hi": {
+      "title": "लाइव रिकॉर्डिंग ओवरले",
+      "words": [
+        "फ़्लोटिंग पिल",
+        "रिकॉर्डिंग टाइमर",
+        "नोट्स ओवरले",
+        "मैक्स स्टेल्थ"
+      ],
+      "phrases": [
+        "क्या स्क्रीन शेयर करते समय रिकॉर्डिंग ओवरले दिखेगा?",
+        "रिकॉर्डिंग के दौरान सिर्फ़ मेनू बार में आइकन दिखाएँ",
+        "रिकॉर्डिंग के दौरान फ़्लोटिंग विंडो में नोट्स लिखें"
+      ]
+    },
+    "hr": {
+      "title": "prikaz tijekom snimanja sastanka",
+      "words": [
+        "overlay",
+        "plutajuća traka",
+        "plutajuće bilješke",
+        "mjerač vremena"
+      ],
+      "phrases": [
+        "prikaži samo ikonu snimanja u traci izbornika",
+        "piši bilješke u plutajućem prozoru tijekom snimanja",
+        "vidi li se plutajući prozor pri dijeljenju zaslona"
+      ]
+    },
+    "hu": {
+      "title": "lebegő panel felvétel közben",
+      "words": [
+        "képernyőmegosztás",
+        "overlay",
+        "menüsor",
+        "felvételjelző"
+      ],
+      "phrases": [
+        "lebegő időzítő felvétel közben",
+        "jegyzetelés a lebegő panelen felvétel közben",
+        "képernyőmegosztáskor csak a menüsorban legyen a felvételjelző"
+      ]
+    },
+    "it": {
+      "title": "overlay durante la registrazione",
+      "words": [
+        "overlay",
+        "pillola fluttuante",
+        "note fluttuanti",
+        "max stealth",
+        "barra dei menu"
+      ],
+      "phrases": [
+        "mostra il timer della registrazione in una finestra fluttuante",
+        "prendi appunti in una finestra fluttuante mentre registri",
+        "mostra solo l’icona nella barra dei menu quando condividi tutto lo schermo"
+      ]
+    },
+    "ja": {
+      "title": "録音中のオーバーレイ",
+      "words": [
+        "画面共有",
+        "フローティングパネル",
+        "録音タイマー",
+        "メニューバー"
+      ],
+      "phrases": [
+        "画面全体を共有すると録音パネルは相手に見える？",
+        "録音中はメニューバーのアイコンだけ表示したい",
+        "録音しながら別ウィンドウでメモを取りたい"
+      ]
+    },
+    "ko": {
+      "title": "녹음 중 오버레이",
+      "words": [
+        "녹음 타이머",
+        "플로팅 창",
+        "메모 오버레이",
+        "메뉴 막대",
+        "화면 공유"
+      ],
+      "phrases": [
+        "화면 공유하면 상대방에게 녹음 창이 보이나요",
+        "녹음 중에 메모 창 띄우기",
+        "녹음 중에 메뉴 막대에만 표시하기"
+      ]
+    },
+    "lt": {
+      "title": "įrašymo skydelis ekrane",
+      "words": [
+        "slankusis skydelis",
+        "įrašymo laikmatis",
+        "pastabų langas",
+        "meniu juostos piktograma",
+        "ekrano bendrinimas"
+      ],
+      "phrases": [
+        "ar įrašymo skydelis matomas bendrinant visą ekraną",
+        "įrašant rodyti tik piktogramą meniu juostoje",
+        "atidaryti pastabų langą įrašant susitikimą"
+      ]
+    },
+    "lv": {
+      "title": "peldošais panelis ieraksta laikā",
+      "words": [
+        "ieraksta taimeris",
+        "peldošās piezīmes",
+        "ekrāna kopīgošana"
+      ],
+      "phrases": [
+        "vai ieraksta panelis ir redzams, kopīgojot ekrānu",
+        "rādīt tikai ieraksta ikonu izvēļņu joslā",
+        "rakstīt piezīmes peldošajā logā"
+      ]
+    },
+    "mt": {
+      "title": "pannell tar-reġistrazzjoni fuq l-iskrin",
+      "words": [
+        "overlay",
+        "qsim tal-iskrin",
+        "max stealth"
+      ],
+      "phrases": [
+        "uri t-tajmer tar-reġistrazzjoni fuq l-iskrin",
+        "ikteb in-noti fil-pannell waqt ir-reġistrazzjoni",
+        "uri biss l-ikona fil-bar tal-menu waqt ir-reġistrazzjoni"
+      ]
+    },
+    "nl": {
+      "title": "overlay tijdens opname",
+      "words": [
+        "opnamevenster",
+        "opnametimer",
+        "notitiepaneel",
+        "max stealth"
+      ],
+      "phrases": [
+        "zwevende timer tijdens de opname",
+        "notities maken in een zwevend venster",
+        "bij scherm delen alleen het opname-icoon in de menubalk tonen"
+      ]
+    },
+    "pl": {
+      "title": "nakładka podczas nagrywania",
+      "words": [
+        "nakładka",
+        "pływający panel",
+        "pływające notatki",
+        "max stealth",
+        "pasek menu",
+        "udostępnianie ekranu"
+      ],
+      "phrases": [
+        "pływający panel z licznikiem czasu nagrywania",
+        "tylko ikona na pasku menu podczas nagrywania",
+        "czy nakładkę widać przy udostępnianiu ekranu"
+      ]
+    },
+    "pt": {
+      "title": "painel flutuante durante a gravação",
+      "words": [
+        "compartilhar tela",
+        "partilhar ecrã",
+        "sobreposição",
+        "overlay",
+        "temporizador flutuante",
+        "notas flutuantes"
+      ],
+      "phrases": [
+        "o painel de gravação aparece ao compartilhar a tela inteira?",
+        "o painel de gravação aparece ao partilhar o ecrã inteiro?",
+        "mostrar só o ícone de gravação na barra de menus"
+      ]
+    },
+    "ro": {
+      "title": "panou flotant în timpul înregistrării",
+      "words": [
+        "partajare ecran",
+        "overlay",
+        "cronometru",
+        "notițe",
+        "max stealth"
+      ],
+      "phrases": [
+        "arată cronometrul într-un panou flotant",
+        "ia notițe într-o fereastră flotantă în timpul înregistrării",
+        "doar pictograma din bara de meniu când partajez tot ecranul"
+      ]
+    },
+    "ru": {
+      "title": "индикатор записи встречи",
+      "words": [
+        "оверлей",
+        "плавающая панель",
+        "max stealth"
+      ],
+      "phrases": [
+        "видно ли панель записи при демонстрации всего экрана",
+        "плавающее окно заметок во время записи",
+        "значок записи только в строке меню"
+      ]
+    },
+    "sk": {
+      "title": "plávajúci panel počas nahrávania",
+      "words": [
+        "overlay",
+        "časovač nahrávania",
+        "plávajúce poznámky"
+      ],
+      "phrases": [
+        "vidno panel nahrávania pri zdieľaní celej obrazovky",
+        "zobraziť len ikonu nahrávania v lište ponúk",
+        "písať poznámky v plávajúcom okne počas nahrávania"
+      ]
+    },
+    "sl": {
+      "title": "plavajoča plošča med snemanjem",
+      "words": [
+        "plavajoča ploščica",
+        "časovnik snemanja",
+        "deljenje zaslona",
+        "overlay"
+      ],
+      "phrases": [
+        "ali se plavajoča plošča vidi pri deljenju zaslona",
+        "med snemanjem prikaži samo ikono v menijski vrstici",
+        "plavajoče okno za zapiske med snemanjem"
+      ]
+    },
+    "sv": {
+      "title": "flytande panel under inspelning",
+      "words": [
+        "skärmdelning",
+        "överlägg",
+        "overlay",
+        "inspelningspanel",
+        "inspelningstimer"
+      ],
+      "phrases": [
+        "syns inspelningspanelen när jag delar skärmen",
+        "visa bara inspelningsikonen i menyraden",
+        "flytande anteckningar under inspelning"
+      ]
+    },
+    "tr": {
+      "title": "kayıt sırasında kayan panel",
+      "words": [
+        "ekran paylaşımı",
+        "overlay",
+        "kayıt sayacı",
+        "kayan not paneli",
+        "menü çubuğu",
+        "Max Stealth"
+      ],
+      "phrases": [
+        "tüm ekranımı paylaşınca kayıt panelini başkaları görür mü",
+        "kayıt sırasında ekranda not almak istiyorum",
+        "kayıt simgesi sadece menü çubuğunda görünsün"
+      ]
+    },
+    "uk": {
+      "title": "плаваюча панель під час запису",
+      "words": [
+        "оверлей",
+        "панель із таймером",
+        "плаваючі нотатки",
+        "демонстрація екрана"
+      ],
+      "phrases": [
+        "чи бачать інші панель запису, коли я показую весь екран",
+        "показувати лише значок у рядку меню під час запису",
+        "робити нотатки у плаваючому вікні під час запису"
+      ]
+    },
+    "vi": {
+      "title": "bảng nổi khi ghi âm cuộc họp",
+      "words": [
+        "cửa sổ nổi",
+        "overlay",
+        "ghi chú nổi",
+        "thanh menu",
+        "chia sẻ màn hình",
+        "max stealth"
+      ],
+      "phrases": [
+        "hiện thanh nổi có đồng hồ khi ghi âm",
+        "chỉ hiện biểu tượng ghi âm trên thanh menu",
+        "chia sẻ toàn màn hình thì người khác có thấy bảng nổi không"
+      ]
+    },
+    "zh": {
+      "title": "录音悬浮窗",
+      "words": [
+        "屏幕共享",
+        "录音浮窗",
+        "录音计时",
+        "悬浮笔记",
+        "菜单栏"
+      ],
+      "phrases": [
+        "共享整个屏幕时别人能看到录音悬浮窗吗",
+        "会议录音时只在菜单栏显示图标",
+        "会议录音时打开悬浮笔记"
+      ]
+    }
+  }
+}

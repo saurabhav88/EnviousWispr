@@ -1,0 +1,16 @@
+{
+  "language": "ro",
+  "title": "panou flotant în timpul înregistrării",
+  "words": [
+    "partajare ecran",
+    "overlay",
+    "cronometru",
+    "notițe",
+    "max stealth"
+  ],
+  "phrases": [
+    "arată cronometrul într-un panou flotant",
+    "ia notițe într-o fereastră flotantă în timpul înregistrării",
+    "doar pictograma din bara de meniu când partajez tot ecranul"
+  ]
+}

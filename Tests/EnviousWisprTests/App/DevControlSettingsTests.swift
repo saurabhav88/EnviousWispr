@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 114 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 116 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 114)
+      #expect(declared.count == 116)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 114)
+      #expect(rows.count == 116)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -101,9 +101,9 @@
       for row in rows {
         kinds[row["kind"] as? String ?? "?", default: []].append(row["key"] as? String ?? "?")
       }
-      #expect(kinds["direct"]?.count == 72)
+      #expect(kinds["direct"]?.count == 73)
       #expect(kinds["viaOwner"]?.count == 8)
-      #expect(kinds["extractedCheck"]?.count == 22)
+      #expect(kinds["extractedCheck"]?.count == 23)
       #expect(kinds["staging"]?.count == 12)
       #expect(kinds.keys.sorted() == ["direct", "extractedCheck", "staging", "viaOwner"])
     }
@@ -280,6 +280,7 @@
         "meetingSummaryUserContext", \.meetingSummaryUserContext,
         fires: .meetingSummaryUserContext),
       text("meetingCallDetection", \.meetingCallDetection, fires: .meetingCallDetection),
+      text("meetingLiveOverlayMode", \.meetingLiveOverlayMode, fires: .meetingLiveOverlayMode),
       text("meetingCallAppsOff", \.meetingCallAppsOff, fires: .meetingCallAppsOff),
       Row(
         name: "meetingCustomCallApps", wire: { _ in #""com.vendor.dialer,com.other.dialer""# },
@@ -338,6 +339,15 @@
           $0.recordTranslatedBinding == .keyboard(keyCode: 98, modifiers: [.control, .option])
         },
         fires: .recordTranslatedBinding),
+      Row(
+        name: "toggleMeetingBinding",
+        wire: { _ in
+          #"{"keyCode":101,"modifiers":\#(NSEvent.ModifierFlags([.control, .option]).rawValue)}"#
+        },
+        holds: {
+          $0.toggleMeetingBinding == .keyboard(keyCode: 101, modifiers: [.control, .option])
+        },
+        fires: .toggleMeetingBinding),
       keyCode("quickAddKeyCode", \.quickAddKeyCode, fires: .quickAddKeyCode),
       modifiers("quickAddModifiers", \.quickAddModifiers, fires: .quickAddModifiers),
       keyCode("pasteLastKeyCode", \.pasteLastKeyCode, fires: .pasteLastKeyCode),
@@ -488,9 +498,9 @@
         let key = try #require(DevControlSettings.key(named: row.name), "\(row.name)")
         let text = row.wire(settings)
         if key == .recordUnpolishedBinding || key == .recordTranslatedBinding
-          || key == .fastBluetoothByDeviceUID
+          || key == .toggleMeetingBinding || key == .fastBluetoothByDeviceUID
         {
-          // The door cannot grant Bluetooth consent or assign the two optional bindings.
+          // The door cannot grant Bluetooth consent or assign the optional bindings.
           let forcedOutcome = DevControlSettings.forceWrite(
             key, value: try Self.wire(text), to: settings)
           #expect(
@@ -507,6 +517,7 @@
           #expect(ordinaryOutcome.code == "checkFailed")
           #expect(settings.recordUnpolishedBinding == .unbound && fired.isEmpty)
           #expect(settings.recordTranslatedBinding == .unbound)
+          #expect(settings.toggleMeetingBinding == .unbound)
           #expect(settings.fastBluetoothByDeviceUID.isEmpty)
           #expect(DevControlSettings.read(key, from: settings) is NSNull)
           readChecks += 1
@@ -534,8 +545,8 @@
         }
         exercised += 1
       }
-      #expect(exercised == 111)
-      #expect(readChecks == 114)
+      #expect(exercised == 112)
+      #expect(readChecks == 116)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -1015,7 +1026,7 @@
         if route == .shortcutField { shortcutFields.insert(DevControlSettings.name(key)) }
       }
       #expect(shortcutFields == Self.shortcutNames)
-      #expect(counts[.typed] == 84)
+      #expect(counts[.typed] == 85)
       #expect(counts[.modelCatalog] == 1)
       #expect(counts[.inputDevice] == 2)
       #expect(counts[.spokenPunctuation] == 1)
@@ -1030,8 +1041,8 @@
       #expect(counts[.channelCommand] == 1)
       #expect(counts[.bluetoothConsent] == 1)
       #expect(counts[.shortcutField] == 10)
-      #expect(counts[.shortcutBinding] == 2)
-      #expect(counts.values.reduce(0, +) == 114)
+      #expect(counts[.shortcutBinding] == 3)
+      #expect(counts.values.reduce(0, +) == 116)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }
@@ -1082,7 +1093,7 @@
       let (_, _, settings) = Self.fixture()
       let codes: [ShortcutRole: UInt16] = [
         .record: 122, .cancel: 120, .recordUnpolished: 97, .recordTranslated: 98, .quickAdd: 99,
-        .pasteLast: 118, .copyLast: 96,
+        .pasteLast: 118, .copyLast: 96, .toggleMeeting: 101,
       ]
       for role in ShortcutRole.allCases {
         var fired: [(SettingsManager.SettingKey, Bool)] = []
@@ -1090,7 +1101,7 @@
         let outcome = DevControlSettings.setShortcut(
           role, keyCode: codes[role]!, modifiers: [.control, .option], to: settings)
         #expect(outcome == .written(forced: false), "\(role)")
-        let expectedChanges = ShortcutRole.optionalRecordRoles.contains(role) ? 1 : 2
+        let expectedChanges = role.allowsUnbound ? 1 : 2
         #expect(fired.count == expectedChanges && fired.allSatisfy(\.1), "\(role): \(fired)")
         #expect(settings.isDevControlWrite == false)
       }
@@ -1316,7 +1327,7 @@
         #expect(fired.contains(row.fires), "\(row.name) fired \(fired)")
         written += 1
       }
-      #expect(written == 84)
+      #expect(written == 85)
     }
 
     private static func model(

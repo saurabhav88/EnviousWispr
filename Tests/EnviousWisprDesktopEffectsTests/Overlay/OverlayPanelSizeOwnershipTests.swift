@@ -283,4 +283,29 @@ struct OverlayPanelSizeOwnershipTests {
     }
   }
 
+  @Test(
+    "LiveOverlayPanelDriver key capability preserves canHide false, canBecomeMain false, sharingType .none, and frame ownership"
+  )
+  func meetingLiveOverlayPanelCapabilities() {
+    let pillDriver = LiveOverlayPanelDriver(canBecomeKey: false)
+    pillDriver.sharingType = .none
+    let pillRect = CGRect(x: 100, y: 200, width: 280, height: 48)
+    pillDriver.setFrame(pillRect, display: false)
+    let pill = pillDriver.underlyingPanel
+    CATransaction.flush()
+    #expect(pill.frame == pillRect)
+    #expect(!pill.canBecomeKey && !pill.canBecomeMain)
+    #expect(pill.sharingType == .none && !pill.canHide)
+
+    let notesDriver = LiveOverlayPanelDriver(canBecomeKey: true)
+    notesDriver.sharingType = .none
+    let notesRect = CGRect(x: 120, y: 220, width: 380, height: 340)
+    notesDriver.setFrame(notesRect, display: false)
+    let notes = notesDriver.underlyingPanel
+    CATransaction.flush()
+    #expect(notes.frame == notesRect)
+    #expect(notes.canBecomeKey && !notes.canBecomeMain)
+    #expect(notes.sharingType == .none && !notes.canHide)
+  }
+
 }

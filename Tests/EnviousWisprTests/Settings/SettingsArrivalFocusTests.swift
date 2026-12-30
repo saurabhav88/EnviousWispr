@@ -395,7 +395,7 @@ struct SettingsArrivalFocusTests {
     (
       "meetings.general",
       [
-        .meetingCallDetection, .meetingCaptureCallSound,
+        .meetingCallDetection, .meetingLiveOverlay, .meetingCaptureCallSound,
         .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingUseCalendarForNames,
         .meetingsTabGeneral,
         .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabNoteApps,
@@ -465,7 +465,7 @@ struct SettingsArrivalFocusTests {
     "appSettings.tab.privacy", "appSettings.tab.recordings", "dictation.tab.chimes", "dictation.tab.clipboard",
     "dictation.tab.engine", "dictation.tab.livePreview", "dictation.tab.microphone",
     "dictation.tab.pill", "aiPolish.link.openAIRateLimits", "apiKey.reveal", "polishModel.refresh",
-    "snippets.export", "snippets.import", "cancelKeybind", "copyLastKeybind", "pasteLastKeybind",
+    "snippets.export", "snippets.import", "cancelKeybind", "copyLastKeybind", "toggleMeetingKeybind", "pasteLastKeybind",
     "quickAddKeybind", "mediaDuringDictation", "lockedLanguage",
     "fasterTranscription", "fillerRemoval", "spokenEmoji", "spokenPunctuation", "casualMode",
     "transcriptionEngine.change",

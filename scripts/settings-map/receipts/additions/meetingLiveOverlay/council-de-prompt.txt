@@ -1,0 +1,8 @@
+You are reviewing German Settings-search vocabulary for a macOS dictation and meeting-recording app (EnviousWispr). Each block lists short "words" and everyday "phrases" a German user might type into the app's Settings search to find one place. Use du-form, no em or en dashes, no question marks, lowercase except nouns and product names (EnviousMeet, macOS). The interface title is supplied separately and is not part of the block.
+
+Context: EnviousMeet > Allgemein has a 3-mode choice "Live-Aufnahme-Overlay" (description: "Bittet macOS, das Overlay aus Bildschirmfreigaben auszublenden. Bei einer Vollbildfreigabe kann es trotzdem sichtbar sein. Nutze Maximale Diskretion, wenn du den gesamten Bildschirm teilst."). Modes: Maximale Diskretion (nur Menüleisten-Symbol), Schwebende Pille (Timer, Notizen, Stopp, Ausblenden), Notiz-Overlay (schwebende Notizkarte). Both floating modes ask macOS best-effort to stay out of screen shares; full-screen shares can still show them.
+
+1. Place: "Live-Aufnahme-Overlay" (meetingLiveOverlay).
+   Block: {"words": ["Bildschirmfreigabe", "Aufnahmefenster", "Aufnahme-Overlay", "Notizfenster", "Menüleiste", "Max Stealth"], "phrases": ["sehen andere das Aufnahmefenster, wenn du deinen ganzen Bildschirm teilst?", "zeige den Aufnahmetimer in einem schwebenden Fenster", "zeige während der Aufnahme nur das Symbol in der Menüleiste"]}
+
+Note: the German UI translates "Max Stealth" as "Maximale Diskretion", and check whether the trailing question mark should be removed. Answer with the corrected block as one JSON object on one line (same shape, no "language" or "title"), then one short sentence explaining any change.

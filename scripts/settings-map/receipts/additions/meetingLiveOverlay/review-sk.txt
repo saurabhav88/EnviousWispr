@@ -1,0 +1,14 @@
+{
+  "language": "sk",
+  "title": "plávajúci panel počas nahrávania",
+  "words": [
+    "overlay",
+    "časovač nahrávania",
+    "plávajúce poznámky"
+  ],
+  "phrases": [
+    "vidno panel nahrávania pri zdieľaní celej obrazovky",
+    "zobraziť len ikonu nahrávania v lište ponúk",
+    "písať poznámky v plávajúcom okne počas nahrávania"
+  ]
+}

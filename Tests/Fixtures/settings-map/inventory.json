@@ -2313,6 +2313,23 @@
    }
   },
   {
+   "id": "toggleMeetingKeybind",
+   "kind": "setting",
+   "destination": {
+    "page": "keybinds"
+   },
+   "disposition": "mapped",
+   "parent": "section.keybindsShortcuts",
+   "target": "toggleMeetingKeybind",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Optional. Starts or stops EnviousMeet recording from any app."
+   }
+  },
+  {
    "id": "keybind.resetToDefault",
    "kind": "action",
    "destination": {
@@ -2780,6 +2797,24 @@
    "description": {
     "kind": "static",
     "english": "EnviousMeet can ask to record when a call app starts using your microphone."
+   }
+  },
+  {
+   "id": "meetingLiveOverlay",
+   "kind": "setting",
+   "destination": {
+    "page": "meetings",
+    "tab": "general"
+   },
+   "disposition": "mapped",
+   "parent": "meetings.tab.general",
+   "target": "meetingLiveOverlay",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Asks macOS to leave the overlay out of screen shares. A full-screen share can still show it. Use Max Stealth when sharing your whole screen."
    }
   },
   {

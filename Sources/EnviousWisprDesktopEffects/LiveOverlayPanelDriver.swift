@@ -22,16 +22,23 @@ package final class LiveOverlayPanelDriver: NSObject, OverlayPanelDriving, NSWin
 
   package var onMove: (@MainActor (CGRect) -> Void)?
 
-  package override init() {
+  package convenience override init() {
+    self.init(canBecomeKey: false)
+  }
+
+  /// Creates the retained overlay panel. Pass `canBecomeKey: true` for interactive overlays
+  /// such as the EnviousMeet Notes Overlay (#5746) so typing works without claiming main status.
+  package init(canBecomeKey: Bool) {
     // Moved verbatim from `OverlayPanelFactory.live`. Borderless and
     // non-activating is what makes the pill appear without stealing focus; a
     // plain `NSWindow` here would take the keyboard from whatever the user is
     // typing in.
-    panel = NSPanel(
-      contentRect: NSRect(x: 0, y: 0, width: 185, height: 44),
-      styleMask: [.borderless, .nonactivatingPanel],
-      backing: .buffered,
-      defer: false)
+    let rect = NSRect(x: 0, y: 0, width: 185, height: 44)
+    let mask: NSWindow.StyleMask = [.borderless, .nonactivatingPanel]
+    panel =
+      canBecomeKey
+      ? KeyCapableOverlayPanel(contentRect: rect, styleMask: mask, backing: .buffered, defer: false)
+      : NSPanel(contentRect: rect, styleMask: mask, backing: .buffered, defer: false)
     super.init()
     // A panel with the default `canHide = true` makes AppKit unhide the whole
     // app when it is ordered front, so a Cmd+H'd app brought its main window
@@ -150,4 +157,11 @@ package final class LiveWorkspaceObserver: WorkspaceObserving {
 
     deinit { cancel() }
   }
+}
+
+/// Borderless non-activating panel that accepts key focus for text editing without taking main
+/// status from the window behind it (#5746).
+private final class KeyCapableOverlayPanel: NSPanel {
+  override var canBecomeKey: Bool { true }
+  override var canBecomeMain: Bool { false }
 }

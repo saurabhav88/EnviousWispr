@@ -160,6 +160,8 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case quickAddKeybind = "quickAddKeybind"
   case pasteLastKeybind = "pasteLastKeybind"
   case copyLastKeybind = "copyLastKeybind"
+  // #5746: optional global Start / Stop meeting shortcut (.unbound default).
+  case toggleMeetingKeybind = "toggleMeetingKeybind"
   case keybindResetToDefault = "keybind.resetToDefault"
   case transcribeFileSteps = "transcribeFile.steps"
   case meetingCaptureCallSound = "meetingCaptureCallSound"
@@ -194,6 +196,8 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case meetingFollowsCallMute = "meetingFollowsCallMute"
   case meetingUseCalendarForNames = "meetingUseCalendarForNames"
   case meetingCallDetection = "meetingCallDetection"
+  // #5746: 3-mode live recording overlay (Max Stealth, Floating Pill, Notes Overlay).
+  case meetingLiveOverlay = "meetingLiveOverlay"
   case meetingCallApps = "meetingCallApps"
   case meetingNoteAppObsidian = "meetingNoteAppObsidian"
   case meetingNoteAppNotion = "meetingNoteAppNotion"

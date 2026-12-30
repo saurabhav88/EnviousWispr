@@ -654,7 +654,7 @@
 
     /// `{role, keyCode, modifiers}`: a Keybinds row's whole shortcut. `role` is a
     /// `ShortcutRole` raw value (`record`, `cancel`, `recordUnpolished`, `recordTranslated`,
-    /// `quickAdd`, `pasteLast`, `copyLast`); `modifiers` is the `NSEvent.ModifierFlags` raw value. The reply reads back
+    /// `quickAdd`, `pasteLast`, `copyLast`, `toggleMeeting`); `modifiers` is the `NSEvent.ModifierFlags` raw value. The reply reads back
     /// the stored binding, so it shows what was saved.
     private func setShortcut(_ args: [String: Any]) -> Result {
       guard Set(args.keys) == ["role", "keyCode", "modifiers"],
@@ -1014,7 +1014,8 @@
     /// #5414: `{}`: press one Cohere model's button, then read that model's state. Like the
     /// other model commands the reply is the instant after the press, never a completion
     /// receipt. A refused Download or Remove is reported with the state it left.
-    private func cohereModel(_ id: SpeechModelID, _ action: String, _ args: [String: Any]) -> Result {
+    private func cohereModel(_ id: SpeechModelID, _ action: String, _ args: [String: Any]) -> Result
+    {
       guard args.isEmpty else {
         return .failure(.badArgs, "Cohere model commands take no arguments")
       }

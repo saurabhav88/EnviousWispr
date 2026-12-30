@@ -1,0 +1,8 @@
+You are reviewing German Settings-search vocabulary for a macOS dictation and meeting-recording app (EnviousWispr). Each block lists short "words" and everyday "phrases" a German user might type into the app's Settings search to find one place. Use du-form, no em or en dashes, no question marks, lowercase except nouns and product names (EnviousMeet). The interface title is supplied separately and is not part of the block.
+
+Context: Tastaturkürzel > Tastenkürzel has an optional global shortcut row "Meeting starten / stoppen" (description: "Optional. Startet oder stoppt die EnviousMeet-Aufnahme aus jeder App."). Unset by default. Starts or stops an EnviousMeet recording from any app when call detection misses a meeting. Supports key chords and bare modifiers. It is NOT a dictation shortcut and does NOT pause, cancel, or translate.
+
+2. Place: "Meeting starten / stoppen" (toggleMeetingKeybind).
+   Block: {"words": ["Meetingaufnahme", "Besprechung aufzeichnen", "EnviousMeet-Tastenkürzel"], "phrases": ["globales Tastenkürzel zum Starten und Stoppen der Meetingaufnahme", "wie stoppst du die Meetingaufnahme aus einer anderen App?"]}
+
+Check naturalness, collisions with dictation shortcuts, and whether the trailing question mark should be removed. Answer with the corrected block as one JSON object on one line (same shape, no "language" or "title"), then one short sentence explaining any change.

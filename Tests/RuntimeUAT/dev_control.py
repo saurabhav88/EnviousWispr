@@ -297,7 +297,7 @@ channel set DEVICE_UID N picks a connected multi-input microphone's input (0 is 
 a whole inputChannelByDeviceUID write is refused toward it, --force stages one.
 shortcut set ROLE KEYCODE MODIFIERS accepts key codes 0 to 127 under the normal dev-tool
 policy, then uses the screen's normalization and conflict checks (ROLE: record, cancel,
-recordUnpolished, recordTranslated, quickAdd, pasteLast, copyLast; recording is stored as
+recordUnpolished, recordTranslated, quickAdd, pasteLast, copyLast, toggleMeeting; recording is stored as
 toggleKeyCode/toggleModifiers; MODIFIERS is the modifier-flags integer, 0 for none). A lone
 modifier key stores no modifiers. settings set on one active shortcut half checks the pair
 it makes under the same policy. Use settings set --force to stage unusual UInt16 key codes.
@@ -403,6 +403,7 @@ ONBOARDING_EVENTS = ("next", "back", "chooseLanguage", "compareSpeech", "chooseS
 # ShortcutRole raw values; the door refuses anything else.
 SHORTCUT_ROLES = (
     "record", "cancel", "recordUnpolished", "recordTranslated", "quickAdd", "pasteLast", "copyLast",
+    "toggleMeeting",
 )
 MODEL_ACTIONS = ("download", "cancel")
 ON_OFF = ("on", "off")

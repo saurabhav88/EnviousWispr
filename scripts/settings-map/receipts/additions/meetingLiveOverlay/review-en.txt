@@ -1,0 +1,15 @@
+{
+  "language": "en",
+  "words": [
+    "recording overlay",
+    "floating pill",
+    "notes overlay",
+    "max stealth",
+    "screen sharing"
+  ],
+  "phrases": [
+    "can others see the recording overlay when sharing my screen",
+    "show only the menu bar icon while recording",
+    "take notes in a floating window while recording"
+  ]
+}

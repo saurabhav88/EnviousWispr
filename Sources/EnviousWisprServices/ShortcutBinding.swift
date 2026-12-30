@@ -40,6 +40,10 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
   /// Copy Last Dictation (#3106): put the newest delivered dictation on the clipboard. Least
   /// severe: losing it costs one convenience, and Paste Last covers the same need.
   case copyLast
+  /// Start / Stop Meeting (#5746, ENVIOUSWISPR-88): optional global shortcut that starts or stops
+  /// an EnviousMeet recording when call detection misses an app. Appended last so declaration
+  /// order stays severity order and dictation/cancel/limb shortcuts always win ties.
+  case toggleMeeting
 
   /// The wire name this role uses in hotkey telemetry.
   ///
@@ -55,6 +59,7 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
     case .quickAdd: "quick_add"
     case .pasteLast: "paste_last"
     case .copyLast: "copy_last"
+    case .toggleMeeting: "toggle_meeting"
     }
   }
 
@@ -62,14 +67,14 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
   package var isRecordRole: Bool {
     switch self {
     case .record, .recordUnpolished, .recordTranslated: true
-    case .cancel, .quickAdd, .pasteLast, .copyLast: false
+    case .cancel, .quickAdd, .pasteLast, .copyLast, .toggleMeeting: false
     }
   }
 
   /// Whether this role may be left unset (`.unbound`).
   package var allowsUnbound: Bool {
     switch self {
-    case .recordUnpolished, .recordTranslated: true
+    case .recordUnpolished, .recordTranslated, .toggleMeeting: true
     case .record, .cancel, .quickAdd, .pasteLast, .copyLast: false
     }
   }
@@ -87,7 +92,7 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
     switch self {
     case .recordUnpolished: .skipPolish
     case .recordTranslated: .translate
-    case .record, .cancel, .quickAdd, .pasteLast, .copyLast: .configured
+    case .record, .cancel, .quickAdd, .pasteLast, .copyLast, .toggleMeeting: .configured
     }
   }
 
@@ -97,7 +102,7 @@ package enum ShortcutRole: String, Sendable, CaseIterable {
     case .record: "record"
     case .recordUnpolished: "record_unpolished"
     case .recordTranslated: "record_translated"
-    case .cancel, .quickAdd, .pasteLast, .copyLast: nil
+    case .cancel, .quickAdd, .pasteLast, .copyLast, .toggleMeeting: nil
     }
   }
 }
@@ -158,6 +163,9 @@ extension ShortcutRole {
     // (Control-Command-C). Both are rebindable in Keybinds.
     case .pasteLast: .keyboard(keyCode: 9, modifiers: [.control, .command])
     case .copyLast: .keyboard(keyCode: 8, modifiers: [.control, .command])
+    // Start / Stop Meeting (#5746): unset by default so fresh installs never collide with bare
+    // Right Option dictation or hijack app chords.
+    case .toggleMeeting: .unbound
     }
   }
 
@@ -276,6 +284,7 @@ package struct ShortcutBindings: Equatable, Sendable {
   package var quickAdd: ShortcutBinding
   package var pasteLast: ShortcutBinding
   package var copyLast: ShortcutBinding
+  package var toggleMeeting: ShortcutBinding
   /// True when Sticky Keys single-modifier Toggle tap is enabled in Toggle mode (#5060). Both
   /// `SettingsManager.shortcutBindings` and `HotkeyService.bindings` compute this from
   /// `stickyKeysModifierTap && recordingMode == .toggle`, keeping UI warnings, save validation,
@@ -288,6 +297,7 @@ package struct ShortcutBindings: Equatable, Sendable {
     recordTranslated: ShortcutBinding = .unbound,
     quickAdd: ShortcutBinding,
     pasteLast: ShortcutBinding, copyLast: ShortcutBinding,
+    toggleMeeting: ShortcutBinding = .unbound,
     stickyRecordTapEnabled: Bool = false
   ) {
     self.record = record
@@ -297,6 +307,7 @@ package struct ShortcutBindings: Equatable, Sendable {
     self.quickAdd = quickAdd
     self.pasteLast = pasteLast
     self.copyLast = copyLast
+    self.toggleMeeting = toggleMeeting
     self.stickyRecordTapEnabled = stickyRecordTapEnabled
   }
 
@@ -334,7 +345,8 @@ package struct ShortcutBindings: Equatable, Sendable {
     recordTranslated: ShortcutRole.recordTranslated.defaultBinding,
     quickAdd: ShortcutRole.quickAdd.defaultBinding,
     pasteLast: ShortcutRole.pasteLast.defaultBinding,
-    copyLast: ShortcutRole.copyLast.defaultBinding)
+    copyLast: ShortcutRole.copyLast.defaultBinding,
+    toggleMeeting: ShortcutRole.toggleMeeting.defaultBinding)
 
   package subscript(role: ShortcutRole) -> ShortcutBinding {
     get {
@@ -346,6 +358,7 @@ package struct ShortcutBindings: Equatable, Sendable {
       case .quickAdd: quickAdd
       case .pasteLast: pasteLast
       case .copyLast: copyLast
+      case .toggleMeeting: toggleMeeting
       }
     }
     set {
@@ -357,6 +370,7 @@ package struct ShortcutBindings: Equatable, Sendable {
       case .quickAdd: quickAdd = newValue
       case .pasteLast: pasteLast = newValue
       case .copyLast: copyLast = newValue
+      case .toggleMeeting: toggleMeeting = newValue
       }
     }
   }
@@ -808,7 +822,7 @@ extension ShortcutRole {
         switch role {
         case .cancel: cancelArmed
         case .recordTranslated: recordTranslatedEligible
-        case .record, .recordUnpolished, .quickAdd, .pasteLast, .copyLast: true
+        case .record, .recordUnpolished, .quickAdd, .pasteLast, .copyLast, .toggleMeeting: true
         }
       })
   }

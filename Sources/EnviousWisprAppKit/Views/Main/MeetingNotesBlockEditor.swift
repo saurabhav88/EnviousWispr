@@ -516,6 +516,12 @@ struct MeetingNotesTextView: NSViewRepresentable {
 /// The notes text view: a gutter at the left with each block's time and a task's tick.
 final class NotesTextView: NSTextView {
   weak var coordinator: MeetingNotesTextView.Coordinator?
+
+  /// Clicking inside the transparent notes editor must focus it rather than drag the
+  /// background-movable Notes Overlay panel (#5746), and must work on the first click while
+  /// another app is frontmost.
+  override var mouseDownCanMoveWindow: Bool { false }
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   var blocks: [MeetingNoteBlock] = [] { didSet { needsDisplay = true } }
 
   static var baseAttributes: [NSAttributedString.Key: Any] {

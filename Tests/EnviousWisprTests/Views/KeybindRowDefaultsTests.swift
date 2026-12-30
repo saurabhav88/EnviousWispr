@@ -219,6 +219,7 @@ struct KeybindRowDefaultsTests {
       order == [
         "record", "recordUnpolished", "recordTranslated", "cancel", "quickAdd", "pasteLast",
         "copyLast",
+        "toggleMeeting",
       ], "\(order)")
     // The node a search lands on: always present, on Keybinds, its own arrival target.
     let node = SettingsMap.node(.recordTranslatedKeybind)

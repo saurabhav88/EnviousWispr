@@ -75,13 +75,18 @@ package protocol WorkspaceObserving: AnyObject {
 /// otherwise.
 package struct DesktopOverlayEffects {
   package let makePanel: @MainActor () -> any OverlayPanelDriving
+  /// Key-capable non-activating panel factory for interactive overlays such as the EnviousMeet
+  /// Notes Overlay (#5746). Falls back to `makePanel` in test stubs that do not need typing.
+  package let makeKeyCapablePanel: @MainActor () -> any OverlayPanelDriving
   package let workspace: any WorkspaceObserving
 
   package init(
     makePanel: @escaping @MainActor () -> any OverlayPanelDriving,
+    makeKeyCapablePanel: (@MainActor () -> any OverlayPanelDriving)? = nil,
     workspace: any WorkspaceObserving
   ) {
     self.makePanel = makePanel
+    self.makeKeyCapablePanel = makeKeyCapablePanel ?? makePanel
     self.workspace = workspace
   }
 }

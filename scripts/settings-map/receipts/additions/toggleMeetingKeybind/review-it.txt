@@ -1,0 +1,13 @@
+{
+  "language": "it",
+  "title": "avvia o interrompi la registrazione della riunione",
+  "words": [
+    "registrazione riunione",
+    "scorciatoia EnviousMeet",
+    "registrazione chiamata"
+  ],
+  "phrases": [
+    "scorciatoia da tastiera per registrare una riunione da qualsiasi app",
+    "come fermare la registrazione della riunione da un’altra app"
+  ]
+}

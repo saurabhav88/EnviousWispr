@@ -1,0 +1,14 @@
+{
+  "language": "mt",
+  "title": "pannell tar-reġistrazzjoni fuq l-iskrin",
+  "words": [
+    "overlay",
+    "qsim tal-iskrin",
+    "max stealth"
+  ],
+  "phrases": [
+    "uri t-tajmer tar-reġistrazzjoni fuq l-iskrin",
+    "ikteb in-noti fil-pannell waqt ir-reġistrazzjoni",
+    "uri biss l-ikona fil-bar tal-menu waqt ir-reġistrazzjoni"
+  ]
+}

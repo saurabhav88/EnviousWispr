@@ -160,11 +160,18 @@ struct KeybindsSettingsView: View {
             role: .pasteLast
           )
         }
-        BrandedRow(showDivider: false) {
+        BrandedRow {
           KeybindSettingsRow(
             map: .id(.copyLastKeybind), icon: "doc.on.doc",
             help: KeybindsSettingsCopy.copyHelp,
             role: .copyLast
+          )
+        }
+        BrandedRow(showDivider: false) {
+          KeybindSettingsRow(
+            map: .id(.toggleMeetingKeybind), icon: "record.circle",
+            help: KeybindsSettingsCopy.toggleMeetingHelp,
+            role: .toggleMeeting
           )
         }
       }
@@ -243,20 +250,28 @@ enum KeybindsSettingsCopy {
   static let translateIntoLabel = LocalizedStringResource(
     "Translate into",
     comment:
-      "Keybinds, Record and translate: the label before the chosen language, and the title of the language window.")
+      "Keybinds, Record and translate: the label before the chosen language, and the title of the language window."
+  )
   static let translateIntoChange = LocalizedStringResource(
     "Change", comment: "Settings: button that opens the other choices for a setting.")
   /// The greyed row's reason, as Markdown: "AI Polish" is an inline link to that Settings page.
   static let translateUnavailable = LocalizedStringResource(
     "To turn this on, choose a cloud model in [AI Polish](enviouswispr://settings/ai-polish).",
     comment:
-      "Keybinds, Record and translate: why the keybind is greyed out. Markdown: keep the link target in parentheses exactly as written and translate only the words in square brackets, which are the name of a Settings page.")
+      "Keybinds, Record and translate: why the keybind is greyed out. Markdown: keep the link target in parentheses exactly as written and translate only the words in square brackets, which are the name of a Settings page."
+  )
   static func changeTranslateLanguage(_ language: String) -> String {
     String(
       localized: "Change translation language, \(language)",
       comment:
-        "Keybinds, Record and translate, VoiceOver: the button that opens the language window. %@ is the chosen language, such as Spanish.")
+        "Keybinds, Record and translate, VoiceOver: the button that opens the language window. %@ is the chosen language, such as Spanish."
+    )
   }
+  static let toggleMeetingTitle: LocalizedStringResource = "Start / stop meeting"
+  static let toggleMeetingShort: LocalizedStringResource =
+    "Optional. Starts or stops EnviousMeet recording from any app."
+  static let toggleMeetingHelp: LocalizedStringResource =
+    "Starts or stops an EnviousMeet recording from any app when call detection misses a meeting. Leave unset if you do not need it."
   static let cancelTitle: LocalizedStringResource = "Cancel recording"
   static let cancelShort: LocalizedStringResource = "Cancels the current recording."
   // The setting is frozen at recording start, so the help never tracks the live toggle.
@@ -322,6 +337,7 @@ private struct KeybindSettingsRow: View {
     case .quickAdd: return String(localized: "Add-a-word keybind")
     case .pasteLast: return String(localized: "Paste last dictation keybind")
     case .copyLast: return String(localized: "Copy last dictation keybind")
+    case .toggleMeeting: return String(localized: "Start / stop meeting keybind")
     }
   }
 
@@ -460,12 +476,14 @@ enum RecordingGuideCopy {
       return String(
         localized: "Hold \(keys) to record. Release to stop.",
         comment:
-          "Keybinds, Start / stop recording: guidance in Push to Talk mode. %@ is the saved key combination, such as Right ⌥.")
+          "Keybinds, Start / stop recording: guidance in Push to Talk mode. %@ is the saved key combination, such as Right ⌥."
+      )
     }
     return String(
       localized: "Press \(keys) to start recording. Press again to stop.",
       comment:
-        "Keybinds, Start / stop recording: guidance in Toggle mode. %@ is the saved key combination, such as Right ⌥.")
+        "Keybinds, Start / stop recording: guidance in Toggle mode. %@ is the saved key combination, such as Right ⌥."
+    )
   }
 }
 
@@ -708,6 +726,12 @@ enum KeybindConflictCopy {
         comment:
           "Keybinds settings: a conflict warning. Copy last dictation is the name of a keybind. %@ is a key combination, such as Right ⌘."
       )
+    case .toggleMeeting:
+      return String(
+        localized: "Not active: Start / stop meeting (\(keys)) uses these keys. Choose another.",
+        comment:
+          "Keybinds settings: a conflict warning. Start / stop meeting is the name of a keybind. %@ is a key combination, such as Right ⌘."
+      )
     }
   }
 }
@@ -773,6 +797,13 @@ enum ExternalConflictCopy {
           "Copy last dictation (\(keys)) isn't working. macOS says this key combination is already taken. Choose another.",
         comment:
           "Keybinds settings: an external conflict warning. Copy last dictation is the name of a keybind. %@ is a key combination, such as Right ⌘."
+      )
+    case .toggleMeeting:
+      return String(
+        localized:
+          "Start / stop meeting (\(keys)) isn't working. macOS says this key combination is already taken. Choose another.",
+        comment:
+          "Keybinds settings: an external conflict warning. Start / stop meeting is the name of a keybind. %@ is a key combination, such as Right ⌘."
       )
     }
   }

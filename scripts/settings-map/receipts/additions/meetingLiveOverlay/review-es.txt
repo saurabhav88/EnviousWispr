@@ -1,0 +1,16 @@
+{
+  "language": "es",
+  "words": [
+    "panel flotante",
+    "píldora flotante",
+    "temporizador de grabación",
+    "notas flotantes",
+    "barra de menús",
+    "overlay"
+  ],
+  "phrases": [
+    "¿se ve el panel de grabación cuando compartes toda tu pantalla?",
+    "mostrar solo el icono de grabación en la barra de menús",
+    "tomar notas en una ventana flotante mientras grabas"
+  ]
+}

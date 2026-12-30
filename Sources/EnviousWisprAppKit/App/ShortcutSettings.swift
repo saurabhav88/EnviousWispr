@@ -29,6 +29,9 @@ enum ShortcutSettings {
     case .recordTranslated:
       settings.recordTranslatedBinding = binding
       return
+    case .toggleMeeting:
+      settings.toggleMeetingBinding = binding
+      return
     case .record, .cancel, .quickAdd, .pasteLast, .copyLast:
       break
     }
@@ -49,7 +52,7 @@ enum ShortcutSettings {
     case .copyLast:
       settings.copyLastKeyCode = keyCode
       settings.copyLastModifiers = modifiers
-    case .recordUnpolished, .recordTranslated:
+    case .recordUnpolished, .recordTranslated, .toggleMeeting:
       break
     }
   }

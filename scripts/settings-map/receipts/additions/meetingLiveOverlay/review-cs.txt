@@ -1,0 +1,16 @@
+{
+  "language": "cs",
+  "title": "plovoucí panel při nahrávání",
+  "words": [
+    "plovoucí lišta",
+    "časovač nahrávání",
+    "plovoucí poznámky",
+    "sdílení obrazovky",
+    "overlay"
+  ],
+  "phrases": [
+    "uvidí ostatní panel nahrávání při sdílení celé obrazovky",
+    "při nahrávání zobrazit jen ikonu v řádku nabídek",
+    "psát poznámky v plovoucím okně během nahrávání"
+  ]
+}

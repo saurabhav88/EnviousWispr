@@ -361,6 +361,11 @@ final class PipelineSettingsSync {
     case .recordTranslatedBinding:
       hotkeyService.recordTranslatedBinding = settings.recordTranslatedBinding
       hotkeyService.reapplyAppShortcutBinding(.recordTranslated)
+    case .toggleMeetingBinding:
+      hotkeyService.toggleMeetingBinding = settings.toggleMeetingBinding
+      hotkeyService.reapplyAppShortcutBinding(.toggleMeeting)
+    case .meetingLiveOverlayMode:
+      break
     case .quickAddKeyCode:
       hotkeyService.quickAddKeyCode = settings.quickAddKeyCode
       hotkeyService.reapplyAppShortcutBinding(.quickAdd)

@@ -50,15 +50,18 @@ final class MeetingStartFlow {
     /// call panel shows it itself for detected starts and its own Start recording).
     var showNoTranscriptionEngine: @MainActor () -> Void = {}
     /// Bounded off-main microphone authorization check; nil derives from cached `microphoneNeedsAsking`.
-    var checkMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? = nil
+    var checkMicrophone: (@MainActor () async -> PermissionQueryOutcome<AVAuthorizationStatus>)? =
+      nil
     /// Prompt-only microphone request (never opens Settings on timeout); nil delegates to `requestMicrophone`.
     var promptMicrophone: (@MainActor () async -> Bool)? = nil
     /// Starts the meeting carrying a resolved microphone outcome so the coordinator skips a second read.
     var startChecked:
-      (@MainActor (
-        MeetingEntryPoint, _ captureCallSound: Bool, _ callApp: CallAppFamily?,
-        _ microphone: PermissionQueryOutcome<AVAuthorizationStatus>
-      ) async -> MeetingCoordinator.StartOutcome)? = nil
+      (
+        @MainActor (
+          MeetingEntryPoint, _ captureCallSound: Bool, _ callApp: CallAppFamily?,
+          _ microphone: PermissionQueryOutcome<AVAuthorizationStatus>
+        ) async -> MeetingCoordinator.StartOutcome
+      )? = nil
   }
 
   /// A Start waiting on the explainer, and where it was asked from: the page shows the
@@ -119,8 +122,7 @@ final class MeetingStartFlow {
     from entryPoint: MeetingEntryPoint, captureCallSound override: Bool? = nil,
     callApp: CallAppFamily? = nil, fromCallPanel: Bool = false,
     microphone suppliedMicrophone: PermissionQueryOutcome<AVAuthorizationStatus>? = nil
-  ) async -> Outcome
-  {
+  ) async -> Outcome {
     // Setup first (#4017 R4): before any prompt, pending state or recording.
     guard admitSetup() else { return .setupRequired }
     // #4578: no speech engine, no meeting: before any prompt or explainer. A Start cancelled
@@ -208,7 +210,7 @@ final class MeetingStartFlow {
         pendingCallApp = callApp
         pendingFromCallPanel = fromCallPanel
       }
-      if entryPoint == .menu { deps.showMeetingPage() }
+      if entryPoint == .menu || entryPoint == .hotkey { deps.showMeetingPage() }
       return .waitingForExplainer
     }
     // A Start that needs no explainer (the call sound was switched off, or the explainer was
@@ -291,6 +293,14 @@ final class MeetingStartFlow {
     let recordingID: UUID?
     if case .recording(let id) = result { recordingID = id } else { recordingID = nil }
     settle(request, recordingID: recordingID)
+    if !fromCallPanel, route == .menu || route == .hotkey {
+      switch result {
+      case .refused, .failed:
+        deps.showMeetingPage()
+      case .recording, .superseded, .notIdle:
+        break
+      }
+    }
     return .started(result)
   }
 

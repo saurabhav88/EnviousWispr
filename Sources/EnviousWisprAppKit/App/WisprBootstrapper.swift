@@ -74,6 +74,8 @@ package final class WisprBootstrapper {
   let meetingTranscriptEngineRow: MeetingTranscriptEngineRowModel
   /// #4012: notices calls and asks to record them.
   let callDetection: CallDetectionCoordinator
+  /// #5746: retained Floating Pill and Notes Overlay controller driven by `meetings.phase`.
+  let meetingLiveOverlay: MeetingLiveOverlayController
   let meetingMemoryPressure: MeetingMemoryPressure
   private var screenChecksMemoryPressureSource: DispatchSourceMemoryPressure?
   /// #3147: recording storage use, and the keep periods and storage warning that act on it.
@@ -2338,6 +2340,18 @@ package final class WisprBootstrapper {
     hotkeyService.onPasteLastPressed = { lastDictationAction.notePasteChordPressed() }
     hotkeyService.onPasteLast = { lastDictationAction.pasteFromChord() }
     hotkeyService.onCopyLast = { lastDictationAction.copyFromChord() }
+    hotkeyService.onToggleMeeting = { [meetingBox] in
+      guard let coordinator = meetingBox.coordinator else { return }
+      switch coordinator.phase {
+      case .idle:
+        guard let startFlow = meetingBox.startFlow else { return }
+        Task { _ = await startFlow.requestStart(from: .hotkey) }
+      case .recording:
+        Task { await coordinator.stop(reason: .user) }
+      case .starting, .stopping:
+        break
+      }
+    }
 
     let openTranscribeFilePage: @MainActor () -> Void = {
       navigationCoordinator.request(.transcribeFile)
@@ -4061,6 +4075,24 @@ package final class WisprBootstrapper {
       discovery: callSources)
     meetingBox.callDetection = callDetection
     self.callDetection = callDetection
+    let meetingLiveOverlay = MeetingLiveOverlayController(
+      dependencies: .init(
+        settings: settings,
+        meetingPhase: { [weak meetingCoordinator] in meetingCoordinator?.phase ?? .idle },
+        notes: meetingCoordinator.documents,
+        stopMeeting: { [weak meetingCoordinator] in
+          await meetingCoordinator?.stop(reason: .user)
+        },
+        openMeeting: {
+          [weak transcriptCoordinator, navigationCoordinator, appWindowCoordinator] meetingID in
+          transcriptCoordinator?.browser.showMeetings(meetingID: meetingID)
+          navigationCoordinator.request(.history)
+          appWindowCoordinator.showWindow()
+        },
+        makePillPanel: overlayEffects.makePanel,
+        makeNotesPanel: overlayEffects.makeKeyCapablePanel))
+    meetingLiveOverlay.startObserving()
+    self.meetingLiveOverlay = meetingLiveOverlay
     #if DEBUG
       self.callPopupPreviewController = CallPopupPreviewController(
         presenter: CallPromptPanel(

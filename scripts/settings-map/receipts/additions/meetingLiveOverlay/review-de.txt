@@ -1,0 +1,16 @@
+{
+  "language": "de",
+  "words": [
+    "Bildschirmfreigabe",
+    "Aufnahmefenster",
+    "Aufnahme-Overlay",
+    "Notizfenster",
+    "Menüleiste",
+    "Max Stealth"
+  ],
+  "phrases": [
+    "sehen andere das Aufnahmefenster, wenn du deinen ganzen Bildschirm teilst?",
+    "zeige den Aufnahmetimer in einem schwebenden Fenster",
+    "zeige während der Aufnahme nur das Symbol in der Menüleiste"
+  ]
+}

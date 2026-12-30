@@ -1,0 +1,15 @@
+{
+  "language": "da",
+  "title": "optagepanel under møder",
+  "words": [
+    "skærmdeling",
+    "overlay",
+    "optagepanel",
+    "optagetimer"
+  ],
+  "phrases": [
+    "flydende optagepanel ved skærmdeling",
+    "flydende noter under optagelse",
+    "kun ikon i menulinjen under optagelse"
+  ]
+}

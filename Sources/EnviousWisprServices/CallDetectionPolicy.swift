@@ -789,6 +789,10 @@ public struct CallDetectionPolicy: Sendable {
     return out
   }
 
+  private static func isManualRoute(_ route: MeetingEntryPoint) -> Bool {
+    route == .menu || route == .history || route == .hotkey
+  }
+
   /// Freeze existing provenance synchronously at Flow acceptance; no later discovery can
   /// turn a rejected request into a candidate. This observer never starts or renames a meeting.
   package mutating func acceptedStart(_ request: AcceptedStart, _ c: Context) -> [Command] {
@@ -796,7 +800,7 @@ public struct CallDetectionPolicy: Sendable {
     latestAcceptedGeneration = request.generation
     questionOpportunityAt = nil
     pendingManual = nil
-    guard request.route == .menu || request.route == .history else { return [] }
+    guard Self.isManualRoute(request.route) else { return [] }
     // A newer user request retires the old Switch answer, even if this request cannot start.
     for (id, operation) in operations {
       guard case .switchTo(let e, _, _) = operation else { continue }
@@ -918,7 +922,7 @@ public struct CallDetectionPolicy: Sendable {
     else {
       // A request refused at acceptance keeps that reason; a hand start that was replaced says
       // so. A detected call's own start never had a manual decision.
-      if request.route == .menu || request.route == .history {
+      if Self.isManualRoute(request.route) {
         if manualLink?.generation != request.generation {
           manualLink = (request.generation, .superseded)
         } else if manualLink?.reason == .candidate {
@@ -953,7 +957,7 @@ public struct CallDetectionPolicy: Sendable {
     guard c.setUp, c.mode != .off, c.meeting == .recording(meetingID: recordingID) else {
       return refuse(.meetingChanged)
     }
-    if request.route == .menu || request.route == .history {
+    if Self.isManualRoute(request.route) {
       handStart = .init(
         recordingID: recordingID, route: request.route, generation: request.generation)
     }

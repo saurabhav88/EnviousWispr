@@ -1,0 +1,16 @@
+{
+  "language": "sv",
+  "title": "flytande panel under inspelning",
+  "words": [
+    "skärmdelning",
+    "överlägg",
+    "overlay",
+    "inspelningspanel",
+    "inspelningstimer"
+  ],
+  "phrases": [
+    "syns inspelningspanelen när jag delar skärmen",
+    "visa bara inspelningsikonen i menyraden",
+    "flytande anteckningar under inspelning"
+  ]
+}

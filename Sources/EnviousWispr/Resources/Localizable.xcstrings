@@ -77,6 +77,29 @@
         }
       }
     },
+    "Already used by Start / stop meeting. Choose another." : {
+      "comment" : "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Start / stop meeting is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird bereits von Meeting starten / stoppen verwendet. Wähle andere."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà utilisé par Démarrer / arrêter la réunion. Choisissez-en d’autres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya se usa en Iniciar / detener reunión. Elige otras."
+          }
+        }
+      }
+    },
     "Always on while automatic paste is off." : {
       "comment" : "Clipboard settings: reason under Auto-copy to clipboard while automatic paste is off and the switch cannot be changed.",
       "localizations" : {
@@ -257,6 +280,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apps excluidas"
+          }
+        }
+      }
+    },
+    "Asks macOS to leave the overlay out of screen shares. A full-screen share can still show it. Use Max Stealth when sharing your whole screen." : {
+      "comment" : "EnviousMeet page: short helper line under Live recording overlay disclosing best-effort screen-share behavior.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bittet macOS, das Overlay aus Bildschirmfreigaben auszublenden. Bei einer Vollbildfreigabe kann es trotzdem sichtbar sein. Nutze Maximale Diskretion, wenn du den gesamten Bildschirm teilst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande à macOS d’exclure l’incrustation du partage d’écran. Un partage plein écran peut tout de même l’afficher. Utilisez Discrétion maximale lors du partage de tout l’écran."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide a macOS que omita la superposición al compartir pantalla. Al compartir la pantalla completa aún puede verse. Usa Máxima discreción si compartes toda la pantalla."
           }
         }
       }
@@ -514,6 +560,52 @@
         }
       }
     },
+    "Clashes with Start / stop meeting: one needs a key the other uses on its own." : {
+      "comment" : "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Start / stop meeting is the name of a keybind.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konflikt mit Meeting starten / stoppen: Eine Kombination braucht eine Taste, die die andere allein verwendet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit avec Démarrer / arrêter la réunion : l’un nécessite une touche que l’autre utilise seule."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflicto con Iniciar / detener reunión: uno necesita una tecla que el otro usa por sí sola."
+          }
+        }
+      }
+    },
+    "Collapse to pill" : {
+      "comment" : "Meeting Notes Overlay: collapses back to the compact pill.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zur Pille einklappen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réduire en pilule"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraer a píldora"
+          }
+        }
+      }
+    },
     "Download and switch to EG-M" : {
       "comment" : "EnviousMeet EG-M upgrade card: button when EG-M must download first.",
       "localizations" : {
@@ -629,6 +721,75 @@
         }
       }
     },
+    "Floating Pill" : {
+      "comment" : "EnviousMeet page: Live recording overlay choice showing a compact timer pill.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwebende Pille"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilule flottante"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Píldora flotante"
+          }
+        }
+      }
+    },
+    "Hide overlay" : {
+      "comment" : "Meeting live overlay: hides the overlay without stopping recording.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overlay ausblenden"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer l’incrustation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar superposición"
+          }
+        }
+      }
+    },
+    "Live recording overlay" : {
+      "comment" : "EnviousMeet page: 3-mode visibility choice while recording a meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Aufnahme-Overlay"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incrustation d’enregistrement en direct"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Superposición de grabación en directo"
+          }
+        }
+      }
+    },
     "Long meeting: this summary was written in parts." : {
       "comment" : "History, a meeting summarized in parts by Apple Intelligence when the EG-M upgrade card replaces the recommendation.",
       "localizations" : {
@@ -648,6 +809,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reunión larga: este resumen se redactó por partes."
+          }
+        }
+      }
+    },
+    "Max Stealth" : {
+      "comment" : "EnviousMeet page: Live recording overlay choice showing only the menu bar icon.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximale Diskretion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discrétion maximale"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máxima discreción"
+          }
+        }
+      }
+    },
+    "Max Stealth shows only the animated menu bar icon. Floating Pill shows a draggable timer pill with Notes, Stop, and Hide. Notes Overlay shows a draggable notes card while recording. Both floating modes ask macOS to stay out of screen shares, though a full-screen share can still show them depending on the call app. Use Max Stealth when sharing your whole screen." : {
+      "comment" : "EnviousMeet page: help for Live recording overlay.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximale Diskretion zeigt nur das animierte Menüleisten-Symbol. Schwebende Pille zeigt eine verschiebbare Timer-Pille mit Notizen, Stopp und Ausblenden. Notizen-Overlay zeigt während der Aufnahme eine verschiebbare Notizkarte. Beide schwebenden Modi bitten macOS, aus Bildschirmfreigaben ausgeblendet zu bleiben; je nach Anruf-App kann eine Vollbildfreigabe sie trotzdem zeigen. Nutze Maximale Diskretion beim Teilen des gesamten Bildschirms."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discrétion maximale affiche uniquement l’icône animée dans la barre des menus. Pilule flottante affiche un minuteur déplaçable avec Notes, Arrêter et Masquer. Carte de notes affiche une carte de notes déplaçable pendant l’enregistrement. Les deux modes flottants demandent à macOS de rester exclus du partage d’écran, mais un partage plein écran peut encore les afficher selon l’app d’appel. Utilisez Discrétion maximale lorsque vous partagez tout l’écran."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máxima discreción muestra solo el icono animado en la barra de menús. Píldora flotante muestra un temporizador arrastrable con Notas, Detener y Ocultar. Superposición de notas muestra una tarjeta de notas arrastrable durante la grabación. Ambos modos flotantes piden a macOS quedar fuera de la pantalla compartida, aunque compartir la pantalla completa aún puede mostrarlos según la app de llamada. Usa Máxima discreción al compartir toda la pantalla."
           }
         }
       }
@@ -675,6 +882,52 @@
         }
       }
     },
+    "Not active: Start / stop meeting (%@) uses these keys. Choose another." : {
+      "comment" : "Keybinds settings: a conflict warning. Start / stop meeting is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aktiv: Meeting starten / stoppen (%@) verwendet diese Tasten. Wähle andere."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactif : Démarrer / arrêter la réunion (%@) utilise ces touches. Choisissez-en d’autres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactivo: Iniciar / detener reunión (%@) usa estas teclas. Elige otras."
+          }
+        }
+      }
+    },
+    "Notes Overlay" : {
+      "comment" : "EnviousMeet page: Live recording overlay choice showing a floating notes card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen-Overlay"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carte de notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Superposición de notas"
+          }
+        }
+      }
+    },
     "Open EnviousMeet settings" : {
       "comment" : "EnviousMeet setup: finishes setup and stays on EnviousMeet settings.",
       "localizations" : {
@@ -694,6 +947,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir los ajustes de EnviousMeet"
+          }
+        }
+      }
+    },
+    "Open in History" : {
+      "comment" : "Meeting Notes Overlay: opens this meeting in the main window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Verlauf öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans l’historique"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en el historial"
           }
         }
       }
@@ -1171,6 +1447,29 @@
         }
       }
     },
+    "Open notes overlay" : {
+      "comment" : "Meeting live overlay pill: tooltip for Notes button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen-Overlay öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la carte de notes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir superposición de notas"
+          }
+        }
+      }
+    },
     "OpenAI gets your transcribed text, the active app name and your custom words. EnviousWispr asks OpenAI not to store them." : {
       "comment" : "AI Polish, Why use OpenAI: what is sent when a ChatGPT plan is used.",
       "localizations" : {
@@ -1236,6 +1535,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opcional. Permite que EnviousMeet muestre quién habla en Zoom, Teams y Meet."
+          }
+        }
+      }
+    },
+    "Optional. Starts or stops EnviousMeet recording from any app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Startet oder stoppt die EnviousMeet-Aufnahme aus jeder App."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif. Démarre ou arrête l’enregistrement EnviousMeet depuis n’importe quelle app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Inicia o detiene la grabación de EnviousMeet desde cualquier app."
           }
         }
       }
@@ -1858,6 +2179,73 @@
         }
       }
     },
+    "Start / stop meeting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting starten / stoppen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer / arrêter la réunion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar / detener reunión"
+          }
+        }
+      }
+    },
+    "Start / stop meeting (%@) isn't working. macOS says this key combination is already taken. Choose another." : {
+      "comment" : "Keybinds settings: an external conflict warning. Start / stop meeting is the name of a keybind. %@ is a key combination, such as Right ⌘.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting starten / stoppen (%@) funktioniert nicht. macOS meldet, dass diese Tastenkombination bereits belegt ist. Wähle eine andere."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer / arrêter la réunion (%@) ne fonctionne pas. macOS indique que cette combinaison de touches est déjà utilisée. Choisissez-en une autre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar / detener reunión (%@) no funciona. macOS indica que esta combinación de teclas ya está en uso. Elige otra."
+          }
+        }
+      }
+    },
+    "Start / stop meeting keybind" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tastenkürzel für Meeting starten / stoppen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci Démarrer / arrêter la réunion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo de Iniciar / detener reunión"
+          }
+        }
+      }
+    },
     "Starts and stops dictation using your Recording mode above, then translates that dictation into the language you choose. Needs a cloud AI model in AI Polish. The key does nothing until then. Very short dictations stay in the spoken language. Leave unset if you do not need it." : {
       "localizations" : {
         "de" : {
@@ -1876,6 +2264,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inicia y detiene el dictado con el Modo de grabación que elegiste arriba y luego traduce ese dictado al idioma que elijas. Necesita un modelo de IA en la nube en Pulido con IA. Hasta entonces, el atajo no hace nada. Los dictados muy cortos se quedan en el idioma hablado. Déjalo sin asignar si no lo necesitas."
+          }
+        }
+      }
+    },
+    "Starts or stops an EnviousMeet recording from any app when call detection misses a meeting. Leave unset if you do not need it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet oder stoppt eine EnviousMeet-Aufnahme aus jeder App, wenn die Anruferkennung ein Meeting übersieht. Leer lassen, wenn du sie nicht brauchst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarre ou arrête un enregistrement EnviousMeet depuis n’importe quelle app si la détection d’appels manque une réunion. Laissez vide si vous n’en avez pas besoin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia o detiene una grabación de EnviousMeet desde cualquier app cuando la detección de llamadas no reconoce una reunión. Déjalo vacío si no lo necesitas."
           }
         }
       }
@@ -46977,7 +47387,7 @@
       }
     },
     "Notes" : {
-      "comment" : "App name in the closing film (Apple Notes).\nHistory, a meeting: the notes box.\nHistory, a meeting: the tab with the user's own notes.",
+      "comment" : "App name in the closing film (Apple Notes).\nHistory, a meeting: the notes box.\nHistory, a meeting: the tab with the user's own notes.\nMeeting live overlay pill: opens the Notes Overlay.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64865,7 +65275,7 @@
       }
     },
     "Stop recording" : {
-      "comment" : "EnviousMeet: explicitly confirm stopping after an uncertain browser ending.",
+      "comment" : "EnviousMeet: explicitly confirm stopping after an uncertain browser ending.\nMeeting live overlay: stops the active meeting recording.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

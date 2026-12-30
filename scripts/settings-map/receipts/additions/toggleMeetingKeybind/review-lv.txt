@@ -1,0 +1,14 @@
+{
+  "language": "lv",
+  "title": "sākt / beigt sapulces ierakstu",
+  "words": [
+    "sapulces ierakstīšana",
+    "zvana ierakstīšana",
+    "EnviousMeet saīsne"
+  ],
+  "phrases": [
+    "iestatīt saīsni sapulces ieraksta sākšanai un beigšanai",
+    "kā sākt sapulces ierakstu no jebkuras lietotnes",
+    "kā beigt sapulces ierakstu no citas lietotnes"
+  ]
+}

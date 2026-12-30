@@ -1,0 +1,12 @@
+{
+  "language": "tr",
+  "title": "toplantı kaydını başlat / durdur",
+  "words": [
+    "toplantı kaydı",
+    "EnviousMeet kısayolu"
+  ],
+  "phrases": [
+    "toplantı kaydını başlatıp durdurma kısayolu",
+    "başka uygulamadayken toplantı kaydını nasıl durdururum"
+  ]
+}

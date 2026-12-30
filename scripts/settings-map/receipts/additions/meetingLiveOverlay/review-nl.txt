@@ -1,0 +1,15 @@
+{
+  "language": "nl",
+  "title": "overlay tijdens opname",
+  "words": [
+    "opnamevenster",
+    "opnametimer",
+    "notitiepaneel",
+    "max stealth"
+  ],
+  "phrases": [
+    "zwevende timer tijdens de opname",
+    "notities maken in een zwevend venster",
+    "bij scherm delen alleen het opname-icoon in de menubalk tonen"
+  ]
+}

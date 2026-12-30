@@ -1,0 +1,16 @@
+{
+  "language": "fr",
+  "words": [
+    "partage d’écran",
+    "fenêtre flottante",
+    "overlay",
+    "pastille flottante",
+    "notes flottantes",
+    "barre des menus"
+  ],
+  "phrases": [
+    "la fenêtre d’enregistrement est-elle visible quand vous partagez tout votre écran ?",
+    "afficher uniquement l’icône d’enregistrement dans la barre des menus",
+    "prendre des notes dans une fenêtre flottante pendant l’enregistrement"
+  ]
+}

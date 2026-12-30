@@ -1,0 +1,14 @@
+{
+  "language": "lv",
+  "title": "peldošais panelis ieraksta laikā",
+  "words": [
+    "ieraksta taimeris",
+    "peldošās piezīmes",
+    "ekrāna kopīgošana"
+  ],
+  "phrases": [
+    "vai ieraksta panelis ir redzams, kopīgojot ekrānu",
+    "rādīt tikai ieraksta ikonu izvēļņu joslā",
+    "rakstīt piezīmes peldošajā logā"
+  ]
+}

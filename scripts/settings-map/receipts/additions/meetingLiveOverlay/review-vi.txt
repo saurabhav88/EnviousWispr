@@ -1,0 +1,17 @@
+{
+  "language": "vi",
+  "title": "bảng nổi khi ghi âm cuộc họp",
+  "words": [
+    "cửa sổ nổi",
+    "overlay",
+    "ghi chú nổi",
+    "thanh menu",
+    "chia sẻ màn hình",
+    "max stealth"
+  ],
+  "phrases": [
+    "hiện thanh nổi có đồng hồ khi ghi âm",
+    "chỉ hiện biểu tượng ghi âm trên thanh menu",
+    "chia sẻ toàn màn hình thì người khác có thấy bảng nổi không"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "language": "fi",
+  "title": "kelluva paneeli tallennuksen aikana",
+  "words": [
+    "näytönjako",
+    "overlay",
+    "tallennuspaneeli",
+    "tallennusajastin",
+    "valikkorivi"
+  ],
+  "phrases": [
+    "näkyykö tallennuspaneeli näytönjaossa",
+    "näytä tallennus vain valikkorivillä",
+    "kirjoita muistiinpanoja kelluvaan ikkunaan"
+  ]
+}

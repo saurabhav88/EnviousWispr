@@ -1,0 +1,10 @@
+{
+  "language": "et",
+  "title": "ujuvpaneel salvestamise ajal",
+  "words": ["salvestuspaneel", "salvestustaimer", "ekraani jagamine", "overlay"],
+  "phrases": [
+    "kas salvestuspaneel on ekraani jagamisel nähtav",
+    "tee salvestamise ajal ujuvpaneelil märkmeid",
+    "näita salvestamise ajal ainult menüüriba ikooni"
+  ]
+}

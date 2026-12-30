@@ -747,6 +747,31 @@ struct MeetingLiveWordsView: View {
   }
 }
 
+/// #5746: 3-mode live recording visibility (Max Stealth default, Floating Pill, Notes Overlay).
+struct MeetingLiveOverlayRow: View {
+  @Environment(SettingsManager.self) private var settings
+
+  var body: some View {
+    SettingsRow(
+      map: .id(.meetingLiveOverlay), icon: "rectangle.on.rectangle",
+      help: MeetingsCopy.liveOverlayHelp
+    ) {
+      BrandedSegmentedPicker(
+        options: MeetingLiveOverlayMode.allCases.map {
+          (String(localized: MeetingsCopy.liveOverlayChoice($0)), nil, $0)
+        },
+        selection: Binding(
+          get: { MeetingLiveOverlayMode.parse(settings.meetingLiveOverlayMode) },
+          set: { settings.meetingLiveOverlayMode = $0.rawValue })
+      )
+      .fixedSize()
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text(MeetingsCopy.liveOverlayTitle))
+      .accessibilityIdentifier("meetings.liveOverlay.modePicker")
+    }
+  }
+}
+
 /// #4012 D1: what EnviousMeet does when a call starts: ask, start by itself, or nothing.
 struct MeetingCallDetectionRow: View {
   @Environment(SettingsManager.self) private var settings

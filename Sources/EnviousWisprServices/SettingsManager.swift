@@ -53,6 +53,8 @@ public final class SettingsManager {
     case meetingSummaryUserContext
     /// #4012 D1: when a call starts: ask, start by itself, or off.
     case meetingCallDetection
+    /// #5746: 3-mode live recording overlay (maxStealth default, floatingPill, notesOverlay).
+    case meetingLiveOverlayMode
     /// #4012 D5: the call apps switched off in "Ask in these apps".
     case meetingCallAppsOff
     /// #5750: user-added custom call-app bundle identifiers (Ask-only, never auto-start).
@@ -85,6 +87,8 @@ public final class SettingsManager {
     case recordUnpolishedBinding
     /// #5005: optional record keybind whose take is translated into `translateKeyTarget`.
     case recordTranslatedBinding
+    /// #5746: optional global Start / Stop meeting shortcut (.unbound default).
+    case toggleMeetingBinding
     case quickAddKeyCode
     case quickAddModifiers
     case pasteLastKeyCode
@@ -210,6 +214,7 @@ public final class SettingsManager {
     "meetingWriteSummary", "meetingTurnsOffDictation", "meetingFollowsCallMute",
     "meetingOnboardingComplete", "meetingUseCalendarForNames", "meetingSummaryUserName",
     "meetingSummaryUserContext", "meetingCallDetection",
+    "meetingLiveOverlayMode", "meetingLiveOverlayOrigin",
     "meetingCallAppsOff", "meetingCustomCallApps", "meetingCallNoTimestamps",
     "meetingCallFirstTipShown", "meetingLanguageMode",
     egmUpgradeNudgeDismissedKey,
@@ -219,6 +224,7 @@ public final class SettingsManager {
     "hasCompletedOnboarding",
     SettingsManager.onboardingCheckpointKey,
     "cancelKeyCode", "cancelModifiersRaw", "recordUnpolishedBinding", "recordTranslatedBinding",
+    "toggleMeetingBinding",
     "toggleKeyCode", "toggleModifiersRaw",
     "quickAddKeyCode", "quickAddModifiersRaw",
     "pasteLastKeyCode", "pasteLastModifiersRaw", "copyLastKeyCode", "copyLastModifiersRaw",
@@ -1298,6 +1304,21 @@ public final class SettingsManager {
     }
   }
 
+  /// #5746: 3-mode live recording overlay (`maxStealth`, `floatingPill`, `notesOverlay`).
+  public var meetingLiveOverlayMode: String {
+    didSet {
+      defaults.set(meetingLiveOverlayMode, forKey: "meetingLiveOverlayMode")
+      onChange?(.meetingLiveOverlayMode)
+    }
+  }
+
+  /// #5746: persisted floating overlay origin `"x,y"`, non-`SettingKey` (layout state only).
+  public var meetingLiveOverlayOrigin: String {
+    didSet {
+      defaults.set(meetingLiveOverlayOrigin, forKey: "meetingLiveOverlayOrigin")
+    }
+  }
+
   /// #4012 D5: the app switches that are off, as `CallAppCatalog.switchID` values joined by
   /// commas ("zoom,browser"). Empty means every app asks.
   public var meetingCallAppsOff: String {
@@ -1684,6 +1705,23 @@ public final class SettingsManager {
 
   private nonisolated static let recordTranslatedBindingKey = "recordTranslatedBinding"
 
+  /// Start / Stop Meeting (#5746, ENVIOUSWISPR-88): optional global shortcut to toggle recording.
+  package var toggleMeetingBinding: ShortcutBinding {
+    didSet {
+      switch toggleMeetingBinding {
+      case .keyboard(let keyCode, let modifiers):
+        defaults.set(
+          ["keyCode": Int(keyCode), "modifiers": modifiers.rawValue],
+          forKey: Self.toggleMeetingBindingKey)
+      case .unbound:
+        defaults.removeObject(forKey: Self.toggleMeetingBindingKey)
+      }
+      onChange?(.toggleMeetingBinding)
+    }
+  }
+
+  private nonisolated static let toggleMeetingBindingKey = "toggleMeetingBinding"
+
   /// Decode an optional single-key shortcut dictionary from UserDefaults (#5109).
   /// Requires an integer `keyCode` in `0...UInt16.max` (preserving `0` = ANSI A); missing
   /// `modifiers` decodes as `0`; any present invalid/out-of-range `modifiers`, modifiers-only
@@ -1726,6 +1764,7 @@ public final class SettingsManager {
       quickAdd: .keyboard(keyCode: quickAddKeyCode, modifiers: quickAddModifiers),
       pasteLast: .keyboard(keyCode: pasteLastKeyCode, modifiers: pasteLastModifiers),
       copyLast: .keyboard(keyCode: copyLastKeyCode, modifiers: copyLastModifiers),
+      toggleMeeting: toggleMeetingBinding,
       stickyRecordTapEnabled: stickyKeysModifierTap && recordingMode == .toggle)
   }
 
@@ -2757,6 +2796,12 @@ public final class SettingsManager {
       ?? SettingsDefaultValues.meetingSummaryUserContext
     meetingCallDetection =
       defaults.string(forKey: "meetingCallDetection") ?? SettingsDefaultValues.meetingCallDetection
+    meetingLiveOverlayMode =
+      defaults.string(forKey: "meetingLiveOverlayMode")
+      ?? SettingsDefaultValues.meetingLiveOverlayMode
+    meetingLiveOverlayOrigin =
+      defaults.string(forKey: "meetingLiveOverlayOrigin")
+      ?? SettingsDefaultValues.meetingLiveOverlayOrigin
     meetingCallAppsOff =
       defaults.string(forKey: "meetingCallAppsOff")
       ?? Self.defaultMeetingCallAppsOff(
@@ -2827,6 +2872,8 @@ public final class SettingsManager {
       defaults.object(forKey: Self.recordUnpolishedBindingKey))
     recordTranslatedBinding = Self.decodeOptionalShortcutBinding(
       defaults.object(forKey: Self.recordTranslatedBindingKey))
+    toggleMeetingBinding = Self.decodeOptionalShortcutBinding(
+      defaults.object(forKey: Self.toggleMeetingBindingKey))
 
     let savedQuickAddKeyCode = defaults.object(forKey: "quickAddKeyCode") as? Int
     quickAddKeyCode = UInt16(savedQuickAddKeyCode ?? SettingsDefaultValues.quickAddKeyCode)

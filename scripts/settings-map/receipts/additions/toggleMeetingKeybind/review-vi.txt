@@ -1,0 +1,13 @@
+{
+  "language": "vi",
+  "title": "bắt đầu / dừng ghi âm cuộc họp",
+  "words": [
+    "ghi âm cuộc họp",
+    "ghi âm cuộc gọi",
+    "phím tắt EnviousMeet"
+  ],
+  "phrases": [
+    "đặt phím tắt bật tắt ghi âm cuộc họp",
+    "dừng ghi âm cuộc họp từ ứng dụng khác"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "language": "hr",
+  "title": "prikaz tijekom snimanja sastanka",
+  "words": [
+    "overlay",
+    "plutajuća traka",
+    "plutajuće bilješke",
+    "mjerač vremena"
+  ],
+  "phrases": [
+    "prikaži samo ikonu snimanja u traci izbornika",
+    "piši bilješke u plutajućem prozoru tijekom snimanja",
+    "vidi li se plutajući prozor pri dijeljenju zaslona"
+  ]
+}

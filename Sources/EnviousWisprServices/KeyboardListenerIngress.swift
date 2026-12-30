@@ -993,6 +993,8 @@ package final class KeyboardListenerIngress: Sendable {
         route = .main(.pasteLast)
       case .copyLast?:
         route = .main(.copyLast)
+      case .toggleMeeting?:
+        route = .main(.toggleMeeting)
       case nil:
         route = nil
       }
