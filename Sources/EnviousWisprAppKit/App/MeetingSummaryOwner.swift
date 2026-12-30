@@ -722,11 +722,9 @@ final class MeetingSummaryOwner {
           currentInputs(
             meetingID, selection: selection, override: candidate.choice, withSources: true,
             template: templateRequest.spec) == candidate.inputs
-        if unchanged, candidate.replacesNoSummary, candidate.answer.writer != .excerpts,
-          let title = candidate.title, !Task.isCancelled
-        {
-          await deps.assignTitle(meetingID, title)
-        }
+        await assignTitleIfWanted(
+          meetingID, title: candidate.title, unchanged: unchanged,
+          allowed: candidate.replacesNoSummary, writer: candidate.answer.writer)
         let end: End =
           documents.isForgotten(meetingID) ? .cancelled : (unchanged ? .written : .stale)
         emitAndLogFinished(
@@ -767,11 +765,9 @@ final class MeetingSummaryOwner {
         provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
-      if unchanged, candidate.replacesNoSummary, candidate.answer.writer != .excerpts,
-        let title = candidate.title, !Task.isCancelled
-      {
-        await deps.assignTitle(meetingID, title)
-      }
+      await assignTitleIfWanted(
+        meetingID, title: candidate.title, unchanged: unchanged,
+        allowed: candidate.replacesNoSummary, writer: candidate.answer.writer)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
       emitAndLogFinished(
@@ -1362,9 +1358,9 @@ final class MeetingSummaryOwner {
           currentInputs(
             meetingID, selection: deps.selection(), withSources: true,
             template: templateRequest.spec) == inputs
-        if unchanged, hadNoSavedSummary, answer.writer != .excerpts, let title, !Task.isCancelled {
-          await deps.assignTitle(meetingID, title)
-        }
+        await assignTitleIfWanted(
+          meetingID, title: title, unchanged: unchanged, allowed: hadNoSavedSummary,
+          writer: answer.writer)
         return Ending(
           end: unchanged ? .written : .stale, savedMark: true,
           failureReason: recovery, fallback: recoveryFallback)
@@ -1388,9 +1384,9 @@ final class MeetingSummaryOwner {
       // show as out of date (its recorded inputs differ), and the attempt counts as stale.
       let unchanged =
         currentInputs(meetingID, selection: deps.selection(), withSources: true) == inputs
-      if unchanged, titleWanted, answer.writer != .excerpts, let title, !Task.isCancelled {
-        await deps.assignTitle(meetingID, title)
-      }
+      await assignTitleIfWanted(
+        meetingID, title: title, unchanged: unchanged, allowed: titleWanted && deps.isEnabled(),
+        writer: answer.writer)
       return Ending(
         end: unchanged ? .written : .stale, savedMark: true,
         failureReason: recovery, fallback: recoveryFallback)
@@ -1403,6 +1399,16 @@ final class MeetingSummaryOwner {
         end: forgottenOrCancelled ? .cancelled : .problem(.storageFailed),
         fallback: forgottenOrCancelled ? nil : recoveryFallback)
     }
+  }
+
+  /// Single owner for AI title assignment checks across scheduled, Write again, template, and
+  /// manual preview save paths (#5745).
+  private func assignTitleIfWanted(
+    _ meetingID: UUID, title: String?, unchanged: Bool, allowed: Bool,
+    writer: MeetingDocumentsManifest.Writer
+  ) async {
+    guard unchanged, allowed, writer != .excerpts, let title, !Task.isCancelled else { return }
+    await deps.assignTitle(meetingID, title)
   }
 
   /// Publish links only for the exact accepted text. A failed save costs only the links.
