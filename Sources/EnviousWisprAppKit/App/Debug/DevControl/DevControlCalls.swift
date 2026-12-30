@@ -21,7 +21,7 @@
     static let firstFakePID: Int32 = 900_000
     static let buttons: Set<String> = [
       "yes", "no", "keepRecording", "stopRecording", "endRecording", "startNewRecording",
-      "openSettings", "open", "close",
+      "openSettings", "disableApp", "open", "close",
     ]
 
     private let sources: Sources
@@ -142,7 +142,7 @@
       if let pressed { reply["pressed"] = pressed }
       switch coordinator.panelContent {
       case nil: break
-      case .ask(let identity):
+      case .ask(let identity, _):
         reply["panel"] = "ask"
         reply["panelApp"] = identity.displayName
       case .switchMeeting(let identity):

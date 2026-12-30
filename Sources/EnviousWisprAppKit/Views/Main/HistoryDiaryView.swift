@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprServices
 import EnviousWisprStorage
 import SwiftUI
 
@@ -187,7 +188,8 @@ struct HistoryDiaryView<
   }
 
   private func currentKey(_ tab: HistoryTab) -> HistoryBrowser.HistoryQueryKey {
-    coordinator.browser.historyQueryKey(for: tab, state: coordinator.browser.requestedHistoryState(for: tab))
+    coordinator.browser.historyQueryKey(
+      for: tab, state: coordinator.browser.requestedHistoryState(for: tab))
   }
 
   /// One read for `key`, then publish (the body that ran once per key before #4586).
@@ -327,7 +329,8 @@ struct HistoryDiaryView<
   private func open(_ id: HistoryItemID) {
     let tab = coordinator.browser.historyTab
     var state = coordinator.browser.requestedHistoryState(for: tab)
-    guard let stored = results[tab], stored.key == coordinator.browser.historyQueryKey(for: tab, state: state),
+    guard let stored = results[tab],
+      stored.key == coordinator.browser.historyQueryKey(for: tab, state: state),
       stored.ids.contains(id),
       HistoryPaging.mayOpen(
         result: stored, key: stored.key, source: coordinator.catalogSession?.stableSourceRevision)
@@ -343,7 +346,8 @@ struct HistoryDiaryView<
     // #4586: only from the stored result; the coordinator also requires the live key.
     guard let cursor, current == cursor, results[tab]?.identity == result.identity,
       HistoryPaging.finality(
-        result: result, key: currentKey(tab), source: coordinator.catalogSession?.stableSourceRevision
+        result: result, key: currentKey(tab),
+        source: coordinator.catalogSession?.stableSourceRevision
       ).canPage,
       let token = extensionSlot.claim(cursor)
     else { return }
@@ -931,6 +935,8 @@ private struct HistoryMeetingsBar: View {
   let coordinator: TranscriptCoordinator
   @Environment(MeetingCoordinator.self) private var meetings
   @Environment(MeetingStartFlow.self) private var startFlow
+  @Environment(SettingsManager.self) private var settings
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(MeetingNoteSender.self) private var noteSender: MeetingNoteSender?
   @Environment(NoteAppsModel.self) private var noteApps: NoteAppsModel?
 
@@ -938,9 +944,20 @@ private struct HistoryMeetingsBar: View {
     let newerLine = HistoryDiaryLayout.newerFormatLine(meetings.newerFormatMeetings.count)
     let failures = MeetingNoteFailureSummary(
       noteSender?.failures() ?? [], closedAt: noteApps?.setup.failureLineClosedAt)
-    if startFlow.pendingExplainer == .history || failures != nil || newerLine != nil {
+    let showsEGMUpgrade = MeetingEGMUpgradeCard.shouldShow(
+      settings: settings, modelDelivery: modelDelivery)
+    if startFlow.pendingExplainer == .history || showsEGMUpgrade || failures != nil
+      || newerLine != nil
+    {
       VStack(alignment: .leading, spacing: 8) {
-        if startFlow.pendingExplainer == .history { MeetingCallSoundExplainer() }
+        if startFlow.pendingExplainer == .history {
+          MeetingCallSoundExplainer { outcome in
+            coordinator.handleMeetingStartOutcome(outcome)
+          }
+        }
+        if showsEGMUpgrade {
+          MeetingEGMUpgradeCard()
+        }
         if let failures {
           MeetingNoteFailureLine(
             summary: failures, open: { coordinator.openHistoryMeeting($0) },
@@ -962,12 +979,20 @@ private struct HistoryMeetingsBar: View {
 
 extension TranscriptCoordinator {
   /// Opens a meeting's page from History's Meetings list.
-  fileprivate func openHistoryMeeting(_ meetingID: UUID) {
+  func openHistoryMeeting(_ meetingID: UUID) {
     let id = HistoryItemID.meeting(meetingID)
     let current = browser.requestedHistoryState(for: .meetings)
     let state = HistoryDiaryLayout.opening(
       id, in: current, isListed: browser.isListedMeeting(meetingID, under: current))
     browser.setHistoryState(state, for: .meetings)
+  }
+
+  /// #5748: single outcome handler shared by History's Record button, the call-sound explainer's
+  /// Continue button, and EnviousMeet setup's "Record a quick test meeting" button.
+  func handleMeetingStartOutcome(_ outcome: MeetingStartFlow.Outcome) {
+    if case .started(.recording(let meetingID)) = outcome {
+      openHistoryMeeting(meetingID)
+    }
   }
 }
 
@@ -1040,7 +1065,7 @@ private struct HistoryMeetingRecordButton: View {
   private func startMeeting() {
     Task {
       let outcome = await startFlow.requestStart(from: .history)
-      if case .started(.recording(let meetingID)) = outcome { openMeeting(meetingID) }
+      coordinator.handleMeetingStartOutcome(outcome)
     }
   }
 
@@ -1214,7 +1239,8 @@ enum HistoryDiaryLayout {
     case (true, true):
       return LocalizedStringResource(
         "Clear search and filters",
-        comment: "History: button on a finished search that finds nothing; clears its search and filters.")
+        comment:
+          "History: button on a finished search that finds nothing; clears its search and filters.")
     case (true, false):
       return LocalizedStringResource("Clear search")
     case (false, true):
@@ -1354,13 +1380,16 @@ struct HistoryEmptyView: View {
     switch tab {
     case .dictations:
       LocalizedStringResource(
-        "No matching dictations", comment: "History, Dictations: title when a search or filter finds nothing.")
+        "No matching dictations",
+        comment: "History, Dictations: title when a search or filter finds nothing.")
     case .transcripts:
       LocalizedStringResource(
-        "No matching transcripts", comment: "History, Transcripts: title when a search or filter finds nothing.")
+        "No matching transcripts",
+        comment: "History, Transcripts: title when a search or filter finds nothing.")
     case .meetings:
       LocalizedStringResource(
-        "No matching meetings", comment: "History, Meetings: title when a search or filter finds nothing.")
+        "No matching meetings",
+        comment: "History, Meetings: title when a search or filter finds nothing.")
     }
   }
 

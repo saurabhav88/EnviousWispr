@@ -285,7 +285,8 @@
         name: "meetingCustomCallApps", wire: { _ in #""com.vendor.dialer,com.other.dialer""# },
         holds: { $0.meetingCustomCallApps == ["com.vendor.dialer", "com.other.dialer"] },
         fires: .meetingCustomCallApps),
-      text("meetingCallNoCounts", \.meetingCallNoCounts, fires: .meetingCallNoCounts),
+      text(
+        "meetingCallNoTimestamps", \.meetingCallNoTimestamps, fires: .meetingCallNoTimestamps),
       bool(
         "meetingCallFirstTipShown", \.meetingCallFirstTipShown, fires: .meetingCallFirstTipShown),
       // #3973: EnviousMeet's own language (decision 16); dictation's stays as it was.

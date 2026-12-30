@@ -58,7 +58,7 @@
       .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
       .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingOnboardingComplete,
       .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
-      .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoCounts,
+      .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoTimestamps,
       .meetingCallFirstTipShown, .meetingLanguageMode, .meetingTranscriptEngine,
       .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .hotkeyEnabled, .vadAutoStop,
       .silentMicWarnings, .vadSilenceTimeout, .vadSensitivity, .vadEnergyGate, .onboardingState,
@@ -110,7 +110,7 @@
         .meetingFollowsCallMute, .meetingOnboardingComplete,
         .meetingUseCalendarForNames, .meetingSummaryUserName, .meetingSummaryUserContext,
         .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps,
-        .meetingCallNoCounts, .meetingCallFirstTipShown, .meetingLanguageMode,
+        .meetingCallNoTimestamps, .meetingCallFirstTipShown, .meetingLanguageMode,
         .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop,
         .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
         .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode,
@@ -192,7 +192,7 @@
       case .meetingCallAppsOff: return settings.meetingCallAppsOff
       case .meetingCustomCallApps:
         return settings.meetingCustomCallApps.joined(separator: ",")
-      case .meetingCallNoCounts: return settings.meetingCallNoCounts
+      case .meetingCallNoTimestamps: return settings.meetingCallNoTimestamps
       case .meetingCallFirstTipShown: return settings.meetingCallFirstTipShown
       case .hotkeyEnabled: return settings.hotkeyEnabled
       case .vadAutoStop: return settings.vadAutoStop
@@ -394,8 +394,8 @@
           settings.meetingCustomCallApps = CallAppCatalog.normalizedCustomBundleIDs(
             $0.split(separator: ",").map(String.init), ownBundleID: Bundle.main.bundleIdentifier)
         }
-      case .meetingCallNoCounts:
-        return set(Codec.string(value)) { settings.meetingCallNoCounts = $0 }
+      case .meetingCallNoTimestamps:
+        return set(Codec.string(value)) { settings.meetingCallNoTimestamps = $0 }
       case .meetingCallFirstTipShown:
         return set(Codec.bool(value)) { settings.meetingCallFirstTipShown = $0 }
       case .hotkeyEnabled:
@@ -757,7 +757,8 @@
         .meetingWriteSummary, .meetingTurnsOffDictation, .meetingFollowsCallMute,
         .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingSummaryUserName,
         .meetingSummaryUserContext,
-        .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoCounts,
+        .meetingCallDetection, .meetingCallAppsOff, .meetingCustomCallApps,
+        .meetingCallNoTimestamps,
         .meetingCallFirstTipShown,
         .meetingLanguageMode, .meetingTranscriptEngine, .meetingLiveWordsEngine,
         .meetingLiveWordsLanguage, .hotkeyEnabled,

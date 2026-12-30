@@ -62,7 +62,8 @@ enum MeetingSummaryCardState: Equatable {
     case .none:
       return LocalizedStringResource(
         "Choose model",
-        comment: "EnviousMeet Summaries tab: button on the summary engine card while no model is chosen.")
+        comment:
+          "EnviousMeet Summaries tab: button on the summary engine card while no model is chosen.")
     case .selectedNeedsSetup, .ready:
       return SettingsItemCopy.Shared.change
     }
@@ -121,6 +122,8 @@ struct MeetingSummariesTab: View {
           title: MeetingSummaryCardState.resolve(provider: provider, status: nil).changeButtonTitle,
           spoken: provider == .none
             ? MeetingsCopy.chooseSummaryEngine : MeetingsCopy.changeSummaryEngine)
+        MeetingEGMUpgradeCard(physicalMemoryBytes: physicalMemoryBytes)
+          .settingsMapExemptScope(.meetingSummarySetup, when: true)
         // An engine that cannot be picked shows no setup.
         if provider != .none,
           MeetingSummaryEngineChoices.isSelectable(

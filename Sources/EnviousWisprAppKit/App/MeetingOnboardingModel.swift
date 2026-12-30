@@ -38,6 +38,10 @@ final class MeetingOnboardingModel {
     var requestCalendar: @MainActor () async -> PermissionQueryOutcome<CalendarAccess.Status>
     var refreshMicrophoneStatus: (@MainActor () async -> Void)? = nil
     var refreshCalendarStatus: (@MainActor () async -> Void)? = nil
+    var accessibilityGranted: @MainActor () -> Bool? = { nil }
+    var requestAccessibility: @MainActor () -> Void = {}
+    var openAccessibilitySettings: @MainActor () -> Void = {}
+    var refreshAccessibilityStatus: @MainActor () -> Void = {}
     var openCallSoundSettings: @MainActor () -> Void
     var openCalendarSettings: @MainActor () -> Void
     /// Whether this Mac can record the call sound at all (#4346: macOS 14.2+, the same floor as
@@ -57,6 +61,7 @@ final class MeetingOnboardingModel {
   private(set) var microphone: PermissionState = .notAsked
   private(set) var callSound: PermissionState = .notAsked
   private(set) var calendar: PermissionState = .notAsked
+  private(set) var accessibility: PermissionState = .notAsked
   private enum PromptDomain {
     case microphone, callSound, calendar
   }
@@ -108,6 +113,7 @@ final class MeetingOnboardingModel {
     withObservationTracking {
       _ = deps.microphoneStatus()
       _ = deps.calendarStatus()
+      _ = deps.accessibilityGranted()
     } onChange: { [weak self] in
       Task { @MainActor [weak self] in
         guard let self else { return }
@@ -117,6 +123,7 @@ final class MeetingOnboardingModel {
         if self.activePrompt != .calendar {
           self.applyCalendarStatusFromDeps()
         }
+        self.applyAccessibilityStatusFromDeps()
         self.observePermissions()
       }
     }
@@ -133,6 +140,8 @@ final class MeetingOnboardingModel {
     case .unknown: break
     }
     applyCalendarStatusFromDeps()
+    applyAccessibilityStatusFromDeps()
+    deps.refreshAccessibilityStatus()
 
     if let refreshMic = deps.refreshMicrophoneStatus {
       micRefreshGeneration &+= 1
@@ -171,6 +180,14 @@ final class MeetingOnboardingModel {
     case .denied: calendar = calendar == .skipped ? .skipped : .denied
     case .unavailable: calendar = .unavailable
     case .notAsked: break
+    }
+  }
+
+  private func applyAccessibilityStatusFromDeps() {
+    if deps.accessibilityGranted() == true {
+      accessibility = .granted
+    } else if accessibility == .granted {
+      accessibility = .notAsked
     }
   }
 
@@ -262,8 +279,21 @@ final class MeetingOnboardingModel {
     }
   }
 
+  func allowAccessibility() {
+    guard accessibility != .granted else { return }
+    accessibility = .requested
+    deps.requestAccessibility()
+  }
+
+  func skipAccessibility() {
+    if accessibility != .granted {
+      accessibility = .skipped
+    }
+  }
+
   func openCallSoundSettings() { deps.openCallSoundSettings() }
   func openCalendarSettings() { deps.openCalendarSettings() }
+  func openAccessibilitySettings() { deps.openAccessibilitySettings() }
 
   /// #4346 (founder 2026-11-02, reverses #4017 O5): setup needs the microphone and, where this
   /// Mac can record it, the call sound. Calendar never blocks.

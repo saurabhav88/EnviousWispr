@@ -13,6 +13,7 @@ import SwiftUI
 
 /// Shown before the first Start that records the call sound, before macOS asks.
 struct MeetingCallSoundExplainer: View {
+  var onOutcome: (@MainActor (MeetingStartFlow.Outcome) -> Void)? = nil
   @Environment(MeetingStartFlow.self) private var startFlow
 
   var body: some View {
@@ -27,7 +28,10 @@ struct MeetingCallSoundExplainer: View {
       .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 10) {
         Button {
-          Task { await startFlow.continueAfterExplainer() }
+          Task {
+            let outcome = await startFlow.continueAfterExplainer()
+            onOutcome?(outcome)
+          }
         } label: {
           EnviousButtonLabel(
             LocalizedStringResource(
@@ -940,7 +944,13 @@ struct MeetingCallAppsRow: View {
           get: { !CallAppCatalog.appsOff(from: settings.meetingCallAppsOff).contains(id) },
           set: { on in
             var off = CallAppCatalog.appsOff(from: settings.meetingCallAppsOff)
-            if on { off.remove(id) } else { off.insert(id) }
+            if on {
+              off.remove(id)
+              settings.meetingCallNoTimestamps = CallDismissalWindow.removing(
+                switchID: id, from: settings.meetingCallNoTimestamps)
+            } else {
+              off.insert(id)
+            }
             settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
           })
       )
@@ -1095,9 +1105,7 @@ struct MeetingCallAppsRow: View {
     if off.remove(switchID) != nil {
       settings.meetingCallAppsOff = CallAppCatalog.encodeAppsOff(off)
     }
-    var counts = CallDetectionCoordinator.counts(settings.meetingCallNoCounts)
-    if counts.removeValue(forKey: switchID) != nil {
-      settings.meetingCallNoCounts = CallDetectionCoordinator.encode(counts)
-    }
+    settings.meetingCallNoTimestamps = CallDismissalWindow.removing(
+      switchID: switchID, from: settings.meetingCallNoTimestamps)
   }
 }

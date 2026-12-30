@@ -445,7 +445,8 @@ final class PipelineSettingsSync {
     case .meetingCaptureCallSound, .meetingCallSoundExplained, .meetingWriteSummary,
       .meetingOnboardingComplete, .meetingUseCalendarForNames, .meetingSummaryUserName,
       .meetingSummaryUserContext, .meetingCallDetection,
-      .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoCounts, .meetingCallFirstTipShown,
+      .meetingCallAppsOff, .meetingCustomCallApps, .meetingCallNoTimestamps,
+      .meetingCallFirstTipShown,
       .meetingLanguageMode,
       .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage:
       // #3972, #4017, #3973: read by EnviousMeet when a meeting starts or ends; not by the

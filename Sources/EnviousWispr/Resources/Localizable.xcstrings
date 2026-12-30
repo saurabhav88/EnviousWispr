@@ -54,6 +54,29 @@
         }
       }
     },
+    "Almost there. A few quick permissions." : {
+      "comment" : "EnviousMeet setup: permissions title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast geschafft. Noch ein paar kurze Berechtigungen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presque terminé. Quelques autorisations rapides."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casi listo. Unos pocos permisos rápidos."
+          }
+        }
+      }
+    },
     "Always on while automatic paste is off." : {
       "comment" : "Clipboard settings: reason under Auto-copy to clipboard while automatic paste is off and the switch cannot be changed.",
       "localizations" : {
@@ -487,6 +510,213 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entra en conflicto con “Grabar y traducir”: uno de los atajos usa por separado una tecla que el otro necesita."
+          }
+        }
+      }
+    },
+    "Don't ask for %@" : {
+      "comment" : "EnviousMeet: quiet mute button on the Ask card after repeated dismissals; %@ is the switch name.\nEnviousMeet: primary action on the 3-in-14-days backoff card to turn off prompts for that app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht mehr nach %@ fragen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus demander pour %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No volver a preguntar por %@"
+          }
+        }
+      }
+    },
+    "Download and switch to EG-M" : {
+      "comment" : "EnviousMeet EG-M upgrade card: button when EG-M must download first.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herunterladen und zu EG-M wechseln"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger et passer à EG-M"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar y cambiar a EG-M"
+          }
+        }
+      }
+    },
+    "EG-M download couldn't start right now. Open Summaries settings to retry or manage the model." : {
+      "comment" : "EnviousMeet EG-M upgrade card: shown when manual download is refused.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der EG-M-Download konnte gerade nicht gestartet werden. Öffne die Einstellungen für Zusammenfassungen, um es erneut zu versuchen oder das Modell zu verwalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléchargement d’EG-M n’a pas pu démarrer pour le moment. Ouvrez les réglages des résumés pour réessayer ou gérer le modèle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga de EG-M no pudo iniciarse ahora mismo. Abre los ajustes de Resúmenes para reintentar o gestionar el modelo."
+          }
+        }
+      }
+    },
+    "EG-M is already downloaded on your Mac. Switch from Apple Intelligence for much more reliable summaries on 30+ minute meetings." : {
+      "comment" : "EnviousMeet EG-M upgrade card: body when EG-M is already downloaded locally.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M ist bereits auf deinem Mac heruntergeladen. Wechsle von Apple Intelligence für deutlich zuverlässigere Zusammenfassungen bei Meetings ab 30 Minuten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M est déjà téléchargé sur votre Mac. Passez d’Apple Intelligence à EG-M pour des résumés nettement plus fiables sur les réunions de plus de 30 minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-M ya está descargado en tu Mac. Cambia desde Apple Intelligence para obtener resúmenes mucho más fiables en reuniones de más de 30 minutos."
+          }
+        }
+      }
+    },
+    "EnviousMeet needs the microphone and call sound to record. Calendar and speaker names are optional." : {
+      "comment" : "EnviousMeet setup: the line under the permissions title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet benötigt das Mikrofon und den Anrufton für die Aufnahme. Kalender und Sprechernamen sind optional."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet a besoin du micro et du son de l’appel pour enregistrer. Le calendrier et les noms des intervenants sont facultatifs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet necesita el micrófono y el sonido de la llamada para grabar. El calendario y los nombres de quienes hablan son opcionales."
+          }
+        }
+      }
+    },
+    "EnviousMeet needs the microphone to record. Calendar and speaker names are optional." : {
+      "comment" : "EnviousMeet setup: the line under the permissions title on a Mac that cannot record the call sound (below macOS 14.2).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet benötigt das Mikrofon für die Aufnahme. Kalender und Sprechernamen sind optional."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet a besoin du micro pour enregistrer. Le calendrier et les noms des intervenants sont facultatifs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet necesita el micrófono para grabar. El calendario y los nombres de quienes hablan son opcionales."
+          }
+        }
+      }
+    },
+    "Long meeting: this summary was written in parts." : {
+      "comment" : "History, a meeting summarized in parts by Apple Intelligence when the EG-M upgrade card replaces the recommendation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langes Meeting: Diese Zusammenfassung wurde in Teilen erstellt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunion longue : ce résumé a été rédigé en plusieurs parties."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reunión larga: este resumen se redactó por partes."
+          }
+        }
+      }
+    },
+    "More reliable summaries for long meetings" : {
+      "comment" : "EnviousMeet EG-M upgrade card: title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuverlässigere Zusammenfassungen für lange Meetings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des résumés plus fiables pour les longues réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resúmenes más fiables para reuniones largas"
+          }
+        }
+      }
+    },
+    "Open EnviousMeet settings" : {
+      "comment" : "EnviousMeet setup: finishes setup and stays on EnviousMeet settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet-Einstellungen öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages d’EnviousMeet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir los ajustes de EnviousMeet"
           }
         }
       }
@@ -1010,6 +1240,29 @@
         }
       }
     },
+    "Optional. Lets EnviousMeet show who's speaking in Zoom, Teams and Meet." : {
+      "comment" : "EnviousMeet setup: why Accessibility helps. App names are not translated.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Damit EnviousMeet zeigen kann, wer in Zoom, Teams und Meet spricht."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facultatif. Permet à EnviousMeet d’afficher qui parle dans Zoom, Teams et Meet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opcional. Permite que EnviousMeet muestre quién habla en Zoom, Teams y Meet."
+          }
+        }
+      }
+    },
     "Optional. Translates one dictation into the language you choose." : {
       "localizations" : {
         "de" : {
@@ -1285,6 +1538,29 @@
         }
       }
     },
+    "Record a quick test meeting" : {
+      "comment" : "EnviousMeet setup: finishes setup and starts a first test recording.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzes Testmeeting aufnehmen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer une réunion test rapide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabar una reunión de prueba rápida"
+          }
+        }
+      }
+    },
     "Record and translate" : {
       "localizations" : {
         "de" : {
@@ -1417,6 +1693,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrez des sous-titres synchronisés pour votre vidéo dans un fichier SRT."
+          }
+        }
+      }
+    },
+    "See who's speaking" : {
+      "comment" : "EnviousMeet setup: optional Accessibility row title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehen, wer spricht"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir qui parle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver quién habla"
           }
         }
       }
@@ -1604,6 +1903,29 @@
         }
       }
     },
+    "Step %lld of 4" : {
+      "comment" : "EnviousMeet setup: accessible progress counter beside the step dots.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schritt %lld von 4"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étape %lld sur 4"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso %lld de 4"
+          }
+        }
+      }
+    },
     "Subject to your plan limits." : {
       "comment" : "AI Polish: beside the Continue with ChatGPT button.",
       "localizations" : {
@@ -1669,6 +1991,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sous-titres (.srt)"
+          }
+        }
+      }
+    },
+    "Switch from Apple Intelligence to EG-M for much more reliable summaries on 30+ minute meetings. Runs offline on your Mac (one-time %@ download)." : {
+      "comment" : "EnviousMeet EG-M upgrade card: body disclosing the one-time download size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechsle von Apple Intelligence zu EG-M für deutlich zuverlässigere Zusammenfassungen bei Meetings ab 30 Minuten. Läuft offline auf deinem Mac (einmaliger Download von %@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passez d’Apple Intelligence à EG-M pour des résumés nettement plus fiables sur les réunions de plus de 30 minutes. Fonctionne hors ligne sur votre Mac (téléchargement unique de %@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia de Apple Intelligence a EG-M para obtener resúmenes mucho más fiables en reuniones de más de 30 minutos. Funciona sin conexión en tu Mac (descarga única de %@)."
+          }
+        }
+      }
+    },
+    "Switch to EG-M" : {
+      "comment" : "EnviousMeet EG-M upgrade card: button when EG-M is already downloaded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu EG-M wechseln"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer à EG-M"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar a EG-M"
           }
         }
       }
@@ -55855,6 +56223,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuando empiezas un dictado, EnviousWispr comprueba el campo de texto activo y, en un navegador, la dirección de la página. Si estás escribiendo un correo, el saludo y la despedida van en líneas aparte. Funciona en español, inglés, alemán y francés. También lee el texto visible de la ventana. Cuando dictas en inglés, usa ese texto para escribir los nombres de personas, empresas y productos. Cuando corrige un nombre mal escrito y «Aprender palabras nuevas» está activado, puede guardar ese nombre en tu Diccionario. Un nombre de archivo se escribe como aparece en pantalla cuando dices su extensión, como «settings dot json». En los editores de código, los terminales y las apps de agentes de programación, los nombres de tu código también se escriben como aparecen en pantalla, por ejemplo, «retryCount» cuando dices «retry count». Para todo esto, el Pulido con IA debe estar activado. Nunca nos envía lo que lee, y borra el resto después de cada dictado. No hace capturas de pantalla."
+          }
+        }
+      }
+    },
+    "You skipped %@ 3 times in the last 14 days. You can turn off prompts for %@ right here." : {
+      "comment" : "EnviousMeet: shown after the third Not now for one app within 14 days; the app's name twice.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You skipped %1$@ 3 times in the last 14 days. You can turn off prompts for %2$@ right here."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast %1$@ in den letzten 14 Tagen 3-mal übersprungen. Du kannst die Hinweise für %2$@ direkt hier ausschalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez ignoré %1$@ 3 fois au cours des 14 derniers jours. Vous pouvez désactiver les invites pour %2$@ ici même."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has omitido %1$@ 3 veces en los últimos 14 días. Puedes desactivar los avisos para %2$@ aquí mismo."
           }
         }
       }

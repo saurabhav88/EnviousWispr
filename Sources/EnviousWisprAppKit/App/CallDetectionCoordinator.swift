@@ -108,7 +108,7 @@ final class CallDetectionCoordinator {
   private var pendingIdleCleanup = false
   private var lastObservedMeetingPhase: CallDetectionPolicy.Meeting = .idle
   private var cachedAppsOff: (raw: String, value: Set<String>)?
-  private var cachedNoCounts: (raw: String, value: [String: Int])?
+  private var cachedNoTimestamps: (raw: String, value: [String: [TimeInterval]])?
   private var watching: Bool { discovery.watching }
   private var wakeObserver: NSObjectProtocol?
 
@@ -487,11 +487,15 @@ final class CallDetectionCoordinator {
     return parsed
   }
 
-  private func currentNoCounts(from raw: String) -> [String: Int] {
-    if let cachedNoCounts, cachedNoCounts.raw == raw { return cachedNoCounts.value }
-    let parsed = Self.counts(raw)
-    cachedNoCounts = (raw, parsed)
+  private func currentNoTimestamps(from raw: String) -> [String: [TimeInterval]] {
+    if let cachedNoTimestamps, cachedNoTimestamps.raw == raw { return cachedNoTimestamps.value }
+    let parsed = CallDismissalWindow.decode(raw)
+    cachedNoTimestamps = (raw, parsed)
     return parsed
+  }
+
+  private func currentNoCounts(from raw: String, now: Date) -> [String: Int] {
+    CallDismissalWindow.counts(currentNoTimestamps(from: raw), now: now)
   }
 
   private func context(
@@ -534,7 +538,7 @@ final class CallDetectionCoordinator {
       setUp: settings.meetingOnboardingComplete,
       startBlocked: startBlocked,
       firstTipShown: settings.meetingCallFirstTipShown,
-      noCounts: currentNoCounts(from: settings.meetingCallNoCounts),
+      noCounts: currentNoCounts(from: settings.meetingCallNoTimestamps, now: deps.wallNow()),
       callWordsAt: projectCallWords(meeting, now, transcript: transcript),
       recordingSince: recordingSince,
       anyWordsAt: callWords?.anyWordsAt,
@@ -809,11 +813,25 @@ final class CallDetectionCoordinator {
       case .emit(let family, let answer):
         deps.emit(.init(family: family, answer: answer, mode: mode.rawValue))
       case .countNo(let switchID):
-        var counts = currentNoCounts(from: deps.settings.meetingCallNoCounts)
-        counts[switchID, default: 0] += 1
-        let encoded = Self.encode(counts)
-        cachedNoCounts = (encoded, counts)
-        deps.settings.meetingCallNoCounts = encoded
+        let updated = CallDismissalWindow.record(
+          switchID: switchID,
+          in: currentNoTimestamps(from: deps.settings.meetingCallNoTimestamps),
+          now: deps.wallNow())
+        let encoded = CallDismissalWindow.encode(updated)
+        cachedNoTimestamps = (encoded, updated)
+        deps.settings.meetingCallNoTimestamps = encoded
+      case .disableApp(let switchID):
+        var off = currentAppsOff(from: deps.settings.meetingCallAppsOff)
+        off.insert(switchID)
+        let encodedOff = CallAppCatalog.encodeAppsOff(off)
+        cachedAppsOff = (encodedOff, off)
+        deps.settings.meetingCallAppsOff = encodedOff
+        var history = currentNoTimestamps(from: deps.settings.meetingCallNoTimestamps)
+        if history.removeValue(forKey: switchID) != nil {
+          let encodedHistory = CallDismissalWindow.encode(history)
+          cachedNoTimestamps = (encodedHistory, history)
+          deps.settings.meetingCallNoTimestamps = encodedHistory
+        }
       case .markFirstTipShown:
         deps.settings.meetingCallFirstTipShown = true
       case .openMeetingPage:
@@ -998,34 +1016,53 @@ final class CallDetectionCoordinator {
     policy.call(episode: episode).map(CallAppIdentity.init) ?? .app(family, bundleID: nil)
   }
 
+  /// Named by the switch the user can turn off: a browser meeting's is "Meetings in a
+  /// browser", not the meeting service (review r15 F6).
+  private func switchDisplayName(for rule: CallAppCatalog.Rule, family: CallAppFamily) -> String {
+    switch rule {
+    case .browser: String(localized: MeetingsCopy.browserMeetings)
+    case .customApp(let bundleID): SkippedApps.name(of: bundleID)
+    case .callApp, .callWindow: family.displayName
+    }
+  }
+
   private func content(_ interaction: CallDetectionPolicy.Interaction) -> CallPromptContent? {
     switch interaction {
-    case .none: nil
-    case .ask(let e, let family, _): .ask(identity(episode: e, family: family))
-    case .switchCall(let e, let family, _, _): .switchMeeting(identity(episode: e, family: family))
-    case .endConfirmation(let e, let family): .endConfirmation(identity(episode: e, family: family))
+    case .none:
+      return nil
+    case .ask(let e, let family, _):
+      var disableAppName: String?
+      if let rule = policy.call(episode: e)?.rule {
+        let switchID = CallAppCatalog.switchID(for: rule)
+        let recentCount = currentNoCounts(
+          from: deps.settings.meetingCallNoTimestamps, now: deps.wallNow())[switchID, default: 0]
+        if recentCount >= 2 {
+          disableAppName = switchDisplayName(for: rule, family: family)
+        }
+      }
+      return .ask(identity(episode: e, family: family), disableAppName: disableAppName)
+    case .switchCall(let e, let family, _, _):
+      return .switchMeeting(identity(episode: e, family: family))
+    case .endConfirmation(let e, let family):
+      return .endConfirmation(identity(episode: e, family: family))
     case .countdown(let e, let deadline):
-      .countdown(
+      return .countdown(
         policy.call(episode: e).map(CallAppIdentity.init),
         secondsLeft: max(1, Int(ceil(deadline.timeIntervalSince(deps.now())))))
-    case .switchNotConfirmed(let family, _): .switchNotConfirmed(.app(family, bundleID: nil))
-    case .note(.firstTip, _): .firstTip
+    case .switchNotConfirmed(let family, _):
+      return .switchNotConfirmed(.app(family, bundleID: nil))
+    case .note(.firstTip, _):
+      return .firstTip
     case .note(.lastTip(let rule, let family), _):
-      // Named by the switch the user can turn off: a browser meeting's is "Meetings in a
-      // browser", not the meeting service (review r15 F6).
-      switch rule {
-      case .browser:
-        .lastTip(appName: String(localized: MeetingsCopy.browserMeetings))
-      case .customApp(let bundleID):
-        .lastTip(appName: SkippedApps.name(of: bundleID))
-      case .callApp, .callWindow:
-        .lastTip(appName: family.displayName)
-      }
-    case .note(.needsAttention, _): .needsAttention
-    case .note(.couldNotStart, _): .couldNotStart
-    case .note(.noTranscriptionEngine, _): .noTranscriptionEngine
+      return .lastTip(appName: switchDisplayName(for: rule, family: family))
+    case .note(.needsAttention, _):
+      return .needsAttention
+    case .note(.couldNotStart, _):
+      return .couldNotStart
+    case .note(.noTranscriptionEngine, _):
+      return .noTranscriptionEngine
     case .stillInMeeting(_, let deadline):
-      .stillInMeeting(secondsLeft: max(1, Int(ceil(deadline.timeIntervalSince(deps.now())))))
+      return .stillInMeeting(secondsLeft: max(1, Int(ceil(deadline.timeIntervalSince(deps.now())))))
     }
   }
 
@@ -1037,7 +1074,7 @@ final class CallDetectionCoordinator {
       yes: press(.yes), no: press(.no), stopRecording: press(.stopRecording),
       keepRecording: press(.keepRecording), endRecording: press(.endRecording),
       startNewRecording: press(.startNewRecording), openSettings: press(.openSettings),
-      dismiss: press(.close))
+      disableApp: press(.disableApp), dismiss: press(.close))
     if content.hasTimer {
       // #4232, #4249: × hides a timer card and changes nothing else; the recording still stops.
       actions.dismiss = { [weak self] in
@@ -1211,19 +1248,4 @@ final class CallDetectionCoordinator {
       logDecision(context(refreshLifetime: false), [command])
     }
   #endif
-
-  // MARK: - Helpers
-
-  static func counts(_ text: String) -> [String: Int] {
-    var result: [String: Int] = [:]
-    for pair in text.split(separator: ",") {
-      let parts = pair.split(separator: "=")
-      if parts.count == 2, let n = Int(parts[1]) { result[String(parts[0])] = n }
-    }
-    return result
-  }
-
-  static func encode(_ counts: [String: Int]) -> String {
-    counts.keys.sorted().map { "\($0)=\(counts[$0] ?? 0)" }.joined(separator: ",")
-  }
 }
