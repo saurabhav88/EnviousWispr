@@ -71,38 +71,26 @@ struct MeetingAfterTurnList: View, Equatable {
     let runs = TurnSpeakerStyle.runs(
       TurnSpeakerStyle.rows(rendered), breaksRun: { gapKeys.contains($0.key) })
     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-      ForEach(Array(runs.enumerated()), id: \.element.id) { runIndex, run in
+      let lastRunID = runs.last?.id
+      ForEach(runs, id: \.id) { run in
         let hasHeader = run.firstRow.turn.speakerId != SingleSpeakerParagraphs.speakerID
+        let accent = run.accent
+        let firstKey = run.firstRow.key
+        let lastKey = run.rows.last?.key
+        let isFinalRun = run.id == lastRunID
         Section {
-          VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(run.rows.enumerated()), id: \.element.key) { index, row in
-              subTurnRow(
-                row,
-                isFirst: index == 0,
-                isLast: index == run.rows.count - 1,
-                accent: run.accent,
-                hasHeader: hasHeader)
-            }
+          ForEach(run.rows, id: \.key) { row in
+            subTurnRow(
+              row,
+              isFirst: row.key == firstKey,
+              isLast: row.key == lastKey,
+              isFinalRun: isFinalRun,
+              accent: accent,
+              hasHeader: hasHeader)
           }
-          .overlay(alignment: .leading) {
-            if let accent = run.accent {
-              // Continuous 3 pt rail spanning every sub-turn in the run; flat top meets the
-              // pinned header rail seamlessly, rounded bottom caps the end of the run.
-              ZStack(alignment: .top) {
-                Capsule().fill(accent).frame(width: 3)
-                Rectangle().fill(accent).frame(width: 3, height: 3)
-              }
-              .padding(.leading, DesignSpacing.sm)
-              .padding(.bottom, DesignSpacing.sm)
-              .allowsHitTesting(false)
-              .accessibilityHidden(true)
-            }
-          }
-          // Outer gap between distinct speaker runs sits outside the rail.
-          .padding(.bottom, runIndex == runs.count - 1 ? 0 : DesignSpacing.md)
         } header: {
           if hasHeader {
-            pinnedHeader(for: run)
+            pinnedHeader(for: run, accent: accent)
           }
         }
       }
@@ -115,9 +103,8 @@ struct MeetingAfterTurnList: View, Equatable {
     }
   }
 
-  private func pinnedHeader(for run: TurnSpeakerStyle.Run) -> some View {
+  private func pinnedHeader(for run: TurnSpeakerStyle.Run, accent: Color?) -> some View {
     let firstTurn = run.firstRow.turn
-    let accent = run.accent
     let highlight = background(for: firstTurn.turnID)
     return HStack(spacing: DesignSpacing.sm) {
       TurnSpeakerLabel(
@@ -149,11 +136,14 @@ struct MeetingAfterTurnList: View, Equatable {
     }
     .overlay(alignment: .leading) {
       if let accent {
-        // Rounded top cap at the speaker name; flat bottom meets the body rail with no gap.
-        ZStack(alignment: .bottom) {
-          Capsule().fill(accent).frame(width: 3)
-          Rectangle().fill(accent).frame(width: 3, height: 3)
-        }
+        // Rounded top cap at the speaker name; flat bottom meets the first row's rail segment.
+        UnevenRoundedRectangle(
+          topLeadingRadius: 1.5, bottomLeadingRadius: 0,
+          bottomTrailingRadius: 0, topTrailingRadius: 1.5,
+          style: .circular
+        )
+        .fill(accent)
+        .frame(width: 3)
         .padding(.leading, DesignSpacing.sm)
         .padding(.top, DesignSpacing.sm)
         .allowsHitTesting(false)
@@ -163,7 +153,8 @@ struct MeetingAfterTurnList: View, Equatable {
   }
 
   private func subTurnRow(
-    _ row: TurnSpeakerStyle.Row, isFirst: Bool, isLast: Bool, accent: Color?, hasHeader: Bool
+    _ row: TurnSpeakerStyle.Row, isFirst: Bool, isLast: Bool, isFinalRun: Bool,
+    accent: Color?, hasHeader: Bool
   ) -> some View {
     let turn = row.turn
     let highlight = background(for: turn.turnID)
@@ -194,6 +185,26 @@ struct MeetingAfterTurnList: View, Equatable {
           .accessibilityHidden(true)
       }
     }
+    .overlay(alignment: .leading) {
+      if let accent {
+        // Per-row 3 pt rail segment preserves lazy materialization inside long speaker runs.
+        UnevenRoundedRectangle(
+          topLeadingRadius: (isFirst && !hasHeader) ? 1.5 : 0,
+          bottomLeadingRadius: isLast ? 1.5 : 0,
+          bottomTrailingRadius: isLast ? 1.5 : 0,
+          topTrailingRadius: (isFirst && !hasHeader) ? 1.5 : 0,
+          style: .circular
+        )
+        .fill(accent)
+        .frame(width: 3)
+        .padding(.leading, DesignSpacing.sm)
+        .padding(.bottom, isLast ? DesignSpacing.sm : 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      }
+    }
+    // Outer gap between distinct speaker runs sits strictly outside both highlight and rail.
+    .padding(.bottom, isLast && !isFinalRun ? DesignSpacing.md : 0)
     .id(row.key)
   }
 

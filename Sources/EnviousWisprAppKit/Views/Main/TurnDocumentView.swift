@@ -34,9 +34,6 @@ struct TurnDocumentView<Fallback: View>: View {
   /// #3147 PR4A: the font of each turn's time. The 14 pt helper token by default, so the
   /// transcript page, the meeting page and Transcribe a File draw the same time (#4611).
   var timeFont: Font = .stHelper
-  /// The speaker look for every turn shown here, worked out by a caller that draws one turn per
-  /// view over a longer list (the meeting page). Nil works it out from `turns` alone.
-  var speakerLook: TurnSpeakerStyle.Look? = nil
   /// #4611 T5/T8: the turn playback is in, tinted while Follow playback is on (the transcript
   /// page). Nil tints nothing.
   var activeTurnID: String? = nil
@@ -59,11 +56,12 @@ struct TurnDocumentView<Fallback: View>: View {
         // #4001 H11: surviving unique-ID turns keep their keys when other turns
         // are hidden or shown. Reused IDs can retain state across replacements.
         ForEach(TurnSpeakerStyle.rows(turns), id: \.key) { row in
-          let look = speakerLook ?? row.look
+          let look = row.look
           TurnRowView(
             turn: row.turn, accent: look.accent, continuesSpeaker: look.continuesSpeaker,
             onRename: onRename, onRenameCancelled: onRenameCancelled,
-            onPlayFrom: onPlayFrom, renameSuggestions: renameSuggestions, timeFont: timeFont)
+            onPlayFrom: onPlayFrom, renameSuggestions: renameSuggestions, timeFont: timeFont
+          )
           .background {
             if let activeTurnID, row.turn.turnID == activeTurnID {
               Color.stAccent.opacity(0.08)
@@ -135,7 +133,6 @@ enum TurnSpeakerStyle {
 
     var accent: Color? { colorIndex.map(Color.speakerColor(forIndex:)) }
     var firstRow: Row { rows[0] }
-    var continuationRows: ArraySlice<Row> { rows.dropFirst() }
   }
 
   static func runs(
@@ -339,7 +336,8 @@ struct TurnSpeakerLabel: View {
             renameFailure = nil
             isRenaming = false
             onRenameCancelled()
-          })
+          }
+        )
         .sunlitPopoverBackground()
       }
     }
@@ -490,8 +488,11 @@ struct MarkedUpPassageText: View {
 
   var body: some View {
     let styled = TranscribeFileExport.markedUpText(segments)
-    let visible = searchQuery.isEmpty ? styled : HistoryParagraphText.highlighting(
-      styled, in: String(styled.characters), query: searchQuery, markedUp: true)
+    let visible =
+      searchQuery.isEmpty
+      ? styled
+      : HistoryParagraphText.highlighting(
+        styled, in: String(styled.characters), query: searchQuery, markedUp: true)
     Text(visible)
       .textSelection(.enabled)
       .accessibilityRepresentation {
@@ -621,7 +622,8 @@ private struct RenamePopoverView: View {
               .padding(.vertical, 3)
               .background(
                 RoundedRectangle(cornerRadius: 4)
-                  .fill(highlight.name == suggestion ? Color.stAccentLight : .clear))
+                  .fill(highlight.name == suggestion ? Color.stAccentLight : .clear)
+              )
               .accessibilityAddTraits(highlight.name == suggestion ? .isSelected : [])
               .id(suggestion)
             }
