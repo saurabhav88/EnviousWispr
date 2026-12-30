@@ -237,6 +237,56 @@ import EnviousWisprAppKitTestSupport
     #expect(eligibleRoutings(probe2).isEmpty, "already on the current revision")
   }
 
+  /// A retry is the same owed upgrade. Counting it again would make one Mac behind a blocked
+  /// network look like many Macs that never upgraded.
+  @MainActor
+  @Test func aRetryIsNotCountedAgain() async throws {
+    let root = try makeRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let (store, suite) = try defaults()
+    defer { store.removePersistentDomain(forName: suite) }
+
+    try stagePriorAdmission(root: root)
+    let probe = Probe()
+    probe.ensureOutcome = .failed(DeliveryFailure(reason: .sourceUnreachable))
+    let subject = coordinator(root: root, defaults: store, probe: probe)
+    await subject.runLaunch()
+    await subject.runLaunch()
+
+    #expect(probe.ensureCount == 2, "precondition: it was asked twice")
+    #expect(eligibleRoutings(probe) == [.started])
+    #expect(subject.awaitsRetry)
+
+    probe.ensureOutcome = .admitted
+    await subject.runLaunch()
+    #expect(subject.awaitsRetry == false, "the files are in: nothing is owed")
+  }
+
+  /// Asking again helps only when the server or the way to it failed. A full disk needs the user,
+  /// and a failed verification would download the same bytes again.
+  @MainActor
+  @Test(arguments: [
+    (DeliveryFailureClass.sourceUnreachable, true), (.sourceTimeout, true), (.source5xx, true),
+    (.source4xx, true), (.integrityMismatch, false), (.insufficientDisk, false),
+    (.permissionDenied, false), (.cacheRepairFailed, false), (.cancelled, false),
+    (.unknown, false),
+  ])
+  func onlyNetworkFailuresAwaitARetry(reason: DeliveryFailureClass, awaits: Bool) async throws {
+    let root = try makeRoot()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let (store, suite) = try defaults()
+    defer { store.removePersistentDomain(forName: suite) }
+
+    try stagePriorAdmission(root: root)
+    let probe = Probe()
+    probe.ensureOutcome = .failed(DeliveryFailure(reason: reason))
+    let subject = coordinator(root: root, defaults: store, probe: probe)
+    await subject.runLaunch()
+
+    #expect(probe.ensureCount == 1)
+    #expect(subject.awaitsRetry == awaits)
+  }
+
   /// `upgrade_declined` reports a DURABLE refusal. Emitting one for a decline that failed to
   /// persist would report an outcome the very next launch contradicts.
   @MainActor

@@ -39,7 +39,7 @@
       "polishMilliseconds": {
         "value": 62,
         "receipt": "facts/receipt-new_mini.json:speed_fb_short40.p50_ms",
-        "measures": "p50 of 40 short English dictations (fb_short40), 80 timed requests, through the shipped helper, installed q6 files. A different engine build and day than the replaced files' November number (55), so the two are not a before and after"
+        "measures": "p50 of 40 short English dictations (fb_short40), 80 timed requests, through the shipped helper, installed q6 files. A different engine build and day than the replaced files' November number (55), so the two are not a before and after; timed turn about on one engine with another, longer short set (45 dictations, six turns each), in two runs, the new files took 86.1 and 95.6 ms and the replaced ones 87.1 and 99.4 ms by each dictation's fastest turn, 89.8 and 108.1 against 90.2 and 104.7 ms by its middle turn: no clear difference (new/mac/mini-m70/speed-alt-1.json and speed-alt-2.json, raw.short; the fastest turns are result.short)"
       },
       "memoryBytes": {
         "value": 3096218312,

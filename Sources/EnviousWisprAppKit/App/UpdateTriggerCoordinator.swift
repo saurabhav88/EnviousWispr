@@ -7,7 +7,8 @@ import Network
 /// never-foregrounded user. Holds NO update data: it owns only the
 /// `NWPathMonitor` + the wake one-shot latch, and forwards a trigger label to
 /// the `onTrigger` closure (wired in `WisprBootstrapper` to
-/// `UpdateCoordinator.checkForUpdatesProactively`). The cooldown/outcome policy
+/// `UpdateCoordinator.checkForUpdatesProactively`, and to
+/// `EGOneSizeUpgrades.networkDidReturn` for a failed model upgrade). The cooldown/outcome policy
 /// lives on `UpdateCoordinator` (where the gate is); this home never decides
 /// whether a check actually fires.
 ///

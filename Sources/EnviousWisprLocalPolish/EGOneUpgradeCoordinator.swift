@@ -202,6 +202,11 @@ public final class EGOneUpgradeCoordinator {
   private let writeMarker: @MainActor @Sendable (URL) -> Bool
   private let removeItem: @MainActor @Sendable (URL) throws -> Void
 
+  /// This size's automatic download failed at the network and is still owed, so asking again
+  /// later can finish it. Cleared by a new attempt, by the files arriving through any door, and by
+  /// the user's Cancel or Remove.
+  public private(set) var awaitsRetry = false
+
   private var preparationTask: Task<Bool, Never>?
   private var containmentRefused = false
 
@@ -374,7 +379,9 @@ public final class EGOneUpgradeCoordinator {
 
   // C2 - Prepare before the admitted return so an exact reintroduced monolith
   // is still retired.
-  public func runLaunch() async {
+  /// Returns whether the files of the revision this app ships are in.
+  @discardableResult
+  public func runLaunch() async -> Bool {
     // C16 - Classify ELIGIBILITY before every gate, and emit it before taking any of them.
     //
     // This is the denominator, and it must count the installs that go nowhere. #1386's ship
@@ -382,10 +389,14 @@ public final class EGOneUpgradeCoordinator {
     // upgrade that never begins is the exact failure this path exists to prevent, so that shape
     // would have reported success while hiding it. Reading admission while the kill switch is off
     // is a read, never a mutation, and matches what `adoptIfPresent` already does when disabled.
+    //
+    // A retry is the same owed upgrade, already counted when it first failed.
+    let isRetry = awaitsRetry
+    awaitsRetry = false
     let admitted = await currentModelIsAdmitted()
     let deliveryEnabled = isEnabled
     let onboardingComplete = isOnboardingComplete()
-    if !admitted, hasSupersededInstall {
+    if !isRetry, !admitted, hasSupersededInstall {
       emit(
         .upgradeEligible(
           routing: currentRouting(
@@ -395,7 +406,7 @@ public final class EGOneUpgradeCoordinator {
           onboardingComplete: onboardingComplete))
     }
 
-    guard deliveryEnabled else { return }
+    guard deliveryEnabled else { return admitted }
 
     // C15 - Defer the WHOLE launch while first-run setup is unfinished, before preparation and
     // before any obligation is classified. Preparation can hash a 2.9 GB monolith, so gating only
@@ -403,7 +414,7 @@ public final class EGOneUpgradeCoordinator {
     // re-entered the moment onboarding completes, in the same session.
     guard onboardingComplete else {
       deferredForOnboarding = true
-      return
+      return admitted
     }
 
     // C11 - Classify the REVISION obligation BEFORE preparation runs.
@@ -413,7 +424,10 @@ public final class EGOneUpgradeCoordinator {
     // every future model upgrade permanently and silently, on a machine layout the user cannot
     // know is the cause. Fail-closed is correct for deleting bytes; it is not correct for
     // declining to fetch them.
-    let revisionUpgradeOwed = !admitted && isRevisionUpgradeOwed
+    //
+    // The attempt that failed may have deleted every older file, so a retry does not look for one.
+    let revisionUpgradeOwed =
+      !admitted && (isRevisionUpgradeOwed || (isRetry && !isRevisionDeclined))
 
     // C3 - Preparation still runs on EVERY enabled launch, unconditionally. It is not merely a
     // check: it is where an unmarked monolith is discovered, fingerprinted, marked owed, and
@@ -423,14 +437,14 @@ public final class EGOneUpgradeCoordinator {
 
     if admitted {
       handleAdmission()
-      return
+      return true
     }
 
     // The LEGACY obligation keeps both of its original guards: preparation must have succeeded
     // and containment must not have been refused. Only its scope narrowed.
     let legacyOwed = prepared && !containmentRefused && isReplacementOwed
 
-    guard legacyOwed || revisionUpgradeOwed else { return }
+    guard legacyOwed || revisionUpgradeOwed else { return false }
 
     // C7 - The existing adapter/controller is the only download door.
     //
@@ -463,8 +477,26 @@ public final class EGOneUpgradeCoordinator {
       })
     automaticFetchDecisions.removeValue(forKey: attemptID)
 
-    if case .admitted = outcome {
+    switch outcome {
+    case .admitted:
       handleAdmission()
+      return true
+    case .failed(let failure):
+      awaitsRetry = Self.waitingCanCure(failure.reason)
+      return false
+    case .cancelled:
+      return false
+    }
+  }
+
+  /// The server or the way to it failed: no verified byte is lost, and it can work later. The rest
+  /// needs the user (disk, permission) or would download the same bytes again (verification).
+  private static func waitingCanCure(_ reason: DeliveryFailureClass) -> Bool {
+    switch reason {
+    case .sourceUnreachable, .sourceTimeout, .source5xx, .source4xx: true
+    case .integrityMismatch, .insufficientDisk, .permissionDenied, .cacheRepairFailed, .cancelled,
+      .unknown:
+      false
     }
   }
 
@@ -676,6 +708,7 @@ public final class EGOneUpgradeCoordinator {
   // C8 - Admission clears the marker only while model delivery is enabled and
   // preparation did not refuse the old-store topology.
   private func handleAdmission() {
+    awaitsRetry = false
     guard isEnabled else { return }
 
     // C12 - A successful admission settles the REVISION decline regardless of legacy
@@ -736,6 +769,7 @@ public final class EGOneUpgradeCoordinator {
       }
     }
     guard !declinesRevision || writeRevisionDecline() else { return false }
+    awaitsRetry = false
     // Emitted only after the decline is DURABLE. An event for a refusal that failed to persist
     // would report an outcome the next launch is about to contradict.
     if declinesRevision { emit(.upgradeDeclined(targetRevision: identity.revision)) }
