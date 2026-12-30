@@ -32,6 +32,7 @@ html[data-theme='dark'] .is-theirs img,html[data-theme='dark'] .vs-facts th:last
 .vs-answer .button { gap:12px; }
 .vs-answer .download-apple { width:23px; height:23px; }
 .vs-answer small { display:block; margin-top:12px; font-size:13px; color:var(--body); }
+.vs-answer small a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
 
 /* Rounds: both apps side by side */
 .vs-round { padding-block:76px; scroll-margin-top:70px; }

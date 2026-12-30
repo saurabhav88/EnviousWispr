@@ -19,7 +19,7 @@ export default {
   rival: { name: 'Spokenly', mark: '/home/marks/spokenly.avif' },
   lead: 'Both apps turn your voice into text on a Mac with a free local tier. Compare them across eight rounds, including public cleanup benchmark results and pricing.',
   answer:
-    'Choose EnviousWispr if you want open source dictation with AI polish and meeting notes, all free, with your audio kept on your Mac. Choose Spokenly if you want voice actions, many more speech models, or dictation on Windows, Linux and iPhone too.',
+    'Choose EnviousWispr if you want open source dictation with AI polish and meeting notes, all free, with your audio kept on your Mac. Choose Spokenly if you want voice actions, many more speech models, or dictation on Linux and iPhone too.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [
@@ -61,7 +61,7 @@ export default {
   },
   faqs: [
     { q: 'Is EnviousWispr free, like Spokenly?', a: 'Yes, and EnviousWispr has no paid plan. Spokenly is free with local models. With your own API key it adds no fee, but the provider bills you. It also sells Local+ for $39 once, and Pro for $15 a month or $144 a year.' },
-    { q: 'How is EnviousWispr different from Spokenly?', a: 'EnviousWispr is open source and always transcribes on your own device. It runs on Mac, Windows and Android. Spokenly is closed source, adds voice actions and many more models, and also runs on Windows, Linux and iPhone.' },
+    { q: 'How is EnviousWispr different from Spokenly?', a: 'Both run on Mac, Windows and Android. EnviousWispr is open source and always transcribes on your own device. Spokenly is closed source, adds voice actions and many more models, and also runs on Linux and iPhone.' },
     { q: 'Is Spokenly open source?', a: 'No. Spokenly’s own site says it is not open source and not on GitHub, though it is free to use with local models. EnviousWispr is open source under GPLv3, so anyone can read the code.' },
     { q: 'Does Spokenly have AI cleanup like EnviousWispr’s EG-1?', a: 'Yes. Local Model Cleanup is a small on-device model, off by default. On a Mac it needs Apple silicon and macOS 15. Modes can also clean text with your own instructions. EG-1, our own free model, runs on macOS 14 or later.' },
     { q: 'Can I use EnviousWispr completely offline?', a: 'Yes. After the model downloads, transcription needs no internet. AI polish can work offline too, with EG-1, S1-mini by Superwhisper, a downloaded Ollama model, or Apple Intelligence on macOS 26 or later.' },

@@ -41,7 +41,7 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name}
     </div>
     <div class="vs-answer">
       <h2>The short answer</h2><p>{d.answer}</p>
-      {phone ? <PlayButton source="compare-hero" /> : <DownloadButton source="compare-hero" label="Try EnviousWispr free" />}<small>{phone ? 'Android 13+ · 6 GB of memory · No account' : 'macOS 14+ · Apple Silicon · No account'}</small>
+      {phone ? <PlayButton source="compare-hero" /> : <DownloadButton source="compare-hero" label="Try EnviousWispr free" />}<small>{phone ? 'Android 13+ · 6 GB of memory · No account' : <>macOS 14+ · Apple Silicon · No account · <a href="/windows/">Also for Windows 11</a></>}</small>
     </div>
   </header>
 

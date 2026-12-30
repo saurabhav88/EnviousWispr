@@ -9,14 +9,14 @@ related: ["windows-setup", "windows-privacy"]
 updated: 2026-12-30
 deflection: "never_intervene"
 ---
-EnviousWispr for Windows looks for a new version once a day and installs it only when you say so. Your settings, History and models stay on your PC.
+EnviousWispr for Windows looks for a new version when it starts and once a day. It installs one only when you say so. Your settings, History and models stay on your PC.
 
 ### Install an update
 
 1. Open **App Settings**, then **Updates & Licenses**.
 2. Press **Check for updates**. If there is a new version, press **Install update**.
-3. Keep dictating while it downloads. EnviousWispr then checks the file, closes, and opens the installer.
-4. Press **Update** in the installer. EnviousWispr opens again when it is done.
+3. Keep dictating while it downloads. EnviousWispr then checks the file, closes, and opens the installer. If a dictation, a file or a meeting is still running, finish it and press **Install update** again.
+4. If the installer asks, confirm the update. EnviousWispr opens again when it is done.
 
 ### EnviousWispr does not open after an update
 
@@ -24,7 +24,7 @@ Download the installer again from [EnviousWispr for Windows](/windows/) and run 
 
 ### Remove the app
 
-1. If you want your data gone too, open **App Settings**, go to **Backup**, and choose **Delete all EnviousWispr data** first. This removes your History, recordings, meetings, words, snippets, keys and downloaded models.
+1. If you want your data gone too, open **App Settings**, go to **Backup**, and choose **Delete all EnviousWispr data** first. This removes your History, recordings, meetings, settings, words, snippets, keys and the models EnviousWispr downloaded. Models kept by Ollama and files you exported stay.
 2. Open Windows **Settings**, then **Apps**, then **Installed apps**. Find **EnviousWispr** and choose **Uninstall**.
 
 Without step 1, your data stays on your PC, and a new install finds it again.

@@ -22,7 +22,7 @@ export default {
   rival: { name: 'Dragon', mark: '/home/marks/dragon.png' },
   lead: 'There is no Dragon app for the Mac today. Compare EnviousWispr on Mac, Windows and Android with Dragon on a Windows PC across pricing, accuracy, and daily workflow.',
   answer:
-    'Choose EnviousWispr if you want free dictation on your Mac, with AI polish and your audio kept on the Mac. Choose Dragon if you work on a Windows PC and want to edit and run commands by voice, or need its legal or medical products.',
+    'Choose EnviousWispr if you want free dictation on a Mac or a Windows 11 PC, with AI polish and your audio kept on your computer. Choose Dragon if you want to edit and run commands by voice on a Windows PC, or need its legal or medical products.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [
@@ -33,7 +33,7 @@ export default {
     { id: 'polish', win: 'ours', row: 'Types and formats your words', head: 'It formats as you go', text: 'Dragon writes your words as you speak and can format dates, numbers and addresses. You can say each comma and period, or turn on automatic commas and periods.', visual: { alt: 'On a Windows PC with automatic commas and periods turned on, Dragon types the spoken words and adds punctuation.', stays: 'Let’s do coffee at two, actually three.', added: true, where: 'Dragon on a Windows PC', did: ['Punctuation', 'Formatting'] }, why: 'Both format your words. EnviousWispr can also tidy them with the AI you pick.' },
     { id: 'privacy', win: 'even', row: 'v16 on the PC, Anywhere in the cloud', head: 'It depends on the edition', text: 'Dragon Professional v16 is installed on your Windows PC. It needs the internet to download and activate. The Anywhere editions are cloud-hosted on Microsoft Azure.', visual: { alt: 'With Dragon Professional v16, speech becomes text on the Windows PC.', app: 'Dragon v16 on a Windows PC' }, why: 'Dragon v16 and EnviousWispr are installed on your own computer. Dragon’s Anywhere editions use the cloud.' },
     { id: 'dictionary', win: 'theirs', row: 'Learns, and you can train it', head: 'You can train your Dragon', text: 'Dragon learns from your corrections. On a Windows PC you can add words, train how you say them and import word lists. Dragon Legal comes with a legal vocabulary.', visual: { alt: 'A word is typed into the Dragon vocabulary on a Windows PC and added.', app: 'Vocabulary, on a Windows PC', list: ['Hrkach', 'DPS'], note: 'You can also train how a word sounds.' }, why: 'Dragon gives you more ways to teach it. EnviousWispr can learn a word from a normal fix.' },
-    { id: 'files', win: 'ours', row: 'Audio files, one voice, Windows PC', head: 'It transcribes recordings', text: 'Dragon Professional v16 turns WAV, MP3, WMA, DSS, DS2 and M4A recordings into text on a Windows PC. It works with one speaker’s voice, and can process files in batches.', visual: { alt: 'An audio memo becomes text on a Windows PC. Dragon takes WAV, MP3, M4A, WMA, DSS and DS2 files.', file: 'memo.mp3', lines: ['Notes from the site visit.', 'The new roof looks good.'], formatsTitle: 'It takes', formats: ['WAV', 'MP3', 'M4A', 'WMA', 'DSS', 'DS2'], speakers: 'none', note: 'One voice, on a Windows PC.' }, why: 'EnviousWispr also takes video, labels the speakers and saves subtitles.' },
+    { id: 'files', win: 'ours', row: 'Audio files, one voice, Windows PC', head: 'It transcribes recordings', text: 'Dragon Professional v16 turns WAV, MP3, WMA, DSS, DS2 and M4A recordings into text on a Windows PC. It works with one speaker’s voice, and can process files in batches.', visual: { alt: 'An audio memo becomes text on a Windows PC. Dragon takes WAV, MP3, M4A, WMA, DSS and DS2 files.', file: 'memo.mp3', lines: ['Notes from the site visit.', 'The new roof looks good.'], formatsTitle: 'It takes', formats: ['WAV', 'MP3', 'M4A', 'WMA', 'DSS', 'DS2'], speakers: 'none', note: 'One voice, on a Windows PC.' }, why: 'EnviousWispr also takes video and saves subtitles. On a Mac it labels the speakers too.' },
   ],
   cost: {
     big: 'Ask', per: 'Nuance shows no price for Dragon Professional v16',
@@ -42,8 +42,8 @@ export default {
   more: [
     ['Legal and medical', 'No special editions', 'Dragon Legal, Dragon Medical One and Dragon Copilot'],
     ['To get started', 'No account', 'Internet to download and activate v16'],
-    ['Hands-free', 'Double-press to lock recording', 'Voice control of a Windows PC'],
-    ['Your recordings', 'Saved on your Mac, if you leave saving on', '“Play that back” plays your dictated audio'],
+    ['Hands-free', 'Mac: double-press to lock. Windows: hold Ctrl + Win and press Space', 'Voice control of a Windows PC'],
+    ['Your recordings', 'Saved on your computer, if you leave saving on', '“Play that back” plays your dictated audio'],
     ['For teams', 'No team features', 'Shared words and commands, managed centrally'],
     ['Phone', 'Android app, free', 'Dragon Anywhere app off sale since July 2026'],
   ],

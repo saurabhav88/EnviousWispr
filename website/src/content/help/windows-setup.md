@@ -9,7 +9,7 @@ related: ["windows-requirements", "windows-updates-and-removal", "windows-privac
 updated: 2026-12-30
 deflection: "never_intervene"
 ---
-Setting up EnviousWispr on Windows takes a few minutes: run the installer, follow six short steps, and say your first sentence. Speech recognition runs on your PC, so your voice never leaves it.
+To set up EnviousWispr on Windows, run the installer, follow a short setup, and say your first sentence. Speech recognition runs on your PC, so your voice never leaves it.
 
 ### Install the app
 
@@ -24,12 +24,11 @@ EnviousWispr opens when the installer is done. You also find it in the Start men
 1. Press **Set up dictation** and choose the languages you speak.
 2. Pick a speech model. Setup suggests one for your languages. Parakeet Ultra is a 638 MB download.
 3. Pick AI polish. Setup suggests the EG-1 size that fits your PC memory and graphics. You can also use your own OpenAI, Claude or Gemini account, or go on without AI polish.
-4. Allow the microphone.
-5. Keep **Ctrl + Win** as your dictation key, or choose another one.
-6. Try a practice sentence. Hold the key, speak, and let go.
+4. When you see **Downloading your models**, press **Continue**. The downloads keep running while you finish the other steps.
+5. Allow the microphone.
+6. Keep **Ctrl + Win** as your dictation key, or choose another one.
+7. Try a practice sentence. Hold the key, speak, and let go. Then press **Start using EnviousWispr**.
 
-The downloads keep running while you finish the other steps.
+### Dictate
 
-### Dictate in any app
-
-Click where you want the text. Hold **Ctrl + Win**, speak, and let go. Press **Space** while you hold the keys to keep recording with your hands free. If Windows blocks the paste, your text waits on the clipboard, so press **Ctrl + V**.
+Click where you want the text. Hold **Ctrl + Win**, speak, and let go. Press **Space** while you hold the keys to keep recording with your hands free. If an app does not accept the paste, your text waits on the clipboard, so press **Ctrl + V**.
