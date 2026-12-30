@@ -197,4 +197,51 @@ struct MeetingLiveOverlayControllerTests {
         for: active, recordingMeetingID: meetingID)
         == "Latest words here")
   }
+
+  @Test("NotesTextView claims first click and does not drag the Notes Overlay panel")
+  func notesTextViewFocusOverrides() {
+    let view = NotesTextView()
+    #expect(view.mouseDownCanMoveWindow == false)
+    #expect(view.acceptsFirstMouse(for: nil) == true)
+  }
+
+  @Test("Changing the overlay mode clears session collapse, expand, and hide overrides")
+  func modeChangeClearsSessionOverride() {
+    let meetingID = UUID()
+    let startedAt = Date(timeIntervalSince1970: 1_700_000_000)
+    let suite = UserDefaults(suiteName: "ew.tests.5746.override.\(UUID().uuidString)")!
+    let settings = SettingsManager(defaults: suite)
+    settings.meetingLiveOverlayMode = MeetingLiveOverlayMode.notesOverlay.rawValue
+    var phase: MeetingCoordinator.Phase = .recording(meetingID: meetingID, startedAt: startedAt)
+    let controller = MeetingLiveOverlayController(
+      dependencies: .init(
+        settings: settings,
+        meetingPhase: { phase },
+        notes: StubNotes(),
+        stopMeeting: { phase = .idle },
+        openMeeting: { _ in },
+        makePillPanel: { FakePanel() },
+        makeNotesPanel: { FakePanel() },
+        visibleFrames: { [CGRect(x: 0, y: 0, width: 1440, height: 900)] }))
+
+    controller.reconcile()
+    #expect(controller.surface == .notes(meetingID: meetingID, startedAt: startedAt))
+
+    // Collapse -> Max Stealth -> Notes Overlay must restore Notes Overlay, not stale pill.
+    controller.collapseToPill()
+    #expect(controller.surface == .pill(meetingID: meetingID, startedAt: startedAt))
+    settings.meetingLiveOverlayMode = MeetingLiveOverlayMode.maxStealth.rawValue
+    controller.reconcile()
+    #expect(controller.surface == .hidden)
+    settings.meetingLiveOverlayMode = MeetingLiveOverlayMode.notesOverlay.rawValue
+    controller.reconcile()
+    #expect(controller.surface == .notes(meetingID: meetingID, startedAt: startedAt))
+
+    // Hide -> switch mode must show the newly selected mode.
+    controller.hideForCurrentMeeting()
+    #expect(controller.surface == .hidden)
+    settings.meetingLiveOverlayMode = MeetingLiveOverlayMode.floatingPill.rawValue
+    controller.reconcile()
+    #expect(controller.surface == .pill(meetingID: meetingID, startedAt: startedAt))
+  }
 }

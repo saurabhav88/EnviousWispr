@@ -530,6 +530,18 @@ struct MeetingStartFlowTests {
     #expect(rig.starts == [.hotkey])
   }
 
+  @Test("hotkey and menu starts reveal the EnviousMeet page when start is refused or fails")
+  func hotkeyAndMenuRefusalShowMeetingPage() async {
+    for entry in [MeetingEntryPoint.hotkey, .menu] {
+      let rig = Rig()
+      rig.explained = true
+      rig.onStart = { .refused(.microphoneDenied) }
+      let outcome = await rig.flow.requestStart(from: entry)
+      #expect(outcome == .started(.refused(.microphoneDenied)))
+      #expect(rig.pageShown == 1)
+    }
+  }
+
   @Test("setup reset while the explainer waits: Continue records nothing")
   func lockedContinueRecordsNothing() async {
     let rig = Rig()

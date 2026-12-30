@@ -104,10 +104,15 @@ final class MeetingLiveOverlayController {
     }
   }
 
+  private enum SessionChoice {
+    case hidden
+    case pill
+    case notes
+  }
+
   private(set) var surface: ShownSurface = .hidden
-  private var hiddenMeetingID: UUID?
-  private var overrideExpandedMeetingID: UUID?
-  private var overrideCollapsedMeetingID: UUID?
+  private var sessionOverride: (meetingID: UUID, mode: MeetingLiveOverlayMode, choice: SessionChoice)?
+  private var lastMode: MeetingLiveOverlayMode?
   private var observing = false
   private var suppressingMoveSave = false
 
@@ -136,54 +141,59 @@ final class MeetingLiveOverlayController {
   func reconcile() {
     let phase = deps.meetingPhase()
     let mode = MeetingLiveOverlayMode.parse(deps.settings.meetingLiveOverlayMode)
+    apply(phase: phase, mode: mode)
+  }
+
+  private func apply(phase: MeetingCoordinator.Phase, mode: MeetingLiveOverlayMode) {
+    if lastMode != mode {
+      sessionOverride = nil
+      lastMode = mode
+    }
     guard case .recording(let meetingID, let startedAt) = phase else {
-      hiddenMeetingID = nil
-      overrideExpandedMeetingID = nil
-      overrideCollapsedMeetingID = nil
+      sessionOverride = nil
       hideAll()
       return
     }
-    guard mode != .maxStealth, hiddenMeetingID != meetingID else {
+    if sessionOverride?.meetingID != meetingID || sessionOverride?.mode != mode {
+      sessionOverride = nil
+    }
+    guard mode != .maxStealth else {
       hideAll()
       return
     }
-    let showNotes: Bool
-    if overrideExpandedMeetingID == meetingID {
-      showNotes = true
-    } else if overrideCollapsedMeetingID == meetingID {
-      showNotes = false
-    } else {
-      showNotes = (mode == .notesOverlay)
-    }
-    if showNotes {
-      presentNotes(meetingID: meetingID, startedAt: startedAt)
-    } else {
+    let effectiveChoice: SessionChoice =
+      sessionOverride?.choice ?? (mode == .notesOverlay ? .notes : .pill)
+    switch effectiveChoice {
+    case .hidden:
+      hideAll()
+    case .pill:
+      guard surface != .pill(meetingID: meetingID, startedAt: startedAt) else { return }
       presentPill(meetingID: meetingID, startedAt: startedAt)
+    case .notes:
+      guard surface != .notes(meetingID: meetingID, startedAt: startedAt) else { return }
+      presentNotes(meetingID: meetingID, startedAt: startedAt)
     }
   }
 
   func expandToNotes() {
-    guard case .recording(let meetingID, let startedAt) = deps.meetingPhase() else { return }
-    hiddenMeetingID = nil
-    overrideCollapsedMeetingID = nil
-    overrideExpandedMeetingID = meetingID
-    presentNotes(meetingID: meetingID, startedAt: startedAt)
+    setOverride(.notes)
   }
 
   func collapseToPill() {
-    guard case .recording(let meetingID, let startedAt) = deps.meetingPhase() else { return }
-    hiddenMeetingID = nil
-    overrideExpandedMeetingID = nil
-    overrideCollapsedMeetingID = meetingID
-    presentPill(meetingID: meetingID, startedAt: startedAt)
+    setOverride(.pill)
   }
 
   /// Hides only the current recording's overlay without stopping the recording.
   func hideForCurrentMeeting() {
-    if case .recording(let meetingID, _) = deps.meetingPhase() {
-      hiddenMeetingID = meetingID
-    }
-    hideAll()
+    setOverride(.hidden)
+  }
+
+  private func setOverride(_ choice: SessionChoice) {
+    guard case .recording(let meetingID, _) = deps.meetingPhase() else { return }
+    let mode = MeetingLiveOverlayMode.parse(deps.settings.meetingLiveOverlayMode)
+    lastMode = mode
+    sessionOverride = (meetingID: meetingID, mode: mode, choice: choice)
+    reconcile()
   }
 
   func stopRecording() {
@@ -199,13 +209,17 @@ final class MeetingLiveOverlayController {
 
   private func reconcileAndTrack() {
     guard observing else { return }
-    withObservationTracking {
-      reconcile()
+    let state = withObservationTracking {
+      (
+        phase: deps.meetingPhase(),
+        mode: MeetingLiveOverlayMode.parse(deps.settings.meetingLiveOverlayMode)
+      )
     } onChange: { [weak self] in
       Task { @MainActor [weak self] in
         self?.reconcileAndTrack()
       }
     }
+    apply(phase: state.phase, mode: state.mode)
   }
 
   // MARK: - Panel lifecycle (retained, orderOut only, zero .close())

@@ -293,6 +293,14 @@ final class MeetingStartFlow {
     let recordingID: UUID?
     if case .recording(let id) = result { recordingID = id } else { recordingID = nil }
     settle(request, recordingID: recordingID)
+    if !fromCallPanel, route == .menu || route == .hotkey {
+      switch result {
+      case .refused, .failed:
+        deps.showMeetingPage()
+      case .recording, .superseded, .notIdle:
+        break
+      }
+    }
     return .started(result)
   }
 

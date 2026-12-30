@@ -540,7 +540,6 @@ public final class HotkeyService {
     didSet {
       if toggleMeetingBinding != oldValue { invalidateQuickTapDiagnostics() }
       configureEngine()
-      if toggleMeetingBinding != oldValue { reconcileAppShortcutRegistrations() }
     }
   }
 
