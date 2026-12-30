@@ -236,7 +236,7 @@ package actor TranscribeCppPreviewRuntime {
       meetingSpeech: liveSpeechDetector.map {
         TranscribeCppRollingSession.MeetingSpeech(makeDetector: $0, decodeFrom: decodeFrom)
       },
-      audioAvailable: onTranscript != nil ? audioAvailable : nil)
+      audioAvailable: audioAvailable)
   }
 
   /// Whether a model is currently held. Lets a caller assert residency rather than infer it.

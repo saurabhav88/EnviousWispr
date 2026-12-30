@@ -1609,6 +1609,7 @@ struct TranscribeCppRollingSessionTests {
     await Self.within("second decode finished") { await s.cyclesCompleted(reach: 2) }
     let elapsed = ContinuousClock.now - released
     #expect(elapsed < .seconds(2), "buffered wake should run promptly, took \(elapsed)")
+    #expect(await s.decodeCountForTests == 2)
     continuation.finish()
     await s.cancel()
   }

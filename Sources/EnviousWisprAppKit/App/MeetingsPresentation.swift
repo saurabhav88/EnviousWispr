@@ -64,7 +64,11 @@ enum MeetingsPresentation {
     _ lines: [LiveWordsAssembler.Line], labels: MeetingLiveSpeakerLabels
   ) -> [LiveBlock] {
     var blocks: [LiveBlock] = []
-    for line in lines {
+    // #5749: partition before assigning speaker headers so trailing provisional rows always keep
+    // their own header when concurrent mic and call speech interleave.
+    let orderedLines =
+      lines.filter { $0.kind != .provisional } + lines.filter { $0.kind == .provisional }
+    for line in orderedLines {
       var runStart = 0
       var current: (key: LiveWordsAssembler.LiveSpeakerKey, text: String, startMs: Int)?
       func flush() {
@@ -146,12 +150,7 @@ enum MeetingsPresentation {
       }
     }
     flush()
-    // #5749: keep finalized/uncertain rows in chronological order and pin active provisional
-    // rows (preserving each track's own id) separately at the bottom so concurrent mic and call
-    // speech never jump behind each other's committed lines.
-    let settled = rows.filter { $0.kind != .provisional }
-    let provisional = rows.filter { $0.kind == .provisional }
-    return settled + provisional
+    return rows
   }
 
   /// When a run starts: its first piece's written audio position, so a later speaker in a long

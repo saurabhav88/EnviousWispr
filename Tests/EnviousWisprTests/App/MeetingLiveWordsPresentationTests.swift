@@ -296,5 +296,6 @@ struct MeetingLiveWordsPresentationTests {
     #expect(
       rows.map(\.id) == ["callSound-line-1", "microphone-provisional", "callSound-provisional"])
     #expect(rows.map(\.kind) == [.confirmed, .provisional, .provisional])
+    #expect(rows.map { $0.header?.speaker } == [.unresolved, .you, .unresolved])
   }
 }
