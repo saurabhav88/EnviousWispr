@@ -1,4 +1,6 @@
 import AppKit
+import EnviousWisprAppKitTestSupport
+import EnviousWisprServices
 import Foundation
 import SwiftUI
 import Testing
@@ -199,5 +201,16 @@ struct HistoryMeetingAfterViewTests {
     #expect(header(offered: 500, tabs: 208, words: 169, short: 120) == CGSize(width: 500, height: 37))
     #expect(header(offered: 379, tabs: 208, words: 169, short: 120) == CGSize(width: 379, height: 50))
     #expect(header(offered: 379, tabs: 298, words: 228, short: 167) == CGSize(width: 379, height: 76))
+  }
+
+  @Test("custom summary templates sheet lays out within its 620pt width")
+  func templatesSheetLaysOutCleanly() {
+    let defaults = TestDefaults.suite("templatesSheetLaysOutCleanly")
+    let settings = SettingsManager(defaults: defaults)
+    let view = MeetingSummaryTemplatesSheet().environment(settings)
+    let size = NSHostingController(rootView: view).sizeThatFits(
+      in: CGSize(width: 620, height: 800))
+    #expect(size.width <= 621)
+    #expect(size.height >= 310)
   }
 }

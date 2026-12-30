@@ -54,6 +54,29 @@
         }
       }
     },
+    "Add section" : {
+      "comment" : "Meeting summary templates sheet: add a section heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir sección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une section"
+          }
+        }
+      }
+    },
     "Almost there. A few quick permissions." : {
       "comment" : "EnviousMeet setup: permissions title.",
       "localizations" : {
@@ -652,6 +675,98 @@
         }
       }
     },
+    "Custom summary templates" : {
+      "comment" : "Meeting summary templates sheet: title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Zusammenfassungsvorlagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plantillas de resumen personalizadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles de résumé personnalisés"
+          }
+        }
+      }
+    },
+    "Custom templates..." : {
+      "comment" : "History meeting summary: opens the custom summary templates editor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Vorlagen..."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plantillas personalizadas..."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles personnalisés..."
+          }
+        }
+      }
+    },
+    "Delete %@" : {
+      "comment" : "Meeting summary templates sheet: delete button VoiceOver label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@"
+          }
+        }
+      }
+    },
+    "Delete template" : {
+      "comment" : "Meeting summary templates sheet: delete button tooltip.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlage löschen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar plantilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le modèle"
+          }
+        }
+      }
+    },
     "Download and switch to EG-M" : {
       "comment" : "EnviousMeet EG-M upgrade card: button when EG-M must download first.",
       "localizations" : {
@@ -671,6 +786,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargar y cambiar a EG-M"
+          }
+        }
+      }
+    },
+    "e.g. Board Update" : {
+      "comment" : "Meeting summary templates sheet: name placeholder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "z. B. Vorstands-Update"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "p. ej. Actualización de junta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ex. Point de direction"
           }
         }
       }
@@ -717,6 +855,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EG-M ya está descargado en tu Mac. Cambia desde Apple Intelligence para obtener resúmenes mucho más fiables en reuniones de más de 30 minutos."
+          }
+        }
+      }
+    },
+    "Enter a template name and at least one section heading." : {
+      "comment" : "Meeting summary templates sheet: validation error.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib einen Vorlagennamen und mindestens eine Abschnittsüberschrift ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce un nombre de plantilla y al menos un encabezado de sección."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez un nom de modèle et au moins un titre de section."
           }
         }
       }
@@ -947,6 +1108,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun passage proche trouvé"
+          }
+        }
+      }
+    },
+    "No custom templates yet. Create one to reuse your preferred sections." : {
+      "comment" : "Meeting summary templates sheet: empty state.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine eigenen Vorlagen. Erstelle eine, um deine bevorzugten Abschnitte wiederzuverwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay plantillas personalizadas. Crea una para reutilizar tus secciones preferidas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun modèle personnalisé pour le moment. Créez-en un pour réutiliser vos sections préférées."
           }
         }
       }
@@ -1585,6 +1769,29 @@
         }
       }
     },
+    "Optional focus guidance" : {
+      "comment" : "Meeting summary templates sheet: guidance field label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionale Schwerpunkthinweise"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orientación opcional de enfoque"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indications d'orientation facultatives"
+          }
+        }
+      }
+    },
     "Optional. Lets EnviousMeet show who's speaking in Zoom, Teams and Meet." : {
       "comment" : "EnviousMeet setup: why Accessibility helps. App names are not translated.",
       "localizations" : {
@@ -2041,6 +2248,75 @@
         }
       }
     },
+    "Remove section" : {
+      "comment" : "Meeting summary templates sheet: remove section VoiceOver label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar sección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la section"
+          }
+        }
+      }
+    },
+    "Replace summary" : {
+      "comment" : "History meeting summary: confirms regenerating over user edits.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassung ersetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar resumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le résumé"
+          }
+        }
+      }
+    },
+    "Replace your edited summary?" : {
+      "comment" : "History meeting summary: confirms replacing a user-edited summary with the updated template.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bearbeitete Zusammenfassung ersetzen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Reemplazar tu resumen editado?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer votre résumé modifié ?"
+          }
+        }
+      }
+    },
     "Runs on this Mac, offline" : {
       "comment" : "AI Polish, Why use EG-1: title of the first text, about where it runs.",
       "localizations" : {
@@ -2064,6 +2340,29 @@
         }
       }
     },
+    "Save template" : {
+      "comment" : "Meeting summary templates sheet: save new template.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlage speichern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar plantilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer le modèle"
+          }
+        }
+      }
+    },
     "Save timed subtitles for your video as an SRT file." : {
       "comment" : "Transcribe a File, Choose a file step: what the subtitle feature card does. SRT is a subtitle file type.",
       "localizations" : {
@@ -2083,6 +2382,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrez des sous-titres synchronisés pour votre vidéo dans un fichier SRT."
+          }
+        }
+      }
+    },
+    "Section heading" : {
+      "comment" : "Meeting summary templates sheet: section heading placeholder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnittsüberschrift"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encabezado de sección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titre de section"
+          }
+        }
+      }
+    },
+    "Sections (up to 8)" : {
+      "comment" : "Meeting summary templates sheet: sections label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitte (bis zu 8)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secciones (hasta 8)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sections (jusqu'à 8)"
           }
         }
       }
@@ -2474,6 +2819,52 @@
         }
       }
     },
+    "Summary template" : {
+      "comment" : "History meeting summary: tooltip for the template picker menu.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassungsvorlage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plantilla de resumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle de résumé"
+          }
+        }
+      }
+    },
+    "Summary template: %@" : {
+      "comment" : "History meeting summary: VoiceOver label for the template picker menu.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassungsvorlage: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plantilla de resumen: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle de résumé : %@"
+          }
+        }
+      }
+    },
     "Switch from Apple Intelligence to EG-M for much more reliable summaries on 30+ minute meetings. Runs offline on your Mac (one-time %@ download)." : {
       "comment" : "EnviousMeet EG-M upgrade card: body disclosing the one-time download size.",
       "localizations" : {
@@ -2516,6 +2907,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar a EG-M"
+          }
+        }
+      }
+    },
+    "Template changed" : {
+      "comment" : "History meeting summary: chip shown when the active template was edited.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlage geändert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plantilla modificada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle modifié"
+          }
+        }
+      }
+    },
+    "Template name" : {
+      "comment" : "Meeting summary templates sheet: name field label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlagenname"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de plantilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du modèle"
+          }
+        }
+      }
+    },
+    "Templates shape the sections and focus of your summary. They never override grounding rules or change Auto summaries." : {
+      "comment" : "Meeting summary templates sheet: guardrails disclosure.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlagen bestimmen Abschnitte und Schwerpunkt deiner Zusammenfassung. Sie hebeln niemals die Faktenregeln aus und ändern keine Auto-Zusammenfassungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las plantillas definen las secciones y el enfoque de tu resumen. Nunca anulan las reglas de fidelidad ni cambian los resúmenes en modo Auto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modèles définissent les sections et l'orientation de votre résumé. Ils ne remplacent jamais les règles de fiabilité et ne modifient pas les résumés Auto."
           }
         }
       }
@@ -3091,6 +3551,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactiva “Vista previa en tiempo real”."
+          }
+        }
+      }
+    },
+    "Update template" : {
+      "comment" : "Meeting summary templates sheet: update existing template.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorlage aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar plantilla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour le modèle"
           }
         }
       }
@@ -26807,7 +27290,7 @@
       }
     },
     "Done" : {
-      "comment" : "AI Polish, Ollama: closes the model list sheet.\nBlocked words window: closes the window.\nClose audio cleanup.\nHistory change details: closes the details.\nHistory: leaves selection mode (the Select button while selecting).\nLive Preview settings: catalog done button.\nSpoken punctuation window: button that closes the window.\nTranscribe a File: a step name in the step bar.\nVoiceOver: an Ollama setup step that is finished.",
+      "comment" : "AI Polish, Ollama: closes the model list sheet.\nBlocked words window: closes the window.\nClose audio cleanup.\nHistory change details: closes the details.\nHistory: leaves selection mode (the Select button while selecting).\nLive Preview settings: catalog done button.\nMeeting summary templates sheet: close.\nSpoken punctuation window: button that closes the window.\nTranscribe a File: a step name in the step bar.\nVoiceOver: an Ollama setup step that is finished.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -44190,7 +44673,7 @@
       }
     },
     "New" : {
-      "comment" : "History comparison sheet: the new text's column.",
+      "comment" : "History comparison sheet: the new text's column.\nMeeting summary templates sheet: start a new template.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -56543,6 +57026,29 @@
         }
       }
     },
+    "Write again" : {
+      "comment" : "History meeting summary: regenerates with the updated template definition.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu schreiben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a escribir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réécrire"
+          }
+        }
+      }
+    },
     "You skipped %@ 3 times in the last 14 days. Turning off call detection for %@ also stops automatic recording for it." : {
       "comment" : "EnviousMeet: shown after the third Not now for one app within 14 days; the app's name twice. Explains automatic recording stops too.",
       "localizations" : {
@@ -56572,6 +57078,52 @@
         }
       }
     },
+    "Your current summary stays until the new version is ready." : {
+      "comment" : "History meeting summary: shown while an alternate template generates.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine aktuelle Zusammenfassung bleibt erhalten, bis die neue Version fertig ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu resumen actual permanece hasta que la nueva versión esté lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre résumé actuel reste affiché jusqu'à ce que la nouvelle version soit prête."
+          }
+        }
+      }
+    },
+    "Your manual edits to this summary version will be replaced." : {
+      "comment" : "History meeting summary: explains what Replace summary does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine manuellen Änderungen an dieser Zusammenfassungsversion werden ersetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus ediciones manuales en esta versión del resumen serán reemplazadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos modifications manuelles sur cette version du résumé seront remplacées."
+          }
+        }
+      }
+    },
     "Your regular cleanup settings still apply." : {
       "comment" : "Transcribe a File: on the AI polish page, and on Set up when polish is off; the person's own cleanup switches decide what runs.",
       "localizations" : {
@@ -56591,6 +57143,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos réglages de nettoyage habituels continuent de s’appliquer."
+          }
+        }
+      }
+    },
+    "Your templates" : {
+      "comment" : "Meeting summary templates sheet: saved templates header.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Vorlagen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus plantillas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos modèles"
           }
         }
       }
