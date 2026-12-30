@@ -479,15 +479,22 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
     let wakeStream = publication?.onTranscript != nil ? audioAvailable : nil
     var wakeIterator = wakeStream?.makeAsyncIterator()
     var lastCycleStart: ContinuousClock.Instant?
+    var retryOnCadence = false
     while live {
       if wakeIterator != nil {
-        guard await wakeIterator?.next() != nil else { break }
-        guard live else { break }
-        if let lastCycleStart {
-          let elapsed = ContinuousClock.now - lastCycleStart
-          if elapsed < Self.previewMinLoopGap {
-            try? await Task.sleep(for: Self.previewMinLoopGap - elapsed)
-            guard live else { break }
+        if retryOnCadence {
+          retryOnCadence = false
+          try? await Task.sleep(for: max(cadence, Self.previewMinLoopGap))
+          guard live else { break }
+        } else {
+          guard await wakeIterator?.next() != nil else { break }
+          guard live else { break }
+          if let lastCycleStart {
+            let elapsed = ContinuousClock.now - lastCycleStart
+            if elapsed < Self.previewMinLoopGap {
+              try? await Task.sleep(for: Self.previewMinLoopGap - elapsed)
+              guard live else { break }
+            }
           }
         }
         lastCycleStart = ContinuousClock.now
@@ -569,6 +576,8 @@ package actor TranscribeCppRollingSession: WhisperIncrementalSession {
       } catch {
         guard live else { break }
         loopDecodeInFlight = false
+        // Retry refused/failed decodes on cadence even if no new audio arrives (#5749).
+        retryOnCadence = true
         // The preview's refusals (heart busy, preempted) are expected every time the heart
         // works; it keeps its last text and tries again next cycle, so only the heart logs.
         if publication == nil {
