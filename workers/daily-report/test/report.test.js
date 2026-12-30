@@ -1641,7 +1641,7 @@ test("source guardrail: onboard-activate's active-user lookup may omit dev exclu
   assert.match(
     onboardActivateQuery,
     /WHERE event = 'onboarding\.completed' AND \$\{prod\} AND \$\{win\}/,
-    "the outer onboarding.completed filter must keep the full production predicate - activeUsersSubquery's env-only shortcut depends on it"
+    "the outer onboarding.completed filter must keep the full production predicate - activeUsersSubquery's shorter Mac production clause depends on it"
   );
 });
 

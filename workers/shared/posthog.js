@@ -89,15 +89,6 @@ export function sqlIdList(ids) {
   return ids.map((id) => `'${String(id).replace(/'/g, "''")}'`).join(", ");
 }
 
-/** Appends the dev-tainted exclusion to a population clause, only if any dev
- * ids exist: an empty list must not produce invalid `NOT IN ()` SQL (#1720).
- * For a population other than the Mac app, which productionClauseFor owns. */
-export function excludingDevIds(clause, devIds) {
-  if (devIds.length === 0) return clause;
-  return `${clause}
-    AND distinct_id NOT IN (${sqlIdList(devIds)})`;
-}
-
 /** Converts a resolved dev-tainted distinct_id list (from resolveDevIds) into
  * the reusable production-filter predicate: the Mac app in production (see
  * MAC_PRODUCTION_CLAUSE), AND (only if any dev ids exist) NOT IN that literal
@@ -112,7 +103,9 @@ export function excludingDevIds(clause, devIds) {
  * and must not produce invalid `NOT IN ()` SQL, hence the empty-list branch
  * (#1720). */
 export function productionClauseFor(devIds) {
-  return excludingDevIds(MAC_PRODUCTION_CLAUSE, devIds);
+  if (devIds.length === 0) return MAC_PRODUCTION_CLAUSE;
+  return `${MAC_PRODUCTION_CLAUSE}
+    AND distinct_id NOT IN (${sqlIdList(devIds)})`;
 }
 
 /** Resolves the whole-history dev-tainted distinct_id list ONCE per report run

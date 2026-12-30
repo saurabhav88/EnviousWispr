@@ -229,15 +229,18 @@ the daily report's per-day shape:
 
 ```
 160 people used EnviousWispr this week.
-3 Windows direct installs dictated this week.
 43 people began setting up.
 40 people finished setting up. Of those, 35 also dictated.
+
+Dev machines are excluded from every number above.
+3 Windows direct installs dictated this week, our own test PCs included.
 ```
 
 Every number is the Mac app, except the Windows line. That line is its own query
 (`windowsDirectSql`): distinct installs with a successful dictation in the week,
-`app = 'enviouswispr-windows'`, `packaging = 'direct'`, production, dev machines
-excluded. It is left out when the count is 0, and says "temporarily unavailable"
+`app = 'enviouswispr-windows'`, `packaging = 'direct'`, production. Local Windows
+builds report `development` and stay out. Our own PCs with the released app are
+counted, because Windows builds carry no `-dev` version. The line is left out when the count is 0, and says "temporarily unavailable"
 when its query fails.
 
 "Used" means at least one successful dictation, not a launch. Someone who opens

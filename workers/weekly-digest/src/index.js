@@ -35,7 +35,6 @@
 
 import {
   MAC_PRODUCTION_CLAUSE,
-  excludingDevIds,
   productionClauseFor,
   querySection,
   resolveDevIds,
@@ -640,16 +639,16 @@ export function appUsageSql(prod, win) {
  * the week: one install is one distinct_id. A population of its own, so it
  * names the Windows app itself and never uses the Mac clause. `packaging` is
  * the Windows client's own stamp (PostHogTelemetryClient.cs): `direct` for the
- * download from our site, `msix` for the Store. */
-export function windowsDirectSql(devIds, win) {
-  const population = excludingDevIds(
-    "properties.environment = 'production' AND properties.app = 'enviouswispr-windows' AND properties.packaging = 'direct'",
-    devIds
-  );
+ * download from our site, `msix` for the Store. No dev-id exclusion: that list
+ * is built from the Mac's `-dev` version suffix, which Windows builds do not
+ * carry. Local Windows builds report `development` and stay out; our own PCs
+ * running the released app are counted, and the digest line says so. */
+export function windowsDirectSql(win) {
   return `SELECT uniqExact(distinct_id) AS installs
     FROM events
     WHERE event = 'dictation.completed' AND properties.result = 'success'
-      AND ${population} AND ${win}`;
+      AND properties.environment = 'production' AND properties.app = 'enviouswispr-windows'
+      AND properties.packaging = 'direct' AND ${win}`;
 }
 
 /** The week's active-user population (successful dictators), used ONCE as an
@@ -974,11 +973,6 @@ export function formatAppUsage(usage, funnel, windows = { installs: 0 }) {
   lines.push(usage
     ? `${n(usage.active)} people used EnviousWispr this week.`
     : `The number of people who used the app was ${UNAVAILABLE}.`);
-  if (!windows) {
-    lines.push(`The number of Windows direct installs that dictated was ${UNAVAILABLE}.`);
-  } else if (windows.installs > 0) {
-    lines.push(`${n(windows.installs)} Windows direct ${windows.installs === 1 ? "install" : "installs"} dictated this week.`);
-  }
   lines.push(usage
     ? `${n(usage.fresh)} people began setting up.`
     : `The number of people who began setting up was ${UNAVAILABLE}.`);
@@ -989,7 +983,13 @@ export function formatAppUsage(usage, funnel, windows = { installs: 0 }) {
   lines.push(funnel
     ? `${n(funnel.onboarded)} people finished setting up. Of those, ${n(funnel.activated)} also dictated.`
     : `Setup and first-dictation figures were ${UNAVAILABLE}.`);
-  lines.push("", "Dev machines are excluded from every number here.");
+  lines.push("", "Dev machines are excluded from every number above.");
+  // Last, so no Mac-only figure can be read as including Windows.
+  if (!windows) {
+    lines.push(`The number of Windows direct installs that dictated was ${UNAVAILABLE}.`);
+  } else if (windows.installs > 0) {
+    lines.push(`${n(windows.installs)} Windows direct ${windows.installs === 1 ? "install" : "installs"} dictated this week, our own test PCs included.`);
+  }
   return lines;
 }
 
@@ -1311,11 +1311,9 @@ export async function runDigest(env, deps = {}) {
   // unbounded whole-history scan. Inheriting the fatal contract would discard
   // three working sections for an app-only dependency.
   let prod = null;
-  let devIds = null;
   const failures = [];
   try {
-    devIds = await resolveDevIds(env, hogqlOpts);
-    prod = productionClauseFor(devIds);
+    prod = productionClauseFor(await resolveDevIds(env, hogqlOpts));
   } catch (err) {
     failures.push(`dev_ids: ${err.message}`);
     console.log(`weekly_digest dev_ids failed, app usage unavailable: ${err.message}`);
@@ -1338,7 +1336,7 @@ export async function runDigest(env, deps = {}) {
     posthogTasks.push(() => querySection(env, speakerLabelsLoadCheckSql(prod, window.win), "speaker_labels_load_check", hogqlOpts));
     posthogTasks.push(() => querySection(env, speakerLabelsFailedMachinesSql(prod, window.win), "speaker_labels_failed_machines", hogqlOpts));
     posthogTasks.push(() => querySection(env, speakerLabelsFailedOsSql(prod, window.win), "speaker_labels_failed_os", hogqlOpts));
-    posthogTasks.push(() => querySection(env, windowsDirectSql(devIds, window.win), "windows_direct", hogqlOpts));
+    posthogTasks.push(() => querySection(env, windowsDirectSql(window.win), "windows_direct", hogqlOpts));
   }
 
   const [posthogOutcome, cfOutcome, ghOutcome, sentryOutcome, ollamaOutcome, cloudOutcome] = await Promise.allSettled([

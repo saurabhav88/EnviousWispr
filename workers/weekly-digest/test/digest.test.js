@@ -1929,32 +1929,29 @@ test("the Mac clause reaches the app queries, the inner active-user subquery inc
 });
 
 test("the Windows query names the Windows direct population and never the Mac clause", async () => {
-  const sql = windowsDirectSql(["dev-a"], "W");
+  const sql = windowsDirectSql("W");
   assert.match(sql, /event = 'dictation\.completed' AND properties\.result = 'success'/);
   assert.match(sql, /properties\.environment = 'production'/);
   assert.match(sql, /properties\.app = 'enviouswispr-windows'/);
   assert.match(sql, /properties\.packaging = 'direct'/);
-  assert.match(sql, /distinct_id NOT IN \('dev-a'\)/);
   assert.doesNotMatch(sql, MAC_ONLY);
   assert.doesNotMatch(sql, BARE_PROP);
-  assert.doesNotMatch(windowsDirectSql([], "W"), /NOT IN/);
-  // The same week and the same dev exclusion as the Mac query, as sent.
+  // The same week as the Mac query, as sent.
   const h = harness();
   await h.run();
   const sent = h.state.sql.find((q) => q.includes("enviouswispr-windows"));
-  assert.match(sent, /distinct_id NOT IN \('dev-a', 'dev-b'\)/);
   assert.ok(sent.includes(resolveWeekWindow(NOW).win), sent);
 });
 
 test("the Windows line reads for 3 and for 1, and is absent for 0", async () => {
   for (const [installs, line] of [
-    [3, "3 Windows direct installs dictated this week."],
-    [1, "1 Windows direct install dictated this week."],
+    [3, "3 Windows direct installs dictated this week, our own test PCs included."],
+    [1, "1 Windows direct install dictated this week, our own test PCs included."],
   ]) {
     const h = harness({ posthog: windowsAnswer(installs) });
     await h.run();
     const text = h.state.posts[0].embeds[3].description;
-    assert.ok(text.includes(`189 people used EnviousWispr this week.\n${line}\n`), text);
+    assert.ok(text.endsWith(`Dev machines are excluded from every number above.\n${line}`), text);
   }
   const h = harness({ posthog: windowsAnswer(0) });
   await h.run();
