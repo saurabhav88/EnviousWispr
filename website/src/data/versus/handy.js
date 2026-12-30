@@ -23,7 +23,7 @@ export default {
   rival: { name: 'Handy', mark: '/home/marks/handy.png' },
   lead: 'Handy and EnviousWispr are both free, open-source apps that turn speech into text on your own computer. Compare them across AI polish, languages, platforms, and everyday dictation.',
   answer:
-    'Choose EnviousWispr if you want AI polish on your normal key, Undo after a cancel, subtitle files and meeting notes on your Mac. Choose Handy if you want a much longer list of speech models, or you use Windows, Linux or an Intel Mac.',
+    'Choose EnviousWispr if you want AI polish on your normal key, Undo after a cancel, subtitle files and meeting notes on your Mac. Choose Handy if you want a much longer list of speech models, or you use Linux or an Intel Mac.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [
@@ -35,7 +35,7 @@ export default {
     { id: 'files', win: 'ours', row: 'Yes, several at once, as text in History', head: 'Files become text in History', text: 'Pick or drop audio and video files, several at once. Each one lands in History, ready to copy. Files skip AI cleanup, and there are no speaker labels or subtitle export.', visual: { alt: 'The text of a video in Handy’s History, with a button to copy it. No speaker names and no subtitle file.', speakers: 'none', formatsTitle: 'In History', formats: ['Copy the text'], note: 'No speaker names and no subtitle files.' }, why: 'EnviousWispr adds speakers, AI polish and subtitle files.' },
     { id: 'meetings', win: 'ours', row: 'No meeting recorder', head: 'Built for dictation', text: 'Handy has no meeting recorder. If you record a meeting with another tool, you can give Handy the file and get the text.', visual: { alt: 'Handy has dictation and file transcripts, and no meeting recorder.', app: 'Handy', none: 'Dictation and files', foot: 'No meeting recorder.' }, why: 'EnviousMeet records the meeting and writes the notes.' },
     { id: 'price', win: 'even', row: 'Free', why: 'Both are free and open source.' },
-    { id: 'devices', win: 'theirs', row: 'Mac, Windows, Linux', head: 'Mac, Windows and Linux', text: 'Handy has builds for Apple silicon and Intel Macs. It also has Windows and Linux builds, for both x64 and Arm.', visual: { devices: [['Mac', 'lap'], ['Windows', 'lap'], ['Linux', 'lap']] }, why: 'Handy runs on Windows, Linux and Intel Macs today.' },
+    { id: 'devices', win: 'theirs', row: 'Mac, Windows, Linux', head: 'Mac, Windows and Linux', text: 'Handy has builds for Apple silicon and Intel Macs. It also has Windows and Linux builds, for both x64 and Arm.', visual: { devices: [['Mac', 'lap'], ['Windows', 'lap'], ['Linux', 'lap']] }, why: 'Both run on Mac and Windows. Handy adds Linux and Intel Macs.' },
   ],
   cost: {
     big: '$0', per: 'Free and open source, with no account',
@@ -61,12 +61,12 @@ export default {
   },
   faqs: [
     { q: 'Is EnviousWispr free, like Handy?', a: 'Yes. Both apps are free and open source, with no account. EnviousWispr has no word limit. If you choose a paid cloud AI for polish or meeting summaries, you pay that provider.' },
-    { q: 'How is EnviousWispr different from Handy?', a: 'EnviousWispr polishes on your normal key, brings back cancelled recordings, makes subtitle files and records meetings. Handy offers many more speech models and also runs on Windows, Linux and Intel Macs.' },
+    { q: 'How is EnviousWispr different from Handy?', a: 'EnviousWispr polishes on your normal key, brings back cancelled recordings, makes subtitle files and records meetings. Handy offers many more speech models and also runs on Linux and Intel Macs.' },
     { q: 'Does Handy have AI cleanup or polish?', a: 'Yes. It is called Post-Processing. You turn it on under Experimental Features, choose a provider and use a second shortcut. It comes with a ready-made prompt that you can edit.' },
     { q: 'Can I use EnviousWispr completely offline?', a: 'Yes. After you download the models, transcription works with no internet. AI polish works offline too with a local choice, such as EG-1, our own model, free, on your Mac.' },
     { q: 'Is EnviousWispr open source like Handy?', a: 'Yes, under a different license. EnviousWispr uses GPLv3, so shared changes must stay open. Handy uses MIT, which allows use in closed products too.' },
     { q: 'Can I import my Handy custom words into EnviousWispr?', a: 'Yes. EnviousWispr can [import your custom words](/help/importing-and-exporting-custom-words/) from Handy on the same Mac. You review the list before anything is added, and Handy’s files are not changed.' },
-    { q: 'Does EnviousWispr work on Windows or Linux like Handy?', a: 'Not today. EnviousWispr runs on Apple Silicon Macs and Android phones, and a Windows app is on its way. Handy runs on Mac, Windows and Linux now.' },
+    { q: 'Does EnviousWispr work on Windows or Linux like Handy?', a: 'On Windows, yes: there is a free [EnviousWispr app for Windows 11](/windows/). There is no Linux version. Handy runs on Mac, Windows and Linux.' },
     { q: 'What Mac do I need for EnviousWispr?', a: 'You need a Mac with Apple Silicon, M1 or later, and macOS 14 Sonoma or later. Intel Macs are not supported. Handy does support Intel Macs.' },
     { q: 'Which speech engines does each app use?', a: 'EnviousWispr has Parakeet Ultra, Cohere Large, Cohere Small and Whisper. Handy’s catalog lists 78 models, including Parakeet, Whisper, Canary, Cohere, Moonshine, Voxtral and SenseVoice. Both turn speech into text on your computer.' },
     { q: 'Can I switch from Handy to EnviousWispr easily?', a: 'Yes. Install EnviousWispr, set your key and import your Handy custom words. Handy’s filler word list, prompts and settings stay behind.' },

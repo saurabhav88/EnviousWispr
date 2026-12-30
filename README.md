@@ -51,7 +51,8 @@ Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_r
 - **Meetings:** click **EnviousMeet** in the sidebar for setup, then start from the menu bar or let it offer when a call begins.
 - **AI polish:** built-in on-device cleanup with **EG-1** (our custom dictation-cleanup models), **Apple Intelligence**, or local **Ollama**, or bring your own **OpenAI**, **Gemini**, or **Claude** key ([How it works](#how-it-works), [Privacy](#privacy)).
 - **Also on Android:** free on-device dictation with **Parakeet Ultra**, **Cohere Small**, **EG-1 Micro** AI polish, **Self-Learning Dictionary**, and **Snippets** right alongside the keyboard you already use on [Google Play](https://play.google.com/store/apps/details?id=com.envi.wispr) ([EnviousWispr for Android](https://enviouswispr.com/android/), Android 13+, 64-bit ARM, 6 GB+ memory; source at [EnviousWispr-Android](https://github.com/Envious-Labs-LLC/EnviousWispr-Android)).
-- **Windows & iPhone (pre-release):** active development in [enviouswispr-windows](https://github.com/Envious-Labs-LLC/enviouswispr-windows) (Windows 11) and [EnviousWispr-iOS](https://github.com/Envious-Labs-LLC/EnviousWispr-iOS) (early Simulator-tested iPhone keyboard; not yet on the App Store).
+- **Also on Windows 11:** free on-device dictation with **Parakeet Ultra**, **Cohere** and **Whisper**, plus **EG-1** AI polish ([EnviousWispr for Windows](https://enviouswispr.com/windows/), 64-bit Intel or AMD; source at [enviouswispr-windows](https://github.com/Envious-Labs-LLC/enviouswispr-windows)).
+- **iPhone (pre-release):** active development in [EnviousWispr-iOS](https://github.com/Envious-Labs-LLC/EnviousWispr-iOS) (early Simulator-tested iPhone keyboard; not yet on the App Store).
 
 ## Proof & Benchmarks
 

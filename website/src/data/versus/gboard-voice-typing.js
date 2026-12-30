@@ -50,7 +50,7 @@ export default {
     ['Spoken shortcuts', 'Snippets expand saved text and links from a spoken trigger', 'Not built into voice typing'],
     ['Hands-free', 'Tap to start; a recording stops at 10 minutes', 'Advanced typing: double tap to keep the mic on'],
     ['Past dictations', 'Searchable History on every supported phone', 'With Personalize for you on, transcripts are saved on Pixel 6+'],
-    ['Other devices', 'Free Mac app too', 'Also on iPhone and iPad'],
+    ['Other devices', 'Free Mac and Windows apps too', 'Also on iPhone and iPad'],
   ],
   faqs: [
     { q: 'Is EnviousWispr a Gboard voice typing alternative?', a: 'It works beside Gboard. You keep Gboard, Samsung Keyboard, or any keyboard you like, and EnviousWispr adds a floating bubble near the text box plus Samsung side-button support on a compatible phone set up to launch it. Tap it, speak, and polished text lands at your cursor.' },

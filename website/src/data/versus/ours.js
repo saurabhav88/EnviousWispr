@@ -46,8 +46,8 @@ export const ours = {
     head: 'Not yet', text: 'AI polish can keep the version you meant when you correct yourself. You cannot select old text and tell the app to change it.',
   },
   devices: {
-    label: 'Devices and teams', ask: 'Where can you use it?', row: 'Mac and Android',
-    head: 'Mac and Android today', text: 'Our Mac app and our Android app are both free. They do not sync with each other. A Windows app is on its way. There are no team features.',
+    label: 'Devices and teams', ask: 'Where can you use it?', row: 'Mac, Windows and Android',
+    head: 'Mac, Windows and Android', text: 'Our apps for Mac, [Windows](/windows/) and [Android](/android/) are all free. They do not sync with each other. There are no team features.',
   },
   models: {
     label: 'Speech models', ask: 'Which speech models can you use?', row: 'Four, all on your Mac',
