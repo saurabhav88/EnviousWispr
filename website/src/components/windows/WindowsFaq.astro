@@ -1,0 +1,12 @@
+---
+import '../../styles/windows/parts.css';
+import { windowsFaq } from '../../data/windows/faq.js';
+import { faqAnswerHtml } from '../../utils/compare-faq.js';
+---
+
+<section class="section wn-section wn-faq" aria-labelledby="windows-faq-title">
+  <div class="wrap">
+    <h2 id="windows-faq-title">Before you <span class="accent-ink">get started.</span></h2>
+    {windowsFaq.map(({ q, a }) => <details><summary>{q}</summary>{a.map((line) => <p set:html={faqAnswerHtml(line)} />)}</details>)}
+  </div>
+</section>

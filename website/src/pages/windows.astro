@@ -3,82 +3,26 @@
 // traces to that repository: README.md, PRIVACY.md, the setup rules
 // (EnviousWispr.Core/Onboarding/WindowsSetupRules.cs) and the engine texts
 // (EnviousWispr.Presentation/EnginePolishPresentation.cs). The pictures show sample text only.
-import { Image } from 'astro:assets';
 import FeatureShell from '../layouts/FeatureShell.astro';
 import WindowsButton from '../components/WindowsButton.astro';
 import WindowsDemo from '../components/WindowsDemo.astro';
-import Icon from '../components/home/Icon.astro';
-import FeatureFaq from '../components/features/FeatureFaq.astro';
+import ClipboardStory from '../components/windows/ClipboardStory.astro';
+import FeatureSpotlight from '../components/windows/FeatureSpotlight.astro';
+import ProcessorArt from '../components/windows/ProcessorArt.astro';
+import PrivacyRoutes from '../components/windows/PrivacyRoutes.astro';
+import WindowsFaq from '../components/windows/WindowsFaq.astro';
 import DownloadClosing from '../components/DownloadClosing.astro';
 import { downloadUrl } from '../data/site-navigation.js';
 import { WINDOWS_APP } from '../data/entities.js';
 import { heroArt } from '../utils/home/hero-art.js';
 import '../styles/android.css';
 import '../styles/windows.css';
-import setupShot from '../assets/windows/setup.png';
 
 // The painted room behind the hero, the same one as on the homepage and /meetings/.
 const art = await heroArt();
 const room = `--room-light:url(${art.light[1].src});--room-dark:url(${art.dark[1].src})`;
-const windowsRepo = 'https://github.com/Envious-Labs-LLC/enviouswispr-windows';
 const description =
   'EnviousWispr, the free dictation app people love on Mac, is now on Windows 11. Speech recognition and EG-1 AI polish run on your PC. No account needed.';
-
-// What people use on the Mac every day, and the Windows app has today. A feature
-// that is on the Mac only stays off this list.
-const favorites = [
-  { icon: 'sparkles', title: 'Clean, finished writing', copy: '“Um” and “uh” disappear, and EG-1 polishes your words offline. Or use your ChatGPT plan, OpenAI, Claude, Gemini or Ollama.' },
-  { icon: 'person', title: 'A dictionary that learns', copy: 'Fix a word once and it can learn your spelling. Add ready-made word packs, or bring your list from Wispr Flow or Handy.' },
-  { icon: 'laptop', title: 'Matches what you see', copy: 'Dictate in English with AI polish on, and names and code like retryCount can match your screen. Email greetings get their own line.' },
-  { icon: 'text', title: 'Snippets', copy: 'Say a short phrase and insert the saved text you type over and over.' },
-  { icon: 'wave', title: 'More than 99 languages', copy: 'Four speech models run on your PC: one for 25 European languages, two for 14 languages including Japanese and Arabic, and Whisper for more than 99.' },
-  { icon: 'undo', title: 'History and Paste Last', copy: 'Find and replay past dictations, or try another model on one. Missed the text box? Paste Last Dictation brings your words back.' },
-  { icon: 'document', title: 'Files into text', copy: 'Turn audio and video recordings into text on your PC, with SRT or WebVTT subtitles.' },
-  { icon: 'list', title: 'Live Preview', copy: 'Watch your words appear while you talk.' },
-  { icon: 'cloud', title: 'Record and translate', copy: 'Talk in one language and get finished text in another, with your own cloud AI account.' },
-];
-
-const builtForWindows = [
-  { icon: 'chip', title: 'No graphics card needed', copy: 'The default speech model runs on your processor. After 30 seconds of speech on a fast desktop PC, the text was ready about 0.3 seconds after letting go, before AI polish.' },
-  { icon: 'box', title: 'Your graphics card can help', copy: 'Cohere, Whisper and EG-1 can use a supported AMD, Intel or NVIDIA card, with nothing extra to install. For Cohere and Whisper, the processor takes over if the card is slow or fails.' },
-  { icon: 'wand', title: 'Setup knows your PC', copy: 'It checks your memory, processor, graphics card and language, then suggests the models that fit.' },
-  { icon: 'laptop', title: 'At home on Windows 11', copy: 'It follows light and dark mode, looks sharp on every monitor, lives in the tray, and can start when you sign in.' },
-  { icon: 'clipboard', title: 'Your clipboard comes back', copy: 'Hold Ctrl + Win, or choose your own keys. After a paste, what you copied before is there again. In remote desktop apps, your text is copied, ready to paste.' },
-  { icon: 'lock', title: 'Keys stored by Windows', copy: 'If you connect a cloud AI account, its key is kept in Windows Credential Manager.' },
-];
-
-const installSteps = [
-  ['Open the download.', 'Run EnviousWispr-Setup.exe. Windows can ask for permission to add a Microsoft component that the app needs. Press Yes.'],
-  ['If a blue box appears.', 'Because this is a new app, Windows can show “Windows protected your PC”. Press More info, check that the publisher is Envious Labs LLC, then press Run anyway.'],
-  ['Follow the setup.', 'EnviousWispr checks your PC, suggests models that fit it, and downloads them for you. Then you try your first dictation.'],
-];
-
-const faqs = [
-  {
-    q: 'Is it the same app as on the Mac?',
-    a: 'It comes from the same people, and it is built for Windows from the ground up. You get the same way to dictate, plus EG-1, Dictionary, Snippets, History and file transcription. There is no account and no sync, so each app keeps its own History and Dictionary.',
-  },
-  {
-    q: 'Is EnviousWispr for Windows free?',
-    a: 'Yes. There is no subscription, trial, account or ads. If you connect your own OpenAI, Anthropic or Google Gemini account for cloud polish, that provider’s charges and terms apply.',
-  },
-  {
-    q: 'Does it work without an internet connection?',
-    a: 'Yes, after setup. Setup downloads a speech model (638 MB for Parakeet Ultra) and, if you want AI polish on your PC, an EG-1 model (517 MB to 3.0 GB). After that, dictation and EG-1 polish work offline.',
-  },
-  {
-    q: 'Do I need a graphics card?',
-    a: 'No. Parakeet Ultra runs on the processor. If you have a supported AMD, Intel or NVIDIA graphics card, Cohere, Whisper and EG-1 can use it.',
-  },
-  {
-    q: 'Which languages can I dictate in?',
-    a: 'Parakeet Ultra covers 25 European languages. Cohere Large and Cohere Small cover 14 languages, including Japanese, Chinese, Korean and Arabic. Whisper covers more than 99.',
-  },
-  {
-    q: 'How do updates work?',
-    a: 'EnviousWispr looks for a new version when it starts and once a day, and tells you when there is one. It installs only when you press the button. Your settings, History and models stay.',
-  },
-];
 
 const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
 ---
@@ -94,111 +38,34 @@ const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
     <div class="windows-room-art" aria-hidden="true"></div>
     <div class="windows-room-shade" aria-hidden="true"></div>
     <div class="product-hero windows-hero wrap">
-    <div class="hero-message">
-      <span class="page-label">EnviousWispr for Windows</span>
-      <h1>Everything you<br />love on Mac.<br /><span class="accent-ink">Now on Windows.</span></h1>
-      <p>
-        EnviousWispr, our free dictation app, is here for Windows 11. Hold a key, talk naturally, let go, and clean writing lands right where you were typing. Your voice stays on your PC, with no account and no subscription.
-      </p>
-      <div class="hero-actions">
-        <WindowsButton source="windows-hero" />
-        <small>Free · Windows 11 · 64-bit Intel or AMD</small>
-        <a class="android-mac-link" href={downloadUrl} data-download-source="windows-hero">On a Mac? Download for Mac</a>
-      </div>
-    </div>
-    <div class="hero-visual">
-      <WindowsDemo />
-    </div>
-    </div>
-  </section>
-
-  <div class="band">
-    <section class="section wrap windows-features" aria-labelledby="windows-favorites-title">
-      <div class="section-top">
-        <div><span class="eyebrow">What you get</span><h2 id="windows-favorites-title">Your daily favorites.<br />Ready on Windows.</h2></div>
-        <p>The tools Mac users reach for every day are here for Windows 11. EG-1 scored 96.8% on <a class="text-link" href="/benchmarks/">our public Mac cleanup test</a>.</p>
-      </div>
-      <ul class="windows-cards">
-        {
-          favorites.map((card) => (
-            <li class="windows-card">
-              <Icon name={card.icon} />
-              <h3>{card.title}</h3>
-              <p>{card.copy}</p>
-            </li>
-          ))
-        }
-        <li class="windows-card windows-card-wide">
-          <div>
-            <Icon name="calendar" />
-            <h3>EnviousMeet <span class="windows-beta">Beta</span></h3>
-          </div>
-          <p>Take meeting notes with no bot in your call. EnviousMeet can notice when a call starts, record it, and write the transcript on your PC. For an optional summary, pick OpenAI, Claude, Gemini or Ollama.</p>
-        </li>
-      </ul>
-    </section>
-  </div>
-
-  <section class="section wrap windows-features" aria-labelledby="windows-built-title">
-    <div class="section-top">
-      <div><span class="eyebrow">Built for Windows</span><h2 id="windows-built-title">Made for Windows 11.<br />Tuned for your PC.</h2></div>
-      <p>We built a real Windows app with Microsoft’s own Windows 11 design tools, and we tuned it for the PC you already have.</p>
-    </div>
-    <ul class="windows-cards">
-      {
-        builtForWindows.map((card) => (
-          <li class="windows-card">
-            <Icon name={card.icon} />
-            <h3>{card.title}</h3>
-            <p>{card.copy}</p>
-          </li>
-        ))
-      }
-    </ul>
-  </section>
-
-  <div class="band">
-    <section class="benefit reverse wrap android-privacy">
-      <div class="benefit-copy">
-        <span class="eyebrow">Privacy</span>
-        <h2>Your voice never<br />leaves your PC.</h2>
-        <p>Speech recognition and EG-1 polish run on your PC. If you choose a cloud AI, your text goes straight to that provider, never your audio.</p>
-        <p>EnviousWispr is free, with no account and no ads. The app is open source under GPLv3. EG-1 is our own free model under the EG-1 Community Model License.</p>
-        <p class="android-links">
-          <a class="text-link" href="/privacy-policy/#windowsapp">Read the privacy policy ↗</a>
-          <a class="text-link" href={windowsRepo} rel="noopener">View the Windows code ↗</a>
+      <div class="hero-message">
+        <span class="page-label">EnviousWispr for Windows</span>
+        <h1>Everything you<br />love on Mac.<br /><span class="accent-ink">Now on Windows.</span></h1>
+        <p>
+          EnviousWispr, our free dictation app, is here for Windows 11. Hold a key, talk naturally, let go, and clean writing lands right where you were typing. Your voice stays on your PC, with no account and no subscription.
         </p>
+        <div class="hero-actions">
+          <WindowsButton source="windows-hero" />
+          <small>Free · Windows 11 · 64-bit Intel or AMD</small>
+          <a class="android-mac-link" href={downloadUrl} data-download-source="windows-hero">On a Mac? Download for Mac</a>
+        </div>
       </div>
-      <div class="benefit-visual">
-        <figure class="windows-shot">
-          <Image src={setupShot} alt="Setup step 2: the suggested speech model, Parakeet, which runs offline on the PC." widths={[720, 1440]} sizes="(max-width: 1000px) 92vw, 640px" />
-        </figure>
+      <div class="hero-visual">
+        <WindowsDemo />
       </div>
-    </section>
-  </div>
-
-  <section class="section wrap windows-install" aria-labelledby="windows-install-title">
-    <div class="section-top">
-      <div><span class="eyebrow">Install</span><h2 id="windows-install-title">Install it<br />in three steps.</h2></div>
-      <p>You need Windows 11 on a 64-bit Intel or AMD PC, a microphone, and an internet connection for setup. The installer is about 340 MB.</p>
     </div>
-    <ol class="android-steps">
-      {
-        installSteps.map(([title, copy], i) => (
-          <li>
-            <span>{i + 1}</span>
-            <h3>{title}</h3>
-            <p>{copy}</p>
-          </li>
-        ))
-      }
-    </ol>
   </section>
 
-  <FeatureFaq items={faqs} />
+  <ClipboardStory />
+  <FeatureSpotlight />
+  <ProcessorArt />
+  <PrivacyRoutes />
+  <WindowsFaq />
   <DownloadClosing
-    title="Start talking on Windows."
-    description="Download EnviousWispr for Windows 11, free with no account, and start dictating right where you type."
+    kicker="EnviousWispr for Windows"
+    title="Start talking."
+    titleAccent="We’ll do the typing."
+    description="Free dictation for Windows 11. No account and no subscription."
     source="windows-closing"
     platform="windows"
   />

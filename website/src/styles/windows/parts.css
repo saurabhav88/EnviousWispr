@@ -1,0 +1,192 @@
+/* Parts the /windows/ sections share: a generic Windows app window, the keys and
+ * the recording pill. Colours come from the site tokens, so every part has a
+ * light and a dark look. The pill stays dark in both, as in the app. The pill
+ * and the keys are sized in em: set font-size on them to scale the whole part. */
+.wn-window {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 30px 80px #2714382b, 0 6px 18px #27143814;
+  color: var(--ink);
+  font: 400 16px / 1.5 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
+}
+html[data-theme='dark'] .wn-window {
+  box-shadow: 0 30px 80px #0000006b, 0 0 0 1px #ffffff0a inset;
+}
+.wn-bar {
+  display: flex;
+  height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.wn-caption {
+  display: flex;
+  gap: 22px;
+  color: var(--body);
+}
+.wn-caption svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+}
+
+.wn-keys {
+  display: inline-flex;
+  gap: 0.5em;
+  font: 600 15px / 1 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+.wn-key {
+  display: grid;
+  height: 3.2em;
+  min-width: 3.7em;
+  place-items: center;
+  padding: 0 0.85em;
+  border: 1px solid #595866;
+  border-radius: 0.7em;
+  background: linear-gradient(#41404d, #2d2c37);
+  box-shadow: 0 0.3em 0 #17161d, 0 0.8em 1.3em #1a0b2e4d;
+  color: #fff;
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+}
+html:not([data-theme='dark']) .wn-key {
+  border-color: #cfcbd8;
+  background: linear-gradient(#fff, #f0edf5);
+  box-shadow: 0 0.3em 0 #b9b4c6, 0 0.8em 1.3em #1a0b2e2b;
+  color: #2b2438;
+}
+.wn-keys[data-pressed] .wn-key {
+  border-color: #9a5cf0;
+  box-shadow: 0 0.06em 0 #6a35b8, 0 0 1.4em #a970ff80;
+  transform: translateY(0.24em);
+}
+
+/* The app's Reading Well pill: clock, 24-bar meter, LISTENING, live words. */
+.wn-pill {
+  position: relative;
+  width: 27em;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid #ffffff2b;
+  border-radius: 1.38em;
+  background: #14141c;
+  box-shadow: 0 1em 2.6em #0d061c66;
+  color: #fff;
+  font: 400 15px / 1.4 'Segoe UI', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
+}
+.wn-pill::after {
+  content: '';
+  position: absolute;
+  inset: auto 1.4em 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, #ff2a40, #ff8c00, #ffd700, #adff2f, #00fa9a, #00ffff, #1e90ff, #4169e1, #8a2be2, transparent);
+  opacity: 0.75;
+}
+.wn-pill-top {
+  display: flex;
+  height: 2.25em;
+  align-items: center;
+  gap: 0.85em;
+  padding: 0 1.15em;
+  border-bottom: 1px solid #ffffff1c;
+}
+.wn-clock {
+  font: 600 1em / 1 'Cascadia Mono', ui-monospace, Consolas, monospace;
+}
+.wn-meter {
+  display: flex;
+  height: 1.15em;
+  align-items: center;
+  gap: 0.14em;
+}
+.wn-meter i {
+  width: 0.17em;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--hue);
+  transform: scaleY(var(--level, 0.14));
+}
+.wn-pill small {
+  margin-left: auto;
+  color: #ffffff8c;
+  font-size: 0.73em;
+  font-weight: 600;
+}
+.wn-pill p {
+  min-height: 3.85em;
+  margin: 0;
+  padding: 0.46em 1.15em 0.6em;
+  color: #fff;
+  font-size: 1em;
+  line-height: 1.4;
+}
+.wn-pill .is-filler {
+  opacity: 0.55;
+}
+/* The capsule the pill becomes while the text is polished. */
+.wn-polishing {
+  position: relative;
+  display: inline-flex;
+  height: 3em;
+  align-items: center;
+  gap: 0.78em;
+  padding: 0 1.35em 0 1.05em;
+  overflow: hidden;
+  border: 1px solid #ffffff2b;
+  border-radius: 99px;
+  background: #14141c;
+  box-shadow: 0 1em 2.6em #0d061c66;
+  color: #fff;
+  font: 600 15px / 1 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+.wn-wheel {
+  position: relative;
+  width: 1.5em;
+  height: 1.5em;
+}
+.wn-wheel i {
+  position: absolute;
+  inset: 0 auto auto 0.68em;
+  width: 0.14em;
+  height: 0.43em;
+  border-radius: 9px;
+  background: hsl(calc(var(--i) * 30) 95% 58%);
+  transform: rotate(calc(var(--i) * 30deg));
+  transform-origin: 50% 0.75em;
+}
+
+/* Section headings: the site's .section-top with the intro on the first line. */
+.wn-section .section-top {
+  align-items: flex-end;
+}
+.wn-section .section-top > div {
+  max-width: 760px;
+}
+.wn-section .section-top > p {
+  max-width: 470px;
+}
+@media (max-width: 999px) {
+  .wn-section .section-top {
+    display: block;
+  }
+  .wn-section .section-top > p {
+    max-width: 640px;
+    margin-top: 18px;
+  }
+}
+@media (max-width: 600px) {
+  .wn-section.section {
+    padding-block: 52px;
+  }
+  .wn-section .section-top {
+    margin-bottom: 28px;
+  }
+}

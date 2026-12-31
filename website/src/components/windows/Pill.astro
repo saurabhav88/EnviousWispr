@@ -1,0 +1,28 @@
+---
+// The recording pill of the Windows app (Reading Well design), drawn like the
+// one in WindowsDemo.astro. "um" and "uh" are dim, as live words. A script can
+// set --level (0.14 to 1) on each .wn-meter i and hide words with [hidden].
+import '../../styles/windows/parts.css';
+interface Props { words: string; clock?: string; class?: string }
+const { words, clock = '0:04', class: className } = Astro.props;
+const rainbow = ['#ff2a40', '#ff8c00', '#ffd700', '#adff2f', '#00fa9a', '#00ffff', '#1e90ff', '#4169e1', '#8a2be2'];
+// A still, natural-looking level for each bar.
+const bars = Array.from({ length: 24 }, (_, i) => {
+  const at = (i / 23) * (rainbow.length - 1);
+  const low = Math.floor(at);
+  const high = Math.min(low + 1, rainbow.length - 1);
+  return {
+    hue: `color-mix(in srgb, ${rainbow[high]} ${Math.round((at - low) * 100)}%, ${rainbow[low]})`,
+    level: (0.3 + 0.6 * Math.abs(Math.sin(i * 1.9) * Math.cos(i * 0.45))).toFixed(2),
+  };
+});
+---
+
+<div class:list={['wn-pill', className]}>
+  <div class="wn-pill-top">
+    <span class="wn-clock">{clock}</span>
+    <span class="wn-meter" aria-hidden="true">{bars.map((bar) => <i style={`--hue:${bar.hue};--level:${bar.level}`} />)}</span>
+    <small>LISTENING</small>
+  </div>
+  <p>{words.split(' ').map((word) => <span class:list={{ 'is-filler': /^u[mh]$/.test(word) }}>{word} </span>)}</p>
+</div>

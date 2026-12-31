@@ -12,6 +12,8 @@ import '../styles/download-closing.css';
 
 interface Props {
   title?: string;
+  /** A second title line in the accent colour. */
+  titleAccent?: string;
   description?: string;
   source?: string;
   id?: string;
@@ -27,6 +29,7 @@ interface Props {
 }
 const {
   title = 'Put your voice to work.',
+  titleAccent,
   description = 'Free, private dictation for Mac. No account. No subscription.',
   source = 'features-closing',
   id,
@@ -48,7 +51,7 @@ const dark = await sources(twilight);
   <img class="download-closing-light" src={light.src} srcset={light.srcset} sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
   <div class="download-closing-content">
     <span class="download-closing-kicker">{kicker}</span>
-    <h2 id="download-closing-title">{title}</h2>
+    <h2 id="download-closing-title">{title}{titleAccent && <Fragment><br /><span class="accent-ink">{titleAccent}</span></Fragment>}</h2>
     <p class="download-closing-description">{description}</p>
     {
       platform === 'windows' ? (

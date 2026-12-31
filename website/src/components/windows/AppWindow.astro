@@ -1,0 +1,17 @@
+---
+// A generic Windows 11 app window for the /windows/ sections. Never a real
+// app's screen: the caller draws what is inside.
+import '../../styles/windows/parts.css';
+interface Props { title: string; class?: string }
+const { title, class: className } = Astro.props;
+---
+
+<div class:list={['wn-window', className]}>
+  <div class="wn-bar">
+    <span>{title}</span>
+    <span class="wn-caption" aria-hidden="true">
+      <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5h7v7h-7z" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+    </span>
+  </div>
+  <slot />
+</div>
