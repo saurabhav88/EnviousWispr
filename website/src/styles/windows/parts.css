@@ -62,6 +62,15 @@ html:not([data-theme='dark']) .wn-key {
   box-shadow: 0 0.3em 0 #b9b4c6, 0 0.8em 1.3em #1a0b2e2b;
   color: #2b2438;
 }
+/* Without a script there is no data-theme, and the system decides. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .wn-key {
+    border-color: #595866;
+    background: linear-gradient(#41404d, #2d2c37);
+    box-shadow: 0 0.3em 0 #17161d, 0 0.8em 1.3em #1a0b2e4d;
+    color: #fff;
+  }
+}
 .wn-keys[data-pressed] .wn-key {
   border-color: #9a5cf0;
   box-shadow: 0 0.06em 0 #6a35b8, 0 0 1.4em #a970ff80;

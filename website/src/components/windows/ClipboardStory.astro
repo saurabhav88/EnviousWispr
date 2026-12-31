@@ -1,5 +1,20 @@
 ---
-import '../../styles/windows/parts.css';
+// Section 01 of /windows/ (enviouswispr-windows#42): one dictation lands in a chat
+// and the link that was copied before is back on the clipboard, ready to paste.
+// The facts are the app's: Ctrl + Win is the default shortcut, the finished text is
+// pasted, and the earlier clipboard is restored. The chat is a generic Windows app
+// and the slip of paper is an illustration, not an app control; nothing here reads
+// the real clipboard, microphone or keyboard. The page ships the finished picture;
+// scripts/windows/clipboard.js plays the story once and lets the visitor paste the
+// link. Its timing is only illustrative.
+import AppWindow from './AppWindow.astro';
+import Keys from './Keys.astro';
+import Pill from './Pill.astro';
+import Polishing from './Polishing.astro';
+import '../../styles/windows/clipboard.css';
+
+const link = 'enviouswispr.com';
+const people = ['accent', 'green', 'rose', 'body'];
 ---
 
 <section class="section wn-section wn-clip" aria-labelledby="windows-clip-title">
@@ -8,5 +23,86 @@ import '../../styles/windows/parts.css';
       <div><span class="eyebrow">While you work</span><h2 id="windows-clip-title">Keep your place.<br /><span class="accent-ink">Keep your clipboard.</span></h2></div>
       <p>Hold Ctrl + Win and speak. EnviousWispr pastes your finished text, then puts back what you copied before.</p>
     </div>
+
+    <figure class="wn-clip-demo" data-clip-story data-caret="none">
+      <div class="wn-clip-stage">
+        <div
+          class="wn-clip-scene"
+          role="img"
+          aria-label="A chat with Maya Chen, who asks for the new homepage. You hold Ctrl and Win and speak, and the EnviousWispr pill shows your words. The finished message lands in the chat without the um. The link you copied before is still on your clipboard, so Ctrl and V paste it under the message."
+        >
+          <div class="wn-clip-art" aria-hidden="true">
+            <AppWindow title="Maya Chen" class="wn-clip-chat">
+              <div class="wn-clip-app">
+                <div class="wn-clip-people">
+                  {people.map((tone) => <span style={`--tone:var(--${tone})`}><i class="wn-clip-face" /><b><i /><i /></b></span>)}
+                </div>
+                <div class="wn-clip-pane">
+                  <div class="wn-clip-in"><i class="wn-clip-face" /><p>Can you send me the new homepage?</p></div>
+                  <div class="wn-clip-composer">
+                    <p class="wn-clip-draft"><i class="wn-clip-caret" /><span>Sure, here’s the link. Let me know what you think.</span></p>
+                    <p class="wn-clip-line"><i class="wn-clip-caret" /><span>{link}</span></p>
+                    <div class="wn-clip-tools">
+                      <svg viewBox="0 0 24 24"><path d="M5 19 9.6 6h1L15 19M6.7 14.4h6.7M17 19h3" /></svg>
+                      <svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 .01 0M8.4 14.2c1.8 2.4 5.4 2.4 7.2 0M9 9.6v.6M15 9.6v.6" /></svg>
+                      <svg viewBox="0 0 24 24"><path d="m19 11.4-7.2 7.2a4.3 4.3 0 0 1-6.1-6.1l7.5-7.5a2.9 2.9 0 0 1 4.1 4.1l-7.4 7.4a1.4 1.4 0 0 1-2-2l6.7-6.7" /></svg>
+                      <span><svg viewBox="0 0 24 24"><path d="M4.5 12 3.8 4.6 20.6 12 3.8 19.4zM4.5 12h7.4" /></svg></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </AppWindow>
+
+            <div class="wn-clip-board">
+              <div class="wn-clip-under"></div>
+              <div class="wn-clip-slip">
+                <div class="wn-clip-paper">
+                  <svg class="wn-clip-link" viewBox="0 0 24 24"><path d="M10 14a4.2 4.2 0 0 0 6 .1l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2M14 10a4.2 4.2 0 0 0-6-.1l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2" /></svg>
+                  <strong>{link}</strong>
+                  <span class="wn-clip-label">
+                    <em>Already copied</em>
+                    <em><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" /><path d="m5.6 10.3 3 3 5.8-6.4" /></svg>Still on your clipboard</em>
+                  </span>
+                </div>
+              </div>
+              <svg class="wn-clip-clamp" viewBox="0 0 120 52">
+                <defs><linearGradient id="wn-clip-metal" x2="0" y2="1"><stop offset="0" class="is-top" /><stop offset="1" class="is-low" /></linearGradient></defs>
+                <path class="is-body" d="M45 15a15 15 0 0 1 30 0h17a10 10 0 0 1 10 10v15a9 9 0 0 1-9 9H27a9 9 0 0 1-9-9V25a10 10 0 0 1 10-10z" />
+                <circle cx="60" cy="15" r="5.5" />
+                <path class="is-shine" d="M28 17h64M26 40h68" />
+              </svg>
+            </div>
+
+            <div class="wn-clip-path">
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                <defs><linearGradient id="wn-clip-fade" x1="1" x2="0"><stop offset="0" class="is-from" /><stop offset="1" class="is-to" /></linearGradient></defs>
+                <path class="is-wide" d="M100 0C82 0 88 100 69 100H0" />
+                <path class="is-tall" d="M100 100C100 34 60 0 0 0" />
+              </svg>
+              <svg class="wn-clip-arrow" viewBox="0 0 12 12"><path d="M8 1.5 3 6l5 4.5" /></svg>
+            </div>
+
+            <div class="wn-clip-keys">
+              <Keys keys={['Ctrl', 'Win']} class="wn-clip-talk-keys" />
+              <Keys keys={['Ctrl', 'V']} class="wn-clip-paste-keys" />
+            </div>
+            <div class="wn-clip-voice">
+              <Pill words="Sure, um here’s the link. Let me know what you think." clock="0:03" />
+              <Polishing />
+            </div>
+            <span class="wn-clip-ghost">{link}</span>
+          </div>
+        </div>
+        <button type="button" class="wn-clip-action" data-clip-action hidden>Paste the link</button>
+      </div>
+      <figcaption>
+        <span>Choose your own shortcut in the app.</span>
+        <button type="button" class="wn-clip-toggle" aria-label="Pause the demonstration" data-clip-toggle hidden>Pause</button>
+      </figcaption>
+    </figure>
   </div>
 </section>
+
+<script>
+  import '../../scripts/windows/clipboard.js';
+</script>
