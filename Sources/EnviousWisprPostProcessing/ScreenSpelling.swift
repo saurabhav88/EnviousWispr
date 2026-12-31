@@ -180,7 +180,7 @@ package struct ScreenSpelling: Sendable {
     where !answers.contains(where: { Self.nobodyKnows(question, $0.0) }) {
       let heard = ScreenNameSound.plain(String(draft.text[question.range]))
       if draft.saved.sounds(like: heard, insteadOf: question.word) {
-        // The surest yes is for another name than the saved one that was said: the words stay.
+        // The surest yes is for another name than the saved one that was said: no weaker yes wins.
         taken.append(question.range)
       } else {
         change(question.range, to: question.word)
