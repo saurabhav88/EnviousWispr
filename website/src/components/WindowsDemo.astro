@@ -1,0 +1,115 @@
+---
+// The /windows/ hero scene (enviouswispr-windows#42): one dictation while the
+// computer around it changes. The Mac side is on the left of a rainbow line and
+// the Windows 11 side is on its right; the recording pill and the words stay in
+// the same place. Both sides use the same layout, so the line can stand anywhere.
+// The page renders a finished frame with the line in the middle, so it reads
+// correctly with no script or with reduced motion; scripts/windows-demo.js plays
+// the scene, and the handle on the laptop's edge lets a visitor move the line.
+// The pill is the app's Reading Well design: OverlayRecordingSurface.cs,
+// RecordingPillGeometry.cs and PillTokens.xaml in enviouswispr-windows. The keys
+// are the default shortcuts: Right Option on Mac, Ctrl + Win on Windows.
+import { getImage } from 'astro:assets';
+import dawn from '../assets/features/dawn-landscape.png';
+import dusk from '../assets/features/twilight-landscape.png';
+import Logo from './home/Logo.astro';
+import '../styles/windows-demo.css';
+
+const [macWall, pcWall] = await Promise.all(
+  [dawn, dusk].map((src) => getImage({ src, width: 1800, format: 'webp', quality: 80 })),
+);
+const spoken = 'Hi Maya, um the new homepage is ready. Can we uh go through it Thursday at three PM? Thanks'.split(' ');
+const email = ['Hi Maya,', '', 'The new homepage is ready. Can we go', 'through it Thursday at 3 PM?', '', 'Thanks!'];
+const steps = ['Speak', 'Polish', 'Paste'];
+const meter = Array.from({ length: 24 });
+const beam = Array.from({ length: 27 });
+const wheel = Array.from({ length: 12 });
+const apps = [
+  { key: 'files', path: 'M4 7.5h6l2 2.5h8v8.5H4z' },
+  { key: 'web', path: 'M12 4a8 8 0 1 0 .01 0M4 12h16M12 4c3 2.6 3 13.4 0 16M12 4c-3 2.6-3 13.4 0 16' },
+  { key: 'mail', path: 'M4 7h16v11H4zM4 7.5l8 6 8-6' },
+  { key: 'cal', path: 'M5 6h14v13H5zM5 10h14M9 4v4M15 4v4' },
+  { key: 'note', path: 'M6 4h12v16H6zM9 9h6M9 12.5h6M9 16h4' },
+];
+---
+
+<figure class="ews" data-windows-demo data-step="2" data-phase="landed">
+  <div class="ews-stage">
+    <div
+      class="ews-scene"
+      role="img"
+      aria-label="One email on two computers. A person holds the shortcut and talks, and the EnviousWispr pill shows the live words. A rainbow line crosses the screen and the Mac becomes a Windows 11 laptop. The person lets go, and the finished email appears without the ums."
+    >
+      {
+        ['mac', 'pc'].map((side) => (
+          <div class={`ews-side ews-${side}`} aria-hidden="true">
+            <div class="ews-lid">
+              <div class="ews-screen" style={`--wall:url(${side === 'mac' ? macWall.src : pcWall.src})`}>
+                {side === 'mac' ? (
+                  <div class="ews-menubar">
+                    <b>Mail</b><span>File</span><span>Edit</span><span>View</span>
+                    <span class="ews-menu-right"><Logo class="ews-lips" /><i class="ews-battery" /><span>Thu 9:41</span></span>
+                  </div>
+                ) : (
+                  <div class="ews-taskbar">
+                    <span class="ews-start"><i /><i /><i /><i /></span>
+                    {apps.map((app) => <span class={`ews-app ews-app-${app.key}`}><svg viewBox="0 0 24 24"><path d={app.path} /></svg></span>)}
+                    <span class="ews-tray"><Logo class="ews-lips" /><i class="ews-battery" /><span>9:41 AM<br />12/31</span></span>
+                  </div>
+                )}
+                {side === 'mac' && (
+                  <div class="ews-dock">
+                    {apps.map((app) => <span class={`ews-app ews-app-${app.key}`}><svg viewBox="0 0 24 24"><path d={app.path} /></svg></span>)}
+                  </div>
+                )}
+                <div class="ews-mail">
+                  <div class="ews-title">
+                    {side === 'mac' ? (
+                      <Fragment><span class="ews-lights"><i /><i /><i /></span><b>New Message</b></Fragment>
+                    ) : (
+                      <Fragment>
+                        <b>New message</b>
+                        <span class="ews-caption">
+                          <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5h7v7h-7z" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+                        </span>
+                      </Fragment>
+                    )}
+                  </div>
+                  <div class="ews-field"><span>To</span><em>Maya Chen</em></div>
+                  <div class="ews-field"><span>Subject</span>Homepage review</div>
+                  <div class="ews-body">
+                    <i class="ews-caret" />
+                    <p class="ews-email">{email.map((line) => (line ? <span>{line}</span> : <span class="ews-gap" />))}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="ews-base"></div>
+            <div class="ews-keys">
+              {side === 'mac' ? (
+                <span class="ews-key"><i>⌥</i>option</span>
+              ) : (
+                <Fragment><span class="ews-key">Ctrl</span><span class="ews-key">Win</span></Fragment>
+              )}
+            </div>
+          </div>
+        ))
+      }
+      <div class="ews-pill ews-well" aria-hidden="true">
+        <div class="ews-well-top"><span class="ews-clock">0:00</span><span class="ews-meter">{meter.map(() => <i />)}</span><small>LISTENING</small></div>
+        <p>{spoken.map((word) => <span class:list={{ 'is-filler': word === 'um' || word === 'uh' }}>{word} </span>)}</p>
+      </div>
+      <div class="ews-pill ews-polish" aria-hidden="true"><span class="ews-wheel">{wheel.map((_, i) => <i style={`--i:${i}`} />)}</span>Polishing…</div>
+      <div class="ews-seam" aria-hidden="true"><span class="ews-glow"></span>{beam.map(() => <i />)}</div>
+    </div>
+    <input class="ews-range" type="range" min="0" max="100" step="1" value="50" aria-label="Move the line between Mac and Windows" data-windows-demo-range hidden />
+  </div>
+  <figcaption class="ews-steps">
+    <ol>{steps.map((step) => <li>{step}</li>)}</ol>
+    <button type="button" class="ews-toggle" data-windows-demo-toggle hidden>Pause</button>
+  </figcaption>
+</figure>
+
+<script>
+  import '../scripts/windows-demo.js';
+</script>

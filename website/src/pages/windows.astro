@@ -6,16 +6,20 @@
 import { Image } from 'astro:assets';
 import FeatureShell from '../layouts/FeatureShell.astro';
 import WindowsButton from '../components/WindowsButton.astro';
+import WindowsDemo from '../components/WindowsDemo.astro';
 import Icon from '../components/home/Icon.astro';
 import FeatureFaq from '../components/features/FeatureFaq.astro';
 import DownloadClosing from '../components/DownloadClosing.astro';
 import { downloadUrl } from '../data/site-navigation.js';
 import { WINDOWS_APP } from '../data/entities.js';
+import { heroArt } from '../utils/home/hero-art.js';
 import '../styles/android.css';
 import '../styles/windows.css';
-import historyShot from '../assets/windows/history.png';
 import setupShot from '../assets/windows/setup.png';
 
+// The painted room behind the hero, the same one as on the homepage and /meetings/.
+const art = await heroArt();
+const room = `--room-light:url(${art.light[1].src});--room-dark:url(${art.dark[1].src})`;
 const windowsRepo = 'https://github.com/Envious-Labs-LLC/enviouswispr-windows';
 const description =
   'EnviousWispr, the free dictation app people love on Mac, is now on Windows 11. Speech recognition and EG-1 AI polish run on your PC. No account needed.';
@@ -86,7 +90,10 @@ const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
   description={description}
   extraLd={[windowsApp]}
 >
-  <section class="product-hero windows-hero wrap">
+  <section class="windows-room" style={room}>
+    <div class="windows-room-art" aria-hidden="true"></div>
+    <div class="windows-room-shade" aria-hidden="true"></div>
+    <div class="product-hero windows-hero wrap">
     <div class="hero-message">
       <span class="page-label">EnviousWispr for Windows</span>
       <h1>Everything you<br />love on Mac.<br /><span class="accent-ink">Now on Windows.</span></h1>
@@ -100,9 +107,8 @@ const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
       </div>
     </div>
     <div class="hero-visual">
-      <figure class="windows-shot">
-        <Image src={historyShot} alt="The History page in EnviousWispr for Windows, with one sample dictation, its recording and a Copy button." widths={[720, 1440]} sizes="(max-width: 1000px) 92vw, 640px" loading="eager" />
-      </figure>
+      <WindowsDemo />
+    </div>
     </div>
   </section>
 

@@ -1,0 +1,615 @@
+/* The /windows/ hero scene (components/WindowsDemo.astro). One unit (--u) is
+ * 1/640 of the scene's width, so the whole laptop scales as one picture. Phones
+ * use a narrower laptop with the same unit sizes, so the words stay readable.
+ * --seam is where the rainbow line stands: Mac on its left, Windows on its right. */
+.ews {
+  margin: 0;
+  min-width: 0;
+}
+.ews-stage {
+  --units: 640;
+  --side: 20;
+  --screen-h: 364;
+  --mail-x: 96;
+  position: relative;
+  container-type: inline-size;
+}
+.ews-scene {
+  --u: calc(100cqw / var(--units));
+  --seam: 50%;
+  position: relative;
+  height: calc((var(--screen-h) + 82) * var(--u));
+  color: #1d1d1f;
+  font: 400 calc(13 * var(--u)) / 1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  letter-spacing: 0;
+  user-select: none;
+}
+.ews-scene i,
+.ews-scene em {
+  font-style: normal;
+}
+.ews-side {
+  position: absolute;
+  inset: 0;
+}
+.ews-mac {
+  clip-path: inset(-12% calc(100% - var(--seam)) -12% -12%);
+}
+.ews-pc {
+  clip-path: inset(-12% -12% -12% var(--seam));
+}
+
+/* The laptop */
+.ews-lid {
+  position: absolute;
+  inset: 0 calc(var(--side) * var(--u)) auto;
+  padding: calc(9 * var(--u)) calc(9 * var(--u)) calc(15 * var(--u));
+  border-radius: calc(17 * var(--u)) calc(17 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  background: #0b0b0e;
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) #c9cbd2,
+    0 calc(26 * var(--u)) calc(60 * var(--u)) #1a0b2e59;
+}
+.ews-pc .ews-lid {
+  border-radius: calc(12 * var(--u)) calc(12 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  box-shadow:
+    inset 0 0 0 calc(1.5 * var(--u)) #44454f,
+    0 calc(26 * var(--u)) calc(60 * var(--u)) #1a0b2e59;
+}
+.ews-screen {
+  position: relative;
+  height: calc(var(--screen-h) * var(--u));
+  overflow: hidden;
+  border-radius: calc(9 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u)) calc(2 * var(--u));
+  background: var(--wall) 34% 100% / cover no-repeat;
+}
+.ews-pc .ews-screen {
+  border-radius: calc(4 * var(--u));
+}
+.ews-base {
+  position: absolute;
+  inset: calc((var(--screen-h) + 24) * var(--u)) 0 auto;
+  height: calc(15 * var(--u));
+  border-radius: calc(2 * var(--u)) calc(2 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
+  background: linear-gradient(#eceef2, #b3b6bf 60%, #8d909a);
+  box-shadow: 0 calc(14 * var(--u)) calc(26 * var(--u)) #1a0b2e66;
+}
+.ews-pc .ews-base {
+  background: linear-gradient(#54555f, #2f3038 60%, #1b1c22);
+}
+.ews-base::after {
+  content: '';
+  position: absolute;
+  inset: 0 42% auto;
+  height: calc(5 * var(--u));
+  border-radius: 0 0 calc(6 * var(--u)) calc(6 * var(--u));
+  background: #0000002b;
+}
+
+/* macOS: menu bar and Dock */
+.ews-menubar {
+  display: flex;
+  height: calc(21 * var(--u));
+  align-items: center;
+  gap: calc(12 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  background: #ffffff66;
+  font-size: calc(11 * var(--u));
+}
+.ews-menu-right,
+.ews-tray {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  margin-left: auto;
+}
+.ews-lips {
+  width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+}
+.ews-battery {
+  width: calc(16 * var(--u));
+  height: calc(8 * var(--u));
+  border: calc(1 * var(--u)) solid currentColor;
+  border-radius: calc(2.5 * var(--u));
+  box-shadow: inset calc(10 * var(--u)) 0 0 currentColor;
+  opacity: 0.8;
+}
+.ews-dock {
+  position: absolute;
+  bottom: calc(5 * var(--u));
+  left: 50%;
+  display: flex;
+  gap: calc(7 * var(--u));
+  padding: calc(5 * var(--u)) calc(7 * var(--u));
+  border: calc(1 * var(--u)) solid #ffffff73;
+  border-radius: calc(13 * var(--u));
+  background: #ffffff5c;
+  transform: translateX(-50%);
+}
+.ews-app {
+  display: grid;
+  width: calc(25 * var(--u));
+  height: calc(25 * var(--u));
+  place-items: center;
+  border-radius: calc(6.5 * var(--u));
+  background: var(--tile);
+}
+.ews-app svg {
+  width: 68%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+.ews-app-files { --tile: linear-gradient(#5cc4ff, #1c7ef0); }
+.ews-app-web { --tile: linear-gradient(#5fe0c0, #1896c8); }
+.ews-app-mail { --tile: linear-gradient(#7aa5ff, #4a55e8); }
+.ews-app-cal { --tile: linear-gradient(#ff8f8f, #e8405c); }
+.ews-app-note { --tile: linear-gradient(#ffd66b, #f0a01c); }
+
+/* Windows 11: centered taskbar */
+.ews-taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  height: calc(34 * var(--u));
+  align-items: center;
+  justify-content: center;
+  gap: calc(9 * var(--u));
+  border-top: calc(1 * var(--u)) solid #ffffff1a;
+  background: #1c1a2ae6;
+  color: #fff;
+}
+.ews-taskbar .ews-app {
+  width: calc(21 * var(--u));
+  height: calc(21 * var(--u));
+  border-radius: calc(4 * var(--u));
+}
+.ews-taskbar .ews-app-mail {
+  box-shadow: 0 calc(6.5 * var(--u)) 0 calc(-4 * var(--u)) #1c1a2a, 0 calc(9 * var(--u)) 0 calc(-7 * var(--u)) #bd91ff;
+}
+.ews-start {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(1.5 * var(--u));
+  width: calc(19 * var(--u));
+  height: calc(19 * var(--u));
+}
+.ews-start i {
+  border-radius: calc(1.5 * var(--u));
+  background: linear-gradient(135deg, #7fd3ff, #2a8df2);
+}
+.ews-tray {
+  position: absolute;
+  right: calc(12 * var(--u));
+  margin: 0;
+  font-size: calc(9 * var(--u));
+  line-height: 1.3;
+  text-align: right;
+}
+
+/* The same email on both sides */
+.ews-mail {
+  position: absolute;
+  inset: calc(31 * var(--u)) calc(var(--mail-x) * var(--u)) auto;
+  height: calc(204 * var(--u));
+  overflow: hidden;
+  border-radius: calc(11 * var(--u));
+  background: #fff;
+  box-shadow: 0 calc(14 * var(--u)) calc(40 * var(--u)) #1a0b2e4d;
+}
+.ews-pc .ews-mail {
+  border-radius: calc(7 * var(--u));
+  outline: calc(1 * var(--u)) solid #ffffff24;
+  outline-offset: calc(-1 * var(--u));
+  background: #25242e;
+  color: #f6f4fa;
+}
+.ews-title {
+  display: flex;
+  position: relative;
+  height: calc(29 * var(--u));
+  align-items: center;
+  padding: 0 calc(12 * var(--u));
+  background: #f2f0f5;
+  font-size: calc(11.5 * var(--u));
+}
+.ews-mac .ews-title b {
+  position: absolute;
+  inset: auto 0;
+  text-align: center;
+}
+.ews-pc .ews-title {
+  background: #1d1c25;
+}
+.ews-title b {
+  font-weight: 600;
+}
+.ews-lights,
+.ews-caption {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.ews-lights i {
+  width: calc(10 * var(--u));
+  height: calc(10 * var(--u));
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.ews-lights i:nth-child(2) { background: #febc2e; }
+.ews-lights i:nth-child(3) { background: #28c840; }
+.ews-caption {
+  gap: calc(18 * var(--u));
+  margin-left: auto;
+}
+.ews-caption svg {
+  width: calc(11 * var(--u));
+  fill: none;
+  stroke: currentColor;
+}
+.ews-field {
+  display: flex;
+  height: calc(25 * var(--u));
+  align-items: center;
+  gap: calc(8 * var(--u));
+  margin: 0 calc(16 * var(--u));
+  border-bottom: calc(1 * var(--u)) solid #1d1d1f1a;
+  font-size: calc(12 * var(--u));
+}
+.ews-pc .ews-field {
+  border-color: #ffffff1f;
+}
+.ews-field span {
+  opacity: 0.6;
+}
+.ews-field em {
+  padding: calc(1 * var(--u)) calc(9 * var(--u));
+  border-radius: 99px;
+  background: #793bd41f;
+}
+.ews-pc .ews-field em {
+  background: #bd91ff33;
+}
+.ews-body {
+  position: relative;
+  padding: calc(12 * var(--u)) calc(16 * var(--u));
+}
+.ews-caret {
+  position: absolute;
+  width: calc(1.5 * var(--u));
+  height: calc(17 * var(--u));
+  background: #793bd4;
+}
+.ews-pc .ews-caret {
+  background: #bd91ff;
+}
+.ews[data-phase='landed'] .ews-caret,
+.ews:not([data-caret]) .ews-caret {
+  opacity: 0;
+}
+.ews-email {
+  margin: 0;
+  color: inherit;
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+}
+.ews-email span {
+  display: block;
+  white-space: nowrap;
+}
+.ews-email .ews-gap {
+  height: calc(8 * var(--u));
+}
+.ews:not([data-phase='landed']) .ews-email {
+  opacity: 0;
+}
+
+/* The shortcut on each side */
+.ews-keys {
+  position: absolute;
+  top: calc((var(--screen-h) + 12) * var(--u));
+  left: calc(26 * var(--u));
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.ews-pc .ews-keys {
+  right: calc(26 * var(--u));
+  left: auto;
+}
+.ews-key {
+  display: flex;
+  height: calc(50 * var(--u));
+  min-width: calc(56 * var(--u));
+  align-items: center;
+  justify-content: center;
+  gap: calc(5 * var(--u));
+  padding: 0 calc(12 * var(--u));
+  border: calc(1 * var(--u)) solid #cfcbd8;
+  border-radius: calc(11 * var(--u));
+  background: linear-gradient(#ffffff, #f0edf5);
+  box-shadow: 0 calc(5 * var(--u)) 0 #b9b4c6, 0 calc(12 * var(--u)) calc(20 * var(--u)) #1a0b2e4d;
+  color: #2b2438;
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+}
+.ews-key i {
+  font-size: calc(18 * var(--u));
+}
+.ews-pc .ews-key {
+  border-color: #595866;
+  background: linear-gradient(#41404d, #2d2c37);
+  box-shadow: 0 calc(5 * var(--u)) 0 #17161d, 0 calc(12 * var(--u)) calc(20 * var(--u)) #1a0b2e66;
+  color: #fff;
+}
+.ews[data-pressed] .ews-key {
+  border-color: #9a5cf0;
+  box-shadow: 0 calc(1 * var(--u)) 0 #6a35b8, 0 0 calc(22 * var(--u)) #a970ffb3;
+  transform: translateY(calc(4 * var(--u)));
+}
+
+/* The recording pill: the Reading Well design, then the polishing capsule */
+.ews-pill {
+  position: absolute;
+  left: 50%;
+  overflow: hidden;
+  border: calc(1 * var(--u)) solid #ffffff2b;
+  background: #14141c;
+  box-shadow: 0 calc(12 * var(--u)) calc(34 * var(--u)) #0d061c80;
+  color: #fff;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+.ews-pill::after {
+  content: '';
+  position: absolute;
+  inset: auto calc(18 * var(--u)) 0;
+  height: calc(1.5 * var(--u));
+  background: linear-gradient(90deg, transparent, #ff2a40, #ff8c00, #ffd700, #adff2f, #00fa9a, #00ffff, #1e90ff, #4169e1, #8a2be2, transparent);
+  opacity: 0.7;
+}
+.ews-well {
+  top: calc(252 * var(--u));
+  width: calc(352 * var(--u));
+  border-radius: calc(18 * var(--u));
+}
+.ews-well-top {
+  display: flex;
+  height: calc(29 * var(--u));
+  align-items: center;
+  gap: calc(11 * var(--u));
+  padding: 0 calc(15 * var(--u));
+  border-bottom: calc(1 * var(--u)) solid #ffffff1c;
+}
+.ews-clock {
+  font: 600 calc(13 * var(--u)) / 1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+.ews-meter {
+  display: flex;
+  height: calc(15 * var(--u));
+  align-items: center;
+  gap: calc(1.8 * var(--u));
+}
+.ews-meter i {
+  width: calc(2.2 * var(--u));
+  height: 100%;
+  border-radius: 9px;
+  transform: scaleY(0.14);
+}
+.ews-well small {
+  margin-left: auto;
+  color: #ffffff80;
+  font-size: calc(9.5 * var(--u));
+  font-weight: 600;
+}
+.ews-well p {
+  height: calc(50 * var(--u));
+  margin: 0;
+  padding: calc(6 * var(--u)) calc(15 * var(--u)) 0;
+  color: #fff;
+  font-size: calc(13 * var(--u));
+  line-height: calc(18 * var(--u));
+}
+.ews-well p span {
+  opacity: 0;
+}
+.ews-well p span[data-said] {
+  opacity: 1;
+}
+.ews-well p .is-filler[data-said] {
+  opacity: 0.55;
+}
+.ews-polish {
+  top: calc(270 * var(--u));
+  display: flex;
+  height: calc(42 * var(--u));
+  align-items: center;
+  gap: calc(11 * var(--u));
+  padding: 0 calc(19 * var(--u)) 0 calc(15 * var(--u));
+  border-radius: 99px;
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+}
+.ews-wheel {
+  position: relative;
+  width: calc(21 * var(--u));
+  height: calc(21 * var(--u));
+}
+.ews-wheel i {
+  position: absolute;
+  inset: 0 auto auto calc(9.5 * var(--u));
+  width: calc(2 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: 9px;
+  background: hsl(calc(var(--i) * 30) 95% 58%);
+  transform: rotate(calc(var(--i) * 30deg));
+  transform-origin: 50% calc(10.5 * var(--u));
+}
+
+/* The rainbow line. Its bars are the visitor's voice, so it is a sound wave
+ * that changes the computer as it moves. */
+.ews-seam {
+  position: absolute;
+  inset: calc(-10 * var(--u)) auto auto var(--seam);
+  display: flex;
+  width: 0;
+  height: calc((var(--screen-h) + 58) * var(--u));
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+.ews-seam::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(-1 * var(--u));
+  border-radius: 9px;
+  background: linear-gradient(#ff2a40, #ff8c00, #ffd700, #adff2f, #00fa9a, #00ffff, #1e90ff, #4169e1, #8a2be2);
+}
+.ews-seam i {
+  position: relative;
+  width: calc(78 * var(--u));
+  height: calc(4.5 * var(--u));
+  flex: none;
+  border-radius: 9px;
+  opacity: 0;
+}
+.ews-glow {
+  position: absolute;
+  inset: 0 calc(-46 * var(--u));
+  background: radial-gradient(closest-side, #fff9, #d9b8ff66 40%, transparent);
+  opacity: 0.16;
+}
+
+/* The handle on the laptop's edge */
+.ews-range {
+  position: absolute;
+  bottom: calc(100cqw / var(--units) * 26);
+  left: -22px;
+  width: calc(100% + 44px);
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: ew-resize;
+  pointer-events: none;
+  touch-action: pan-y;
+  transition: opacity 0.25s;
+}
+.ews-range[hidden] {
+  display: none;
+}
+.ews-range::-webkit-slider-runnable-track {
+  height: 44px;
+  background: none;
+}
+.ews-range::-webkit-slider-thumb {
+  width: 44px;
+  height: 44px;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  appearance: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23793bd4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") 50% / 22px no-repeat padding-box,
+    linear-gradient(#fff, #fff) padding-box,
+    conic-gradient(#ff2a40, #ffd700, #00fa9a, #1e90ff, #8a2be2, #ff2a40) border-box;
+  box-shadow: 0 8px 22px #1a0b2e66;
+  pointer-events: auto;
+}
+.ews-range::-moz-range-thumb {
+  width: 36px;
+  height: 36px;
+  border: 4px solid transparent;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23793bd4' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") 50% / 22px no-repeat padding-box,
+    linear-gradient(#fff, #fff) padding-box,
+    conic-gradient(#ff2a40, #ffd700, #00fa9a, #1e90ff, #8a2be2, #ff2a40) border-box;
+  box-shadow: 0 8px 22px #1a0b2e66;
+  pointer-events: auto;
+}
+.ews-range:focus-visible {
+  outline: none;
+}
+.ews-range:focus-visible::-webkit-slider-thumb {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.ews-range:focus-visible::-moz-range-thumb {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.ews-range.is-away:not(:focus-visible) {
+  opacity: 0;
+}
+
+/* Steps and the Pause button */
+.ews-steps {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 22px;
+  width: fit-content;
+  margin: 6px auto 0;
+  padding: 0 20px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: var(--body);
+  font-size: 15px;
+}
+.ews-steps ol {
+  display: flex;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ews-steps li {
+  padding-bottom: 3px;
+  border-bottom: 2px solid transparent;
+  font-weight: 500;
+}
+.ews[data-step='0'] li:nth-child(1),
+.ews[data-step='1'] li:nth-child(2),
+.ews[data-step='2'] li:nth-child(3) {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+.ews-toggle {
+  min-height: 44px;
+  padding: 0 6px 3px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ews-toggle[hidden] {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .ews-stage {
+    --units: 420;
+    --side: 6;
+    --screen-h: 356;
+    --mail-x: 14;
+  }
+  .ews-menubar span:nth-of-type(3),
+  .ews-taskbar .ews-app-note,
+  .ews-taskbar .ews-app-cal {
+    display: none;
+  }
+  .ews-taskbar {
+    justify-content: flex-start;
+    padding-left: calc(92 * var(--u));
+  }
+  .ews-keys {
+    left: calc(14 * var(--u));
+  }
+  .ews-pc .ews-keys {
+    right: calc(14 * var(--u));
+  }
+}
