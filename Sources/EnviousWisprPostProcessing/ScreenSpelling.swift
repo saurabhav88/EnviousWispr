@@ -178,7 +178,13 @@ package struct ScreenSpelling: Sendable {
     }
     for (question, _) in answers.sorted(by: { $0.1 > $1.1 })
     where !answers.contains(where: { Self.nobodyKnows(question, $0.0) }) {
-      change(question.range, to: question.word)
+      let heard = ScreenNameSound.plain(String(draft.text[question.range]))
+      if draft.saved.sounds(like: heard, insteadOf: question.word) {
+        // The surest yes is for another name than the saved one that was said: no weaker yes wins.
+        taken.append(question.range)
+      } else {
+        change(question.range, to: question.word)
+      }
     }
     // The same misspelling again in this text is the same person.
     let spellings = Dictionary(grouping: edits, by: \.heard)

@@ -76,10 +76,17 @@ struct ScreenNameEditsTests {
   @Test("#5556: a pair the user blocked is left as heard")
   func blockedPairStays() async throws {
     let blocked: Set = [CorrectionPairKey.make(original: "Brian", corrected: "Bryan")]
-    let edits = try #require(await Self.make(.says(0.99), file: nil, blocked: blocked))
-    #expect(edits.text(in: Self.said) == "Ask Brian and Joaquin about Brian notes dot swift.")
-    #expect(edits.learnable(in: Self.said) == [ScreenPair(heard: "Joakim", shown: "Joaquin")])
-    #expect(edits.nameCount == 1)
+    // #5772: also when the right spelling is saved, which alone keeps nothing.
+    let saved = ["Bryan", "Joaquin"]
+    let free = try #require(await Self.make(.says(0.99), file: nil, saved: saved))
+    #expect(free.text(in: Self.said) == "Ask Bryan and Joaquin about Bryan notes dot swift.")
+    for saved in [[], saved] {
+      let edits = try #require(
+        await Self.make(.says(0.99), file: nil, saved: saved, blocked: blocked))
+      #expect(edits.text(in: Self.said) == "Ask Brian and Joaquin about Brian notes dot swift.")
+      #expect(edits.learnable(in: Self.said) == [ScreenPair(heard: "Joakim", shown: "Joaquin")])
+      #expect(edits.nameCount == 1)
+    }
   }
 
   @Test(
@@ -148,7 +155,7 @@ struct ScreenNameEditsTests {
   private static func make(
     _ checker: Checker?, within limit: Duration = .seconds(60),
     words: ScreenNames.WordKnowledge = .sample, file: String? = "BryanNotes.swift",
-    blocked: Set<String> = []
+    saved: [String] = [], blocked: Set<String> = []
   ) async -> ScreenNameEdits? {
     let window = ["Bryan Keller", "Joaquin Reyes"] + (file.map { [$0] } ?? [])
     let files = ScreenFileNames(texts: window)
@@ -156,7 +163,7 @@ struct ScreenNameEditsTests {
       items: window.map { ScreenItem(.text, $0) }, codingApp: false, words: words)
     let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = { files.edits(in: said) }
     return await ScreenNameEdits.make(
-      for: said, within: limit, spelling: names, checker: checker, blocked: blocked,
+      for: said, within: limit, spelling: names, saved: saved, checker: checker, blocked: blocked,
       fileRules: file == nil ? nil : fileRules)
   }
 

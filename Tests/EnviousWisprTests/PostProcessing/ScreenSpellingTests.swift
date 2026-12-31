@@ -177,6 +177,52 @@ struct ScreenSpellingTests {
     }
   }
 
+  @Test("A saved word that the window shows is written like any other name (#5772)")
+  func savedAndVisible() {
+    let caoimhe = Self.text("Caoimhe Gallagher", "Wojciech Nowak")
+    let cases: [(items: [ScreenItem], said: String, saved: [String], shown: String)] = [
+      (caoimhe, "Hi Quiva. The table is new.", ["Caoimhe"], "Hi Caoimhe. The table is new."),
+      (Self.text("Look at k9s today"), "Open K nine s now.", ["k9s"], "Open k9s now."),
+      // The whole name is saved, and both halves or only one were heard wrong.
+      (
+        Self.text("Siobhan Kessler"), "Ask Shivon Kesler today.", ["Siobhan Kessler"],
+        "Ask Siobhan Kessler today."
+      ),
+      (
+        Self.text("Rohan Datta"), "I spoke with Rohan Dada today.", ["Rohan Datta"],
+        "I spoke with Rohan Datta today."
+      ),
+      (
+        Self.text("Rohan Datta"), "I spoke with Rohan Dada today.", ["Datta"],
+        "I spoke with Rohan Datta today."
+      ),
+      // The saved word is not on screen, alone or beside one that is.
+      (caoimhe, "Hi Quiva. The table is new.", ["Queeva"], "Hi Quiva. The table is new."),
+      (
+        caoimhe, "Hi Quiva. The table is new.", ["Caoimhe", "Queeva"],
+        "Hi Quiva. The table is new."
+      ),
+    ]
+    for item in cases {
+      let spelling = Self.spelling(item.items)
+      let edits = spelling.finish(spelling.draft(item.said, saved: item.saved), [])
+      #expect(Self.written(item.said, edits) == item.shown, "\(item.said) \(item.saved)")
+    }
+  }
+
+  @Test("Beside another visible name, only a yes for the saved one alone writes it (#5772)")
+  func savedBesideAnother() {
+    let spelling = Self.spelling(Self.text("Sean Keller", "Shaun Reyes"))
+    let draft = spelling.draft("Ask Shawn about lunch.", saved: ["Sean"])
+    #expect(Set(draft.questions.map(\.word)) == ["Sean", "Shaun"])
+    for (sean, shaun, shown) in [(0.9, 0.5, ["Sean"]), (0.5, 0.9, []), (0.9, 0.95, [])] {
+      let answers = draft.questions.indices.map {
+        Self.yes(draft, $0, draft.questions[$0].word == "Sean" ? sean : shaun)
+      }
+      #expect(spelling.finish(draft, answers).map(\.shown) == shown)
+    }
+  }
+
   @Test("Two visible people with one sound: only a yes for just one of them decides")
   func twoPeopleFit() {
     let spelling = Self.spelling(Self.text("Sean Keller", "Shaun Reyes"))

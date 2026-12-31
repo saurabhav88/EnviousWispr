@@ -222,21 +222,22 @@ package struct ScreenNames: Sendable {
 
   // MARK: - Saved words
 
-  /// The words the user added. A name on screen never replaces one, also when it was heard with another
-  /// spelling or with its numbers as words.
+  /// The words the user added. Another name on screen never replaces one, also when it was heard with
+  /// another spelling or with its numbers as words. A saved word that is itself on screen is written like
+  /// any other visible name (#5772).
   struct Saved: Sendable {
     /// Two words that sound this much alike are the same saved word.
     private static let sameWord = 0.9
 
     /// `ScreenNameSound.plain` of each word. It holds "" when a saved word has no letters ("1099").
     private let plain: Set<String>
-    private let spoken: Set<String>
-    private let readings: [[ScreenNameSound.Reading]]
+    private let words: [(word: String, spoken: String, readings: [ScreenNameSound.Reading])]
 
     init(_ words: [String]) {
       plain = Set(words.map(ScreenNameSound.plain))
-      spoken = Set(words.map { ScreenNames.spokenKey(ScreenNames.parts($0)) })
-      readings = words.map { ScreenNameSound.readings($0) }.filter { !$0.isEmpty }
+      self.words = words.map {
+        ($0, ScreenNames.spokenKey(ScreenNames.parts($0)), ScreenNameSound.readings($0))
+      }
     }
 
     /// Where `text` has a saved word or phrase. No name changes any part of these places: in "Brian Keller"
@@ -245,20 +246,23 @@ package struct ScreenNames: Sendable {
       ScreenNames.places(of: plain, in: text)
     }
 
-    /// Do these words say a saved one? "K nine s" is the saved "K9s".
-    func isSaid(by said: ArraySlice<Piece>) -> Bool {
-      guard !spoken.isEmpty else { return false }
-      let parts = said.flatMap { ScreenNames.parts($0.text) }.filter { $0 != "dot" }
-      return spoken.contains(ScreenNames.spokenKey(parts))
-        || sounds(like: said.map(\.bare).joined())
+    /// Do these words say a saved one that is not `shown`? "K nine s" is the saved "K9s".
+    func isSaid(by said: ArraySlice<Piece>, insteadOf shown: String) -> Bool {
+      guard !words.isEmpty else { return false }
+      let key = ScreenNames.spokenKey(
+        said.flatMap { ScreenNames.parts($0.text) }.filter { $0 != "dot" })
+      return words.contains { $0.word != shown && $0.spoken == key }
+        || sounds(like: said.map(\.bare).joined(), insteadOf: shown)
     }
 
-    /// Does this sound like a saved word?
-    func sounds(like heard: String) -> Bool {
-      guard !readings.isEmpty else { return false }
+    /// Does this sound like a saved word that is not `shown`?
+    func sounds(like heard: String, insteadOf shown: String) -> Bool {
+      guard !words.isEmpty else { return false }
       let heard = ScreenNameSound.readings(heard)
-      return readings.contains {
-        ScreenNameSound.similarity(heard, $0, atLeast: Self.sameWord) >= Self.sameWord
+      return words.contains {
+        $0.word != shown
+          && ScreenNameSound.similarity(heard, $0.readings, atLeast: Self.sameWord)
+            >= Self.sameWord
       }
     }
   }
@@ -317,7 +321,8 @@ package struct ScreenNames: Sendable {
       for count in stride(from: longest, through: 1, by: -1) where count <= tokens.count {
         for start in 0...(tokens.count - count) {
           let place = start..<(start + count)
-          guard isOpen(place), let shown = match(place), !saved.isSaid(by: tokens[place])
+          guard isOpen(place), let shown = match(place),
+            !saved.isSaid(by: tokens[place], insteadOf: shown)
           else { continue }
           change(place, to: shown)
         }
@@ -328,7 +333,7 @@ package struct ScreenNames: Sendable {
     for first in tokens.indices.dropLast() {
       let place = first..<(first + 2)
       guard isOpen(place), let shown = fullName(tokens[first], tokens[first + 1]),
-        !saved.isSaid(by: tokens[place])
+        !saved.isSaid(by: tokens[place], insteadOf: "\(shown.first) \(shown.last)")
       else { continue }
       change(first..<(first + 1), to: shown.first)
       change((first + 1)..<(first + 2), to: shown.last)
@@ -431,8 +436,9 @@ package struct ScreenNames: Sendable {
   /// Zexua".
   private static let sureForReceiverAfterTitle = 0.8
 
-  /// Every place that sounds a little like a visible name, the best sound first. Saved words and the `kept`
-  /// places are never asked about.
+  /// Every place that sounds a little like a visible name, the best sound first. The `kept` places are never
+  /// asked about, and a saved word only when it is one of the names: then the others count too, because
+  /// two names that fit decide nothing.
   func alike(in text: String, saved: Saved, kept: [Range<String.Index>]) -> [Likeness] {
     let tokens = Self.pieces(text)
     let present = Set(tokens.map(\.bare))
@@ -457,7 +463,10 @@ package struct ScreenNames: Sendable {
         else { continue }
         let found = alike(
           to: count == 1 ? forOneWord : names, tokens, place, plain: plain[place], range: range)
-        if !found.isEmpty, !saved.sounds(like: plain[place].joined()) { all += found }
+        let said = plain[place].joined()
+        if found.contains(where: { !saved.sounds(like: said, insteadOf: $0.shown) }) {
+          all += found
+        }
       }
     }
     // Places of one name that overlap count once.
@@ -551,11 +560,12 @@ package struct ScreenNames: Sendable {
   private static let alikeBesideOtherHalf = 0.8
 
   /// Every word that stands next to the right half of a visible full name and sounds like the other half:
-  /// "Sean" in "Sean Hervey" for the visible "Shaun Hervey". When two visible people fit, the word stays.
+  /// "Sean" in "Sean Hervey" for the visible "Shaun Hervey". When two visible people fit, or another saved
+  /// word was said, the word stays.
   func otherHalves(in text: String, saved: Saved, kept: [Range<String.Index>]) -> [Change] {
     guard !fullNames.isEmpty else { return [] }
     let tokens = Self.pieces(text)
-    var found: [Change] = []
+    var found: [(change: Change, isOtherSaved: Bool)] = []
     for i in tokens.indices.dropLast() {
       let (first, last) = (tokens[i], tokens[i + 1])
       let said = [first, last].map { ScreenNameSound.plain($0.bare) }
@@ -566,17 +576,29 @@ package struct ScreenNames: Sendable {
         !Self.titles.contains(last.text.lowercased()),
         // This very name is visible.
         !fullNames.contains(where: { $0.first.plain == said[0] && $0.last.plain == said[1] }),
-        !words.isFamous(first.bare, last.bare), !saved.isSaid(by: tokens[i...(i + 1)]),
+        !words.isFamous(first.bare, last.bare),
         // "Can Reyes come?", "Will Dada come?": the capital that opens a sentence says nothing.
         !words.isOrdinary(first.bare.lowercased()) || !mayOpenSentence(i, tokens, in: text)
       else { continue }
-      let firsts = fullNames.filter { $0.last.plain == said[1] }.map(\.first)
-      found += otherHalf(first, firsts, in: text, saved: saved, kept: kept)
-      let lasts = fullNames.filter { $0.first.plain == said[0] }.map(\.last)
-      found += otherHalf(last, lasts, in: text, saved: saved, kept: kept)
+      func add(_ word: Piece, _ halves: [Name], fullName: (String) -> String) {
+        found += otherHalf(word, halves, in: text, kept: kept).map { change in
+          (
+            change,
+            saved.sounds(like: word.bare, insteadOf: change.shown)
+              || saved.isSaid(by: tokens[i...(i + 1)], insteadOf: fullName(change.shown))
+          )
+        }
+      }
+      add(first, fullNames.filter { $0.last.plain == said[1] }.map(\.first)) {
+        "\($0) \(last.bare)"
+      }
+      add(last, fullNames.filter { $0.first.plain == said[0] }.map(\.last)) {
+        "\(first.bare) \($0)"
+      }
     }
-    return Dictionary(grouping: found, by: \.range).values.compactMap { fits in
-      fits.allSatisfy { $0.shown == fits[0].shown } ? fits[0] : nil
+    return Dictionary(grouping: found, by: \.change.range).values.compactMap { fits in
+      let change = fits[0].change
+      return fits.allSatisfy { !$0.isOtherSaved && $0.change.shown == change.shown } ? change : nil
     }
   }
 
@@ -589,12 +611,12 @@ package struct ScreenNames: Sendable {
 
   /// The visible `halves` that `word` sounds like.
   private func otherHalf(
-    _ word: Piece, _ halves: [Name], in text: String, saved: Saved, kept: [Range<String.Index>]
+    _ word: Piece, _ halves: [Name], in text: String, kept: [Range<String.Index>]
   ) -> [Change] {
     let range = Self.span([word], in: text)
     // The heard spelling is itself on screen: the user may mean exactly that.
     guard !halves.isEmpty, !visible.contains(word.bare.lowercased()),
-      !kept.contains(where: { $0.overlaps(range) }), !saved.sounds(like: word.bare)
+      !kept.contains(where: { $0.overlaps(range) })
     else { return [] }
     let said = ScreenNameSound.plain(word.bare)
     let heard = ScreenNameSound.readings(word.bare)

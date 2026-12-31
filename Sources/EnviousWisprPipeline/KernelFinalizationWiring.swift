@@ -284,7 +284,7 @@ final class KernelSessionContext {
   var stopToken: ModifierReleaseGate.StopToken?
   /// #5556: process-lifetime, not per take. It holds one take's evidence and drops it at the end.
   var screenReader: ScreenReader?
-  /// #5556: the words the user added, frozen with the take. A name on screen never replaces one.
+  /// #5556: the words the user added, frozen with the take. Another name on screen never replaces one.
   var savedWords: [String] = []
   /// #5556: reads the pairs the user blocked (`CorrectionPairKey`); set once at composition.
   var readBlockedScreenPairs: @MainActor () -> Set<String> = { [] }
