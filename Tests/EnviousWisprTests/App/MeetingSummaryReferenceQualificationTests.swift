@@ -212,7 +212,7 @@ struct MeetingSummaryReferenceQualificationTests {
           window: prepared.window, callTimeoutSeconds: 300,
           references: .init(sources: meeting.sources, inputs: Self.inputs), admit: {},
           complete: complete)
-        let reader = MeetingSummary.splitTitle(written.text).summary
+        let reader = MeetingSummary.splitHeader(written.text).summary
         let items = written.document?.sections.flatMap(\.items) ?? []
         let finalTags = Self.tags(in: answers.last)
         let invented = finalTags.filter {

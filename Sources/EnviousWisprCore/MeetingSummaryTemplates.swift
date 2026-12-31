@@ -244,6 +244,8 @@ public struct MeetingSummaryTemplateCache: Codable, Equatable, Sendable {
     public var writer: MeetingDocumentsManifest.Writer?
     public var checkboxesBaselineSHA256: String?
     public var references: MeetingSummaryDocument?
+    /// #5769: optional 1-2 sentence takeaway for this cached template summary.
+    public var subtitle: String?
     public var updatedAt: Date
 
     public init(
@@ -257,6 +259,7 @@ public struct MeetingSummaryTemplateCache: Codable, Equatable, Sendable {
       writer: MeetingDocumentsManifest.Writer? = nil,
       checkboxesBaselineSHA256: String? = nil,
       references: MeetingSummaryDocument? = nil,
+      subtitle: String? = nil,
       updatedAt: Date = Date()
     ) {
       self.templateKey = templateKey
@@ -269,6 +272,7 @@ public struct MeetingSummaryTemplateCache: Codable, Equatable, Sendable {
       self.writer = writer
       self.checkboxesBaselineSHA256 = checkboxesBaselineSHA256
       self.references = references
+      self.subtitle = subtitle
       self.updatedAt = updatedAt
     }
 
@@ -279,7 +283,8 @@ public struct MeetingSummaryTemplateCache: Codable, Equatable, Sendable {
         inputs: inputs,
         writtenInParts: inputs == nil ? nil : writtenInParts,
         writer: inputs == nil ? nil : writer,
-        checkboxesBaselineSHA256: checkboxesBaselineSHA256)
+        checkboxesBaselineSHA256: checkboxesBaselineSHA256,
+        subtitle: subtitle)
     }
   }
 }

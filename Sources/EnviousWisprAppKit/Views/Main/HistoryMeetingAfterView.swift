@@ -740,7 +740,20 @@ struct HistoryMeetingAfterView: View {
       trailingNavigation: true, speakersAccessory: speakers, engineChip: true,
       engineInline: true
     ) {
-      MeetingInlineTitle(meetingID: meetingID, font: .stDayTitle)
+      VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+        MeetingInlineTitle(meetingID: meetingID, font: .stDayTitle)
+        if !record.deletionRequested,
+          let subtitle = meetings.documents.manifest(meetingID)?.summary?.subtitle?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+          !subtitle.isEmpty
+        {
+          Text(verbatim: subtitle)
+            .font(.stPageSubtitle)
+            .foregroundStyle(Color.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+        }
+      }
     } actions: {
       actions(record, projection: projection)
     } picker: {

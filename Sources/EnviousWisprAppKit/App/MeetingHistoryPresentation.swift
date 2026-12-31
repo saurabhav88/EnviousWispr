@@ -176,10 +176,14 @@ extension MeetingHistoryPresentation {
     let info = MeetingHistoryInfo.paired(with: meeting)
     let text = source.transcript.map { project($0, info: info, showEcho: false) }
     let preview = source.documents?.summary ?? text.map(previewText) ?? ""
+    let subtitle = source.documents?.manifest.summary?.subtitle?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let nonEmptySubtitle = subtitle.flatMap { $0.isEmpty ? nil : $0 }
     var fields: [String] = []
     if let row = source.transcript, meeting.state == .ready {
       if case .visible(_, let visible) = text { fields.append(visible) }
       if let title = info?.title { fields.append(title) }
+      if let nonEmptySubtitle { fields.append(nonEmptySubtitle) }
       if let names = row.speakerNames { fields.append(contentsOf: names.values) }
       if let notes = source.documents?.notes { fields.append(notes) }
       if let context = source.context, info?.matching(row) != nil {
@@ -192,7 +196,8 @@ extension MeetingHistoryPresentation {
       rowID: source.transcript?.id, backendName: source.transcript?.backendType.displayName,
       meetingAnalysis: source.transcript?.speakerAnalysis,
       summaryProvider: source.documents?.manifest.summary?.inputs?.providerID,
-      hasMeetingSummary: source.documents?.summary != nil),
+      hasMeetingSummary: source.documents?.summary != nil,
+      meetingSubtitle: nonEmptySubtitle),
       searchableFields: fields)
   }
 }

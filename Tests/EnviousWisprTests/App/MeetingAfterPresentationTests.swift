@@ -187,6 +187,26 @@ struct MeetingAfterPresentationTests {
     #expect(P.card(P.CardInputs(record: Self.record(.ready))).canRename)
   }
 
+  @Test("#5769: dedicated subtitle outranks summary preview; nil falls back cleanly")
+  func subtitlePriorityAndFallback() {
+    let ready = Self.record(.ready)
+    let row = Self.row(meetingID: ready.id)
+    let withSub = P.card(
+      P.CardInputs(
+        record: ready, row: row, previewText: "Raw transcript",
+        subtitle: "  Discussed relocation tradeoffs.  ", summary: "First summary line."))
+    #expect(withSub.line == .subtitle("Discussed relocation tradeoffs."))
+    let legacy = P.card(
+      P.CardInputs(
+        record: ready, row: row, previewText: "Raw transcript", subtitle: nil,
+        summary: "## Overview\nFirst summary line."))
+    #expect(legacy.line == .summary("First summary line."))
+    let queued = P.card(
+      P.CardInputs(
+        record: Self.record(.queued), subtitle: "Should stay hidden", summary: "Old"))
+    #expect(queued.line == .status(P.waitingLine, .neutral))
+  }
+
   @Test("the summary's first readable line skips headings and list and emphasis marks")
   func summaryFirstLine() {
     #expect(P.summaryFirstLine("# Title\n\n- [ ] **Send** the brief") == "Send the brief")

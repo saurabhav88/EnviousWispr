@@ -44,7 +44,8 @@ public enum MeetingSummary {
   /// 5 (#4298): restores "never add" and says speaker labels are not linked to invitees.
   /// 6 (#3147 PR4A): reserved by `MeetingSummaryReferences.promptVersion` for qualified citations.
   /// 7 (#5745): natural 2-5 word titles, optional work-profile line, fact-first tone, adaptive Auto layout.
-  public static let promptVersion = 7
+  /// 8 (#5769): dedicated Header (Title) and Subheader (Subtitle) output.
+  public static let promptVersion = 8
 
   /// Whether the selected provider and model can write a summary, and why not (R44 capability
   /// matrix).
@@ -210,11 +211,11 @@ public enum MeetingSummary {
     invitees; "You" is the user. Facts only spell names and match calendar titles.
     """
 
-  /// Shared natural-title instruction across final writers and auditor (#5745).
-  static func titleInstruction(languagePhrase: String) -> String {
-    "Start with \"Title: \" (keep \"Title:\" in English) and a natural 2 to 5 word topic title \(languagePhrase); "
-      + "no dates, and avoid generic words like Discussion, Meeting, Planning, Review, Updates, Sync, Summary, or Notes "
-      + "unless in the calendar title."
+  /// Shared Header + Subheader instruction across final writers and auditor (#5769).
+  static func headerSubtitleInstruction(languagePhrase: String) -> String {
+    "Start with 2 lines \(languagePhrase) (keep labels in English): "
+      + "\"Title: \" (call type and who/client if known, e.g. \"Therapy with Edward\"; no dates) and "
+      + "\"Subtitle: \" (1-2 sentence takeaway on what was discussed, decided, or planned)."
   }
 
   /// #3147 PR4A (D5): the instructions of every call, with the source-tag clause on a route
@@ -225,7 +226,7 @@ public enum MeetingSummary {
 
   /// The final shape, asked for in the last call.
   static let finalShape = """
-    \(titleInstruction(languagePhrase: "in the transcript's language")) Markdown (or one brief \
+    \(headerSubtitleInstruction(languagePhrase: "in the transcript's language")) Markdown (or one brief \
     paragraph if very short), omitting empty sections:
     ## Overview (2-3 crisp sentences)
     ## Key points (bullets)
@@ -254,7 +255,7 @@ public enum MeetingSummary {
       ? ""
       : "\n\nTEMPLATE FOCUS (\(template.name), subordinate to the grounding rules above): \(template.guidance)"
     return """
-      \(titleInstruction(languagePhrase: "in the language of the transcript")) Then write the \
+      \(headerSubtitleInstruction(languagePhrase: "in the language of the transcript")) Then write the \
       summary in Markdown using only these sections, leaving out a section that has nothing:
       \(sectionLines)\(focus)
       """
@@ -262,7 +263,7 @@ public enum MeetingSummary {
 
   /// #5049: the reminders `Window.endReminder` appends (measured on EG-1 Mini and Micro).
   static let transcriptReminder =
-    "\n\nEnd of transcript. Now write the Title line and the summary sections described above. Do not copy the transcript."
+    "\n\nEnd of transcript. Now write the Title, Subtitle, and summary sections described above. Do not copy the transcript."
 
   static func partReminder(_ part: Int, of total: Int) -> String {
     "\n\nEnd of part \(part) of \(total). Now write only the bullets. Do not copy the transcript."
@@ -270,70 +271,131 @@ public enum MeetingSummary {
 
   /// The longest AI title kept; a longer one is no title.
   public static let maxTitleLength = 80
+  /// The longest AI subheader kept (#5769); a longer one is dropped while its prefix line is still removed.
+  public static let maxSubtitleLength = 240
 
-  /// The final answer split into its "Title:" line and the summary (R6). The line is removed
-  /// whether or not its title is usable, so the summary never shows it; an empty, too long or
-  /// multi-line title is nil and the summary stays as written.
-  public static func splitTitle(_ answer: String) -> (title: String?, summary: String) {
-    // Windows line ends ("\r\n") and lone "\r" are line ends too (review r16 F4).
-    let answer = answer.replacingOccurrences(of: "\r\n", with: "\n")
-      .replacingOccurrences(of: "\r", with: "\n")
-    var lines = answer.components(separatedBy: "\n")
-    guard let index = lines.firstIndex(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
-    else { return (nil, answer) }
-    var line = lines[index].trimmingCharacters(in: .whitespaces)
-    // A model may head, bullet, or bold the line ("# Title: ...", "**Title:** ...",
-    // "Meeting Title: ...", "- Title: ...", "Title - ..."): only those outer markers go,
-    // never characters of the title itself ("C#", "*nix", "Yahoo!", review r11 F5, #5745).
+  /// Result of parsing leading Header ("Title:") and Subheader ("Subtitle:") lines (#5769).
+  public struct HeaderSplit: Equatable, Sendable {
+    public let title: String?
+    public let subtitle: String?
+    public let summary: String
+  }
+
+  private enum HeaderLineKind {
+    case title
+    case subtitle
+  }
+
+  private static func parseLeadingHeaderLine(_ rawLine: String) -> (kind: HeaderLineKind, value: String?)? {
+    var line = rawLine.trimmingCharacters(in: .whitespaces)
+    // A model may head, bullet, or bold the line ("# Title: ...", "**Subtitle:** ...",
+    // "Meeting Title: ...", "- Title: ...", "Subheader - ..."): only those outer markers go,
+    // never characters of the value itself ("C#", "*nix", "Yahoo!", review r11 F5, #5745, #5769).
     while line.hasPrefix("#") { line.removeFirst() }
     line = line.trimmingCharacters(in: .whitespaces)
     if line.hasPrefix("- ") || line.hasPrefix("* ") {
       line = String(line.dropFirst(2)).trimmingCharacters(in: .whitespaces)
     }
-    // A bold line ("**Title: Launch plan**"): the pair goes first (review r13 F4).
     for mark in ["**", "__"] where line.count > 4 && line.hasPrefix(mark) && line.hasSuffix(mark) {
       line = String(line.dropFirst(2).dropLast(2)).trimmingCharacters(in: .whitespaces)
     }
     if line.hasPrefix("**") || line.hasPrefix("__") { line.removeFirst(2) }
     let lowered = line.lowercased()
-    let matchedPrefix: String?
-    if lowered.hasPrefix("meeting title:") {
-      matchedPrefix = "meeting title:"
-    } else if lowered.hasPrefix("title:") {
-      matchedPrefix = "title:"
-    } else if lowered.hasPrefix("title - ") {
-      matchedPrefix = "title - "
-    } else if lowered.hasPrefix("meeting title - ") {
-      matchedPrefix = "meeting title - "
+    let titlePrefixes = ["meeting title:", "title:", "meeting title - ", "title - "]
+    let subtitlePrefixes = [
+      "meeting subtitle:", "subtitle:", "meeting subheader:", "subheader:", "sub-header:",
+      "meeting subtitle - ", "subtitle - ", "meeting subheader - ", "subheader - ",
+    ]
+    let matched: (kind: HeaderLineKind, prefix: String)?
+    if let p = titlePrefixes.first(where: { lowered.hasPrefix($0) }) {
+      matched = (.title, p)
+    } else if let p = subtitlePrefixes.first(where: { lowered.hasPrefix($0) }) {
+      matched = (.subtitle, p)
     } else {
-      matchedPrefix = nil
+      matched = nil
     }
-    guard let matchedPrefix else { return (nil, answer) }
-    lines.remove(at: index)
-    let summary = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-    var title = String(line.dropFirst(matchedPrefix.count)).trimmingCharacters(in: .whitespaces)
-    // The bold's closing marks right after "Title:" ("**Title:** Launch").
-    if title.hasPrefix("**") || title.hasPrefix("__") {
-      title = String(title.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+    guard let matched else { return nil }
+    var value = String(line.dropFirst(matched.prefix.count)).trimmingCharacters(in: .whitespaces)
+    if value.hasPrefix("**") || value.hasPrefix("__") {
+      value = String(value.dropFirst(2)).trimmingCharacters(in: .whitespaces)
     }
-    // A wrapper only when it wraps the whole title: a pair of quotes or of bold marks.
     for (open, close) in [
       ("\"", "\""), ("“", "”"), ("„", "“"), ("«", "»"), ("'", "'"), ("**", "**"),
     ] {
-      if title.count > open.count + close.count, title.hasPrefix(open), title.hasSuffix(close) {
-        title = String(title.dropFirst(open.count).dropLast(close.count))
+      if value.count > open.count + close.count, value.hasPrefix(open), value.hasSuffix(close) {
+        value = String(value.dropFirst(open.count).dropLast(close.count))
           .trimmingCharacters(in: .whitespaces)
       }
     }
-    // Strip trailing sentence periods only; preserve meaningful marks like C#, *nix, Yahoo!.
-    while title.hasSuffix(".") || title.hasSuffix(":") {
-      title.removeLast()
-      title = title.trimmingCharacters(in: .whitespaces)
+    switch matched.kind {
+    case .title:
+      while value.hasSuffix(".") || value.hasSuffix(":") {
+        value.removeLast()
+        value = value.trimmingCharacters(in: .whitespaces)
+      }
+      let valid = !value.isEmpty && value.count <= maxTitleLength && !value.contains("\n")
+      return (.title, valid ? value : nil)
+    case .subtitle:
+      while value.hasSuffix(":") {
+        value.removeLast()
+        value = value.trimmingCharacters(in: .whitespaces)
+      }
+      let valid = !value.isEmpty && value.count <= maxSubtitleLength && !value.contains("\n")
+      return (.subtitle, valid ? value : nil)
     }
-    guard !title.isEmpty, title.count <= maxTitleLength, !title.contains("\n") else {
-      return (nil, summary)
+  }
+
+  /// Single shared leading-header consumer used by both `splitHeader` and `withReferences` (#5769),
+  /// guaranteeing identical line removal on tag-stripped and raw tagged inputs.
+  private static func extractLeadingHeaders(
+    from pairs: [(raw: String, stripped: String)]
+  ) -> (title: String?, subtitle: String?, remaining: [(raw: String, stripped: String)]) {
+    var title: String?
+    var subtitle: String?
+    var seenTitle = false
+    var seenSubtitle = false
+    var removedIndices: Set<Int> = []
+    var index = 0
+    while index < pairs.count && (!seenTitle || !seenSubtitle) {
+      let stripped = pairs[index].stripped
+      if stripped.trimmingCharacters(in: .whitespaces).isEmpty {
+        index += 1
+        continue
+      }
+      guard let parsed = parseLeadingHeaderLine(stripped) else { break }
+      switch parsed.kind {
+      case .title:
+        guard !seenTitle else { index = pairs.count; continue }
+        seenTitle = true
+        title = parsed.value
+        removedIndices.insert(index)
+      case .subtitle:
+        guard !seenSubtitle else { index = pairs.count; continue }
+        seenSubtitle = true
+        subtitle = parsed.value
+        removedIndices.insert(index)
+      }
+      index += 1
     }
-    return (title, summary)
+    let remaining = pairs.enumerated().compactMap { offset, pair in
+      removedIndices.contains(offset) ? nil : pair
+    }
+    return (title, subtitle, remaining)
+  }
+
+  /// The final answer split into its optional "Title:" and "Subtitle:" lines and summary body
+  /// (R6, #5769). Matched header lines are removed unconditionally whether usable or not, so
+  /// raw prefixes never leak into the saved summary.
+  public static func splitHeader(_ answer: String) -> HeaderSplit {
+    // Windows line ends ("\r\n") and lone "\r" are line ends too (review r16 F4).
+    let normalized = answer.replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n")
+    let lines = normalized.components(separatedBy: "\n")
+    let pairs = lines.map { (raw: $0, stripped: $0) }
+    let extracted = extractLeadingHeaders(from: pairs)
+    let summary = extracted.remaining.map(\.stripped).joined(separator: "\n")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    return HeaderSplit(title: extracted.title, subtitle: extracted.subtitle, summary: summary)
   }
 
   // MARK: - Counting
@@ -700,7 +762,7 @@ public enum MeetingSummary {
     do {
       let written = try await runWithReplan()
       if Task.isCancelled { throw Failure.cancelled }
-      guard !splitTitle(written.text).summary.isEmpty else { throw Failure.empty }
+      guard !splitHeader(written.text).summary.isEmpty else { throw Failure.empty }
       return written
     } catch let failure as Failure {
       if Task.isCancelled { throw Failure.cancelled }
@@ -724,20 +786,23 @@ public enum MeetingSummary {
   }
 
   /// The answer without its tags, and the document its tags describe. The document is built
-  /// from the summary that remains after `splitTitle`, the text the store saves.
+  /// from the exact line sequence `splitHeader` leaves after removing leading "Title:" and
+  /// "Subtitle:" lines (#5769), guaranteeing byte equality across tag-only lines and prefixed tags.
   static func withReferences(_ written: Written, _ references: ReferenceRequest) -> Written {
-    let stripped = MeetingSummaryReferences.strippingTags(written.text)
-    let summary = splitTitle(stripped).summary
-    // The tagged lines without the title line `splitTitle` removes from the stripped answer.
-    // Found on the stripped lines, so a tag written before "Title:" still finds it.
-    var lines = written.text.replacingOccurrences(of: "\r\n", with: "\n")
-      .replacingOccurrences(of: "\r", with: "\n").components(separatedBy: "\n")
-    if let first = lines.firstIndex(where: {
-      !MeetingSummaryReferences.strip($0).text.trimmingCharacters(in: .whitespaces).isEmpty
-    }), splitTitle(MeetingSummaryReferences.strip(lines[first]).text).summary.isEmpty {
-      lines.remove(at: first)
+    let normalized = written.text.replacingOccurrences(of: "\r\n", with: "\n")
+      .replacingOccurrences(of: "\r", with: "\n")
+    var pairs: [(raw: String, stripped: String)] = []
+    for raw in normalized.components(separatedBy: "\n") {
+      let (lineStripped, tags) = MeetingSummaryReferences.strip(raw)
+      if !tags.isEmpty, lineStripped.trimmingCharacters(in: .whitespaces).isEmpty { continue }
+      pairs.append((raw: raw, stripped: lineStripped))
     }
-    let tagged = lines.joined(separator: "\n")
+    let stripped = pairs.map(\.stripped).joined(separator: "\n")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let extracted = extractLeadingHeaders(from: pairs)
+    let summary = extracted.remaining.map(\.stripped).joined(separator: "\n")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let tagged = extracted.remaining.map(\.raw).joined(separator: "\n")
     let document = MeetingSummaryReferences.document(
       taggedSummary: tagged, summary: summary, sources: references.sources,
       inputs: references.inputs)

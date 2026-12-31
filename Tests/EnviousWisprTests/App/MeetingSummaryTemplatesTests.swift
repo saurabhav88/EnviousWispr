@@ -1040,4 +1040,39 @@ struct MeetingSummaryTemplatesTests {
     #expect(await owner.selectOrGenerateTemplate(id, templateKey: "auto"))
     #expect(owner.previews[id] == nil)
   }
+
+  @Test("#5769: template switch round-trip projects each version's own subtitle across reload")
+  func templateSwitchProjectsOwnSubtitle() async throws {
+    let (store, docs, id) = try makeRig()
+    let autoInputs = sampleInputs()
+    _ = try store.saveGeneratedSummary(
+      "## Overview\nAuto summary.", inputs: autoInputs, writtenInParts: false, writer: .model,
+      approvedUserEdit: nil, meeting: id, subtitle: "Auto unique alpha.")
+    #expect(await docs.load(id))
+    let salesSpec = MeetingSummaryTemplateBuiltIn.clientSales.spec!
+    let salesInputs = sampleInputs(
+      templateKey: salesSpec.key, templateFingerprint: salesSpec.fingerprintSHA256)
+    if case .saved? = await docs.saveTemplateSummary(
+      id, templateKey: salesSpec.key, templateName: salesSpec.name,
+      templateFingerprint: salesSpec.fingerprintSHA256,
+      text: "## Overview\nSales summary.", inputs: salesInputs,
+      writtenInParts: false, writer: .model, references: nil, subtitle: "Sales unique beta.")
+    {} else { Issue.record("Expected sales template save") }
+    #expect(docs.manifest(id)?.summary?.subtitle == "Sales unique beta.")
+    #expect(try store.loadDocuments(meeting: id).manifest.summary?.subtitle == "Sales unique beta.")
+
+    #expect(await docs.switchSummaryTemplate(id, to: "auto"))
+    #expect(docs.manifest(id)?.summary?.subtitle == "Auto unique alpha.")
+    #expect(try store.loadDocuments(meeting: id).manifest.summary?.subtitle == "Auto unique alpha.")
+
+    // Non-blank edit preserves subtitle; blank edit clears it.
+    _ = try store.saveSummary(
+      "## Overview\nEdited auto.", origin: .userEdited, inputs: autoInputs,
+      writtenInParts: false, writer: .model, meeting: id)
+    #expect(try store.loadDocuments(meeting: id).manifest.summary?.subtitle == "Auto unique alpha.")
+    _ = try store.saveSummary(
+      "   ", origin: .userEdited, inputs: autoInputs,
+      writtenInParts: false, writer: .model, meeting: id)
+    #expect(try store.loadDocuments(meeting: id).manifest.summary?.subtitle == nil)
+  }
 }

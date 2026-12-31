@@ -3158,4 +3158,30 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.world.finished == [Self.row(.written, .hosted, provider: .claude)])
     #expect(rig.world.titles.isEmpty)
   }
+
+  @Test("#5769: subtitle saves with summary, clears on omission/excerpts, and stays on refused save")
+  func subtitleLifecycle() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    rig.world.answer = "Title: Therapy with Edward\nSubtitle: Discussed moving tradeoffs.\n\n## Overview\nTalked through moving."
+    _ = await Self.schedule(rig, id)
+    await Self.eventually("first summary") { rig.world.finished.count == 1 }
+    #expect(try rig.manifest(id).summary?.subtitle == "Discussed moving tradeoffs.")
+
+    // Replacement without a Subtitle line clears the stale subtitle to nil.
+    rig.world.answer = "Title: Therapy with Edward\n\n## Overview\nUpdated without subtitle."
+    rig.owner.writeAgain(id, replacing: nil)
+    await Self.eventually("second summary") { rig.world.finished.count == 2 }
+    #expect(try rig.manifest(id).summary?.subtitle == nil)
+
+    // Title+Subtitle only fails as empty and keeps the prior summary/subtitle intact.
+    rig.world.answer = "Title: Therapy\nSubtitle: First saved.\n\n## Overview\nGood."
+    rig.owner.writeAgain(id, replacing: nil)
+    await Self.eventually("third summary") { rig.world.finished.count == 3 }
+    #expect(try rig.manifest(id).summary?.subtitle == "First saved.")
+    rig.world.answer = "Title: Therapy\nSubtitle: Empty body."
+    rig.owner.writeAgain(id, replacing: nil)
+    await Self.eventually("fourth summary") { rig.world.finished.count == 4 }
+    #expect(try rig.manifest(id).summary?.subtitle == "First saved.")
+  }
 }

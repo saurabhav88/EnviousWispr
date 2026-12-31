@@ -579,6 +579,8 @@ final class MeetingSummaryOwner {
     let text: String
     /// #5745: parsed AI title carried so manual first-summary saves can name untitled meetings.
     let title: String?
+    /// #5769: parsed AI subheader saved alongside this summary version.
+    let subtitle: String?
     let choice: HistoryPolishChoice
     fileprivate let providerKind: MeetingSummaryFinishedTelemetry.ProviderKind
     fileprivate let base: MeetingDocumentsManifest.Summary?
@@ -712,7 +714,8 @@ final class MeetingSummaryOwner {
         templateFingerprint: templateRequest.spec?.fingerprintSHA256, text: candidate.text,
         inputs: candidate.inputs.summaryInputs, writtenInParts: candidate.answer.inParts,
         writer: candidate.answer.writer, references: matchingDoc,
-        approvedUserEdit: candidate.base?.sha256, publication: .replacing(candidate.base))
+        approvedUserEdit: candidate.base?.sha256, publication: .replacing(candidate.base),
+        subtitle: candidate.answer.writer == .excerpts ? nil : candidate.subtitle)
       if case .comparing(let current) = previews[meetingID], current.id == candidateID {
         previews[meetingID] = nil
       }
@@ -748,7 +751,8 @@ final class MeetingSummaryOwner {
       meetingID, text: candidate.text, inputs: candidate.inputs.summaryInputs,
       writtenInParts: candidate.answer.inParts, writer: candidate.answer.writer,
       approvedUserEdit: candidate.base?.sha256,
-      publication: .replacing(candidate.base))
+      publication: .replacing(candidate.base),
+      subtitle: candidate.answer.writer == .excerpts ? nil : candidate.subtitle)
     if case .comparing(let current) = previews[meetingID], current.id == candidateID {
       previews[meetingID] = nil
     }
@@ -1309,9 +1313,12 @@ final class MeetingSummaryOwner {
       return Ending(
         end: .problem(.providerFailed), failureReason: answer.recoveryReason ?? .providerFailed)
     }
-    // The title line is never part of the saved summary, usable or not (R6).
-    let (title, text) = MeetingSummary.splitTitle(answer.text)
-    // An answer that was only a title is no summary: the one saved before stays (review r4 F5).
+    // Leading Title:/Subtitle: lines are never part of the saved summary, usable or not (R6, #5769).
+    let header = MeetingSummary.splitHeader(answer.text)
+    let title = header.title
+    let subtitle = answer.writer == .excerpts ? nil : header.subtitle
+    let text = header.summary
+    // An answer that was only Title:/Subtitle: is no summary: the one saved before stays (review r4 F5).
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return Ending(end: .problem(.providerFailed), failureReason: .empty)
     }
@@ -1337,7 +1344,8 @@ final class MeetingSummaryOwner {
       // #4722: shown by `run` once the attempt has ended, so Keep new is never refused as
       // still writing while the model cleans up.
       pendingCandidates[attempt] = Candidate(
-        id: attempt, current: currentSummary, text: text, title: title, choice: preview,
+        id: attempt, current: currentSummary, text: text, title: title, subtitle: subtitle,
+        choice: preview,
         providerKind: local ? .local : .hosted, base: baseSummary, inputs: inputs, answer: answer,
         templateRequest: templateRequest)
       return Ending(end: .preview)
@@ -1354,7 +1362,8 @@ final class MeetingSummaryOwner {
         meetingID, templateKey: templateRequest.key, templateName: templateRequest.name,
         templateFingerprint: templateRequest.spec?.fingerprintSHA256,
         text: text, inputs: inputs.summaryInputs, writtenInParts: answer.inParts,
-        writer: answer.writer, references: matchingDoc, approvedUserEdit: approvedUserEdit)
+        writer: answer.writer, references: matchingDoc, approvedUserEdit: approvedUserEdit,
+        subtitle: subtitle)
       {
       case .saved?:
         templateError[meetingID] = nil
@@ -1380,7 +1389,7 @@ final class MeetingSummaryOwner {
     }
     switch await documents.publishGeneratedSummary(
       meetingID, text: text, inputs: inputs.summaryInputs, writtenInParts: answer.inParts,
-      writer: answer.writer, approvedUserEdit: approvedUserEdit)
+      writer: answer.writer, approvedUserEdit: approvedUserEdit, subtitle: subtitle)
     {
     case .saved:
       await publishReferences(meetingID, answer: answer, text: text)

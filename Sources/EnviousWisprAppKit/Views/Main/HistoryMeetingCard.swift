@@ -99,11 +99,14 @@ struct HistoryMeetingCard: View {
     let documents = meetings.documents
     // A meeting being deleted shows no words of it (Codex C8 r2).
     let shown = record?.deletionRequested != true
+    let docsLoaded = documents.loadState(meetingID) == .loaded
     let manifestSummary = documents.manifest(meetingID)?.summary
+    let activeSubtitle = docsLoaded ? manifestSummary?.subtitle : summary?.meetingSubtitle
     return P.CardInputs(
       record: record, row: row, catalog: summary, processingID: meetings.processing?.meetingID,
       queueWaitsForSpace: meetings.queueWaitsForSpace,
       previewText: shown ? previewText(row: row) : nil,
+      subtitle: shown ? activeSubtitle : nil,
       summary: shown
         ? (documents.summary(meetingID)
           ?? (summary?.hasMeetingSummary == true ? summary?.preview : nil)) : nil,
@@ -135,18 +138,15 @@ struct HistoryMeetingCard: View {
     VStack(alignment: .leading, spacing: DesignSpacing.lg) {
       // The rename controls are siblings of Open and "···", never inside them. A row whose
       // meeting folder is gone has no record to rename, so it shows its name only.
-      if card.canRename {
-        MeetingInlineTitle(
-          meetingID: meetingID, searchQuery: query,
-          isEditing: $titleEditing, clickAwayStamp: $clickAwayStamp)
+      if case .subtitle = card.line {
+        VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+          cardTitle(card)
+          line(card.line)
+        }
       } else {
-        HistoryParagraphText.searchText(card.title, query: query)
-          .font(.stRowTitle)
-          .foregroundStyle(.stTextPrimary)
-          .lineLimit(1)
-          .truncationMode(.middle)
+        cardTitle(card)
+        line(card.line)
       }
-      line(card.line)
       if let attention = card.attentionLine {
         line(.status(attention, .error))
       }
@@ -444,8 +444,30 @@ struct HistoryMeetingCard: View {
     .historyChip(tint: tint, fill: tint.opacity(0.14))
   }
 
+  @ViewBuilder private func cardTitle(_ card: P.Card) -> some View {
+    if card.canRename {
+      MeetingInlineTitle(
+        meetingID: meetingID, searchQuery: query,
+        isEditing: $titleEditing, clickAwayStamp: $clickAwayStamp)
+    } else {
+      HistoryParagraphText.searchText(card.title, query: query)
+        .font(.stRowTitle)
+        .foregroundStyle(.stTextPrimary)
+        .lineLimit(1)
+        .truncationMode(.middle)
+    }
+  }
+
   @ViewBuilder private func line(_ line: P.Line) -> some View {
     switch line {
+    case .subtitle(let text):
+      // Full-height wrap so lengthier takeaways and trailing search matches stay visible (#5769).
+      if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        HistoryParagraphText.searchText(text, query: query)
+          .font(.stCardText)
+          .foregroundStyle(.stTextBody)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     case .summary(let text), .preview(let text):
       // A meeting with no words (a few seconds of silence) draws no empty line (#4611).
       if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

@@ -675,7 +675,8 @@ final class MeetingDocumentsOwner {
     text: String, inputs: SummaryInputs, writtenInParts: Bool,
     writer: MeetingDocumentsManifest.Writer, references: MeetingSummaryDocument?,
     approvedUserEdit: String? = nil,
-    publication: MeetingStore.SummaryPublication = .automatic
+    publication: MeetingStore.SummaryPublication = .automatic,
+    subtitle: String? = nil
   ) async -> MeetingStore.TemplateSaveResult? {
     guard !forgotten.contains(meetingID), let entry = entries[meetingID], entry.load == .loaded
     else { return nil }
@@ -683,11 +684,13 @@ final class MeetingDocumentsOwner {
       if case .replacing = publication { return .baseChanged }
       guard await flushSummary(meetingID) else { return nil }
     }
+    let savedSubtitle = writer == .excerpts ? nil : subtitle
     let newEntry = MeetingSummaryTemplateCache.CachedSummary(
       templateKey: templateKey, templateName: templateName,
       templateFingerprint: templateFingerprint, markdown: text, origin: .generated,
       inputs: inputs, writtenInParts: writtenInParts, writer: writer,
-      checkboxesBaselineSHA256: nil, references: references, updatedAt: Date())
+      checkboxesBaselineSHA256: nil, references: references, subtitle: savedSubtitle,
+      updatedAt: Date())
     let editRevision = entries[meetingID]?.summaryEditRevision ?? 0
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
@@ -728,7 +731,8 @@ final class MeetingDocumentsOwner {
   func publishGeneratedSummary(
     _ meetingID: UUID, text: String, inputs: SummaryInputs, writtenInParts: Bool,
     writer: MeetingDocumentsManifest.Writer, approvedUserEdit: String?,
-    publication: MeetingStore.SummaryPublication = .automatic
+    publication: MeetingStore.SummaryPublication = .automatic,
+    subtitle: String? = nil
   ) async -> MeetingStore.GeneratedSummarySave? {
     guard !forgotten.contains(meetingID) else { return nil }
     // Typing in the summary not yet saved is saved first: it is the user's text, so the
@@ -746,7 +750,8 @@ final class MeetingDocumentsOwner {
     let result = await perform(meetingID) {
       let outcome = try $0.saveGeneratedSummary(
         text, inputs: inputs, writtenInParts: writtenInParts, writer: writer,
-        approvedUserEdit: approvedUserEdit, meeting: meetingID, publication: publication)
+        approvedUserEdit: approvedUserEdit, meeting: meetingID, publication: publication,
+        subtitle: writer == .excerpts ? nil : subtitle)
       let committedCache = try? $0.loadSummaryTemplateCache(meeting: meetingID)
       return (outcome, committedCache)
     }

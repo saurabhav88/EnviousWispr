@@ -266,7 +266,7 @@ struct MeetingSummaryReferencesTests {
     #expect(calls.prompts[0].contains("[N1] Call the vendor about pricing"))
     #expect(
       written.text == "Title: Launch plan\n## Action items\n- I will send the deck by Monday.")
-    let summary = MeetingSummary.splitTitle(written.text).summary
+    let summary = MeetingSummary.splitHeader(written.text).summary
     let document = try #require(written.document)
     #expect(document.renderedMarkdownSHA256 == MeetingDocumentHash.sha256(summary))
     #expect(
@@ -274,18 +274,22 @@ struct MeetingSummaryReferencesTests {
         == "I will send the deck by Monday.")
   }
 
-  @Test("a tag before the title line still leaves the summary its document")
-  func tagBeforeTitle() async throws {
+  @Test("tags on title, blank tag-only line, and subtitle still leave a valid citation document")
+  func tagBeforeTitleAndSubtitle() async throws {
     let calls = Calls()
-    calls.answer = { _ in "[T1] Title: Launch\n\n## Overview\nI will send the deck by Monday. [T1]" }
+    calls.answer = { _ in
+      "[T1] Title: Launch\n[T2]\n[T3] Subtitle: Deck due Monday.\n\n## Overview\nI will send the deck by Monday. [T1]"
+    }
     let written = try await MeetingSummary.write(
       transcript: Self.sources.taggedTranscript, notes: "", facts: "",
       window: .init(contextTokens: 128_000, outputReserveTokens: 1_500), callTimeoutSeconds: 60,
       references: .init(sources: Self.sources, inputs: Self.inputs), admit: {},
       complete: calls.complete)
-    #expect(written.text == "Title: Launch\n\n## Overview\nI will send the deck by Monday.")
-    #expect(MeetingSummary.splitTitle(written.text).title == "Launch")
+    let header = MeetingSummary.splitHeader(written.text)
+    #expect(header.title == "Launch")
+    #expect(header.subtitle == "Deck due Monday.")
     let document = try #require(written.document)
+    #expect(document.renderedMarkdownSHA256 == MeetingDocumentHash.sha256(header.summary))
     #expect(document.sections.map(\.title) == ["Overview"])
     #expect(
       document.sections.first?.items.first?.citations.first?.quote

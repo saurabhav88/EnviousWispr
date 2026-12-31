@@ -724,4 +724,30 @@ struct MeetingHistoryPresentationTests {
     #expect(text?.contains("Li Wu") == true)
     #expect(text?.contains("dana@acme.com") == false, "the named person is not listed twice")
   }
+
+  @Test("#5769: catalog projects and searches the active summary subtitle")
+  func catalogProjectsAndSearchesSubtitle() async throws {
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    record.state = .ready
+    let row = MeetingHistoryPresentationTests.meetingRow(
+      id: record.transcriptID, meetingID: record.id)
+    let rig = try await Self.catalogRig(records: [record], rows: [row]) { store in
+      _ = try store.saveGeneratedSummary(
+        "## Overview\nDiscussed launch.",
+        inputs: SummaryInputs(
+          transcriptSHA256: MeetingDocumentHash.sha256(row.text), notesRevision: 0,
+          speakerNamesSHA256: "", promptVersion: 8, providerID: "egM",
+          configurationSHA256: "cfg", transcriptAttemptID: record.committedTranscriptGeneration),
+        writtenInParts: false, writer: .model, approvedUserEdit: nil, meeting: record.id,
+        subtitle: "UniqueZephyrTakeaway for QBR preparation.")
+    }
+    defer { rig.remove() }
+    guard case .catalog(let summary) = try #require(await rig.listed(.meetings).first) else {
+      Issue.record("expected catalog item")
+      return
+    }
+    #expect(summary.meetingSubtitle == "UniqueZephyrTakeaway for QBR preparation.")
+    rig.coordinator.browser.setHistoryQuery("UniqueZephyrTakeaway", in: .meetings)
+    #expect(await rig.listedRowIDs(.meetings) == [row.id])
+  }
 }

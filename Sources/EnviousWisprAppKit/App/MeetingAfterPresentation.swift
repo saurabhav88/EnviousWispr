@@ -51,6 +51,8 @@ enum MeetingAfterPresentation {
 
   /// The card's one preview line.
   enum Line: Equatable {
+    /// The active summary's dedicated 1-2 sentence takeaway (#5769).
+    case subtitle(String)
     /// The first line of the meeting's summary.
     case summary(String)
     /// The transcript's visible words (hidden echo never reaches it).
@@ -69,6 +71,8 @@ enum MeetingAfterPresentation {
     var queueWaitsForSpace = false
     /// `HistoryMeetingPresenter.meetingPreviewText(of:)` for `row`: the projection's text.
     var previewText: String?
+    /// The active summary's dedicated 1-2 sentence takeaway (#5769).
+    var subtitle: String? = nil
     /// The meeting's current summary text, when it has one.
     var summary: String?
     /// `SummaryInputs.providerID` of that summary.
@@ -128,6 +132,12 @@ enum MeetingAfterPresentation {
     _ record: MeetingRecord, status: MeetingsPresentation.Status, hasRow: Bool,
     inputs: CardInputs
   ) -> Line {
+    if hasRow,
+      let subtitle = inputs.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+      !subtitle.isEmpty
+    {
+      return .subtitle(subtitle)
+    }
     if hasRow, let summary = inputs.summary.flatMap(summaryFirstLine) {
       return .summary(summary)
     }
