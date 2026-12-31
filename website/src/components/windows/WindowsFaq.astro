@@ -1,12 +1,61 @@
 ---
+// Section 05 of /windows/: the questions. Words and facts come from
+// src/data/windows/faq.js, which also builds the FAQPage JSON-LD below.
+// The HTML is one panel of native <details>; on wide screens scripts/windows/faq.js
+// turns it into the two-pane box of the Meetings page.
 import '../../styles/windows/parts.css';
+import '../../styles/windows/faq.css';
 import { windowsFaq } from '../../data/windows/faq.js';
-import { faqAnswerHtml } from '../../utils/compare-faq.js';
+import { faqAnswerHtml, faqAnswerText } from '../../utils/compare-faq.js';
+
+const items = windowsFaq.map((item, i) => ({ ...item, i, first: item.group !== windowsFaq[i - 1]?.group }));
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: windowsFaq.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.map(faqAnswerText).join(' ') } })),
+};
 ---
 
 <section class="section wn-section wn-faq" aria-labelledby="windows-faq-title">
   <div class="wrap">
-    <h2 id="windows-faq-title">Before you <span class="accent-ink">get started.</span></h2>
-    {windowsFaq.map(({ q, a }) => <details><summary>{q}</summary>{a.map((line) => <p set:html={faqAnswerHtml(line)} />)}</details>)}
+    <div class="section-top wn-faq-head">
+      <div><span class="eyebrow">Questions</span><h2 id="windows-faq-title">Before you<br /><span class="accent-ink">get started.</span></h2></div>
+      <p>Here’s what you need to know about using EnviousWispr on Windows.</p>
+    </div>
+
+    <div class="wn-faq-box">
+      <div class="wn-faq-tabs" role="tablist" aria-label="Questions" aria-orientation="vertical" hidden>
+        {items.map((f) => (
+          <Fragment>
+            {f.first && <span class="wn-faq-group" aria-hidden="true">{f.group}</span>}
+            <button type="button" role="tab" id={`wn-faq-tab-${f.i}`} aria-controls={`wn-faq-panel-${f.i}`} aria-selected={f.i === 0 ? 'true' : 'false'} tabindex={f.i === 0 ? 0 : -1}>{f.q}</button>
+          </Fragment>
+        ))}
+      </div>
+      <div class="wn-faq-panels" hidden>
+        {items.map((f) => (
+          <div class="wn-faq-panel" role="tabpanel" id={`wn-faq-panel-${f.i}`} aria-labelledby={`wn-faq-tab-${f.i}`} tabindex="0">
+            <span class="wn-faq-group">{f.group}</span>
+            <h3>{f.q}</h3>
+          </div>
+        ))}
+      </div>
+      <div class="wn-faq-list">
+        {items.map((f) => (
+          <Fragment>
+            {f.first && <span class="wn-faq-group">{f.group}</span>}
+            <details name="wn-faq" open={f.i === 0}>
+              <summary>{f.q}</summary>
+              <div class="wn-faq-a">{f.a.map((line) => <p set:html={faqAnswerHtml(line)} />)}</div>
+            </details>
+          </Fragment>
+        ))}
+      </div>
+    </div>
   </div>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(ld)} />
 </section>
+
+<script>
+  import '../../scripts/windows/faq.js';
+</script>

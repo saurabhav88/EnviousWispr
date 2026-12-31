@@ -1,0 +1,235 @@
+/* Section 05 of /windows/: one box of questions. Without the script (and on
+ * phones) it is a shared panel of disclosures; with [data-split] it is the
+ * two-pane box of the Meetings page. Colours are site tokens only. */
+.wn-faq {
+  background: var(--surface);
+}
+.wn-faq .section-top.wn-faq-head {
+  display: block;
+  text-align: center;
+}
+.wn-faq .section-top.wn-faq-head > div,
+.wn-faq .section-top.wn-faq-head > p {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.wn-faq .section-top.wn-faq-head > p {
+  margin-top: 16px;
+}
+.wn-faq .wn-faq-head .eyebrow {
+  display: flex;
+  justify-content: center;
+}
+.wn-faq .wn-faq-head .eyebrow::before {
+  content: '';
+  width: 44px;
+  height: 1px;
+  background: var(--line);
+}
+
+.wn-faq .wn-faq-box {
+  max-width: 820px;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--card);
+  box-shadow: 0 30px 70px -30px #27143833, 0 4px 14px #2714380d;
+}
+html[data-theme='dark'] .wn-faq .wn-faq-box {
+  box-shadow: 0 30px 70px -30px #000000a6;
+}
+.wn-faq .wn-faq-box[data-split] {
+  display: grid;
+  grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+  max-width: 1100px;
+}
+.wn-faq .wn-faq-group {
+  display: block;
+  padding: 16px 16px 6px;
+  color: var(--body);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Questions: tabs on wide screens, summaries elsewhere. */
+.wn-faq .wn-faq-tabs {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 10px 14px 16px;
+  border-right: 1px solid var(--line);
+}
+.wn-faq .wn-faq-tabs button,
+.wn-faq .wn-faq-list summary {
+  min-height: 46px;
+  color: var(--body);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.wn-faq .wn-faq-tabs button {
+  position: relative;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+}
+.wn-faq .wn-faq-tabs button:hover,
+.wn-faq .wn-faq-tabs button[aria-selected='true'] {
+  background: var(--soft);
+  color: var(--ink);
+}
+.wn-faq .wn-faq-tabs button[aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  inset: 11px auto 11px 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.wn-faq .wn-faq-tabs button:focus-visible,
+.wn-faq .wn-faq-list summary:focus-visible,
+.wn-faq .wn-faq-panel:focus-visible,
+.wn-faq .wn-faq-a a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Answers share one cell, so the box keeps the height of the longest one. */
+.wn-faq .wn-faq-panels {
+  display: grid;
+  background: radial-gradient(90% 75% at 100% 0%, var(--soft), transparent 72%);
+}
+.wn-faq .wn-faq-panel {
+  display: flex;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  padding: 26px 48px 16px;
+  visibility: hidden;
+  opacity: 0;
+}
+.wn-faq .wn-faq-panel[data-on] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.16s ease-out;
+}
+.wn-faq .wn-faq-panel .wn-faq-group {
+  padding: 0;
+  color: var(--accent);
+}
+.wn-faq .wn-faq-panel h3 {
+  margin: 12px 0 18px;
+  color: var(--ink);
+  font-size: 27px;
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+}
+.wn-faq .wn-faq-a p {
+  max-width: 54ch;
+  margin: 0 0 12px;
+  color: var(--body);
+  font-size: 17px;
+  line-height: 1.65;
+}
+.wn-faq .wn-faq-a p:last-child {
+  margin-bottom: 0;
+}
+.wn-faq .wn-faq-a a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* Beside the list: larger text, and a closing link sits on the box's floor. */
+.wn-faq .wn-faq-panel .wn-faq-a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.wn-faq .wn-faq-panel .wn-faq-a p {
+  font-size: 18px;
+}
+.wn-faq .wn-faq-panel .wn-faq-a p:has(> a:only-child) {
+  max-width: none;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+/* The shared panel of disclosures. */
+.wn-faq .wn-faq-list {
+  padding: 8px;
+}
+.wn-faq .wn-faq-list > .wn-faq-group {
+  padding-inline: 14px;
+}
+.wn-faq .wn-faq-list details {
+  border-radius: 14px;
+}
+.wn-faq .wn-faq-list details[open] {
+  background: var(--soft);
+}
+.wn-faq .wn-faq-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  list-style: none;
+}
+.wn-faq .wn-faq-list summary::-webkit-details-marker {
+  display: none;
+}
+.wn-faq .wn-faq-list summary::after {
+  content: '+';
+  flex: none;
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1;
+}
+.wn-faq .wn-faq-list details[open] summary {
+  color: var(--ink);
+}
+.wn-faq .wn-faq-list details[open] summary::after {
+  content: '\2212';
+}
+.wn-faq .wn-faq-list .wn-faq-a {
+  padding: 2px 14px 14px;
+}
+.wn-faq .wn-faq-list .wn-faq-a p {
+  font-size: 16px;
+}
+
+@media (max-width: 1080px) {
+  .wn-faq .wn-faq-panel {
+    padding: 26px 28px 16px;
+  }
+  .wn-faq .wn-faq-panel .wn-faq-a p {
+    font-size: 17px;
+  }
+  .wn-faq .wn-faq-tabs {
+    padding-inline: 10px;
+  }
+  .wn-faq .wn-faq-tabs button {
+    padding-inline: 14px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 600px) {
+  .wn-faq .wn-faq-box {
+    border-radius: 20px;
+  }
+}
