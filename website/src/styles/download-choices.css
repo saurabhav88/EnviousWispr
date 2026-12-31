@@ -1,7 +1,7 @@
-/* Mac and Android download buttons side by side (#4161).
- * The Mac button keeps its existing primary style. The Android button is the
- * outlined partner, except on an Android phone, where SiteHead stamps
- * html[data-device="android"] and the Android button moves first and fills. */
+/* Mac, Windows and Android download buttons side by side (#4161).
+ * The Mac button keeps its existing primary style. The others are outlined
+ * partners, except on their own device: SiteHead stamps html[data-device] with
+ * "android" or "windows", and that button moves first and fills. */
 .download-choices {
   display: flex;
   flex-wrap: wrap;
@@ -17,29 +17,36 @@
   height: 23px;
   flex-shrink: 0;
 }
-.play-button.is-secondary {
+/* Named through the row, so the dark theme's `.button` fill does not win. */
+.download-choices .play-button.is-secondary,
+.download-choices .windows-button.is-secondary {
   background: var(--choice-bg, transparent);
   border: 1.5px solid var(--choice-line, var(--accent, #793bd4));
   box-shadow: none;
   color: var(--choice-ink, var(--accent, #793bd4));
 }
-.play-button.is-secondary:hover {
+.play-button.is-secondary:hover,
+.windows-button.is-secondary:hover {
   box-shadow: 0 7px 28px #8c48cb28;
 }
-.play-button:focus-visible {
+.play-button:focus-visible,
+.windows-button:focus-visible {
   outline: 3px solid var(--accent, #793bd4);
   outline-offset: 4px;
 }
-html[data-device='android'] .download-choices .play-button {
+html[data-device='android'] .download-choices .play-button,
+html[data-device='windows'] .download-choices .windows-button {
   order: -1;
 }
-html[data-device='android'] .download-choices .play-button.is-secondary {
+html[data-device='android'] .download-choices .play-button.is-secondary,
+html[data-device='windows'] .download-choices .windows-button.is-secondary {
   background: var(--choice-fill, var(--accent, #793bd4));
   border-color: transparent;
   color: var(--choice-fill-ink, #fff);
 }
-/* The Mac button steps back to an outline on an Android phone. */
-html[data-device='android'] .download-choices > a:not(.play-button) {
+/* The other buttons step back to an outline on that device. */
+html[data-device='android'] .download-choices > a:not(.play-button),
+html[data-device='windows'] .download-choices > a:not(.windows-button) {
   background: var(--choice-bg, transparent);
   border: 1.5px solid var(--choice-line, var(--accent, #793bd4));
   box-shadow: none;
@@ -66,7 +73,8 @@ html[data-theme='dark'] .download-choices {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .play-button {
+  .play-button,
+  .windows-button {
     transition: none;
   }
 }

@@ -63,6 +63,31 @@
 .screen-hero-choices {
   margin-top: 27px;
 }
+/* The visitor's own download leads on its own row; the other two sit side by side under it. */
+@media (min-width: 601px) {
+  .download-choices.screen-hero-choices {
+    display: grid;
+    grid-template-columns: max-content max-content;
+    justify-content: start;
+  }
+  .screen-hero-choices > .screen-hero-download {
+    font-size: 17px;
+    gap: 12px;
+    min-height: 52px;
+    padding: 12px 18px;
+    width: auto;
+  }
+  html:not([data-device]) .screen-hero-choices > .screen-hero-download:first-child,
+  html[data-device='windows'] .screen-hero-choices > .windows-button,
+  html[data-device='android'] .screen-hero-choices > .play-button {
+    font-size: 20px;
+    gap: 24px;
+    grid-column: 1 / -1;
+    justify-self: start;
+    min-height: 63px;
+    padding: 16px 28px;
+  }
+}
 .screen-hero-compatibility a {
   color: inherit;
   text-decoration: underline;

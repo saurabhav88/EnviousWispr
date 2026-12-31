@@ -22,6 +22,8 @@ interface Props {
    * implies that page's feature runs on Android; 'primary' (the /android/
    * page) leads with Google Play and keeps a quiet Mac link. */
   android?: 'button' | 'link' | 'primary';
+  /** With android='button': adds the Windows button between the two. */
+  windows?: boolean;
   /** The /windows/ page: leads with the Windows download and keeps a quiet Mac link. */
   platform?: 'windows';
   /** #4432: the small line above the title. */
@@ -34,6 +36,7 @@ const {
   source = 'features-closing',
   id,
   android = 'link',
+  windows = false,
   platform,
   kicker = 'A little more room for your ideas.',
 } = Astro.props;
@@ -61,6 +64,7 @@ const dark = await sources(twilight);
       ) : android === 'button' ? (
         <div class="download-choices download-closing-choices">
           <DownloadButton source={source} class="download-closing-button" />
+          {windows && <WindowsButton source={source} class="download-closing-button is-secondary" />}
           <PlayButton source={source} class="download-closing-button is-secondary" />
         </div>
       ) : (
@@ -68,7 +72,7 @@ const dark = await sources(twilight);
       )
     }
     <small class="download-closing-compatibility">
-      {platform === 'windows' ? 'Windows 11 · 64-bit Intel or AMD' : android === 'primary' ? 'Android 13+ · 64-bit · 6 GB memory or more' : android === 'button' ? 'macOS 14+ · Apple Silicon · Android 13+' : 'macOS 14+ · Apple Silicon'}
+      {platform === 'windows' ? 'Windows 11 · 64-bit Intel or AMD' : android === 'primary' ? 'Android 13+ · 64-bit · 6 GB memory or more' : android === 'button' ? `macOS 14+ · Apple Silicon${windows ? ' · Windows 11' : ''} · Android 13+` : 'macOS 14+ · Apple Silicon'}
     </small>
     {android === 'link' && !platform && <a class="download-closing-android" href="/android/">Also on Android <span aria-hidden="true">→</span></a>}
     {(android === 'primary' || platform === 'windows') && <a class="download-closing-android" href={downloadUrl} data-download-source={source}>On a Mac? Download for Mac</a>}
