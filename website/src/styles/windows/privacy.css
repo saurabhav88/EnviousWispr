@@ -405,6 +405,13 @@ html[data-theme='dark'] .wn-privacy-lockglow {
     grid-column: 1 / -1;
   }
 }
+/* The provider names stay on one line on a small tablet. */
+@media (min-width: 601px) and (max-width: 767px) {
+  .wn-privacy-name span {
+    margin-inline: -14px;
+    white-space: nowrap;
+  }
+}
 /* A phone has its own stage: each shape stands under the text, its words on the left. */
 @media (max-width: 600px) {
   .wn-privacy .section-top {
