@@ -1,0 +1,417 @@
+/* /windows/ section 03, the luminous processor (components/windows/ProcessorArt.astro).
+ * The chip's glass stays dark in both themes, like the recording pill, so the
+ * rainbow lips keep their colour. Everything else follows the site tokens, plus
+ * --violet, the last colour of the hero rainbow, for the light inside the chip.
+ * --u is one unit of the drawing's viewBox, so the words follow the drawing. */
+.wn-chip {
+  --u: calc(100cqw / 1240);
+  --glass: #14141c;
+  --violet: #8a2be2;
+  --aura: color-mix(in srgb, var(--violet) 46%, transparent);
+  --wire: color-mix(in srgb, var(--accent) 50%, var(--line));
+  --base-a: color-mix(in srgb, var(--accent) 12%, var(--card));
+  --base-b: color-mix(in srgb, var(--accent) 40%, var(--card));
+  --side-a: color-mix(in srgb, var(--violet) 78%, var(--ink));
+  --side-b: color-mix(in srgb, var(--violet) 50%, var(--ink));
+  --glass-a: color-mix(in srgb, var(--violet) 62%, var(--glass));
+  --glass-b: color-mix(in srgb, var(--violet) 30%, var(--glass));
+  --glass-c: color-mix(in srgb, var(--violet) 14%, var(--glass));
+  --edge-a: color-mix(in srgb, var(--accent) 24%, #fff);
+  --edge-b: var(--accent);
+  --cast: color-mix(in srgb, var(--violet) 45%, var(--ink));
+  --pin-a: color-mix(in srgb, var(--accent) 20%, var(--card));
+  --pin-b: color-mix(in srgb, var(--accent) 62%, var(--card));
+  --paper-a: color-mix(in srgb, var(--accent) 5%, var(--card));
+  --paper-b: var(--card);
+  --gpu-a: color-mix(in srgb, var(--green) 8%, var(--card));
+  --gpu-b: color-mix(in srgb, var(--green) 34%, var(--card));
+  background: var(--surface);
+}
+html[data-theme='dark'] .wn-chip {
+  --aura: color-mix(in srgb, var(--violet) 62%, transparent);
+  --base-a: color-mix(in srgb, var(--violet) 52%, var(--card));
+  --base-b: color-mix(in srgb, var(--violet) 14%, var(--card));
+  --side-a: color-mix(in srgb, var(--violet) 80%, var(--accent));
+  --side-b: color-mix(in srgb, var(--violet) 40%, var(--card));
+  --cast: #08050d;
+  --paper-a: color-mix(in srgb, var(--violet) 36%, var(--card));
+  --paper-b: color-mix(in srgb, var(--accent) 7%, var(--card));
+  --gpu-a: color-mix(in srgb, var(--green) 38%, var(--card));
+  --gpu-b: color-mix(in srgb, var(--green) 8%, var(--card));
+}
+/* The same without a script; the site's dark --green and --rose need the attribute. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .wn-chip {
+    --green: #80d4b4;
+    --rose: #ffc1d0;
+    --muted: #ac9fbb;
+    --aura: color-mix(in srgb, var(--violet) 62%, transparent);
+    --base-a: color-mix(in srgb, var(--violet) 52%, var(--card));
+    --base-b: color-mix(in srgb, var(--violet) 14%, var(--card));
+    --side-a: color-mix(in srgb, var(--violet) 80%, var(--accent));
+    --side-b: color-mix(in srgb, var(--violet) 40%, var(--card));
+    --cast: #08050d;
+    --paper-a: color-mix(in srgb, var(--violet) 36%, var(--card));
+    --paper-b: color-mix(in srgb, var(--accent) 7%, var(--card));
+    --gpu-a: color-mix(in srgb, var(--green) 38%, var(--card));
+    --gpu-b: color-mix(in srgb, var(--green) 8%, var(--card));
+  }
+}
+
+.wn-chip .wn-chip-art {
+  position: relative;
+  margin-top: -56px;
+  container-type: inline-size;
+}
+.wn-chip .wn-chip-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+.wn-chip .is-tall {
+  display: none;
+}
+.wn-chip .wn-via {
+  fill: var(--surface);
+}
+.wn-chip .wn-strands {
+  stroke-width: 1.8;
+  opacity: 0.8;
+}
+.wn-chip .wn-strand-glow {
+  stroke-width: 5;
+  opacity: 0.55;
+}
+.wn-chip .wn-bars rect {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.wn-chip .wn-bars-glow {
+  opacity: 0.6;
+}
+.wn-chip .wn-cast {
+  fill: var(--cast);
+  opacity: 0.5;
+}
+.wn-chip .wn-pins path {
+  stroke: color-mix(in srgb, var(--accent) 80%, var(--card));
+  stroke-width: 0.8;
+}
+.wn-chip .wn-glow {
+  fill: none;
+  stroke: var(--violet);
+  stroke-width: 18;
+}
+.wn-chip .wn-inner {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 18;
+  opacity: 0.8;
+}
+.wn-chip .wn-inner.is-lid {
+  stroke: color-mix(in srgb, var(--violet) 60%, var(--accent));
+  stroke-width: 18;
+  opacity: 1;
+}
+.wn-chip .wn-parts path {
+  fill: color-mix(in srgb, var(--accent) 60%, var(--card));
+}
+.wn-chip .wn-edge {
+  fill: none;
+  stroke-width: 1.8;
+}
+.wn-chip .wn-lid-cast {
+  fill: var(--cast);
+  opacity: 0.6;
+}
+.wn-chip .wn-lid-side {
+  fill: color-mix(in srgb, var(--violet) 55%, var(--glass));
+}
+.wn-chip .wn-sheen {
+  fill: #fff;
+  opacity: 0.08;
+}
+.wn-chip .wn-glass-line {
+  fill: none;
+  stroke: #fff;
+  stroke-opacity: 0.24;
+}
+.wn-chip .wn-write path {
+  stroke: var(--accent);
+  stroke-width: 2.2;
+}
+.wn-chip .wn-page-glow {
+  fill: var(--violet);
+  opacity: 0.42;
+  transform: translateY(14px);
+}
+.wn-chip .wn-paper {
+  stroke: color-mix(in srgb, var(--accent) 42%, var(--line));
+  stroke-width: 1.2;
+}
+.wn-chip .wn-margin {
+  stroke: color-mix(in srgb, var(--rose) 50%, var(--line));
+}
+.wn-chip .wn-branch path {
+  stroke: var(--green);
+  stroke-width: 1.8;
+}
+.wn-chip .wn-branch .wn-branch-glow {
+  stroke-width: 5;
+  opacity: 0.5;
+}
+.wn-chip .wn-gpu-glow {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 9;
+  opacity: 0.45;
+}
+.wn-chip .wn-gpu path {
+  stroke-linejoin: round;
+}
+.wn-chip .wn-gpu-side,
+.wn-chip .wn-gpu-teeth {
+  fill: color-mix(in srgb, var(--green) 50%, var(--card));
+  stroke: var(--green);
+  stroke-width: 1.2;
+}
+.wn-chip .wn-gpu-top {
+  stroke: var(--green);
+  stroke-width: 1.3;
+}
+.wn-chip .wn-fan {
+  fill: color-mix(in srgb, var(--green) 30%, var(--card));
+  stroke: var(--green);
+}
+.wn-chip .wn-blades {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.wn-chip .wn-hub {
+  fill: var(--green);
+}
+.wn-chip .wn-leads path {
+  fill: none;
+  stroke: var(--muted);
+}
+.wn-chip .wn-leads circle {
+  fill: var(--surface);
+  stroke: var(--muted);
+}
+
+/* The lips stand on the glass: the same tilt as the chip under them. */
+.wn-chip .wn-lips {
+  position: absolute;
+  left: 50%;
+  top: calc(192 * var(--u));
+  width: calc(194 * var(--u));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) perspective(calc(1000 * var(--u))) rotateX(30deg);
+}
+.wn-chip .wn-lips svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wn-chip .wn-lips .wn-lips-glow {
+  filter: blur(calc(14 * var(--u))) saturate(1.3);
+}
+
+.wn-chip .wn-label,
+.wn-chip .wn-sentence {
+  position: absolute;
+  margin: 0;
+}
+.wn-chip .wn-label {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.wn-chip .wn-label b {
+  display: block;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.wn-chip .is-voice {
+  left: 0;
+  top: calc(100 * var(--u) - 38px);
+}
+.wn-chip .is-text {
+  left: calc(910 * var(--u));
+  top: calc(100 * var(--u) - 38px);
+}
+.wn-chip .is-chip {
+  right: calc(860 * var(--u));
+  top: calc(452 * var(--u) - 13px);
+  text-align: right;
+}
+.wn-chip .is-card {
+  left: calc(876 * var(--u));
+  right: 0;
+  top: calc(452 * var(--u) - 13px);
+  max-width: 290px;
+}
+.wn-chip .wn-sentence {
+  left: calc(966 * var(--u));
+  top: calc(172 * var(--u));
+  color: var(--ink);
+  font-size: calc(29 * var(--u));
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: calc(44 * var(--u));
+  white-space: nowrap;
+}
+.wn-chip .wn-sentence > span {
+  display: block;
+}
+.wn-chip .wn-sentence > span:nth-child(2) {
+  display: inline;
+}
+.wn-chip .wn-caret {
+  display: inline-block;
+  width: 2px;
+  height: 0.95em;
+  background: var(--accent);
+  vertical-align: -0.14em;
+}
+
+.wn-chip .wn-facts {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 0 64px;
+  margin-top: 60px;
+}
+.wn-chip .wn-facts h3 {
+  display: flex;
+  min-height: 46px;
+  align-items: flex-end;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.wn-chip .wn-facts p {
+  margin-top: 14px;
+  font-size: 16px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.wn-chip .wn-facts .is-first h3 {
+  color: var(--accent);
+  font-size: 42px;
+  line-height: 1;
+}
+
+@media (max-width: 1190px) {
+  .wn-chip .wn-chip-art {
+    margin-top: -34px;
+  }
+  .wn-chip .wn-facts {
+    gap: 0 40px;
+  }
+  .wn-chip .wn-facts .is-first h3 {
+    font-size: clamp(30px, 3.4vw, 35px);
+    white-space: nowrap;
+  }
+}
+@media (max-width: 900px) {
+  .wn-chip {
+    --u: calc(100cqw / 360);
+  }
+  .wn-chip .wn-chip-art {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  .wn-chip .is-wide {
+    display: none;
+  }
+  .wn-chip .is-tall {
+    display: block;
+  }
+  .wn-chip .wn-lips {
+    left: calc(162 * var(--u));
+    top: calc(187 * var(--u));
+    width: calc(104 * var(--u));
+  }
+  .wn-chip .is-voice {
+    left: 0;
+    top: -8px;
+  }
+  .wn-chip .is-text {
+    left: calc(38 * var(--u));
+    top: calc(346 * var(--u));
+  }
+  .wn-chip .is-text b {
+    color: var(--body);
+    font-size: 13px;
+  }
+  .wn-chip .wn-sentence {
+    left: calc(38 * var(--u));
+    top: calc(372 * var(--u));
+    font-size: calc(22 * var(--u));
+    line-height: calc(40 * var(--u));
+  }
+  .wn-chip .wn-sentence > span {
+    display: inline;
+  }
+  .wn-chip .wn-captions {
+    display: grid;
+    grid-template-columns: 1fr 1.5fr;
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .wn-chip .is-chip,
+  .wn-chip .is-card {
+    position: static;
+    max-width: none;
+    text-align: left;
+  }
+  .wn-chip .wn-captions b {
+    font-size: 16px;
+  }
+  .wn-chip .is-chip b::before,
+  .wn-chip .is-card b::before {
+    content: '';
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--violet);
+  }
+  .wn-chip .is-card b::before {
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+  }
+  .wn-chip .wn-facts {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .wn-chip .wn-facts > div + div {
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+  .wn-chip .wn-facts h3 {
+    min-height: 0;
+  }
+  .wn-chip .wn-facts p {
+    margin-top: 8px;
+  }
+  .wn-chip .wn-facts .is-first h3 {
+    margin-bottom: 14px;
+    font-size: clamp(32px, 9.6vw, 42px);
+  }
+}
+@media (max-width: 374px) {
+  .wn-chip .wn-captions {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
