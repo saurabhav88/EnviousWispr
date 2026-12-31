@@ -115,6 +115,10 @@ html[data-theme='dark'] .download-closing {
 .download-closing-button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .download-closing-button .download-apple { display: block; width: 23px; height: 23px; flex-shrink: 0; }
 .download-closing-choices { justify-content: center; }
+@media (min-width: 601px) and (max-width: 900px) {
+  .download-choices.download-closing-choices { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); }
+  .download-closing-choices > a:first-child { grid-column: 1 / -1; justify-self: center; }
+}
 .download-closing-android {
   display: block;
   width: fit-content;

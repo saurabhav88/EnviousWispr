@@ -1,7 +1,6 @@
-/* Mac, Windows and Android download buttons side by side (#4161).
- * The Mac button keeps its existing primary style. The others are outlined
- * partners, except on their own device: SiteHead stamps html[data-device] with
- * "android" or "windows", and that button moves first and fills. */
+/* Mac, Windows and Android download buttons side by side (#4161). The first
+ * button is filled, the others are outlined. The Mac leads, except on a visitor's
+ * own Windows PC or Android phone: OwnDownloadFirst.astro moves that one first. */
 .download-choices {
   display: flex;
   flex-wrap: wrap;
@@ -17,40 +16,19 @@
   height: 23px;
   flex-shrink: 0;
 }
-/* Named through the row, so the dark theme's `.button` fill does not win. */
-.download-choices .play-button.is-secondary,
-.download-choices .windows-button.is-secondary {
+.download-choices > a[href]:not(:first-child) {
   background: var(--choice-bg, transparent);
   border: 1.5px solid var(--choice-line, var(--accent, #793bd4));
   box-shadow: none;
   color: var(--choice-ink, var(--accent, #793bd4));
 }
-.play-button.is-secondary:hover,
-.windows-button.is-secondary:hover {
+.download-choices > a[href]:hover {
   box-shadow: 0 7px 28px #8c48cb28;
 }
 .play-button:focus-visible,
 .windows-button:focus-visible {
   outline: 3px solid var(--accent, #793bd4);
   outline-offset: 4px;
-}
-html[data-device='android'] .download-choices .play-button,
-html[data-device='windows'] .download-choices .windows-button {
-  order: -1;
-}
-html[data-device='android'] .download-choices .play-button.is-secondary,
-html[data-device='windows'] .download-choices .windows-button.is-secondary {
-  background: var(--choice-fill, var(--accent, #793bd4));
-  border-color: transparent;
-  color: var(--choice-fill-ink, #fff);
-}
-/* The other buttons step back to an outline on that device. */
-html[data-device='android'] .download-choices > a:not(.play-button),
-html[data-device='windows'] .download-choices > a:not(.windows-button) {
-  background: var(--choice-bg, transparent);
-  border: 1.5px solid var(--choice-line, var(--accent, #793bd4));
-  box-shadow: none;
-  color: var(--choice-ink, var(--accent, #793bd4));
 }
 html[data-theme='dark'] .download-choices {
   --choice-line: #bf93fa;
