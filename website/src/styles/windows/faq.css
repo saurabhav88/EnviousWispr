@@ -194,6 +194,7 @@ html[data-theme='dark'] .wn-faq .wn-faq-box {
 }
 .wn-faq .wn-faq-list summary::after {
   content: '+';
+  content: '+' / '';
   flex: none;
   color: var(--accent);
   font-size: 22px;
@@ -205,6 +206,7 @@ html[data-theme='dark'] .wn-faq .wn-faq-box {
 }
 .wn-faq .wn-faq-list details[open] summary::after {
   content: '\2212';
+  content: '\2212' / '';
 }
 .wn-faq .wn-faq-list .wn-faq-a {
   padding: 2px 14px 14px;
