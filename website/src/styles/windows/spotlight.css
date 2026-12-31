@@ -1,0 +1,1328 @@
+/* Section 02 of /windows/, the feature explorer (components/windows/FeatureSpotlight.astro).
+ * AI polish and Live Preview stand in the landscape (--at is the place in it); every
+ * other example has a light of its own (--hue, --spot). Every drawing is complete without a script; [data-in] elements make
+ * their one change only inside a [data-play] example and only when motion is allowed. */
+.wn-spot .sp {
+  --wall: var(--day);
+  --mix: 24%;
+  --paper: var(--card);
+  --shade: 0 26px 60px #2714382e, 0 4px 14px #27143814;
+  --rainbow: linear-gradient(90deg, #ff2a40, #ff8c00, #ffd700, #3fcf6b, #1ea7ff, #4169e1, #8a2be2);
+}
+html[data-theme='dark'] .wn-spot .sp {
+  --wall: var(--night);
+  --mix: 34%;
+  --paper: color-mix(in srgb, var(--card) 93%, var(--accent));
+  --shade: 0 26px 60px #00000080, 0 2px 8px #0000004d;
+}
+/* No script, so no data-theme: follow the system, with the dark values of features/tokens.css. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .wn-spot .sp {
+    --wall: var(--night);
+    --mix: 34%;
+    --paper: color-mix(in srgb, var(--card) 93%, var(--accent));
+    --shade: 0 26px 60px #00000080, 0 2px 8px #0000004d;
+    --green: #80d4b4;
+    --green-soft: #1e3930;
+    --rose: #ffc1d0;
+    --rose-soft: #fc568524;
+  }
+}
+/* Without tabs the examples are a plain column of disclosures. */
+.wn-spot .sp:not([data-tabs]) {
+  max-width: 900px;
+}
+
+.wn-spot .section-top > p {
+  text-wrap: pretty;
+}
+
+/* The list of features. */
+.wn-spot .sp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wn-spot .sp-tabs[hidden] {
+  display: none;
+}
+.wn-spot .sp-tabs button {
+  position: relative;
+  display: flex;
+  min-height: 44px;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  color: var(--body);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.wn-spot .sp-tabs button:focus-visible,
+.wn-spot summary:focus-visible,
+.wn-spot .sp-panel:focus-visible {
+  z-index: 2;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.wn-spot .sp-tabs button:hover {
+  color: var(--ink);
+}
+.wn-spot .sp-tabs button[aria-selected='true'] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--soft);
+  color: var(--ink);
+}
+.wn-spot .sp-tabs i {
+  display: none;
+}
+.wn-spot .sp-tabs small,
+.wn-spot summary small {
+  padding: 3px 8px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* The examples: one on top of the other, so the page never jumps. */
+.wn-spot .sp-deck {
+  display: grid;
+  gap: 10px;
+}
+.wn-spot .sp[data-tabs] .sp-deck {
+  margin-top: 14px;
+}
+.wn-spot .sp[data-tabs] .sp-panel {
+  z-index: 0;
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0s 0.22s, visibility 0s 0.22s;
+}
+.wn-spot .sp[data-tabs] .sp-panel[data-on] {
+  z-index: 1;
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.22s ease-out;
+}
+.wn-spot .sp-panel {
+  display: grid;
+  min-width: 0;
+  grid-template: auto 1fr / minmax(0, 1fr);
+  overflow: hidden;
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background:
+    linear-gradient(var(--surface) 24%, color-mix(in srgb, var(--surface) 74%, transparent) 42%, transparent 70%),
+    var(--wall) var(--at) 100% / auto 92% var(--surface);
+  box-shadow: var(--shadow);
+}
+.wn-spot .sp-panel:not(#spot-polish, #spot-preview) {
+  background: radial-gradient(var(--spot), color-mix(in srgb, var(--hue) var(--mix), transparent), transparent 75%), var(--surface);
+}
+.wn-spot #spot-dictionary {
+  --hue: #22c784;
+  --spot: 70% 74% at 66% 60%;
+}
+.wn-spot #spot-screen {
+  --hue: var(--accent);
+  --spot: 90% 60% at 50% 104%;
+}
+.wn-spot #spot-snippets {
+  --hue: #ff9d3c;
+  --spot: 82% 90% at 84% 78%;
+}
+.wn-spot #spot-history {
+  --hue: var(--accent);
+  --spot: 76% 62% at 50% 48%;
+}
+.wn-spot #spot-files {
+  --hue: #1e90ff;
+  --spot: 64% 82% at 50% 74%;
+}
+.wn-spot #spot-meet {
+  --hue: #4338ca;
+  --spot: 78% 84% at 30% 68%;
+}
+.wn-spot summary {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 600;
+  list-style: none;
+}
+.wn-spot summary::after {
+  content: '+';
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: 400;
+}
+.wn-spot details[open] summary::after {
+  content: '\2212';
+}
+.wn-spot summary::-webkit-details-marker {
+  display: none;
+}
+.wn-spot details[open] .sp-panel {
+  margin-block: 14px 18px;
+}
+.wn-spot .sp-copy {
+  padding: 32px 40px 0;
+}
+.wn-spot .sp-copy h3 {
+  font-size: 29px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.wn-spot .sp-copy p {
+  max-width: 590px;
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.wn-spot .sp-art {
+  display: grid;
+  min-height: 348px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--ink);
+}
+.wn-spot .sp-art p {
+  color: inherit;
+}
+
+/* What the drawings share: speech, paper, labels and marked words. */
+.wn-spot .sp-art small {
+  display: block;
+  color: var(--body);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+.wn-spot .sp-say {
+  position: relative;
+  padding: 15px 22px 17px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--shade);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+}
+.wn-spot .sp-say small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 5px;
+}
+.wn-spot .sp-say small::before {
+  content: '';
+  width: 28px;
+  height: 16px;
+  background: var(--rainbow);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 16'%3E%3Cpath d='M2 6v4M8 3v10M14 1.5v13M20 4v8M26 6.500v3' stroke='%23000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.wn-spot .wn-window {
+  background: var(--paper);
+}
+.wn-spot .sp-sheet {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shade);
+}
+.wn-spot .sp-line {
+  display: block;
+  width: var(--w);
+  height: 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--body) 17%, transparent);
+}
+.wn-spot .sp-line + .sp-line {
+  margin-top: 12px;
+}
+.wn-spot .sp-art :is(del, ins, mark, u) {
+  padding: 0.04em 0.22em;
+  border-radius: 0.28em;
+  background: none;
+  color: inherit;
+  text-decoration: none;
+}
+/* Before a full stop or a question mark, the padding must not read as a space. */
+.wn-spot .sp-polish mark,
+.wn-spot .sp-dictionary ins[data-in] {
+  margin-right: -0.12em;
+}
+.wn-spot .sp-art del {
+  position: relative;
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+.wn-spot .sp-art del::after {
+  content: '';
+  position: absolute;
+  inset: 54% 0.14em auto;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: 0 50%;
+}
+.wn-spot .sp-art mark {
+  white-space: nowrap;
+}
+.wn-spot .sp-notes mark {
+  white-space: normal;
+}
+.wn-spot .sp-art ins,
+.wn-spot .sp-polish mark {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.wn-spot .sp-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 0.12em;
+  background: var(--accent);
+  vertical-align: -0.18em;
+}
+.wn-spot .sp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--paper);
+  box-shadow: var(--shade);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.wn-spot .sp-tag b {
+  color: var(--green);
+  font-weight: 700;
+}
+.wn-spot .is-done::before {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border: solid var(--green);
+  border-width: 0 0 2.4px 2.4px;
+  translate: 0 -2px;
+  rotate: -45deg;
+}
+.wn-spot .sp-page {
+  padding: 20px 24px 24px;
+}
+.wn-spot .sp-wave {
+  display: flex;
+  height: 56px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5px;
+}
+.wn-spot .sp-wave i {
+  height: 100%;
+  max-width: 4px;
+  flex: 1;
+  border-radius: 9px;
+  background: var(--hue);
+  transform: scaleY(var(--level));
+}
+
+/* 1. AI polish: one line of speech runs into a finished email. */
+.wn-spot .sp-polish {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(58px, 1fr) auto;
+  justify-items: center;
+  padding: 24px 40px 0;
+}
+.wn-spot .sp-threads {
+  position: absolute;
+  inset: 0;
+  grid-area: 2 / 1 / 3 / 2;
+  width: 100%;
+  height: 100%;
+}
+.wn-spot .sp-mail {
+  grid-row: 3;
+}
+.wn-spot .sp-threads path {
+  fill: none;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+.wn-spot .sp-mail {
+  width: min(100%, 470px);
+  margin-bottom: 34px;
+}
+.wn-spot .sp-polish .sp-say {
+  width: 100%;
+}
+.wn-spot .sp-mail p + p {
+  margin-top: 9px;
+}
+.wn-spot .sp-polish .sp-tag {
+  position: absolute;
+  right: 40px;
+  bottom: 34px;
+}
+
+/* 2. Dictionary: a correction on paper, carried into the next sentence. */
+.wn-spot .sp-dictionary {
+  display: grid;
+  width: min(100% - 80px, 700px);
+  grid-template-columns: 124px 1fr;
+  align-items: baseline;
+  align-self: end;
+  gap: 0 56px;
+  margin: 26px auto 0;
+  padding: 30px 36px 0;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  --write: min(31px, (100cqi - 332px) / 14.1);
+  background: linear-gradient(90deg, transparent 187px, color-mix(in srgb, var(--rose) 45%, transparent) 187px 188.5px, transparent 188.5px) var(--paper);
+}
+.wn-spot .sp-dictionary small {
+  text-align: right;
+}
+.wn-spot .sp-dictionary p {
+  font-size: var(--write);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.45;
+}
+.wn-spot .sp-text,
+.wn-spot .sp-learned {
+  grid-column: 2;
+}
+.wn-spot .sp-text {
+  padding-bottom: 22px;
+}
+.wn-spot .sp-dictionary p + .sp-text {
+  padding-block: 26px 14px;
+}
+.wn-spot .sp-learned {
+  position: relative;
+  width: 11.1em;
+  height: 92px;
+  margin-left: 1.5em;
+  font-size: var(--write);
+}
+.wn-spot .sp-learned svg {
+  position: absolute;
+  inset: 2px 0;
+  width: 100%;
+  height: calc(100% - 4px);
+}
+.wn-spot .sp-learned path,
+.wn-spot .sp-link path {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.wn-spot .sp-learned .sp-tag {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+/* 3. Screen awareness: the name in the code is the name in the comment. */
+.wn-spot .sp-screen {
+  position: relative;
+  display: grid;
+  padding: 26px 40px 0;
+}
+.wn-spot .sp-editor {
+  align-self: end;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+}
+.wn-spot .sp-code {
+  position: relative;
+  padding: 20px 30px 26px;
+  font: 500 min(21px, 2.7cqi) / 1.9 'Cascadia Mono', ui-monospace, Consolas, monospace;
+}
+.wn-spot .sp-code b,
+.wn-spot .sp-code .sp-comment {
+  color: var(--body);
+  font-weight: 500;
+}
+.wn-spot .sp-code mark {
+  padding: 0.1em 0;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  box-shadow: 0 2px 0 var(--accent);
+  color: var(--accent);
+}
+.wn-spot .sp-bars {
+  display: flex;
+  height: 1.9em;
+  align-items: center;
+}
+.wn-spot .sp-bars i {
+  width: var(--w);
+  height: 9px;
+  margin-left: var(--x, 0);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--body) 17%, transparent);
+}
+.wn-spot .sp-comment {
+  padding-left: 4ch;
+}
+.wn-spot .sp-link {
+  position: absolute;
+  top: calc(20px + 1.7em);
+  left: calc(30px + 9ch);
+  width: 12ch;
+  height: 4.1em;
+}
+.wn-spot .sp-link path {
+  stroke: var(--accent);
+}
+.wn-spot .sp-screen .sp-say {
+  position: absolute;
+  right: 18px;
+  bottom: calc(24px + 7.6 * min(21px, 2.7cqi));
+  font-size: 18px;
+}
+.wn-spot .sp-say u {
+  box-shadow: 0 2px 0 var(--accent);
+  border-radius: 0;
+  padding-inline: 0;
+}
+
+/* 4. Snippets: a few words open into a signature. */
+.wn-spot .sp-snippets {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(40px, 1fr) minmax(0, 350px);
+  align-items: center;
+  align-content: end;
+  padding: 26px 40px 0;
+}
+.wn-spot .sp-snippets .sp-say {
+  font-size: 24px;
+}
+.wn-spot .sp-snippets .sp-say b {
+  color: var(--accent);
+  font-weight: 700;
+}
+.wn-spot .sp-letter {
+  grid-column: 3;
+}
+.wn-spot .is-tall {
+  display: none;
+}
+.wn-spot .sp-cone {
+  position: absolute;
+  inset: 0;
+  grid-area: 1 / 2 / 2 / 3;
+  width: 100%;
+  height: 100%;
+  fill: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.wn-spot .sp-edge {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.wn-spot .sp-letter {
+  padding: 34px 38px 44px;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+.wn-spot .sp-letter small {
+  margin: 26px 0 8px;
+}
+.wn-spot .sp-letter p {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+}
+.wn-spot .sp-letter b {
+  font-size: 27px;
+  letter-spacing: -0.035em;
+}
+
+/* 5. Live Preview: the app's own pill, large, in front of the voice. */
+.wn-spot .sp-preview {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding-inline: 20px;
+}
+.wn-spot .sp-preview::before {
+  content: '';
+  position: absolute;
+  inset: 0 6%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 60%, transparent), transparent);
+}
+.wn-spot .sp-preview .sp-wave {
+  position: absolute;
+  inset: 8px 24px 0;
+  height: auto;
+  opacity: 0.8;
+  mask: radial-gradient(closest-side, #000 30%, #0000);
+}
+.wn-spot .sp-pill {
+  font-size: min(24px, 3.4cqi);
+}
+.wn-spot .sp-pill small {
+  display: inline;
+  color: #ffffff99;
+  font-size: 0.73em;
+}
+.wn-spot .sp-preview .sp-pill,
+.wn-spot .sp-preview .sp-tag {
+  position: relative;
+}
+
+/* 6. History: an earlier dictation is carried into a document. */
+.wn-spot .sp-history {
+  display: grid;
+  grid-template: auto 1fr / 1fr min(400px, 56%);
+  padding: 24px 40px 0;
+}
+.wn-spot .sp-take {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 16px 24px 18px 20px;
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--shade);
+}
+.wn-spot .sp-play {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--soft);
+}
+.wn-spot .sp-play svg {
+  width: 26px;
+  fill: var(--accent);
+}
+.wn-spot .sp-take p {
+  grid-column: 2;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+}
+.wn-spot .sp-carry {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  padding-right: 14px;
+}
+.wn-spot .sp-carry svg {
+  width: 130px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wn-spot .sp-carry .sp-tag {
+  margin-top: 6px;
+}
+.wn-spot .sp-notes {
+  align-self: end;
+  margin-top: 26px;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+}
+.wn-spot .sp-notes p {
+  margin-top: 16px;
+  font-size: 18px;
+}
+.wn-spot .sp-notes mark {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* 7. Files: a recording folds out into a transcript. */
+.wn-spot .sp-files {
+  display: grid;
+  grid-template-columns: 1fr min(420px, 54%) 1fr;
+  align-items: center;
+  padding: 18px 32px 0;
+  filter: drop-shadow(0 14px 26px #0d061c4d);
+}
+.wn-spot .sp-fold {
+  --fold: 26px;
+  position: relative;
+  background: var(--paper);
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+}
+.wn-spot .sp-fold::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: var(--fold);
+  height: var(--fold);
+  border-radius: 0 0 0 7px;
+  background: color-mix(in srgb, var(--accent) 34%, var(--card));
+}
+.wn-spot .sp-file {
+  display: grid;
+  width: 96px;
+  height: 118px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.wn-spot .sp-file svg {
+  width: 46px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wn-spot .sp-media {
+  display: grid;
+  justify-items: center;
+}
+.wn-spot .sp-media .sp-file {
+  rotate: -7deg;
+  translate: -20px 0;
+}
+.wn-spot .sp-media .sp-file + .sp-file {
+  margin-top: -34px;
+  rotate: 5deg;
+  translate: 22px 0;
+}
+.wn-spot .sp-media .sp-tag {
+  margin-top: 18px;
+}
+.wn-spot .sp-transcript {
+  --fold: 40px;
+  align-self: end;
+  padding: 28px 34px 40px;
+  border-radius: 14px 14px 0 0;
+}
+.wn-spot .sp-transcript b {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.wn-spot .sp-transcript .sp-wave {
+  height: 84px;
+  margin: 14px 0 20px;
+}
+.wn-spot .sp-transcript p {
+  margin-top: 5px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.wn-spot .sp-formats {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+}
+
+/* 8. The call, and what was said on paper. The call stays dark in both themes. */
+.wn-spot .sp-meet {
+  display: grid;
+  padding: 22px 40px 0;
+}
+.wn-spot .sp-call {
+  grid-area: 1 / 1;
+  display: grid;
+  width: min(444px, 57%);
+  grid-template-rows: 1fr auto;
+  margin-bottom: 40px;
+  padding: 12px;
+  border: 1px solid #ffffff24;
+  border-radius: 16px;
+  background: #14101b;
+  box-shadow: var(--shade);
+}
+.wn-spot .sp-people {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.wn-spot .sp-people span {
+  --tone: #ffc1d0;
+  position: relative;
+  display: grid;
+  place-content: center;
+  border-radius: 12px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 30%, #30203f), color-mix(in srgb, var(--tone) 10%, #211630));
+  color: var(--tone);
+  text-align: center;
+}
+.wn-spot .sp-people span:nth-child(2) {
+  --tone: #80d4b4;
+}
+.wn-spot .sp-people span:nth-child(3) {
+  --tone: #bd91ff;
+}
+.wn-spot .sp-people b {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.wn-spot .sp-people small {
+  margin-top: 3px;
+  color: #dcd3e6;
+  font-size: 14px;
+}
+/* Who speaks: first the question, then the answer, where the ring stays. */
+.wn-spot .sp-people i {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--tone);
+  border-radius: inherit;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.wn-spot .sp-people .is-asking {
+  opacity: 0;
+}
+.wn-spot .sp-controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+.wn-spot .sp-controls i {
+  width: 30px;
+  height: 30px;
+  padding: 7px;
+  border-radius: 99px;
+  background: #41324f;
+  color: #fff;
+}
+.wn-spot .sp-controls svg {
+  display: block;
+  height: 16px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wn-spot .sp-controls i:last-child {
+  width: 54px;
+  background: #e23a55;
+}
+.wn-spot .sp-minutes {
+  z-index: 1;
+  grid-area: 1 / 1;
+  width: min(348px, 44%);
+  align-self: end;
+  justify-self: end;
+  padding: 24px 30px 26px;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+}
+.wn-spot .sp-minutes p {
+  margin-top: 8px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+.wn-spot .sp-minutes .sp-foot {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+}
+
+/* A small laptop or a tablet: no room to lay one object over another. */
+@container (max-width: 760px) {
+  .wn-spot .sp-screen {
+    align-content: end;
+    gap: 14px;
+    padding-top: 20px;
+  }
+  .wn-spot .sp-screen .sp-say {
+    position: relative;
+    inset: 0;
+    justify-self: start;
+    order: -1;
+  }
+  .wn-spot .sp-code {
+    padding-bottom: 14px;
+  }
+  .wn-spot .sp-code .sp-bars:nth-of-type(6) {
+    display: none;
+  }
+  .wn-spot .sp-snippets {
+    grid-template-columns: auto minmax(72px, 1fr) minmax(0, 290px);
+  }
+  .wn-spot .sp-snippets .sp-say {
+    font-size: 22px;
+  }
+  .wn-spot .sp-files {
+    padding-inline: 20px;
+  }
+  .wn-spot .sp-media .sp-file {
+    translate: -10px 0;
+  }
+  .wn-spot .sp-media .sp-file + .sp-file {
+    translate: 12px 0;
+  }
+  .wn-spot .sp-transcript {
+    padding-inline: 28px;
+  }
+}
+/* A narrow example, on a phone: every drawing has its own arrangement. */
+@container (max-width: 640px) {
+  .wn-spot .sp-copy {
+    padding: 24px 20px 0;
+  }
+  .wn-spot .sp-copy h3 {
+    font-size: 24px;
+  }
+  .wn-spot .sp-copy p {
+    margin-top: 6px;
+    font-size: 16px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .wn-spot .sp-art > div {
+    --shade: 0 10px 24px #0d061c33;
+    padding: 18px 16px 0;
+  }
+  .wn-spot .sp-say {
+    padding: 11px 16px 13px;
+    border-radius: 18px;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+
+  .wn-spot .sp-polish {
+    grid-template-rows: auto minmax(40px, 1fr) auto auto;
+  }
+  .wn-spot .sp-mail {
+    margin-bottom: 0;
+  }
+  .wn-spot .sp-page {
+    padding: 14px 18px 26px;
+  }
+  .wn-spot .sp-mail p + p {
+    margin-top: 6px;
+  }
+  .wn-spot .sp-polish .sp-tag {
+    position: relative;
+    inset: 0;
+    grid-row: 4;
+    margin: -18px 0 18px;
+  }
+
+  .wn-spot .sp-art > .sp-dictionary {
+    --write: min(26px, (100cqi - 82px) / 14.1);
+    width: calc(100% - 32px);
+    grid-template-columns: 1fr;
+    margin-top: 22px;
+    padding: 22px 24px 0;
+    background: var(--paper);
+  }
+  .wn-spot .sp-dictionary small {
+    text-align: left;
+  }
+  .wn-spot .sp-text,
+  .wn-spot .sp-learned {
+    grid-column: 1;
+  }
+  .wn-spot .sp-learned {
+    height: 84px;
+  }
+  .wn-spot .sp-dictionary p + .sp-text {
+    padding-block: 16px 12px;
+  }
+
+  .wn-spot .sp-screen .sp-say {
+    font-size: 17px;
+  }
+  .wn-spot .sp-code {
+    padding: 14px 18px 20px;
+    font-size: 14.5px;
+  }
+  .wn-spot .sp-code .sp-bars:nth-of-type(6) {
+    display: flex;
+  }
+  .wn-spot .sp-code .sp-comment {
+    padding-left: 5ch;
+    text-indent: -3ch;
+  }
+  .wn-spot .sp-link {
+    top: calc(14px + 1.7em);
+    left: calc(18px + 9ch);
+    width: 10ch;
+  }
+
+  .wn-spot .sp-snippets {
+    grid-template: auto 56px auto / 1fr;
+    justify-items: center;
+  }
+  .wn-spot .sp-snippets .sp-say {
+    font-size: 20px;
+  }
+  .wn-spot .sp-cone {
+    grid-area: 2 / 1 / 3 / 2;
+  }
+  .wn-spot .is-wide {
+    display: none;
+  }
+  .wn-spot .is-tall {
+    display: block;
+  }
+  .wn-spot .sp-letter {
+    width: 100%;
+    grid-area: 3 / 1;
+    padding: 24px 24px 30px;
+  }
+  .wn-spot .sp-letter small {
+    margin: 18px 0 4px;
+  }
+  .wn-spot .sp-letter p {
+    font-size: 18px;
+  }
+  .wn-spot .sp-letter b {
+    font-size: 23px;
+  }
+
+  .wn-spot .sp-pill {
+    font-size: 16px;
+  }
+  .wn-spot .sp-preview .sp-wave {
+    inset-inline: 0;
+  }
+
+  .wn-spot .sp-history {
+    grid-template: auto auto 1fr / minmax(0, 1fr);
+  }
+  .wn-spot .sp-take {
+    gap: 8px 14px;
+    padding: 14px 16px 16px;
+  }
+  .wn-spot .sp-take .sp-wave {
+    height: 44px;
+  }
+  .wn-spot .sp-take p {
+    grid-column: 1 / -1;
+    font-size: 17px;
+  }
+  .wn-spot .sp-carry {
+    display: flex;
+    align-items: end;
+    gap: 10px;
+    padding: 0 0 10px 34px;
+  }
+  .wn-spot .sp-carry svg {
+    width: 74px;
+    stroke-width: 4;
+  }
+  .wn-spot .sp-carry .sp-tag {
+    margin: 0;
+  }
+  .wn-spot .sp-notes {
+    margin-top: 0;
+  }
+  .wn-spot .sp-notes p {
+    margin-top: 10px;
+    font-size: 17px;
+  }
+  .wn-spot .sp-notes .sp-line + .sp-line {
+    display: none;
+  }
+
+  .wn-spot .sp-files {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    gap: 16px;
+    padding-inline: 16px;
+  }
+  .wn-spot .sp-file {
+    --fold: 18px;
+    width: 58px;
+    height: 70px;
+    border-radius: 9px;
+    font-size: 15px;
+  }
+  .wn-spot .sp-file svg {
+    width: 32px;
+  }
+  .wn-spot .sp-media,
+  .wn-spot .sp-formats {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .wn-spot .sp-media .sp-file,
+  .wn-spot .sp-media .sp-file + .sp-file {
+    margin: 0;
+    translate: none;
+  }
+  .wn-spot .sp-media .sp-tag {
+    margin: 0 0 0 4px;
+  }
+  .wn-spot .sp-transcript {
+    --fold: 30px;
+    padding: 18px 22px 20px;
+    border-radius: 14px;
+  }
+  .wn-spot .sp-transcript .sp-wave {
+    height: 56px;
+    margin: 8px 0 12px;
+  }
+  .wn-spot .sp-transcript p {
+    margin-top: 2px;
+    font-size: 17px;
+  }
+  .wn-spot .sp-formats {
+    margin-bottom: 20px;
+  }
+  .wn-spot .sp-formats .sp-file {
+    width: 84px;
+    height: 54px;
+  }
+
+  .wn-spot .sp-meet {
+    align-content: end;
+  }
+  .wn-spot .sp-call {
+    width: 100%;
+    grid-area: 1 / 1;
+    margin-bottom: 0;
+    padding: 9px;
+  }
+  .wn-spot .sp-people {
+    gap: 7px;
+  }
+  .wn-spot .sp-people span {
+    aspect-ratio: 1 / 1.05;
+  }
+  .wn-spot .sp-people b {
+    font-size: 20px;
+  }
+  .wn-spot .sp-people small {
+    margin-top: 1px;
+    font-size: 12px;
+  }
+  .wn-spot .sp-controls {
+    padding: 9px 0 16px;
+  }
+  .wn-spot .sp-minutes {
+    width: calc(100% - 24px);
+    grid-area: 2 / 1;
+    justify-self: center;
+    margin-top: -14px;
+    padding: 16px 20px 18px;
+  }
+  .wn-spot .sp-minutes p {
+    margin-top: 4px;
+    font-size: 17px;
+  }
+  .wn-spot .sp-minutes .sp-foot {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 999px) {
+  .wn-spot .sp-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .wn-spot .sp-tabs button {
+    padding-inline: 11px;
+    font-size: 14px;
+  }
+}
+
+@container (max-width: 320px) {
+  .wn-spot .sp-pill {
+    font-size: 13.5px;
+  }
+  .wn-spot .sp-pill p {
+    font-size: 16px;
+  }
+  .wn-spot .sp-carry {
+    padding-left: 18px;
+  }
+  .wn-spot .sp-carry svg {
+    width: 56px;
+  }
+  .wn-spot .sp-art .sp-tag {
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+}
+
+/* Desktop: the list on the left, as tall as the example. */
+@media (min-width: 1000px) {
+  .wn-spot .sp[data-tabs] {
+    display: grid;
+    grid-template-columns: clamp(236px, 48vw - 281px, 410px) minmax(0, 1fr);
+    gap: clamp(28px, 3.5vw, 50px);
+  }
+  .wn-spot .sp[data-tabs] .sp-deck {
+    margin-top: 0;
+  }
+  .wn-spot .sp-tabs {
+    display: grid;
+    gap: 4px;
+  }
+  .wn-spot .sp-tabs button {
+    min-height: 52px;
+    justify-content: flex-start;
+    gap: 14px;
+    padding-inline: 20px;
+    border-color: transparent;
+    font-size: 18px;
+  }
+  .wn-spot .sp-tabs button[aria-selected='true'] {
+    border-color: transparent;
+  }
+  .wn-spot .sp-tabs i {
+    display: block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--line);
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .wn-spot .sp-tabs [aria-selected='true'] i {
+    background: var(--accent);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+/* The one change an example makes when the visitor picks it. */
+@media (prefers-reduced-motion: no-preference) {
+  .wn-spot [data-play] [data-in] {
+    animation: 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--d, 0) * 1s) backwards;
+  }
+  .wn-spot [data-play] [data-in='rise'] {
+    animation-name: wn-spot-rise;
+  }
+  .wn-spot [data-play] [data-in='fade'] {
+    animation-name: wn-spot-fade;
+  }
+  .wn-spot [data-play] [data-in='pop'] {
+    animation-name: wn-spot-pop;
+  }
+  .wn-spot [data-play] [data-in='bar'] {
+    animation-name: wn-spot-bar;
+  }
+  .wn-spot [data-play] [data-in='grow'] {
+    transform-origin: 0 50%;
+    animation-name: wn-spot-grow;
+  }
+  .wn-spot [data-play] [data-in='carry'] {
+    animation-name: wn-spot-carry;
+  }
+  .wn-spot [data-play] [data-in='out'] {
+    animation-name: wn-spot-out;
+  }
+  .wn-spot [data-play] .sp-people .is-asking {
+    animation: wn-spot-turn 1.3s linear 0.2s;
+  }
+  .wn-spot [data-play] .sp-people .is-answering {
+    animation: wn-spot-fade 0.3s ease-out 1.4s backwards;
+  }
+  .wn-spot [data-play] del::after {
+    animation: wn-spot-grow 0.3s ease-out 0.15s backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wn-spot .sp[data-tabs] .sp-panel,
+  .wn-spot .sp[data-tabs] .sp-panel[data-on],
+  .wn-spot .sp-tabs button,
+  .wn-spot .sp-tabs i {
+    transition: none;
+  }
+}
+@keyframes wn-spot-turn {
+  12%,
+  88% {
+    opacity: 1;
+  }
+}
+@keyframes wn-spot-rise {
+  from {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+@keyframes wn-spot-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wn-spot-pop {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+@keyframes wn-spot-bar {
+  from {
+    transform: scaleY(0.06);
+  }
+}
+@keyframes wn-spot-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes wn-spot-carry {
+  from {
+    opacity: 0;
+    translate: -90px -40px;
+  }
+}
+@keyframes wn-spot-out {
+  from {
+    opacity: 0;
+    translate: -46px 0;
+  }
+}

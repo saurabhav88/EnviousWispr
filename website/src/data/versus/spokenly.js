@@ -19,7 +19,7 @@ export default {
   rival: { name: 'Spokenly', mark: '/home/marks/spokenly.avif' },
   lead: 'Both apps turn your voice into text on a Mac with a free local tier. Compare them across eight rounds, including public cleanup benchmark results and pricing.',
   answer:
-    'Choose EnviousWispr if you want open source dictation with AI polish and meeting notes, all free, with your audio kept on your Mac. Choose Spokenly if you want voice actions, many more speech models, or dictation on Windows, Linux and iPhone too.',
+    'Choose EnviousWispr if you want open source dictation with AI polish and meeting notes, all free, with your audio kept on your Mac. Choose Spokenly if you want voice actions, many more speech models, or dictation on Linux and iPhone too.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [
@@ -61,12 +61,12 @@ export default {
   },
   faqs: [
     { q: 'Is EnviousWispr free, like Spokenly?', a: 'Yes, and EnviousWispr has no paid plan. Spokenly is free with local models. With your own API key it adds no fee, but the provider bills you. It also sells Local+ for $39 once, and Pro for $15 a month or $144 a year.' },
-    { q: 'How is EnviousWispr different from Spokenly?', a: 'EnviousWispr is open source and always transcribes on your own device. It runs on Mac and Android. Spokenly is closed source, adds voice actions and many more models, and also runs on Windows, Linux and iPhone.' },
+    { q: 'How is EnviousWispr different from Spokenly?', a: 'Both run on Mac, Windows and Android. EnviousWispr is open source and always transcribes on your own device. Spokenly is closed source, adds voice actions and many more models, and also runs on Linux and iPhone.' },
     { q: 'Is Spokenly open source?', a: 'No. Spokenly’s own site says it is not open source and not on GitHub, though it is free to use with local models. EnviousWispr is open source under GPLv3, so anyone can read the code.' },
     { q: 'Does Spokenly have AI cleanup like EnviousWispr’s EG-1?', a: 'Yes. Local Model Cleanup is a small on-device model, off by default. On a Mac it needs Apple silicon and macOS 15. Modes can also clean text with your own instructions. EG-1, our own free model, runs on macOS 14 or later.' },
     { q: 'Can I use EnviousWispr completely offline?', a: 'Yes. After the model downloads, transcription needs no internet. AI polish can work offline too, with EG-1, S1-mini by Superwhisper, a downloaded Ollama model, or Apple Intelligence on macOS 26 or later.' },
     { q: 'Can I import my Spokenly custom words into EnviousWispr?', a: 'Yes. [Import](/help/importing-and-exporting-custom-words/) reads your Spokenly words on your Mac and changes nothing in Spokenly. You check the list before it is saved. Rules written as patterns are skipped.' },
-    { q: 'Does Spokenly run on Windows or iOS?', a: 'Yes. Spokenly runs on Windows and iPhone, and also on Mac, Linux and Android. EnviousWispr runs on Apple Silicon Macs and Android phones, and a Windows app is on its way.' },
+    { q: 'Does Spokenly run on Windows or iOS?', a: 'Yes. Spokenly runs on Windows and iPhone, and also on Mac, Linux and Android. EnviousWispr runs on Apple Silicon Macs, [Windows 11](/windows/) and Android phones.' },
     { q: 'What is Spokenly’s MCP integration for?', a: 'It lets Claude Code, Codex or Cursor ask you a question, and you answer by voice, using `ask_user_dictation`. Since version 2.36.11, MCP can also read and search your transcripts. It is in the Mac app from spokenly.app, not the Mac App Store version.' },
     { q: 'Can I switch from Spokenly to EnviousWispr easily?', a: 'Yes. Download EnviousWispr, choose your shortcut key, and [import your Spokenly words](/help/importing-and-exporting-custom-words/) from Dictionary, then Your Words. Check the list and save.' },
     { q: 'Does Spokenly work on a Mac?', a: 'Yes. It needs macOS 13.3 or later, on Apple silicon or Intel. Some features need Apple silicon, and meeting recording needs macOS 14.4. EnviousWispr needs Apple Silicon and macOS 14 or later.' },

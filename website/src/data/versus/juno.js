@@ -40,7 +40,7 @@ export default {
     ['Audio and video files', 'Yes, with subtitles', 'No file import'],
     ['Snippets', 'Yes', 'Yes, for all apps or one kind'],
     ['Saved recordings', 'Kept until you delete them, by default', 'Kept 30 days by default'],
-    ['Beyond the Mac', 'Android app, Windows on its way', 'Made for the Mac'],
+    ['Beyond the Mac', 'Windows and Android apps', 'Made for the Mac'],
   ],
   moving: {
     heading: ['Bring your words', 'with you.'],

@@ -246,7 +246,7 @@ const last = steps && steps.length - 1;
 
 {id === 'devices' && (
   <div class="vs-pic sc sc-devices" ><div class="sc-stage">
-    {(us ? [['Mac', 'lap', '/favicon.svg'], ['Android', 'phone', '/favicon.svg'], ['Windows, on its way', 'lap is-soon']] : v.devices.map(([n, k]) => [n, k, mark])).map(([name, kind, m]) => (
+    {(us ? [['Mac', 'lap', '/favicon.svg'], ['Android', 'phone', '/favicon.svg'], ['Windows', 'lap', '/favicon.svg']] : v.devices.map(([n, k]) => [n, k, mark])).map(([name, kind, m]) => (
       <figure><span class={`sc-dev is-${kind}`}>{m && <img src={m} alt="" width="26" height="26" />}</span><figcaption>{name}</figcaption></figure>
     ))}
   </div></div>

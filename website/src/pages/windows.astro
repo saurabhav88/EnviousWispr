@@ -1,0 +1,72 @@
+---
+// EnviousWispr for Windows (enviouswispr-windows#42). Every product claim here
+// traces to that repository: README.md, PRIVACY.md, the setup rules
+// (EnviousWispr.Core/Onboarding/WindowsSetupRules.cs) and the engine texts
+// (EnviousWispr.Presentation/EnginePolishPresentation.cs). The pictures show sample text only.
+import FeatureShell from '../layouts/FeatureShell.astro';
+import WindowsButton from '../components/WindowsButton.astro';
+import WindowsDemo from '../components/WindowsDemo.astro';
+import ClipboardStory from '../components/windows/ClipboardStory.astro';
+import FeatureSpotlight from '../components/windows/FeatureSpotlight.astro';
+import ProcessorArt from '../components/windows/ProcessorArt.astro';
+import PrivacyRoutes from '../components/windows/PrivacyRoutes.astro';
+import WindowsFaq from '../components/windows/WindowsFaq.astro';
+import DownloadClosing from '../components/DownloadClosing.astro';
+import { downloadUrl } from '../data/site-navigation.js';
+import { WINDOWS_APP } from '../data/entities.js';
+import { heroArt } from '../utils/home/hero-art.js';
+import '../styles/android.css';
+import '../styles/windows.css';
+
+// The painted room behind the hero, the same one as on the homepage and /meetings/.
+const art = await heroArt();
+const room = `--room-light:url(${art.light[1].src});--room-dark:url(${art.dark[1].src})`;
+const description =
+  'EnviousWispr, the free dictation app people love on Mac, is now on Windows 11. Speech recognition and EG-1 AI polish run on your PC. No account needed.';
+
+const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
+---
+
+<FeatureShell
+  path="/windows/"
+  activePage="windows"
+  title="EnviousWispr for Windows 11: Free Private AI Dictation"
+  description={description}
+  extraLd={[windowsApp]}
+>
+  <section class="windows-room" style={room}>
+    <div class="windows-room-art" aria-hidden="true"></div>
+    <div class="windows-room-shade" aria-hidden="true"></div>
+    <div class="product-hero windows-hero wrap">
+      <div class="hero-message">
+        <span class="page-label">EnviousWispr for Windows</span>
+        <h1>Everything you<br />love on Mac.<br /><span class="accent-ink">Now on Windows.</span></h1>
+        <p>
+          EnviousWispr, our free dictation app, is here for Windows 11. Hold a key, talk naturally, let go, and clean writing lands right where you were typing. Your voice stays on your PC, with no account and no subscription.
+        </p>
+        <div class="hero-actions">
+          <WindowsButton source="windows-hero" />
+          <small>Free · Windows 11 · 64-bit Intel or AMD</small>
+          <a class="android-mac-link" href={downloadUrl} data-download-source="windows-hero">On a Mac? Download for Mac</a>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <WindowsDemo />
+      </div>
+    </div>
+  </section>
+
+  <ClipboardStory />
+  <FeatureSpotlight />
+  <ProcessorArt />
+  <PrivacyRoutes />
+  <WindowsFaq />
+  <DownloadClosing
+    kicker="EnviousWispr for Windows"
+    title="Start talking."
+    titleAccent="We’ll do the typing."
+    description="Free dictation for Windows 11. No account and no subscription."
+    source="windows-closing"
+    platform="windows"
+  />
+</FeatureShell>

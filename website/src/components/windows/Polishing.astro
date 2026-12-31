@@ -1,0 +1,7 @@
+---
+// The capsule the recording pill becomes while the text is polished.
+import '../../styles/windows/parts.css';
+const { class: className } = Astro.props;
+---
+
+<span class:list={['wn-polishing', className]}><span class="wn-wheel" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i style={`--i:${i}`} />)}</span>Polishing…</span>

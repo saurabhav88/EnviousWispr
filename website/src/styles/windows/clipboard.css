@@ -1,0 +1,795 @@
+/* The clipboard story of /windows/ (components/windows/ClipboardStory.astro).
+ * The bottom row is shared: the pill, the polishing capsule and the action button
+ * stand in one place, one after the other. Under 1000 px the scene has its own
+ * layout: the slip of paper lies under the chat, beside the keys. */
+.wn-clip {
+  --side: clamp(140px, 14.4vw, 208px); /* the chat's list of people */
+  --aside: clamp(332px, 32.65vw, 470px); /* the clipboard's column, as wide as the intro above it */
+  --gap: clamp(28px, calc(10vw - 74px), 70px);
+  --board: min(384px, calc(var(--aside) - 30px));
+  --draft: clamp(16px, 1.32vw, 19px);
+  --app-h: 330px;
+  --talk-h: 106px;
+  --aura: 7%;
+  --shade: #27143829;
+  --sheet: linear-gradient(155deg, var(--card) 45%, var(--bg));
+  background: linear-gradient(var(--bg), var(--surface) 220px);
+  overflow-x: clip; /* the slip of paper lifts past a phone's edge */
+}
+html[data-theme='dark'] .wn-clip {
+  --aura: 25%;
+  --shade: #00000080;
+  --sheet: linear-gradient(155deg, color-mix(in srgb, var(--accent) 17%, var(--card)), var(--card) 65%);
+}
+/* With no script the theme comes from the system, and these tokens have no dark value there. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .wn-clip {
+    --aura: 25%;
+    --shade: #00000080;
+    --sheet: linear-gradient(155deg, color-mix(in srgb, var(--accent) 17%, var(--card)), var(--card) 65%);
+    --green: #80d4b4;
+    --rose: #ffc1d0;
+  }
+}
+.wn-clip .section-top > div {
+  flex: none;
+}
+.wn-clip-demo,
+.wn-clip-stage {
+  position: relative;
+}
+.wn-clip-art {
+  position: relative;
+  display: grid;
+  grid-template: var(--app-h) var(--talk-h) / var(--side) minmax(0, 1fr) var(--aside);
+  row-gap: 28px;
+  isolation: isolate;
+}
+.wn-clip-art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -70px -32px -50px;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--accent) var(--aura), transparent), transparent) 100% 0 / 58% 92% no-repeat,
+    radial-gradient(closest-side, color-mix(in srgb, var(--accent) calc(var(--aura) * 0.6), transparent), transparent) 0 100% / 90% 90% no-repeat;
+}
+.wn-clip-art i,
+.wn-clip-art em {
+  font-style: normal;
+}
+
+/* The chat: a generic Windows app */
+.wn-clip-chat {
+  grid-area: 1 / 1 / 2 / 3;
+  margin-right: var(--gap);
+}
+.wn-clip-app {
+  display: grid;
+  height: calc(100% - 38px);
+  grid-template-columns: var(--side) minmax(0, 1fr);
+}
+.wn-clip-people {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 10px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 60%, var(--card));
+}
+.wn-clip-people > span {
+  position: relative;
+  display: flex;
+  height: 58px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 7px;
+}
+.wn-clip-people > span:first-child {
+  background: var(--soft);
+}
+.wn-clip-people > span:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 19px auto 19px 0;
+  width: 3px;
+  border-radius: 9px;
+  background: var(--accent);
+}
+.wn-clip-people b {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}
+.wn-clip-people b i {
+  width: 58%;
+  height: 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--body) 42%, transparent);
+}
+.wn-clip-people b i + i {
+  width: 88%;
+  background: color-mix(in srgb, var(--body) 20%, transparent);
+}
+.wn-clip-people > span:nth-child(even) b i {
+  width: 72%;
+}
+.wn-clip-face {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone, var(--accent)) 26%, var(--card));
+}
+.wn-clip-face::before,
+.wn-clip-face::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  border-radius: 50%;
+  background: var(--tone, var(--accent));
+  transform: translateX(-50%);
+}
+.wn-clip-face::before {
+  top: 21%;
+  width: 34%;
+  height: 34%;
+}
+.wn-clip-face::after {
+  top: 63%;
+  width: 70%;
+  height: 70%;
+}
+.wn-clip-pane {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 20px 20px;
+}
+.wn-clip-in {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.wn-clip-in p {
+  padding: 11px 17px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.45;
+}
+.wn-clip-composer {
+  position: relative;
+  padding: 17px 20px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.wn-clip-draft,
+.wn-clip-line {
+  position: relative;
+  min-height: 30px;
+  color: var(--ink);
+  font-size: var(--draft);
+  line-height: 30px;
+}
+.wn-clip-draft span {
+  position: relative;
+  display: inline-block;
+}
+.wn-clip-draft span::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -8px;
+  border-radius: 6px;
+  background: var(--accent);
+  opacity: calc(var(--glow, 0) * 0.28);
+}
+.wn-clip-line span {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.wn-clip-caret {
+  position: absolute;
+  top: 4px;
+  left: -1px;
+  width: 2px;
+  height: 22px;
+  border-radius: 9px;
+  background: var(--accent);
+  opacity: 0;
+}
+.wn-clip-demo[data-caret='draft'] .wn-clip-draft .wn-clip-caret,
+.wn-clip-demo[data-caret='line'] .wn-clip-line .wn-clip-caret {
+  opacity: 1;
+}
+.wn-clip-tools {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+  color: var(--body);
+}
+.wn-clip-tools svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+.wn-clip-tools > span {
+  display: grid;
+  width: 40px;
+  height: 32px;
+  margin-left: auto;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--card);
+}
+
+/* The clipboard: a slip of paper under a clamp, on a second sheet. While the
+ * message is pasted the slip lifts away and the second sheet, with the message,
+ * shows. The sizes are parts of the slip's width, so it scales as one drawing. */
+.wn-clip-board {
+  position: relative;
+  grid-area: 1 / 3;
+  width: var(--board);
+  height: calc(var(--board) * 0.615);
+  align-self: center;
+  justify-self: center;
+  margin-top: 6px;
+  container-type: inline-size;
+  rotate: 3deg;
+}
+.wn-clip-under,
+.wn-clip-slip {
+  position: absolute;
+  inset: 0;
+}
+.wn-clip-under {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--soft) 55%, var(--card));
+  rotate: -5.5deg;
+}
+.wn-clip-under small {
+  position: absolute;
+  top: 27%;
+  left: 8.4cqw;
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+}
+.wn-clip-under p {
+  position: absolute;
+  top: 41%;
+  left: 8.4cqw;
+  width: 78%;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+}
+.wn-clip-slip {
+  filter: drop-shadow(0 18px 26px var(--shade)) drop-shadow(0 2px 3px #2714381a);
+}
+.wn-clip-paper {
+  --fold: 12cqw;
+  --edge: color-mix(in srgb, var(--accent) 30%, var(--line));
+  position: relative;
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto 1fr auto;
+  justify-items: start;
+  padding: 15cqw 8.4cqw 6.8cqw;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--sheet);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%);
+  color: var(--ink);
+  font: 400 16px / 1.4 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
+}
+.wn-clip-paper::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: var(--fold);
+  height: var(--fold);
+  border: 1px solid var(--edge);
+  border-radius: 9px 0 0;
+  background: linear-gradient(135deg, var(--soft) 20%, color-mix(in srgb, var(--accent) 34%, var(--soft)) 50%);
+}
+.wn-clip-link {
+  width: 7.4cqw;
+  height: 7.4cqw;
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.9;
+}
+.wn-clip-paper strong {
+  margin-top: 1.4cqw;
+  font-size: 8.2cqw;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.wn-clip-label {
+  display: grid;
+}
+.wn-clip-label em {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 8px;
+  color: var(--body);
+  font-size: max(15px, 4.3cqw);
+  white-space: nowrap;
+}
+.wn-clip-label em:first-child {
+  opacity: 0;
+}
+.wn-clip-label em:last-child {
+  color: var(--green);
+  font-weight: 600;
+}
+.wn-clip-label svg {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  fill: var(--green);
+  scale: var(--pop, 1);
+}
+.wn-clip-label svg path {
+  fill: none;
+  stroke: var(--card);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+.wn-clip-clamp {
+  position: absolute;
+  top: -6.3cqw;
+  left: 33cqw;
+  width: 34cqw;
+  filter: drop-shadow(0 6px 6px #1a0b2e4d);
+}
+.wn-clip-clamp .is-body {
+  fill: url(#wn-clip-metal);
+}
+.wn-clip-clamp .is-shine {
+  fill: none;
+  stroke: #ffffff52;
+}
+.wn-clip-clamp circle {
+  fill: var(--surface);
+}
+.wn-clip-clamp .is-top {
+  stop-color: color-mix(in srgb, var(--accent) 72%, #fff);
+}
+.wn-clip-clamp .is-low {
+  stop-color: color-mix(in srgb, var(--accent) 78%, #1a0b2e);
+}
+
+/* The line from the slip to the place where the link goes */
+.wn-clip-path {
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 4;
+  top: 142px;
+  right: calc((var(--aside) + var(--board)) / 2 - 4px);
+  bottom: 91px;
+  left: calc(var(--side) + 58px + 8 * var(--draft));
+}
+.wn-clip-path svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+.wn-clip-path path {
+  stroke: url(#wn-clip-fade);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.wn-clip-path .is-tall {
+  display: none;
+}
+.wn-clip-path .is-from {
+  stop-color: var(--accent);
+}
+.wn-clip-path .is-to {
+  stop-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.wn-clip-path .wn-clip-arrow {
+  position: absolute;
+  bottom: -7px;
+  left: calc(-5px - var(--reach, 0px));
+  width: 14px;
+  height: 14px;
+}
+.wn-clip-path::before {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: calc(0px - var(--reach, 0px));
+  width: var(--reach, 0px);
+  height: 2px;
+  background: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.wn-clip-arrow path {
+  stroke: color-mix(in srgb, var(--accent) 60%, var(--line));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Keys, pill and capsule */
+.wn-clip-keys,
+.wn-clip-voice {
+  display: grid;
+  align-items: center;
+}
+.wn-clip-keys {
+  grid-area: 2 / 1;
+  justify-items: center;
+}
+.wn-clip-keys > *,
+.wn-clip-voice > * {
+  grid-area: 1 / 1;
+}
+.wn-clip-voice {
+  grid-area: 2 / 2;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  margin: 0 var(--gap) 0 20px;
+}
+.wn-clip-voice .wn-pill,
+.wn-clip-voice .wn-polishing {
+  font-size: 17px;
+  transform-origin: 30% 50%;
+}
+.wn-clip-voice .wn-pill {
+  width: 24em;
+}
+.wn-clip-demo:not([data-live]) .wn-pill p {
+  text-wrap: balance;
+}
+.wn-clip-paste-keys,
+.wn-clip-voice .wn-polishing,
+.wn-clip-ghost {
+  opacity: 0;
+}
+.wn-clip-ghost {
+  position: absolute;
+  top: 0;
+  left: -9px;
+  padding: 1px 9px;
+  border-radius: 7px;
+  background: var(--accent);
+  box-shadow: 0 10px 24px #1a0b2e4d;
+  color: var(--card);
+  font: 600 calc(var(--draft) - 1px) / 1.5 'Segoe UI', system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
+}
+
+/* Controls */
+.wn-clip-action {
+  position: absolute;
+  bottom: calc((var(--talk-h) - 52px) / 2);
+  left: calc(var(--side) + 20px);
+  min-height: 52px;
+  padding: 0 26px;
+  border-radius: 14px;
+  background: var(--accent);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 34%, transparent);
+  color: var(--card);
+  font-size: 17px;
+  font-weight: 600;
+  animation: wn-clip-arrive 0.35s ease-out;
+}
+.wn-clip-action:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+/* Once the link is pasted, the button steps back. */
+.wn-clip-action[data-done] {
+  background: var(--soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 34%, var(--line));
+  color: var(--accent);
+}
+.wn-clip-action[data-done]:hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--soft));
+}
+.wn-clip-action[hidden],
+.wn-clip-toggle[hidden] {
+  display: none;
+}
+@keyframes wn-clip-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.wn-clip-demo figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  width: var(--aside);
+  height: var(--talk-h);
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  gap: 0 8px;
+  color: var(--body);
+  font-size: clamp(15px, 1.15vw, 16px);
+}
+.wn-clip-toggle {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+.wn-clip-toggle:focus-visible {
+  outline-offset: 0;
+}
+.wn-clip-toggle[data-idle] {
+  visibility: hidden;
+}
+
+/* One column: the chat, then the keys and the pill beside the slip */
+@media (max-width: 999px) {
+  .wn-clip {
+    --side: 148px;
+    --draft: 18px;
+    --talk-h: 100px;
+  }
+  .wn-clip-art {
+    grid-template: auto 48px var(--talk-h) / minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 18px 36px;
+  }
+  .wn-clip-art::before {
+    inset: 0 -16px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) var(--aura), transparent), transparent) 50% 100% / 130% 80% no-repeat;
+  }
+  .wn-clip-chat {
+    margin: 0 0 12px;
+  }
+  .wn-clip-app {
+    height: auto;
+  }
+  .wn-clip-people > span:last-child,
+  .wn-clip-tools > svg {
+    display: none;
+  }
+  .wn-clip-pane {
+    gap: 22px;
+  }
+  .wn-clip-composer {
+    padding-bottom: 15px;
+  }
+  .wn-clip-tools {
+    position: absolute;
+    right: 14px;
+    bottom: 13px;
+    height: auto;
+    margin: 0;
+  }
+  .wn-clip-board {
+    grid-area: 2 / 2 / 4 / 3;
+    width: auto;
+    height: auto;
+    align-self: stretch;
+    justify-self: stretch;
+    margin: 4px 8px 0 0;
+  }
+  .wn-clip-paper {
+    padding: 11cqw 8.4cqw 5cqw;
+  }
+  .wn-clip-path {
+    grid-area: 2 / 1 / 3 / 3;
+    top: -81px;
+    right: 31%;
+    bottom: 36px;
+    left: 350px;
+  }
+  .wn-clip-path .is-wide {
+    display: none;
+  }
+  .wn-clip-path .is-tall {
+    display: inline;
+  }
+  .wn-clip-path .wn-clip-arrow {
+    top: -7px;
+  }
+  .wn-clip-path::before {
+    top: -1px;
+    bottom: auto;
+  }
+  .wn-clip-keys {
+    grid-area: 2 / 1;
+    justify-items: start;
+  }
+  .wn-clip-voice {
+    grid-area: 3 / 1;
+    margin: 0;
+  }
+  .wn-clip-voice .wn-pill,
+  .wn-clip-voice .wn-polishing {
+    font-size: 16px;
+  }
+  .wn-clip-action {
+    left: 0;
+  }
+  .wn-clip-demo figcaption {
+    position: static;
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 600px) {
+  .wn-clip {
+    --draft: 16px;
+    --talk-h: 88px;
+  }
+  .wn-clip-art {
+    grid-template: auto 78px var(--talk-h) / auto minmax(0, 1fr);
+    gap: 14px;
+  }
+  .wn-clip-chat {
+    margin: 0;
+  }
+  .wn-clip-app {
+    display: block;
+  }
+  .wn-clip-people,
+  .wn-clip-link {
+    display: none;
+  }
+  .wn-clip-pane {
+    gap: 16px;
+    padding: 16px 14px 14px;
+  }
+  .wn-clip-in {
+    gap: 8px;
+  }
+  .wn-clip-in p {
+    padding: 9px 13px;
+    font-size: 15px;
+  }
+  .wn-clip-face {
+    width: 30px;
+    height: 30px;
+  }
+  .wn-clip-composer {
+    padding: 12px 14px;
+  }
+  .wn-clip-draft,
+  .wn-clip-line {
+    min-height: 26px;
+    line-height: 26px;
+  }
+  .wn-clip-draft {
+    min-height: 52px;
+  }
+  .wn-clip-caret {
+    top: 2px;
+  }
+  .wn-clip-tools {
+    right: 10px;
+    bottom: 9px;
+  }
+  .wn-clip-board {
+    grid-area: 2 / 2;
+    margin: 0;
+    rotate: 1deg;
+  }
+  .wn-clip-under {
+    rotate: -2.4deg;
+  }
+  .wn-clip-under small {
+    display: none;
+  }
+  .wn-clip-under p {
+    top: 24%;
+    left: 16px;
+    width: 82%;
+    font-size: 14px;
+  }
+  .wn-clip-slip {
+    filter: drop-shadow(0 8px 12px var(--shade));
+  }
+  .wn-clip-paper {
+    --fold: 22px;
+    grid-template-rows: auto auto;
+    align-content: center;
+    padding: 0 16px;
+  }
+  .wn-clip-paper strong {
+    margin: 0;
+    font-size: 18px;
+  }
+  .wn-clip-label em {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .wn-clip-clamp {
+    top: -13px;
+    right: 20px;
+    left: auto;
+    width: 58px;
+  }
+  .wn-clip-path {
+    top: -55px;
+    right: 136px;
+    bottom: 74px;
+    left: 172px;
+  }
+  .wn-clip-keys > * {
+    font-size: 13px;
+  }
+  .wn-clip-voice {
+    grid-area: 3 / 1 / 4 / 3;
+    justify-items: center;
+  }
+  .wn-clip-voice .wn-pill,
+  .wn-clip-voice .wn-polishing {
+    font-size: 14px;
+  }
+  .wn-clip-voice .wn-pill {
+    width: 100%;
+  }
+  .wn-clip-action {
+    right: 0;
+  }
+  .wn-clip-demo figcaption {
+    gap: 12px;
+    margin-top: 6px;
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 359px) {
+  .wn-clip-keys > * {
+    font-size: 11.5px;
+  }
+  .wn-clip-paper {
+    --fold: 17px;
+    padding: 0 12px;
+  }
+  .wn-clip-paper strong {
+    font-size: 17px;
+  }
+  .wn-clip-label em {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .wn-clip-clamp {
+    right: 12px;
+    width: 46px;
+  }
+  .wn-clip-path {
+    right: 84px;
+  }
+}

@@ -43,7 +43,7 @@ export default {
   more: [
     ['Trying it', 'Free from the start', '7-day trial, then a paid license'],
     ['Editing selected text by voice', 'Not yet', 'Yes, with a Rewrite Mode using Ollama, a cloud AI or a command line tool'],
-    ['Meeting recorder', 'EnviousMeet (Beta), Mac only', 'None'],
+    ['Meeting recorder', 'EnviousMeet (Beta)', 'None'],
     ['Phone and tablet', 'Android', 'iPhone and iPad, as a separate app'],
     ['macOS needed', '14 or later', '15 or later'],
     ['Intel Macs', 'Not supported', 'Supported, with cloud transcription advised'],

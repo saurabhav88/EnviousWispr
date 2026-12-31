@@ -1,0 +1,8 @@
+---
+// Windows keyboard keys. Set data-pressed on the element to press them.
+import '../../styles/windows/parts.css';
+interface Props { keys: string[]; class?: string }
+const { keys, class: className } = Astro.props;
+---
+
+<span class:list={['wn-keys', className]} aria-hidden="true">{keys.map((key) => <span class="wn-key">{key}</span>)}</span>

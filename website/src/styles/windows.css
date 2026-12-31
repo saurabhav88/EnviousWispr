@@ -1,0 +1,50 @@
+/* /windows/: the hero. The sections below it bring their own files from styles/windows/.
+ * The hero stands in the painted room, like the homepage and /meetings/. */
+.windows-room {
+  position: relative;
+  isolation: isolate;
+  margin-top: -98px;
+  padding-top: 98px;
+  overflow: hidden;
+}
+.windows-room-art,
+.windows-room-shade {
+  position: absolute;
+  inset: 0;
+}
+.windows-room-art {
+  z-index: -2;
+  background: var(--room-light) 50% 100% / cover no-repeat;
+}
+html[data-theme='dark'] .windows-room-art {
+  background-image: var(--room-dark);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .windows-room-art {
+    background-image: var(--room-dark);
+  }
+}
+.windows-room-shade {
+  z-index: -1;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--bg) 78%, transparent), color-mix(in srgb, var(--bg) 55%, transparent) 30%, color-mix(in srgb, var(--bg) 12%, transparent) 52%, transparent 68%),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 45%, transparent), transparent 20%),
+    linear-gradient(0deg, var(--bg), color-mix(in srgb, var(--bg) 60%, transparent) 9%, transparent 20%);
+}
+/* One column: the words stand above the laptop, so the veil runs down, not across. */
+@media (max-width: 999px) {
+  .windows-room-art {
+    background-position: 74% 100%;
+  }
+  .windows-room-shade {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--bg) 90%, transparent) 52%, color-mix(in srgb, var(--bg) 30%, transparent) 72%, transparent 84%),
+      linear-gradient(0deg, var(--bg), transparent 12%);
+  }
+}
+/* The headline keeps its three lines on a very wide screen. */
+@media (min-width: 1573px) {
+  .windows-hero .hero-message h1 {
+    font-size: 70px;
+  }
+}

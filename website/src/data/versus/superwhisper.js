@@ -17,7 +17,7 @@ export default {
   rival: { name: 'Superwhisper', mark: '/home/marks/superwhisper.png' },
   lead: 'Both apps turn your voice into clean text on your device. Compare pricing, EG-1 vs S1-mini cleanup scores, speech models, and platforms across eight rounds.',
   answer:
-    'Choose EnviousWispr if you want dictation, AI polish, subtitle files and meeting notes free on your Mac, with no account. Choose Superwhisper if you want many more models, custom writing modes, or dictation on Windows, Linux and iPhone too.',
+    'Choose EnviousWispr if you want dictation, AI polish, subtitle files and meeting notes free on your Mac, with no account. Choose Superwhisper if you want many more models, custom writing modes, or dictation on Linux and iPhone too.',
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [

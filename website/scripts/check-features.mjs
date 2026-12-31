@@ -27,7 +27,7 @@ if (expected.size === 0 || [...expected.values()].some((d) => !/^\d{4}-\d{2}-\d{
   console.error('FAIL: the catalog has no entries or an entry without a YYYY-MM-DD updated date.');
   process.exit(1);
 }
-const isLaunchRoute = (route) => /^\/features(?:\/|\.html$|$)/.test(route) || /^\/(?:why-offline|customization|android|meetings)(?:\/|\.html$|$)/.test(route);
+const isLaunchRoute = (route) => /^\/features(?:\/|\.html$|$)/.test(route) || /^\/(?:why-offline|customization|android|windows|meetings)(?:\/|\.html$|$)/.test(route);
 
 // ── Built pages: every HTML file, including 404.html ───────────────────────
 const pages = new Map(); // route or file path → html
@@ -95,8 +95,9 @@ const functionsDir = path.join(root, 'functions');
 const functionRoutes = new Set(
   fs.existsSync(functionsDir)
     ? fs
-        .readdirSync(functionsDir)
-        .filter((f) => /^[a-z0-9-]+\.js$/.test(f))
+        .readdirSync(functionsDir, { recursive: true })
+        .map((f) => f.split(path.sep).join('/'))
+        .filter((f) => /^(?:[a-z0-9-]+\/)*[a-z0-9-]+\.js$/.test(f))
         .map((f) => `/${f.replace(/\.js$/, '')}`)
     : [],
 );

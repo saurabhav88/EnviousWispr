@@ -251,13 +251,25 @@ export function resolveSourceBucket({ isBot, explicit, utmSource, utmMedium, ref
   return { bucket, excludedReason };
 }
 
-export async function onRequest(context) {
+/**
+ * One doorway: always redirects to `target`, and records a GET as `event` under
+ * `app`. The Mac doorway is below; /windows/download is functions/windows/download.js.
+ * The event names differ on purpose: every report that counts Mac downloads reads
+ * download_clicked and download_redirect by name.
+ */
+export function doorway({ target, event, app }) {
+  return (context) => openDoorway(context, { target, eventName: event, app });
+}
+
+export const onRequest = doorway({ target: DMG_URL, event: "download_redirect", app: "enviouswispr" });
+
+async function openDoorway(context, { target, eventName, app }) {
   const { request } = context;
 
   // HEART PATH: the redirect. Build it first so nothing below can block it.
   const resp = new Response(null, {
     status: 302, // 302, never 301 — a permanent redirect would cache and freeze the target
-    headers: { Location: DMG_URL, "Cache-Control": "no-store" },
+    headers: { Location: target, "Cache-Control": "no-store" },
   });
 
   try {
@@ -292,15 +304,15 @@ export async function onRequest(context) {
 
     const event = {
       api_key: POSTHOG_PUBLIC_KEY,
-      event: "download_redirect",
+      event: eventName,
       distinct_id: identity ? identity.distinctId : "anon-" + crypto.randomUUID(),
       properties: {
-        app: "enviouswispr",
+        app,
         source: explicit || null,
         source_bucket: bucket,
         method: request.method,
         excluded_reason: excludedReason,
-        known_updater: false, // Sparkle uses versioned GitHub URLs, never /download
+        known_updater: false, // Both apps update from versioned GitHub URLs, never through a doorway
         utm_source: utmSource,
         utm_medium: utmMedium,
         utm_campaign: q.get("utm_campaign"),

@@ -6,29 +6,37 @@ import dawn from '../assets/features/dawn-landscape.png';
 import twilight from '../assets/features/twilight-landscape.png';
 import DownloadButton from './features/DownloadButton.astro';
 import PlayButton from './PlayButton.astro';
+import WindowsButton from './WindowsButton.astro';
+import OwnDownloadFirst from './OwnDownloadFirst.astro';
 import { downloadUrl } from '../data/site-navigation.js';
 import '../styles/download-closing.css';
 
 interface Props {
   title?: string;
+  /** A second title line in the accent colour. */
+  titleAccent?: string;
   description?: string;
   source?: string;
   id?: string;
-  /** #4161: 'button' puts Google Play beside the Mac button; 'link' (pages about
+  /** #4161: 'button' puts Windows and Google Play beside the Mac button; 'link' (pages about
    * a Mac feature) adds only a quiet link to /android/, so the closing never
    * implies that page's feature runs on Android; 'primary' (the /android/
    * page) leads with Google Play and keeps a quiet Mac link. */
   android?: 'button' | 'link' | 'primary';
+  /** The /windows/ page: leads with the Windows download and keeps a quiet Mac link. */
+  platform?: 'windows';
   /** #4432: the small line above the title. */
   kicker?: string;
 }
 const {
   title = 'Put your voice to work.',
-  description = 'Free, private dictation for Mac. No account. No subscription.',
+  titleAccent,
   source = 'features-closing',
   id,
   android = 'link',
+  platform,
   kicker = 'A little more room for your ideas.',
+  description = `Free, private dictation for ${android === 'button' ? 'Mac, Windows and Android' : 'Mac'}. No account. No subscription.`,
 } = Astro.props;
 const widths = [1086, 2172];
 async function sources(src) {
@@ -44,25 +52,29 @@ const dark = await sources(twilight);
   <img class="download-closing-light" src={light.src} srcset={light.srcset} sizes="100vw" alt="" width="2172" height="724" loading="lazy" decoding="async" />
   <div class="download-closing-content">
     <span class="download-closing-kicker">{kicker}</span>
-    <h2 id="download-closing-title">{title}</h2>
+    <h2 id="download-closing-title">{title}{titleAccent && <Fragment><br /><span class="accent-ink">{titleAccent}</span></Fragment>}</h2>
     <p class="download-closing-description">{description}</p>
     {
-      android === 'primary' ? (
+      platform === 'windows' ? (
+        <WindowsButton source={source} class="download-closing-button" />
+      ) : android === 'primary' ? (
         <PlayButton source={source} class="download-closing-button" label="Get it on Google Play" />
       ) : android === 'button' ? (
         <div class="download-choices download-closing-choices">
           <DownloadButton source={source} class="download-closing-button" />
-          <PlayButton source={source} class="download-closing-button is-secondary" />
+          <WindowsButton source={source} class="download-closing-button" />
+          <PlayButton source={source} class="download-closing-button" />
+          <OwnDownloadFirst />
         </div>
       ) : (
         <DownloadButton source={source} class="download-closing-button" />
       )
     }
     <small class="download-closing-compatibility">
-      {android === 'primary' ? 'Android 13+ · 64-bit · 6 GB memory or more' : android === 'button' ? 'macOS 14+ · Apple Silicon · Android 13+' : 'macOS 14+ · Apple Silicon'}
+      {platform === 'windows' ? 'Windows 11 · 64-bit Intel or AMD' : android === 'primary' ? 'Android 13+ · 64-bit · 6 GB memory or more' : android === 'button' ? 'macOS 14+ · Apple Silicon · Windows 11 (64-bit Intel or AMD) · Android 13+' : 'macOS 14+ · Apple Silicon'}
     </small>
-    {android === 'link' && <a class="download-closing-android" href="/android/">Also on Android <span aria-hidden="true">→</span></a>}
-    {android === 'primary' && <a class="download-closing-android" href={downloadUrl} data-download-source={source}>On a Mac? Download for Mac</a>}
+    {android === 'link' && !platform && <a class="download-closing-android" href="/android/">Also on Android <span aria-hidden="true">→</span></a>}
+    {(android === 'primary' || platform === 'windows') && <a class="download-closing-android" href={downloadUrl} data-download-source={source}>On a Mac? Download for Mac</a>}
     <slot />
   </div>
 </section>

@@ -1,0 +1,169 @@
+---
+// Section 02 of /windows/: the everyday features, one large drawn example at a
+// time. Names, texts and the EnviousMeet switch are in data/windows/features.js;
+// the examples are sample text, drawn here, never a real screen of the app.
+// The page ships them as native disclosures with every drawing finished, so it
+// reads correctly with no script; scripts/windows/spotlight.js makes the tabs.
+import { getImage } from 'astro:assets';
+import dawn from '../../assets/features/dawn-landscape.png';
+import dusk from '../../assets/features/twilight-landscape.png';
+import AppWindow from './AppWindow.astro';
+import Pill from './Pill.astro';
+import { windowsFeatures as features } from '../../data/windows/features.js';
+import '../../styles/windows/parts.css';
+import '../../styles/windows/spotlight.css';
+
+// The same two pictures, at the same size, as in the hero: nothing more to load.
+const [day, night] = await Promise.all([dawn, dusk].map((src) => getImage({ src, width: 1800, format: 'webp', quality: 80 })));
+
+const rainbow = ['#ff2a40', '#ff8c00', '#ffd700', '#adff2f', '#00fa9a', '#00ffff', '#1e90ff', '#4169e1', '#8a2be2'];
+// A still sound wave: a rainbow colour and a natural-looking level for each bar.
+const wave = (count: number) =>
+  Array.from({ length: count }, (_, i) => {
+    const at = (i / (count - 1)) * (rainbow.length - 1);
+    const low = Math.min(Math.floor(at), rainbow.length - 2);
+    const phrase = 0.35 + 0.65 * Math.abs(Math.sin((i / count) * Math.PI * 3.3 + 0.5));
+    const level = phrase * (0.35 + 0.65 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6)));
+    return `--hue:color-mix(in srgb, ${rainbow[low + 1]} ${Math.round((at - low) * 100)}%, ${rainbow[low]});--level:${Math.max(0.12, level).toFixed(2)};--d:${((i / count) * 0.45).toFixed(2)}`;
+  });
+// The three people of the call, as in the pictures of /meetings/.
+const people = [{ sign: 'MC', name: 'Maya', turn: 'is-asking' }, { sign: 'LP', name: 'Leo', turn: 'is-answering' }, { sign: 'You' }];
+const controls = [
+  'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
+  'M3 7h12v10H3zM15 10.5l6-3v9l-6-3z',
+  'M3 14.5c5-5 13-5 18 0l-2.5 2.5-3.5-1.5v-2.6a12 12 0 0 0-6 0v2.6L5.5 17z',
+];
+---
+
+<section class="section wn-section wn-spot" aria-labelledby="windows-spot-title">
+  <div class="wrap">
+    <div class="section-top">
+      <div><span class="eyebrow">What you get</span><h2 id="windows-spot-title">Your Mac favorites.<br /><span class="accent-ink">Ready on Windows.</span></h2></div>
+      <p>Clean up a message, teach EnviousWispr a name, or turn a recording into text. Pick a feature to see how it works.</p>
+    </div>
+    <div class="sp" data-windows-spot style={`--day:url(${day.src});--night:url(${night.src})`}>
+      <div class="sp-tabs" role="tablist" aria-labelledby="windows-spot-title" hidden>
+        {features.map((f) => <button type="button" role="tab" id={`spot-tab-${f.id}`} aria-controls={`spot-${f.id}`}><i />{f.name}{f.badge && <small>{f.badge}</small>}</button>)}
+      </div>
+      <div class="sp-deck">
+        {features.map((f, i) => (
+          <details open={i === 0}>
+            <summary>{f.name}{f.badge && <small>{f.badge}</small>}</summary>
+            <div class="sp-panel" id={`spot-${f.id}`} style={`--at:${Math.round((i / (features.length - 1)) * 100)}%`}>
+              <div class="sp-copy"><h3>{f.heading}</h3><p>{f.text}</p></div>
+              <div class="sp-art" role="img" aria-label={f.alt}>
+                {f.id === 'polish' && (
+                  <div class="sp-polish" aria-hidden="true">
+                    <p class="sp-say"><small>You say</small>Hi Maya, <del>um</del> can we go through the homepage Thursday at <mark>three PM</mark>? Thanks.</p>
+                    <svg class="sp-threads" viewBox="0 0 100 100" preserveAspectRatio="none" data-in="fade" style="--d:.25">
+                      {rainbow.map((hue, n) => <path d={`M${8 + n * 10.5} 0C${8 + n * 10.5} 60 ${38 + n * 3} 40 ${38 + n * 3} 100`} stroke={hue} />)}
+                    </svg>
+                    <AppWindow title="Your finished text" class="sp-mail">
+                      <div class="sp-page">
+                        <p data-in="rise" style="--d:.5">Hi Maya,</p>
+                        <p data-in="rise" style="--d:.6">Can we go through the homepage Thursday at <mark>3 PM</mark>?</p>
+                        <p data-in="rise" style="--d:.7">Thanks!</p>
+                      </div>
+                    </AppWindow>
+                    <span class="sp-tag is-done" data-in="pop" style="--d:.8">Polished on your PC</span>
+                  </div>
+                )}
+                {f.id === 'dictionary' && (
+                  <div class="sp-sheet sp-dictionary" aria-hidden="true">
+                    <div class="sp-text"><i class="sp-line" style="--w:92%" /><i class="sp-line" style="--w:64%" /></div>
+                    <small>You correct</small>
+                    <p>Send the draft to <del>Myra</del> <ins data-in="pop" style="--d:.2">Mayra<i class="sp-caret" /></ins>.</p>
+                    <div class="sp-learned"><svg viewBox="0 0 100 100" preserveAspectRatio="none" data-in="fade" style="--d:.45"><path d="M100 0C100 62 0 38 0 100" /></svg><span class="sp-tag" data-in="pop" style="--d:.5">Learned spelling <b>Mayra</b></span></div>
+                    <small>Your next dictation</small>
+                    <p data-in="rise" style="--d:.75"><ins>Mayra</ins> approved the draft.</p>
+                    <div class="sp-text"><i class="sp-line" style="--w:78%" /><i class="sp-line" style="--w:96%" /></div>
+                  </div>
+                )}
+                {f.id === 'screen' && (
+                  <div class="sp-screen" aria-hidden="true">
+                    <AppWindow title="Editor" class="sp-editor">
+                      <div class="sp-code">
+                        <p><b>let</b> <mark>retryCount</mark> = 0</p>
+                        <p class="sp-bars"><i style="--w:8ch" /><i style="--w:9ch;--x:9ch" /></p>
+                        <p class="sp-bars"><i style="--w:11ch;--x:4ch" /><i style="--w:9ch;--x:10ch" /></p>
+                        <p class="sp-comment" data-in="rise" style="--d:.35">// Increase <mark>retryCount</mark> after each attempt.</p>
+                        <p class="sp-bars"><i style="--w:15ch;--x:4ch" /><i style="--w:7ch;--x:1ch" /></p>
+                        <p class="sp-bars"><i style="--w:6ch" /></p>
+                        <svg class="sp-link" viewBox="0 0 100 100" preserveAspectRatio="none" data-in="fade" style="--d:.7"><path d="M0 0C0 70 100 30 100 100" /></svg>
+                      </div>
+                    </AppWindow>
+                    <p class="sp-say" data-in="rise"><small>You say</small>Increase the <u>retry count</u> after each attempt.</p>
+                  </div>
+                )}
+                {f.id === 'snippets' && (
+                  <div class="sp-snippets" aria-hidden="true">
+                    <p class="sp-say" data-in="rise"><small>You say</small><b>backslash</b> my signature</p>
+                    <svg class="sp-cone" viewBox="0 0 100 100" preserveAspectRatio="none" data-in="grow" style="--d:.25"><g class="is-wide"><path d="M0 40L100 4V100L0 60z" /><path class="sp-edge" d="M0 40L100 4M0 60L100 100" /></g><g class="is-tall"><path d="M34 0L3 100H97L66 0z" /><path class="sp-edge" d="M34 0L3 100M66 0L97 100" /></g></svg>
+                    <div class="sp-sheet sp-letter" data-in="pop" style="--d:.4">
+                      <i class="sp-line" style="--w:34%" /><i class="sp-line" style="--w:94%" /><i class="sp-line" style="--w:78%" />
+                      <small>Your saved text</small>
+                      <p data-in="rise" style="--d:.6">Best,</p><p data-in="rise" style="--d:.7"><b>Maya Chen</b></p><p data-in="rise" style="--d:.8">Envious Labs</p>
+                    </div>
+                  </div>
+                )}
+                {f.id === 'preview' && (
+                  <div class="sp-preview" aria-hidden="true">
+                    <span class="sp-wave">{wave(72).map((bar) => <i style={bar} data-in="bar" />)}</span>
+                    <Pill words="Let’s look at the new homepage together on Thursday." class="sp-pill" />
+                    <span class="sp-tag">Live Preview</span>
+                  </div>
+                )}
+                {f.id === 'history' && (
+                  <div class="sp-history" aria-hidden="true">
+                    <div class="sp-take">
+                      <span class="sp-play"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z" /></svg></span>
+                      <span class="sp-wave">{wave(64).map((bar) => <i style={bar} data-in="bar" />)}</span>
+                      <p><small>Earlier dictation</small>Let’s go through the homepage on Thursday.</p>
+                    </div>
+                    <span class="sp-carry" data-in="fade" style="--d:.5"><svg viewBox="0 0 120 90"><path d="M8 0C8 52 40 62 108 62M94 48l15 14-15 14" /></svg><span class="sp-tag">Paste Last Dictation</span></span>
+                    <AppWindow title="Notes" class="sp-notes">
+                      <div class="sp-page"><i class="sp-line" style="--w:56%" /><i class="sp-line" style="--w:82%" /><p data-in="carry" style="--d:.7"><mark>Let’s go through the homepage on Thursday.</mark><i class="sp-caret" /></p></div>
+                    </AppWindow>
+                  </div>
+                )}
+                {f.id === 'files' && (
+                  <div class="sp-files" aria-hidden="true">
+                    <div class="sp-media">
+                      <span class="sp-file sp-fold"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" /></svg></span>
+                      <span class="sp-file sp-fold"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" /></svg></span>
+                      <span class="sp-tag">Audio or video</span>
+                    </div>
+                    <div class="sp-fold sp-transcript">
+                      <b>Homepage review</b>
+                      <span class="sp-wave">{wave(46).map((bar) => <i style={bar} data-in="bar" />)}</span>
+                      <small>Transcript</small>
+                      <p data-in="rise" style="--d:.5">The layout looks good.</p><p data-in="rise" style="--d:.65">Let’s update the download button.</p>
+                    </div>
+                    <div class="sp-formats"><span class="sp-file sp-fold" data-in="out" style="--d:.7">SRT</span><span class="sp-file sp-fold" data-in="out" style="--d:.8">WebVTT</span></div>
+                  </div>
+                )}
+                {f.id === 'meet' && (
+                  <div class="sp-meet" aria-hidden="true">
+                    <div class="sp-call">
+                      <div class="sp-people">{people.map((one) => <span>{one.turn && <i class={one.turn} />}<b>{one.sign}</b>{one.name && <small>{one.name}</small>}</span>)}</div>
+                      <div class="sp-controls">{controls.map((d) => <i><svg viewBox="0 0 24 24"><path d={d} /></svg></i>)}</div>
+                    </div>
+                    <div class="sp-sheet sp-minutes" data-in="rise" style="--d:.15">
+                      <small>Transcript</small>
+                      <p data-in="rise" style="--d:.4">Can we finish the homepage this week?</p><p data-in="rise" style="--d:1.5">Yes, Thursday works.</p>
+                      <small class="sp-foot">Optional summaries with OpenAI, Claude, Gemini or Ollama.</small>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </details>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../../scripts/windows/spotlight.js';
+</script>

@@ -1,0 +1,14 @@
+---
+// Last child of a .download-choices row: moves the visitor's own download to the
+// front before the first paint, so the row looks and tabs in the same order
+// (#4161). SiteHead stamps html[data-device]. Without JavaScript the Mac leads.
+---
+
+<script is:inline>
+  (function () {
+    const row = document.currentScript.parentElement;
+    const mark = { android: '.play-button', windows: '.windows-button' }[document.documentElement.dataset.device];
+    const own = mark && row.querySelector(mark);
+    if (own) row.prepend(own);
+  })();
+</script>

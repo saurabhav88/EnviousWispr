@@ -1,0 +1,21 @@
+---
+// "Download for Windows": the partner of features/DownloadButton.astro. Its link
+// goes through /windows/download (functions/windows/download.js), which records
+// the press under its own event name, so it never feeds the Mac download counts.
+// The placement is in the link itself; SiteServices' click handler reads only
+// links that start with /download.
+import { windowsDownloadUrl } from '../data/site-navigation.js';
+import '../styles/download-choices.css';
+interface Props {
+  source: string;
+  label?: string;
+  class?: string;
+}
+const { source, label = 'Download for Windows', class: className = 'button' } = Astro.props;
+---
+
+<a class:list={[className, 'windows-button']} href={windowsDownloadUrl(source)}
+  ><svg class="download-pc" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"
+    ><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M12 16v4M8 20h8"></path></svg
+  >{label}</a
+>

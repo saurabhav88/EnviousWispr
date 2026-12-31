@@ -1,0 +1,322 @@
+---
+// Section 03 of /windows/ (enviouswispr-windows#42): a processor with the
+// EnviousWispr lips on it. A voice wave enters on the left, finished writing
+// leaves on the right, and an optional graphics card hangs on a lower branch.
+// The words come from the approved page plan. The 0.3 seconds was measured in the
+// app with 30 seconds of speech and no graphics card (enviouswispr-windows#662);
+// the drawing must never suggest that a graphics card is needed.
+// The chip, its pins, the wires and the card are laid out on one board and seen
+// through one tilted camera, so they share a horizon. Two drawings ship: a wide
+// one and one arranged for phones. The page ships the finished picture;
+// scripts/windows/processor.js lights it up once when it comes into view.
+import Logo from '../home/Logo.astro';
+import '../../styles/windows/parts.css';
+import '../../styles/windows/processor.css';
+
+type Point = number[];
+const rainbow = ['#ff2a40', '#ff8c00', '#ffd700', '#adff2f', '#00fa9a', '#00ffff', '#1e90ff', '#4169e1', '#8a2be2'];
+const nine = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+const round = (n: number) => Math.round(n * 10) / 10;
+const line = (points: Point[]) => 'M' + points.map(([x, y]) => `${round(x)} ${round(y)}`).join('L');
+const shape = (points: Point[]) => line(points) + 'Z';
+
+// x runs right, y runs away from the viewer, z runs up; 0,0,0 is under the chip.
+function camera(cx: number, cy: number, zoom: number) {
+  const [sin, cos, far] = [0.829, 0.559, 1300];
+  return ([x, y, z = 0]: Point): Point => {
+    const k = (zoom * far) / (far + y * cos - z * sin);
+    return [cx + x * k, cy - (y * sin + z * cos) * k];
+  };
+}
+// A rounded rectangle lying at height z.
+function plate(x0: number, y0: number, x1: number, y1: number, r: number, z = 0): Point[] {
+  const corners = [[x1 - r, y1 - r, 0], [x0 + r, y1 - r, 1], [x0 + r, y0 + r, 2], [x1 - r, y0 + r, 3]];
+  const steps = r < 6 ? [0, 1] : [0, 0.25, 0.5, 0.75, 1];
+  return corners.flatMap(([x, y, quarter]) =>
+    steps.map((step) => {
+      const angle = ((quarter + step) * Math.PI) / 2;
+      return [x + r * Math.cos(angle), y + r * Math.sin(angle), z];
+    }),
+  );
+}
+const ring = (x: number, y: number, r: number, z: number): Point[] =>
+  Array.from({ length: 28 }, (_, i) => [x + r * Math.cos((i / 14) * Math.PI), y + r * Math.sin((i / 14) * Math.PI), z]);
+// The outline around a solid: the hull of its lower and upper faces.
+function hull(points: Point[]): Point[] {
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (list: Point[]) => {
+    const out: Point[] = [];
+    for (const p of list) {
+      while (out.length > 1) {
+        const [a, b] = out.slice(-2);
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+
+const S = 160; // half the width of the chip
+const PIN = 31; // from one pin to the next
+function chip(at: (p: Point) => Point) {
+  const flat = (points: Point[]) => shape(points.map(at));
+  const solid = (face: (z: number) => Point[], low: number, high: number) => ({
+    body: shape(hull([...face(low), ...face(high)].map(at))),
+    top: flat(face(high)),
+  });
+  const pin = (side: string, i: number) => {
+    const [a, b, w] = [S - 6, S + 24, 7];
+    const m = i * PIN;
+    if (side === 'left') return plate(-b, m - w, -a, m + w, 3, 7);
+    if (side === 'right') return plate(a, m - w, b, m + w, 3, 7);
+    return side === 'back' ? plate(m - w, a, m + w, b, 3, 7) : plate(m - w, -b, m + w, -a, 3, 7);
+  };
+  const parts = [-78, -52, -26, 26, 52, 78].flatMap((m) =>
+    [132, -132].flatMap((n) => [plate(m - 8, n - 5, m + 8, n + 5, 2, 26), plate(n - 5, m - 8, n + 5, m + 8, 2, 26)]),
+  );
+  return {
+    shadow: flat(plate(-S - 14, -S - 34, S + 14, S - 10, 26)),
+    pins: ['back', 'left', 'right', 'front'].flatMap((side) => nine.map((i) => flat(pin(side, i)))),
+    base: solid((z) => plate(-S, -S, S, S, 16, z), 5, 26),
+    parts: parts.map(flat).join(''),
+    mark: flat([[-S + 14, -S + 14, 26], [-S + 34, -S + 14, 26], [-S + 14, -S + 34, 26]]),
+    lid: solid((z) => plate(-108, -108, 108, 108, 22, z), 26, 46),
+    glass: flat(plate(-94, -94, 94, 94, 15, 46)),
+    sheen: flat([[-94 + 15, 94, 46], [-4, 94, 46], [-94, -20, 46], [-94, 94 - 15, 46]]),
+  };
+}
+
+// The graphics card lies on the board: long side along x, or along y (phones).
+function card(at: (p: Point) => Point, x: number, y: number, fans: number, size: number, upright = false) {
+  const [long, wide, high] = [fans * 48 + 6, 46, 20];
+  const turn = ([a, b, z]: Point): Point => at(upright ? [x - b * size, y + a * size, z] : [x + a * size, y + b * size, z]);
+  const flat = (points: Point[]) => shape(points.map(turn));
+  const solid = (face: (z: number) => Point[], top: number) => shape(hull([...face(0), ...face(top)].map(turn)));
+  const blade = (m: number, n: number) =>
+    line([12, 18, 24, 30, 35].map((r, k) => turn([m + r * Math.cos(n + k * 0.2), r * Math.sin(n + k * 0.2), high])));
+  return {
+    shadow: flat(plate(-long - 8, -wide - 20, long + 8, wide - 6, 14)),
+    bracket: solid((z) => plate(-long - 10, -wide - 10, -long - 3, wide + 6, 2, z), 28),
+    teeth: flat(plate(-long + 34, -wide - 11, long - 50, -wide + 2, 2, 6)),
+    body: solid((z) => plate(-long, -wide, long, wide, 9, z), high),
+    top: flat(plate(-long, -wide, long, wide, 9, high)),
+    fans: Array.from({ length: fans }, (_, i) => (i - (fans - 1) / 2) * 94).map((m) => ({
+      rim: flat(ring(m, 0, 40, high)),
+      hub: flat(ring(m, 0, 9, high)),
+      blades: Array.from({ length: 9 }, (_, n) => blade(m, (n / 9) * 2 * Math.PI)).join(''),
+    })),
+  };
+}
+
+// The voice: bars like the recording pill's, in two breaths.
+function voice(x0: number, x1: number, y: number, count: number, tall: number) {
+  return Array.from({ length: count }, (_, i) => {
+    const u = i / (count - 1);
+    const swell = Math.sin(Math.PI * u) ** 0.75;
+    const talk = 0.34 + 0.66 * Math.abs(Math.sin(i * 1.27) * 0.6 + Math.sin(i * 0.53 + 0.8) * 0.5);
+    const height = round(9 + tall * swell * Math.min(1, talk));
+    return { x: round(x0 + (x1 - x0) * u), y: round(y - height / 2), height };
+  });
+}
+const five = [2, 1, 0, -1, -2];
+const middle = [-1, 0, 1];
+const sides = [-1, 1];
+
+// Wide: voice, chip and page in one row, the card below the chip.
+const wide = (() => {
+  const [cx, cy] = [620, 218];
+  const at = camera(cx, cy, 1);
+  const lanes = [-88, -44, 0, 44, 88].map((dy) => cy + dy);
+  const pin = (side: number, i: number) => at([side * (S + 22), i * PIN, 7]);
+  // Loose strands of sound that settle on the pins.
+  const strands = five.map((i, j) => {
+    const [px, py] = pin(-1, i);
+    return line(
+      Array.from({ length: 60 }, (_, n) => {
+        const u = n / 59;
+        const settle = Math.max(0, (u - 0.66) / 0.34) ** 1.6;
+        const sway = Math.sin(u * 15 + j * 0.9) * (20 + j * 10) * Math.sin(Math.PI * Math.min(1, u * 1.08)) ** 0.8;
+        return [2 + (px - 2) * u, cy + sway * (1 - settle) + (py - cy) * settle];
+      }),
+    );
+  });
+  // On the way out the same five wires run straight into the page and become its lines.
+  const write = five.map((i, j) => {
+    const [px, py] = pin(1, i);
+    const bend = px + 12 + Math.abs(lanes[j] - py);
+    return line([[px, py], [px + 12, py], [bend, lanes[j]], [910, lanes[j]]]);
+  });
+  const wires: Point[][] = [
+    ...nine.map((i) => {
+      const [m, s, back] = [i * PIN, Math.sign(i) || 1, S + 34 + (4 - Math.abs(i)) * 10];
+      return i ? [[m, S + 22], [m, back], [m + s * 22, back + 22], [m + s * (56 + Math.abs(i) * 26), back + 22]] : [[0, S + 22], [0, back + 22]];
+    }),
+    ...[3, 4, -3, -4].flatMap((i) =>
+      sides.map((s) => {
+        const [m, out] = [i * PIN, Math.abs(i) * 9];
+        return [[s * (S + 22), m], [s * (S + 44), m], [s * (S + 44 + out), m + Math.sign(i) * out], [s * (S + (i < 0 && s < 0 ? 80 + out * 3 : 60 + out * 1.2)), m + Math.sign(i) * out]];
+      }),
+    ),
+    ...[-4, -3, -2, 2, 3, 4].map((i) => [[i * PIN, -S - 22], [i * PIN, -S - 30 - (4 - Math.abs(i)) * 7]]),
+  ];
+  return {
+    name: 'wide', w: 1240, h: 506, cx, cy, glow: [600, 300], reach: 440, wave: [0, 404],
+    bars: voice(5, 350, cy, 34, 180), bar: 5.8, strands, write, chip: chip(at),
+    wires: wires.map((w) => line(w.map(at))), vias: wires.map((w) => at(w[w.length - 1])),
+    card: card(at, 0, -270, 3, 0.82),
+    branch: middle.map((i) => line([[i * PIN, -S - 22], [i * PIN, -S - 76]].map(at))),
+    leads: [[[463, 366], [412, 452], [390, 452]], [[763, 452], [866, 452]]],
+    page: { x: 910, y: cy - 118, w: 328, h: 236, rules: lanes, margin: 946 },
+  };
+})();
+
+// Phone: the voice on top, the page below, the card standing beside the chip.
+const tall = (() => {
+  const [cx, cy, top] = [162, 201, 46];
+  const at = camera(cx, cy, 0.54);
+  const strands = five.map((i) => {
+    const [[px, py], x] = [at([-i * PIN, S + 22, 7]), cx - i * 32];
+    return `M${x} ${top}C${x} ${top + 52} ${round(px)} ${round(py - 34)} ${round(px)} ${round(py)}`;
+  });
+  const write = five.map((i) => {
+    const [[px, py], x] = [at([-i * PIN, -S - 22, 7]), cx - i * 36];
+    return line([[px, py], [px, py + 5], [x, py + 5 + Math.abs(x - px)], [x, 338]]);
+  });
+  const wires: Point[][] = [
+    ...nine.map((i) => [[-S - 22, i * PIN], [-S - 38, i * PIN], [-S - 48, i * PIN + Math.sign(i) * 10], [-S - 62 - (i % 2 ? 28 : 0), i * PIN + Math.sign(i) * 10]]),
+    ...[3, 4].map((i) => [[S + 22, i * PIN], [S + 34, i * PIN], [S + 34 + 22, i * PIN + 22], [S + 74 + i * 6, i * PIN + 22]]),
+  ];
+  return {
+    name: 'tall', w: 360, h: 432, cx, cy, glow: [230, 220], reach: 210, wave: [8, 372],
+    bars: voice(10, 350, top, 36, 68), bar: 4.8, strands, write, chip: chip(at),
+    wires: wires.map((w) => line(w.map(at))), vias: wires.map((w) => at(w[w.length - 1])),
+    card: card(at, 304, 0, 2, 0.98, true),
+    branch: middle.map((i) => line([[S + 22, i * PIN], [304 - 44, i * PIN]].map(at))),
+    leads: [] as Point[][],
+    page: { x: 22, y: 338, w: 316, h: 90, rules: [412], margin: 0 },
+  };
+})();
+const sentence = [['Can', 'we', 'meet'], ['on', 'Thursday?']];
+---
+
+<section class="section wn-section wn-chip" aria-labelledby="windows-chip-title">
+  <div class="wrap">
+    <div class="section-top">
+      <div><span class="eyebrow">Built for Windows 11</span><h2 id="windows-chip-title">Tuned for the PC<br /><span class="accent-ink">you already have.</span></h2></div>
+      <p>Setup checks your memory, processor, graphics card and language, then suggests the models that fit. You can dictate without a graphics card.</p>
+    </div>
+
+    <div class="wn-chip-art" data-processor-art>
+      <div class="wn-drawing" role="img" aria-label="A voice goes into the processor and finished writing comes out. A thinner line leads to a graphics card.">
+      {[wide, tall].map((d) => (
+        <svg class={`wn-chip-svg is-${d.name}`} viewBox={`0 0 ${d.w} ${d.h}`} aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id={`wnc-voice-${d.name}`} gradientUnits="userSpaceOnUse" x1={d.wave[0]} x2={d.wave[1]} y1="0" y2="0">
+              {rainbow.map((hue, i) => <stop offset={i / 8} stop-color={hue} />)}
+            </linearGradient>
+            <radialGradient id={`wnc-fade-${d.name}`} gradientUnits="userSpaceOnUse" cx={d.cx} cy={d.cy} r={d.reach}>
+              <stop offset=".35" style="stop-color:var(--wire)" /><stop offset="1" style="stop-color:var(--wire);stop-opacity:0" />
+            </radialGradient>
+            <linearGradient id={`wnc-rule-${d.name}`} gradientUnits="userSpaceOnUse" x1={d.page.x} x2={d.page.x + d.page.w} y1="0" y2="0"><stop offset="0" style="stop-color:var(--accent)" /><stop offset=".5" style="stop-color:var(--line)" /></linearGradient>
+            <radialGradient id={`wnc-aura-${d.name}`}><stop offset="0" style="stop-color:var(--aura)" /><stop offset=".45" style="stop-color:var(--aura);stop-opacity:.42" /><stop offset="1" style="stop-color:var(--aura);stop-opacity:0" /></radialGradient>
+            <linearGradient id={`wnc-base-${d.name}`} x1="0" y1="0" x2=".5" y2="1"><stop offset="0" style="stop-color:var(--base-a)" /><stop offset="1" style="stop-color:var(--base-b)" /></linearGradient>
+            <linearGradient id={`wnc-side-${d.name}`} x1="0" x2="1"><stop offset="0" style="stop-color:var(--side-b)" /><stop offset=".5" style="stop-color:var(--side-a)" /><stop offset="1" style="stop-color:var(--side-b)" /></linearGradient>
+            <radialGradient id={`wnc-glass-${d.name}`} cx=".5" cy=".5" r=".72"><stop offset="0" style="stop-color:var(--glass-a)" /><stop offset=".55" style="stop-color:var(--glass-b)" /><stop offset="1" style="stop-color:var(--glass-c)" /></radialGradient>
+            <linearGradient id={`wnc-edge-${d.name}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--edge-a)" /><stop offset=".55" style="stop-color:var(--edge-b)" /><stop offset="1" style="stop-color:var(--edge-a)" /></linearGradient>
+            <linearGradient id={`wnc-pin-${d.name}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--pin-a)" /><stop offset="1" style="stop-color:var(--pin-b)" /></linearGradient>
+            <linearGradient id={`wnc-gpu-${d.name}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--gpu-a)" /><stop offset="1" style="stop-color:var(--gpu-b)" /></linearGradient>
+            <linearGradient id={`wnc-paper-${d.name}`}><stop offset="0" style="stop-color:var(--paper-a)" /><stop offset=".7" style="stop-color:var(--paper-b)" /></linearGradient>
+            <filter id={`wnc-soft-${d.name}`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9" /></filter>
+            <filter id={`wnc-near-${d.name}`} x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4" /></filter>
+            <filter id={`wnc-cast-${d.name}`} x="-40%" y="-40%" width="180%" height="200%"><feGaussianBlur stdDeviation="16" /></filter>
+            <clipPath id={`wnc-in-base-${d.name}`}><path d={d.chip.base.top} /></clipPath>
+            <clipPath id={`wnc-in-lid-${d.name}`}><path d={d.chip.lid.top} /></clipPath>
+          </defs>
+
+          <ellipse class="wn-lit" cx={d.cx} cy={d.cy + 10} rx={d.glow[0]} ry={d.glow[1]} fill={`url(#wnc-aura-${d.name})`} />
+          <g fill="none" stroke={`url(#wnc-fade-${d.name})`} stroke-width="1.25" stroke-linejoin="round">
+            <path d={d.wires.join('')} />
+            {d.vias.map(([x, y]) => <ellipse class="wn-via" cx={round(x)} cy={round(y)} rx="4.6" ry="3.8" />)}
+          </g>
+
+          <g class="wn-voice">
+            <g class="wn-strands" fill="none" stroke={`url(#wnc-voice-${d.name})`}>
+              <path class="wn-strand-glow" d={d.strands.join('')} filter={`url(#wnc-near-${d.name})`} />
+              <path d={d.strands.join('')} />
+            </g>
+            <g class="wn-bars-glow" fill={`url(#wnc-voice-${d.name})`} filter={`url(#wnc-soft-${d.name})`}>{d.bars.map((b) => <rect x={round(b.x - d.bar / 2)} y={b.y} width={d.bar} height={b.height} />)}</g>
+            <g class="wn-bars">{d.bars.map((b) => <rect x={round(b.x - d.bar / 2)} y={b.y} width={d.bar} height={b.height} rx={d.bar / 2} fill={`url(#wnc-voice-${d.name})`} />)}</g>
+          </g>
+
+          <path class="wn-cast" d={d.chip.shadow} filter={`url(#wnc-cast-${d.name})`} />
+          <g class="wn-pins" fill={`url(#wnc-pin-${d.name})`}>{d.chip.pins.map((pin) => <path d={pin} />)}</g>
+          <path class="wn-lit wn-glow" d={d.chip.base.body} filter={`url(#wnc-soft-${d.name})`} />
+          <path d={d.chip.base.body} fill={`url(#wnc-side-${d.name})`} />
+          <path d={d.chip.base.top} fill={`url(#wnc-base-${d.name})`} />
+          <g clip-path={`url(#wnc-in-base-${d.name})`}><path class="wn-lit wn-inner" d={d.chip.base.top} filter={`url(#wnc-near-${d.name})`} /></g>
+          <g class="wn-parts"><path d={d.chip.parts} /><path class="wn-mark" d={d.chip.mark} /></g>
+          <path class="wn-edge" d={d.chip.base.top} stroke={`url(#wnc-edge-${d.name})`} />
+          <path class="wn-lid-cast" d={d.chip.lid.body} filter={`url(#wnc-near-${d.name})`} />
+          <path class="wn-lid-side" d={d.chip.lid.body} />
+          <path d={d.chip.lid.top} fill={`url(#wnc-glass-${d.name})`} />
+          <g clip-path={`url(#wnc-in-lid-${d.name})`}><path class="wn-lit wn-inner is-lid" d={d.chip.lid.top} filter={`url(#wnc-near-${d.name})`} /></g>
+          <path class="wn-sheen" d={d.chip.sheen} />
+          <path class="wn-glass-line" d={d.chip.glass} />
+          <path class="wn-edge" d={d.chip.lid.top} stroke={`url(#wnc-edge-${d.name})`} />
+
+          <g class="wn-write" fill="none">{d.write.map((w) => <path d={w} />)}</g>
+          <g class="wn-page">
+            <rect class="wn-lit wn-page-glow" x={d.page.x} y={d.page.y} width={d.page.w} height={d.page.h} rx="12" filter={`url(#wnc-cast-${d.name})`} />
+            <rect class="wn-paper" fill={`url(#wnc-paper-${d.name})`} x={d.page.x} y={d.page.y} width={d.page.w} height={d.page.h} rx="12" />
+            <path stroke={`url(#wnc-rule-${d.name})`} d={d.page.rules.map((y) => `M${d.page.x} ${y}h${d.page.w}`).join('')} />
+            {d.page.margin > 0 && <path class="wn-margin" d={`M${d.page.margin} ${d.page.y}v${d.page.h}`} />}
+          </g>
+
+          <g class="wn-gpu">
+            <path class="wn-cast" d={d.card.shadow} filter={`url(#wnc-soft-${d.name})`} />
+            <g class="wn-branch" fill="none"><path class="wn-branch-glow" d={d.branch.join('')} filter={`url(#wnc-near-${d.name})`} /><path d={d.branch.join('')} /></g>
+            <path class="wn-gpu-glow" d={d.card.body} filter={`url(#wnc-soft-${d.name})`} />
+            <path class="wn-gpu-teeth" d={d.card.teeth} />
+            <path class="wn-gpu-side" d={d.card.body} />
+            <path class="wn-gpu-top" d={d.card.top} fill={`url(#wnc-gpu-${d.name})`} />
+            {d.card.fans.map((fan) => <g><path class="wn-fan" d={fan.rim} /><path class="wn-blades" d={fan.blades} /><path class="wn-hub" d={fan.hub} /></g>)}
+            <path class="wn-gpu-side" d={d.card.bracket} />
+          </g>
+          <g class="wn-leads">{d.leads.map((l) => <g><path d={line(l)} /><circle cx={round(l[0][0])} cy={round(l[0][1])} r="3.4" /></g>)}</g>
+        </svg>
+      ))}
+        <div class="wn-lips" aria-hidden="true"><Logo class="wn-lips-glow" /><Logo class="wn-lips-mark" /></div>
+      </div>
+      <p class="wn-label is-voice"><b>Your voice</b></p>
+      <p class="wn-label is-text"><b>Your finished text</b></p>
+      <p class="wn-sentence">{sentence.map((words) => <span>{words.map((word) => <span class="wn-word">{word} </span>)}</span>)}<i class="wn-caret" aria-hidden="true"></i></p>
+      <div class="wn-captions">
+        <p class="wn-label is-chip"><b>Your processor</b> Parakeet Ultra runs here.</p>
+        <p class="wn-label is-card"><b>Optional graphics card</b> Cohere, Whisper and EG-1 can use a supported graphics card.</p>
+      </div>
+    </div>
+
+    <div class="wn-facts">
+      <div class="is-first">
+        <h3>About 0.3 seconds</h3>
+        <p>After 30 seconds of speech on a fast desktop PC, the text was ready about 0.3 seconds after letting go, before AI polish. It used only the processor.</p>
+      </div>
+      <div>
+        <h3>More than 99 languages</h3>
+        <p>Four speech models run on your PC. Setup suggests one that fits your language and your computer.</p>
+      </div>
+      <div>
+        <h3>At home on Windows 11</h3>
+        <p>A real Windows app, built with Microsoft’s own design tools. It follows light and dark mode, lives in the tray, and can start when you sign in.</p>
+        <a class="text-link" href="/help/windows-requirements/">Check Windows requirements ↗</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import '../../scripts/windows/processor.js';
+</script>

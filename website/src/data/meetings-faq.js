@@ -15,7 +15,7 @@ export const meetingsFaq = [
   ['Getting started', 'Is EnviousMeet really free?', ['Yes. EnviousMeet is part of EnviousWispr, which is free and open source. There is no account and no subscription.', 'A cloud summary under your own key is billed by that provider. With a ChatGPT plan, it counts toward your plan.']],
   ['Getting started', 'Why EnviousMeet instead of other AI notetakers?', ['It is free and open source, with no account. Your meeting audio never leaves your Mac, and it can work fully offline.', 'It can follow your mute button in the Zoom app, the Teams app and Google Meet in Chrome or Safari, and it lives in EnviousWispr, so the app you dictate with also takes your meeting notes.']],
   ['Getting started', 'What languages can I use?', ['Choose the transcript language on the Transcription tab, or leave it on Automatic. Parakeet Ultra covers 25 languages, Cohere Large and Cohere Small cover 14, and Whisper covers 99 or more.']],
-  ['Getting started', 'What do I need to run it?', ['A Mac with Apple Silicon (M1 or later) and macOS 14 or later. Recording the call sound needs macOS 14.2 or later. EnviousMeet is on the Mac only.']],
+  ['Getting started', 'What do I need to run it?', ['A Mac with Apple Silicon (M1 or later) and macOS 14 or later. Recording the call sound needs macOS 14.2 or later. EnviousMeet is also in our free Windows 11 app, for 64-bit Intel and AMD PCs.']],
   ['Getting started', 'Does it work with AirPods?', ['Yes. Call sound is recorded from your Mac, also with AirPods. Only the sound your Mac plays is recorded, never your screen.']],
   ['Getting started', 'Why does it say Beta?', ['EnviousMeet came out in EnviousWispr 2.6.0. It works today, and we are still improving it with your feedback.']]
 ];

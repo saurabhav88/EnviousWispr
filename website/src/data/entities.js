@@ -8,6 +8,7 @@ export const SITE = 'https://enviouswispr.com';
 export const ORG_ID = `${SITE}/#organization`;
 export const APP_ID = `${SITE}/#app`;
 export const ANDROID_APP_ID = `${SITE}/android/#app`;
+export const WINDOWS_APP_ID = `${SITE}/windows/#app`;
 
 /** The publisher, author or employer reference used on every page. */
 export const ORG_REF = {
@@ -66,6 +67,26 @@ export const ANDROID_APP = {
     'https://play.google.com/store/apps/details?id=com.envi.wispr',
     'https://github.com/Envious-Labs-LLC/EnviousWispr-Android',
   ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  author: ORG_REF,
+  publisher: ORG_REF,
+};
+
+/** EnviousWispr for Windows, published on /windows/. */
+export const WINDOWS_APP = {
+  '@type': 'SoftwareApplication',
+  '@id': WINDOWS_APP_ID,
+  name: 'EnviousWispr for Windows',
+  operatingSystem: 'Windows 11',
+  applicationCategory: 'ProductivityApplication',
+  description:
+    'EnviousWispr for Mac, now on Windows 11: free, open-source dictation with on-device speech recognition and EG-1 AI polish. Hold a key, speak, and finished text lands where you type. Your voice never leaves your PC.',
+  url: `${SITE}/windows/`,
+  downloadUrl:
+    'https://github.com/Envious-Labs-LLC/enviouswispr-windows/releases/latest/download/EnviousWispr-Setup.exe',
+  isAccessibleForFree: true,
+  license: 'https://github.com/Envious-Labs-LLC/enviouswispr-windows/blob/main/LICENSE',
+  sameAs: ['https://github.com/Envious-Labs-LLC/enviouswispr-windows'],
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   author: ORG_REF,
   publisher: ORG_REF,

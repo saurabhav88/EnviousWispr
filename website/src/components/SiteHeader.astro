@@ -13,7 +13,7 @@
 import Logo from './home/Logo.astro';
 import SiteIcon from './SiteIcon.astro';
 import StarCount from './StarCount.astro';
-import { menuProducts, menuFoot, headerLinks, resources, downloadUrl, githubUrl, playUrl } from '../data/site-navigation.js';
+import { menuProducts, menuFoot, headerLinks, resources, downloadUrl, githubUrl, playUrl, windowsDownloadUrl } from '../data/site-navigation.js';
 
 interface Props {
   activePage?: string;
@@ -127,7 +127,7 @@ const { activePage = 'home', themed = false } = Astro.props;
         )
       }
       <details class="chrome-download-menu" data-download-menu>
-        <summary class="chrome-button chrome-download" aria-label="Download for Mac or Android"
+        <summary class="chrome-button chrome-download" aria-label="Download for Mac, Windows or Android"
           ><svg class="download-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"
             ><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"></path></svg
           >Download <SiteIcon name="chevron" /></summary
@@ -135,8 +135,11 @@ const { activePage = 'home', themed = false } = Astro.props;
         <div class="download-menu-panel">
           <a class="download-menu-item" href={downloadUrl} data-download-source="nav"
             ><strong>Mac</strong><small>macOS 14+ · Apple Silicon</small></a
+          ><a class="download-menu-item" href={windowsDownloadUrl('nav')}
+            ><strong>Windows</strong><small>Windows 11 · Intel or AMD</small></a
           ><a class="download-menu-item" href={playUrl('nav')} data-play-source="nav" rel="noopener"
             ><strong>Android</strong><small>Google Play · Android 13+</small></a
+          ><a class="download-menu-foot" href="/windows/">About the Windows app <span aria-hidden="true">→</span></a
           ><a class="download-menu-foot" href="/android/">About the Android app <span aria-hidden="true">→</span></a>
         </div>
       </details>
