@@ -192,6 +192,7 @@ function init(root) {
   });
   toggle.addEventListener('click', () => {
     paused = !paused;
+    if (!paused) asked = visible = true;
     update();
   });
   reduced.addEventListener('change', () => {
