@@ -30,6 +30,8 @@ final class HistoryBrowser {
   /// #4286: a meeting's invited people as search terms (each name, email and email domain), as
   /// EnviousMeet holds them (`MeetingDocumentsOwner`, observable there). Nil searches none.
   @ObservationIgnored var meetingInvited: (@MainActor (UUID) -> [String])?
+  /// #5769: active summary's subtitle for live draft/echo search overrides.
+  @ObservationIgnored var meetingSummarySubtitle: (@MainActor (UUID) -> String?)?
 
   init(meetingPresenter: HistoryMeetingPresenter, expiry: HistoryExpiryPulse) {
     self.meetingPresenter = meetingPresenter
@@ -259,6 +261,7 @@ final class HistoryBrowser {
       let notes = key.draftNotes[id] ?? meetingNotes?(id)
       matches[id] = Self.matchesSearch(row, query: context.query, text: text, info: info)
         || notes?.localizedCaseInsensitiveContains(context.query) == true
+        || (meetingSummarySubtitle?(id)?.localizedCaseInsensitiveContains(context.query) == true)
         || (info?.matching(row) != nil
           && (meetingInvited?(id) ?? []).contains { $0.localizedCaseInsensitiveContains(context.query) })
     }

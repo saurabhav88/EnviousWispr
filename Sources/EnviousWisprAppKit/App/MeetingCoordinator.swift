@@ -3505,7 +3505,7 @@ final class MeetingCoordinator {
   /// latest record just before the save, so a rename, the calendar's name or a deletion
   /// meanwhile wins; it never names a meeting the user already named.
   func assignAITitle(meetingID: UUID, title: String) async {
-    // `MeetingSummary.splitTitle` keeps titles to one short line.
+    // `MeetingSummary.splitHeader` keeps titles to one short line.
     await fillEmptyTitle(meetingID: meetingID, title: title)
   }
 

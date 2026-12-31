@@ -66,10 +66,14 @@ public struct MeetingDocumentsManifest: Sendable, Equatable, Codable {
     /// Non-nil ONLY when this `.userEdited` summary differs from its validated original in
     /// task-checkbox state alone; cleared on any non-checkbox edit.
     public var checkboxesBaselineSHA256: String?
+    /// #5769: optional 1-2 sentence takeaway displayed beneath the meeting Header on cards and
+    /// detail views. Tied to this summary version so template switches and replacements stay in sync.
+    public var subtitle: String?
 
     public init(
       sha256: String, origin: Origin, inputs: SummaryInputs?, writtenInParts: Bool? = nil,
-      writer: Writer? = nil, checkboxesBaselineSHA256: String? = nil
+      writer: Writer? = nil, checkboxesBaselineSHA256: String? = nil,
+      subtitle: String? = nil
     ) {
       self.sha256 = sha256
       self.origin = origin
@@ -77,6 +81,7 @@ public struct MeetingDocumentsManifest: Sendable, Equatable, Codable {
       self.writtenInParts = writtenInParts
       self.writer = writer
       self.checkboxesBaselineSHA256 = checkboxesBaselineSHA256
+      self.subtitle = subtitle
     }
   }
 

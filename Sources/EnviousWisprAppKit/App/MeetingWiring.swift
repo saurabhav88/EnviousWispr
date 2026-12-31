@@ -466,6 +466,9 @@ enum MeetingWiring {
     inputs.transcriptCoordinator.browser.meetingInvited = { [weak coordinator] meetingID in
       coordinator?.documents.invitedSearchTerms(meetingID) ?? []
     }
+    inputs.transcriptCoordinator.browser.meetingSummarySubtitle = { [weak coordinator] meetingID in
+      coordinator?.documents.manifest(meetingID)?.summary?.subtitle
+    }
     inputs.transcriptCoordinator.meetingPresenter.meetingInfo = { [weak coordinator] meetingID in
       historyInfo(coordinator, meetingID: meetingID)
     }

@@ -573,8 +573,10 @@ public enum EGMSummaryRecipe {
       "\nTEMPLATE FOCUS (\(template.name), subordinate to rules 1-9 above): \(template.guidance)"
   }
 
-  private static func naturalTitleRule(langName: String) -> String {
-    MeetingSummary.titleInstruction(languagePhrase: "in pure \(langName) native script")
+  private static func headerSubtitleRule(langName: String) -> String {
+    MeetingSummary.headerSubtitleInstruction(languagePhrase: "in pure \(langName) native script")
+      + " Make Title: immediately recognizable as call kind plus verified person/client (for example 'Therapy with Edward', 'Internal EY Sync with Olivia', 'NewtonX Interview with Bryan', 'Release Check-in with Sam'; if solo or unnamed, use call kind + topic; NEVER invent names or guess 'Speaker 1'; no dates). "
+      + "Make Subtitle: 1 to 2 crisp, fact-first plain sentences (~12 to 28 words, <= 200 chars, NO bullets, NO [T#]/[N#] tags, NO unverified numbers, do NOT repeat Title) summarizing what was discussed, decided, or planned."
   }
 
   static func buildV52mSystemPrompt(
@@ -600,9 +602,9 @@ public enum EGMSummaryRecipe {
             " Under `## \($0)`, use `- [ ]` ONLY for genuine FUTURE follow-up tasks (never emit `- [x]` unless `[x]` appears in [N#])."
           } ?? " Omit empty sections."
         return
-          "6. OUTPUT CONTRACT: \(naturalTitleRule(langName: langName)) Write ALL prose strictly in pure \(langName) native script using ONLY these \(spec.sections.count) section headings (\(templateHeadingList(spec))), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded').\(actionNote) Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
+          "6. OUTPUT CONTRACT: \(headerSubtitleRule(langName: langName)) Write ALL prose strictly in pure \(langName) native script using ONLY these \(spec.sections.count) section headings (\(templateHeadingList(spec))), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded').\(actionNote) Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
       }
-      ?? "6. OUTPUT CONTRACT: \(naturalTitleRule(langName: langName)) Write ALL prose strictly in pure \(langName) native script. For very short calls, a single brief paragraph without headings is allowed; otherwise use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded'). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
+      ?? "6. OUTPUT CONTRACT: \(headerSubtitleRule(langName: langName)) Write ALL prose strictly in pure \(langName) native script. For very short calls, a single brief paragraph without headings is allowed; otherwise use ONLY the 5 English section headings (`## Overview`, `## Key points`, `## Decisions`, `## Action items`, `## Open questions`), completely OMITTING any section with no substantive content (and NEVER add `## User Notes` or write 'No decisions recorded'). Plain-text numbers (NO LaTeX `$...$`), zero `[T#]`/`[N#]` tags, zero meta commentary."
     return
       "You summarize meeting transcripts strictly accurately in \(langName). "
       + "CORE PRIORITY: Accuracy strictly overrides completeness. Omitting an uncertain detail is GOOD; "
@@ -665,12 +667,12 @@ public enum EGMSummaryRecipe {
       ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section; never output filler like 'No decisions recorded')"
     let leadInstruction =
       isVeryShortAuto
-      ? "\(naturalTitleRule(langName: langName)) Then write one concise, fact-first paragraph (~30-90 words) in pure \(langName) native script with NO section headings.\n"
-        + "Verify carefully: (a) name the main topic in the title (not a side mention), (b) check late reversals and discard superseded options, "
+      ? "\(headerSubtitleRule(langName: langName)) Then write one concise, fact-first paragraph (~30-90 words) in pure \(langName) native script with NO section headings.\n"
+        + "Verify carefully: (a) make Title: identify call kind + verified person/client and Subtitle: give a concise 1-2 sentence takeaway, (b) check late reversals and discard superseded options, "
         + "(c) lead with facts without 'You noted / You discussed' filler, and refer to the user ONLY as 'You'/'your' (never by their own name from 'About you', never 'the interviewer'/'the host'/'the user'), (d) double-check every digit, company, and qualifier verbatim against the transcript."
         + notesReq
-      : "\(naturalTitleRule(langName: langName)) Then write strictly in pure \(langName) native script (\(wordGuide)) using \(sectionSpec).\n"
-        + "Verify carefully: (a) name the main topic in the title (not a side mention) and lead naturally without 'No firm decision' boilerplate (omit empty sections), (b) check late-meeting reversals and discard superseded options, "
+      : "\(headerSubtitleRule(langName: langName)) Then write strictly in pure \(langName) native script (\(wordGuide)) using \(sectionSpec).\n"
+        + "Verify carefully: (a) make Title: identify call kind + verified person/client and Subtitle: give a crisp 1-2 sentence takeaway, and lead naturally without 'No firm decision' boilerplate (omit empty sections), (b) check late-meeting reversals and discard superseded options, "
         + "(c) lead bullets with facts without 'You noted / You discussed' filler, refer to the user ONLY as 'You'/'your' (never by their own name from 'About you', never 'the interviewer'/'the host'/'the user'), never swap two companies or speakers, and leave uncertain action owners unassigned, (d) double-check every digit and qualifier verbatim against the transcript."
         + notesReq
     var parts = [leadInstruction]
@@ -684,7 +686,7 @@ public enum EGMSummaryRecipe {
         "Reminder of User's personal notes above (preserve substantive facts/conditions without printing [N#] tags, and NEVER turn past events or remarks into Action items):\n"
           + taggedNotes)
     }
-    parts.append("Write ONLY the verified summary starting with 'Title: '.")
+    parts.append("Write ONLY the verified summary starting with 'Title: ' followed by 'Subtitle: '.")
     return parts.joined(separator: "\n\n")
   }
 
@@ -717,7 +719,7 @@ public enum EGMSummaryRecipe {
       }
       ?? "ONLY `## Overview`, `## Key points`, `## Decisions`, `## Action items` (\(cbHint)), `## Open questions` (OMIT any empty section)"
     var parts = [
-      "\(naturalTitleRule(langName: langName)) Then write strictly in pure \(langName) native script (~280-390 words) using \(reduceSectionSpec).\n"
+      "\(headerSubtitleRule(langName: langName)) Then write strictly in pure \(langName) native script (~280-390 words) using \(reduceSectionSpec).\n"
         + "Accuracy strictly overrides completeness: lead naturally and fact-first; whenever a later part reverses an earlier option, keep ONLY the final state and omit superseded items; "
         + "omit unfinalized proposals from decisions; lead bullets with facts without 'You noted / You discussed' filler; refer to the user ONLY as 'You'/'your' (never by their own name in third person, never 'the interviewer'/'the host'/'the user'); never swap two companies or speakers; omit unconfirmed action owners; and preserve exact qualifiers on all digits."
         + notesReq
@@ -732,7 +734,7 @@ public enum EGMSummaryRecipe {
         "Reminder of User's personal notes above (preserve substantive facts/conditions without printing [N#] tags, and NEVER turn past events or remarks into Action items):\n"
           + taggedNotes)
     }
-    parts.append("Write ONLY the verified summary starting with 'Title: '.")
+    parts.append("Write ONLY the verified summary starting with 'Title: ' followed by 'Subtitle: '.")
     return parts.joined(separator: "\n\n")
   }
 
@@ -778,9 +780,9 @@ public enum EGMSummaryRecipe {
 
     let auditTitleAndSectionCheck =
       template == nil
-      ? "1. TITLE, REVERSALS & EMPTY SECTIONS: Verify the `Title:` line follows the natural 2 to 5 word rule (no dates, no generic filler like Discussion/Meeting/Planning/Review/Updates/Sync/Summary/Notes unless matching the calendar title). Remove negative 'No firm decision' boilerplate and omit empty sections (`## Decisions`, `## Action items`, `## Open questions`). Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
+      ? "1. TITLE, SUBTITLE, REVERSALS & EMPTY SECTIONS: Verify `Title:` clearly names the call kind and verified person/client (no dates, never invent names) and `Subtitle:` is 1-2 accurate, fact-first sentences summarizing what was discussed, decided, or planned (no bullets, no tags, no unverified numbers). Remove negative 'No firm decision' boilerplate and omit empty sections (`## Decisions`, `## Action items`, `## Open questions`). Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
         + "2. DECISIONS: Verify EVERY bullet in `## Decisions` was explicitly finalized unconditionally; move tentative items to `## Key points` or `## Open questions`.\n"
-      : "1. TITLE, REVERSALS & EMPTY SECTIONS: Verify the `Title:` line follows the natural 2 to 5 word rule (no dates, no generic filler unless matching the calendar title). Remove negative 'No firm decision' boilerplate and omit any empty template section. Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
+      : "1. TITLE, SUBTITLE, REVERSALS & EMPTY SECTIONS: Verify `Title:` clearly names the call kind and verified person/client (no dates, never invent names) and `Subtitle:` is 1-2 accurate, fact-first sentences summarizing what was discussed, decided, or planned (no bullets, no tags, no unverified numbers). Remove negative 'No firm decision' boilerplate and omit any empty template section. Compare the draft against the final section of the transcript and DELETE any earlier option that was later changed or rejected.\n"
         + "2. DECISIONS: Verify any listed decision was explicitly finalized unconditionally; move tentative items out of decisions.\n"
 
     let auditorSys =
@@ -788,7 +790,7 @@ public enum EGMSummaryRecipe {
       + "against the source transcript, metadata, and user's personal notes. "
       + "Accuracy STRICTLY overrides completeness: deleting or softening an unverified claim is ALWAYS right; "
       + "letting a factual mistake survive is a failure. "
-      + "\(naturalTitleRule(langName: langName)) Output ONLY the corrected clean summary "
+      + "\(headerSubtitleRule(langName: langName)) Output ONLY the corrected clean summary "
       + (template.map { spec in
         let actionKeep =
           spec.actionSectionTitle.map {
@@ -808,7 +810,7 @@ public enum EGMSummaryRecipe {
         + "3. SELF-IDENTITY, TONE & SPEAKERS: Lead bullets with facts without robotic 'You noted / You discussed' filler. Refer to the user ONLY as 'You'/'your' (NEVER third-person by their own name from 'About you', nor as 'the interviewer', 'the host', or 'the user'). Verify every named person/company actually matches the transcript (NEVER swap two companies or speakers or merge speakers).\n"
         + "4. NUMBERS & QUALIFIERS: Verify every number, price, percentage, and date + qualifier verbatim against the transcript/notes.\n"
         + notesReq
-        + "Output ONLY the corrected summary in pure \(langName) starting with `Title: `.\(alertsBlock)",
+        + "Output ONLY the corrected summary in pure \(langName) starting with `Title: ` followed by `Subtitle: `.\(alertsBlock)",
       "DRAFT SUMMARY TO AUDIT:\n\(draft)",
     ]
     if !factsBlock.isEmpty { userParts.append(factsBlock) }

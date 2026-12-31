@@ -284,7 +284,7 @@ struct MeetingSummaryTests {
     #expect(
       long.prompts.first == """
         This is part 1 of \(parts.count) of a meeting transcript. List its key points, decisions \
-        and action items (with owners when stated) as short bullets, at most 367 words.
+        and action items (with owners when stated) as short bullets, at most 368 words.
 
         Part:
         \(parts[0])
@@ -1318,40 +1318,49 @@ struct MeetingSummaryTests {
     #expect(script.requests == 2)
   }
 
-  @Test("#4012: the Title line is split off; an unusable title leaves the summary whole")
-  func splitTitle() {
+  @Test("#4012/#5769: Title and Subtitle lines split cleanly; unusable headers strip without leaking")
+  func splitHeader() {
     let summary = "## Overview\nShip Friday."
     func split(_ answer: String) -> [String?] {
-      let parts = MeetingSummary.splitTitle(answer)
-      return [parts.title, parts.summary]
+      let parts = MeetingSummary.splitHeader(answer)
+      return [parts.title, parts.subtitle, parts.summary]
     }
-    #expect(split("Title: Launch plan\n\(summary)") == ["Launch plan", summary])
-    #expect(split("**Title:** Launch plan\n\(summary)") == ["Launch plan", summary])
-    #expect(split("\n# Title: \"Launch plan\"\n\(summary)") == ["Launch plan", summary])
-    #expect(split(summary) == [nil, summary])
-    #expect(split("Title:\n\(summary)") == [nil, summary])
-    let long = String(repeating: "x", count: MeetingSummary.maxTitleLength + 1)
-    #expect(split("Title: \(long)\n\(summary)") == [nil, summary])
-    #expect(split("Title: C#\n\(summary)") == ["C#", summary])
-    #expect(split("**Title: Launch plan**\n\(summary)") == ["Launch plan", summary])
-    #expect(split("Title:\r\n\(summary)") == [nil, summary])
-    #expect(split("Title: Launch plan\r\n\(summary)") == ["Launch plan", summary])
-    #expect(split("Title: *nix tooling\n\(summary)") == ["*nix tooling", summary])
-    #expect(split("Meeting Title: Moving to Boston.\n\(summary)") == ["Moving to Boston", summary])
-    #expect(split("- Title: Yahoo! launch\n\(summary)") == ["Yahoo! launch", summary])
+    #expect(split("Title: Launch plan\n\(summary)") == ["Launch plan", nil, summary])
+    #expect(
+      split("Title: Therapy with Edward\nSubtitle: Discussed life after children.\n\n\(summary)")
+        == ["Therapy with Edward", "Discussed life after children.", summary])
+    #expect(
+      split("Subheader: Prep for QBR.\n\nTitle: Internal EY Sync\n\(summary)")
+        == ["Internal EY Sync", "Prep for QBR.", summary])
+    #expect(split("Subtitle: Solo takeaway!\n\(summary)") == [nil, "Solo takeaway!", summary])
+    #expect(split("**Title:** Launch plan\n\(summary)") == ["Launch plan", nil, summary])
+    #expect(split("\n# Title: \"Launch plan\"\n\(summary)") == ["Launch plan", nil, summary])
+    #expect(split(summary) == [nil, nil, summary])
+    #expect(split("Title:\n\(summary)") == [nil, nil, summary])
+    let longTitle = String(repeating: "x", count: MeetingSummary.maxTitleLength + 1)
+    let longSub = String(repeating: "y", count: MeetingSummary.maxSubtitleLength + 1)
+    #expect(split("Title: \(longTitle)\nSubtitle: \(longSub)\n\(summary)") == [nil, nil, summary])
+    #expect(split("Title: C#\n\(summary)") == ["C#", nil, summary])
+    #expect(split("**Title: Launch plan**\n\(summary)") == ["Launch plan", nil, summary])
+    #expect(split("Title:\r\nSubtitle: Ship Friday:\r\n\(summary)") == [nil, "Ship Friday", summary])
+    #expect(split("Title: Launch plan\r\n\(summary)") == ["Launch plan", nil, summary])
+    #expect(split("Title: *nix tooling\n\(summary)") == ["*nix tooling", nil, summary])
+    #expect(split("Meeting Title: Moving to Boston.\n\(summary)") == ["Moving to Boston", nil, summary])
+    #expect(split("- Title: Yahoo! launch\n\(summary)") == ["Yahoo! launch", nil, summary])
     #expect(
       split("Title - Fixing Duplicate Invoices:\n\(summary)") == [
-        "Fixing Duplicate Invoices", summary,
+        "Fixing Duplicate Invoices", nil, summary,
       ])
+    #expect(MeetingSummary.splitHeader("Title: Launch\nSubtitle: Ready.").summary.isEmpty)
     #expect(MeetingSummary.finalShape.contains("Title:"))
-    #expect(MeetingSummary.finalShape.contains("2 to 5 word"))
+    #expect(MeetingSummary.finalShape.contains("Subtitle:"))
     #expect(MeetingSummary.finalShape.contains("Open questions"))
-    #expect(MeetingSummary.promptVersion == 7)
+    #expect(MeetingSummary.promptVersion == 8)
     #expect(MeetingSummary.promptVersion != MeetingSummaryReferences.promptVersion)
   }
 
-  @Test("#5745: EG-M prompts enforce natural titles, optional work profile, and fact-first tone")
-  func egmPromptsAndOptionalWorkProfile() {
+  @Test("#5745/#5769: EG-M prompts enforce Header + Subheader, optional work profile, and Apple byte budgets")
+  func egmPromptsAndOptionalWorkProfile() throws {
     let sys = EGMSummaryRecipe.buildV52mSystemPrompt(langCode: "en", hasNotes: false)
     let shortOnePass = EGMSummaryRecipe.buildV51OnePassPrompt(
       cleanTx: "You: hello", factsBlock: "", taggedNotes: "", langCode: "en", txToks: 200)
@@ -1360,12 +1369,21 @@ struct MeetingSummaryTests {
     let reduce = EGMSummaryRecipe.buildV51ReducePrompt(
       joinedExtracts: "Part 1", factsBlock: "", taggedNotes: "", langCode: "en")
     for prompt in [sys, shortOnePass, regularOnePass, reduce, MeetingSummary.finalShape] {
-      #expect(prompt.contains("2 to 5 word"))
-      #expect(prompt.contains("keep \"Title:\" in English"))
+      #expect(prompt.contains("Title:"))
+      #expect(prompt.contains("Subtitle:"))
+      #expect(prompt.contains("keep labels in English"))
       #expect(prompt.contains("no dates"))
-      #expect(prompt.contains("Discussion, Meeting, Planning"))
       #expect(!prompt.contains("ALWAYS address the user as 'You'"))
     }
+    // #5769 Apple 4,096-token .bytes budgets across Auto and Client / Sales.
+    let autoWin = MeetingSummary.Window(contextTokens: 4_096, outputReserveTokens: MeetingSummary.outputTokens)
+    let csWin = MeetingSummary.Window(
+      contextTokens: 4_096, outputReserveTokens: MeetingSummary.outputTokens,
+      template: MeetingSummaryTemplateBuiltIn.clientSales.spec)
+    #expect(try MeetingSummary.inputBudget(autoWin, .bytes) >= 1_361)
+    #expect(try MeetingSummary.inputBudget(autoWin, .bytes, facts: MeetingSummaryFactsBlockTests.sentBlock) >= 1_092)
+    #expect(try MeetingSummary.inputBudget(autoWin, .bytes, referencing: true) >= 1_076)
+    #expect(try MeetingSummary.inputBudget(csWin, .bytes) >= 1_005)
     #expect(sys.contains("NEVER refer to the user in third person by their own name"))
     #expect(shortOnePass.contains("NO section headings"))
     #expect(!shortOnePass.contains("## Overview"))

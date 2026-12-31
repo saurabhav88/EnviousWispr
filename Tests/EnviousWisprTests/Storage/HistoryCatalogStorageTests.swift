@@ -58,7 +58,7 @@ struct HistoryCatalogStorageTests {
     try await HistoryCatalog(directory: folder, projectionContext: "en|en_US").closeDatabase()
     let connection = try HistoryCatalogConnection(
       path: databasePath(folder))
-    try connection.execute("PRAGMA user_version = 5")
+    try connection.execute("PRAGMA user_version = 6")
     try connection.closeDatabase()
     var refusal: (any Error)?
     do { _ = try HistoryCatalog(directory: folder, projectionContext: "en|en_US") } catch {

@@ -79,6 +79,8 @@ package actor HistoryCatalog {
     package let meetingAnalysis: TranscriptSpeakerAnalysis?
     package let summaryProvider: String?
     package let hasMeetingSummary: Bool?
+    /// Active summary's dedicated 1-2 sentence subheader (#5769).
+    package let meetingSubtitle: String?
     /// Dictations only (#4609).
     package let dictation: DictationDisplay?
 
@@ -89,6 +91,7 @@ package actor HistoryCatalog {
       polishModel: String? = nil, wasPolished: Bool? = nil, recovered: Bool? = nil,
       interrupted: Bool? = nil, meetingAnalysis: TranscriptSpeakerAnalysis? = nil,
       summaryProvider: String? = nil, hasMeetingSummary: Bool? = nil,
+      meetingSubtitle: String? = nil,
       dictation: DictationDisplay? = nil
     ) {
       self.key = key
@@ -108,6 +111,7 @@ package actor HistoryCatalog {
       self.meetingAnalysis = meetingAnalysis
       self.summaryProvider = summaryProvider
       self.hasMeetingSummary = hasMeetingSummary
+      self.meetingSubtitle = meetingSubtitle
       self.dictation = dictation
     }
   }
@@ -171,7 +175,9 @@ package actor HistoryCatalog {
   /// card's "2 speakers" in place of the speaker names; older catalogs rebuild once.
   /// 6 (#4586): searchable fields are a length-prefixed BLOB (`SearchFields`), not JSON text, so
   /// search reads them without a JSON decoder; older catalogs rebuild once.
-  private static let schemaVersion: Int32 = 6
+  /// 7 (#5769): meeting summaries carry `meetingSubtitle` and index it in `search_fields`;
+  /// older catalogs rebuild once (and rollback discards subtitle search entries).
+  private static let schemaVersion: Int32 = 7
   private let connection: HistoryCatalogConnection
   private let hasTrigram: Bool
   /// Whether the catalog file held a certified source revision when this instance opened it

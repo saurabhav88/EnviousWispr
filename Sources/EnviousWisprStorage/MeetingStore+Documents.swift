@@ -177,15 +177,19 @@ extension MeetingStore {
           repaired = true
         }
       } else if let editedText = summary, let editedHash = diskHash {
+        let keptSubtitle =
+          editedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : active.subtitle
         manifest.summary = MeetingDocumentsManifest.Summary(
           sha256: editedHash, origin: .userEdited, inputs: active.inputs,
           writtenInParts: active.inputs == nil ? nil : active.writtenInParts,
           writer: active.inputs == nil ? nil : active.writer,
-          checkboxesBaselineSHA256: nil)
+          checkboxesBaselineSHA256: nil,
+          subtitle: keptSubtitle)
         var updatedActive = active
         updatedActive.markdown = editedText
         updatedActive.origin = .userEdited
         updatedActive.checkboxesBaselineSHA256 = nil
+        updatedActive.subtitle = keptSubtitle
         updatedActive.updatedAt = Date()
         cache.entries[cache.activeTemplateKey] = updatedActive
         cache.priorProjectedSHA256 = editedHash
@@ -196,10 +200,14 @@ extension MeetingStore {
     } else if let summary {
       let summaryHash = MeetingDocumentHash.sha256(summary)
       if manifest.summary?.sha256 != summaryHash {
+        let keptSubtitle =
+          summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+          ? nil : manifest.summary?.subtitle
         manifest.summary = MeetingDocumentsManifest.Summary(
           sha256: summaryHash, origin: .userEdited, inputs: manifest.summary?.inputs,
           writtenInParts: manifest.summary?.writtenInParts, writer: manifest.summary?.writer,
-          checkboxesBaselineSHA256: nil)
+          checkboxesBaselineSHA256: nil,
+          subtitle: keptSubtitle)
         repaired = true
       }
     } else if manifest.summary != nil {
@@ -250,7 +258,7 @@ extension MeetingStore {
         markdown: existingText, origin: existingSummary.origin, inputs: existingSummary.inputs,
         writtenInParts: existingSummary.writtenInParts, writer: existingSummary.writer,
         checkboxesBaselineSHA256: existingSummary.checkboxesBaselineSHA256,
-        references: refs, updatedAt: Date())
+        references: refs, subtitle: existingSummary.subtitle, updatedAt: Date())
       cache.activeTemplateKey = key
     }
     return cache
@@ -404,6 +412,7 @@ extension MeetingStore {
       active.writer = inputs == nil ? nil : writer
       active.checkboxesBaselineSHA256 = checkboxesBaselineSHA256
       if checkboxesBaselineSHA256 == nil { active.references = nil }
+      if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { active.subtitle = nil }
       active.updatedAt = Date()
       cache.entries[cache.activeTemplateKey] = active
       return try writeTemplateCacheProjection(
@@ -413,11 +422,14 @@ extension MeetingStore {
     }
     var next = read.loaded.manifest
     if next.summary?.inputs != inputs { next.summaryNoticeDismissed = nil }
+    let keptSubtitle =
+      text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : next.summary?.subtitle
     next.summary = MeetingDocumentsManifest.Summary(
       sha256: MeetingDocumentHash.sha256(text), origin: origin, inputs: inputs,
       writtenInParts: inputs == nil ? nil : writtenInParts,
       writer: inputs == nil ? nil : writer,
-      checkboxesBaselineSHA256: checkboxesBaselineSHA256)
+      checkboxesBaselineSHA256: checkboxesBaselineSHA256,
+      subtitle: keptSubtitle)
     try Self.atomicWrite(Data(text.utf8), to: summaryURL(for: id))
     try writeManifest(next, meeting: id)
     return next
@@ -537,8 +549,10 @@ extension MeetingStore {
     var baseManifest = read.loaded.manifest
     baseManifest.summaryPending = nil
     baseManifest.summaryMissed = nil
-    cache.entries[entry.templateKey] = entry
-    cache.activeTemplateKey = entry.templateKey
+    var stored = entry
+    if stored.writer == .excerpts { stored.subtitle = nil }
+    cache.entries[stored.templateKey] = stored
+    cache.activeTemplateKey = stored.templateKey
     return .saved(
       try writeTemplateCacheProjection(
         cache, baseManifest: baseManifest, priorProjectedSHA256: read.rawSummarySHA256,
@@ -568,6 +582,7 @@ extension MeetingStore {
     }
     target.checkboxesBaselineSHA256 = checkboxesBaselineSHA256
     if checkboxesBaselineSHA256 == nil { target.references = nil }
+    if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { target.subtitle = nil }
     target.updatedAt = Date()
     cache.entries[templateKey] = target
     cache.activeTemplateKey = templateKey
@@ -661,7 +676,8 @@ extension MeetingStore {
   public func saveGeneratedSummary(
     _ text: String, inputs: SummaryInputs, writtenInParts: Bool,
     writer: MeetingDocumentsManifest.Writer, approvedUserEdit: String?, meeting id: UUID,
-    publication: SummaryPublication = .automatic
+    publication: SummaryPublication = .automatic,
+    subtitle: String? = nil
   ) throws -> GeneratedSummarySave {
     historyChanges?.begin()
     defer { historyChanges?.finish(.meeting(id)) }
@@ -708,6 +724,7 @@ extension MeetingStore {
     manifest.summaryPending = nil
     manifest.summaryMissed = nil
     if manifest.summary?.inputs != inputs { manifest.summaryNoticeDismissed = nil }
+    let savedSubtitle = writer == .excerpts ? nil : subtitle
     if var cache = existingCache {
       let name =
         cache.entries[targetKey]?.templateName
@@ -717,7 +734,8 @@ extension MeetingStore {
       cache.entries[targetKey] = MeetingSummaryTemplateCache.CachedSummary(
         templateKey: targetKey, templateName: name, templateFingerprint: inputs.templateFingerprint,
         markdown: text, origin: .generated, inputs: inputs, writtenInParts: writtenInParts,
-        writer: writer, checkboxesBaselineSHA256: nil, references: nil, updatedAt: Date())
+        writer: writer, checkboxesBaselineSHA256: nil, references: nil, subtitle: savedSubtitle,
+        updatedAt: Date())
       return .saved(
         try writeTemplateCacheProjection(
           cache, baseManifest: manifest, priorProjectedSHA256: read.rawSummarySHA256, meeting: id
@@ -725,7 +743,7 @@ extension MeetingStore {
     }
     manifest.summary = MeetingDocumentsManifest.Summary(
       sha256: MeetingDocumentHash.sha256(text), origin: .generated, inputs: inputs,
-      writtenInParts: writtenInParts, writer: writer)
+      writtenInParts: writtenInParts, writer: writer, subtitle: savedSubtitle)
     try Self.atomicWrite(Data(text.utf8), to: summaryURL(for: id))
     try writeManifest(manifest, meeting: id)
     return .saved(manifest)
