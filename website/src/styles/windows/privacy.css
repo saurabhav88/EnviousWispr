@@ -1,0 +1,502 @@
+/* /windows/ section 04 (PrivacyRoutes.astro): the PC, the voice that stays in it
+ * and the two ways the text can go. Every part of the drawing is placed by its
+ * --x, --y and --w in the units of the stage (--sw by --sh); a phone has its own
+ * stage. Green is the offline way, the accent colour is the cloud way. */
+.wn-privacy {
+  --wnp-high: color-mix(in srgb, var(--card) 55%, var(--accent));
+  --wnp-field: color-mix(in srgb, var(--green-soft) 78%, transparent);
+  overflow: clip;
+}
+html[data-theme='dark'] .wn-privacy {
+  --wnp-high: color-mix(in srgb, var(--ink) 80%, var(--accent));
+  --wnp-field: color-mix(in srgb, var(--green) 7%, transparent);
+}
+.wn-privacy .wrap {
+  display: grid;
+  grid-template: 'art copy' auto 'art more' 1fr / minmax(0, 1.77fr) minmax(0, 1fr);
+  column-gap: 68px;
+}
+.wn-privacy .section-top {
+  display: block;
+  grid-area: copy;
+  margin: 22px 0 0;
+}
+.wn-privacy .section-top > p {
+  margin-top: 20px;
+}
+
+.wn-privacy-more {
+  grid-area: more;
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.wn-privacy-more p {
+  text-wrap: pretty;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.wn-privacy-more a {
+  min-height: 44px;
+  font-size: 15px;
+}
+.wn-privacy-more > div + div {
+  margin-top: 12px;
+}
+
+/* The stage */
+.wn-privacy-art {
+  --sw: 800;
+  --sh: 556;
+  position: relative;
+  grid-area: art;
+  align-self: center;
+  aspect-ratio: var(--sw) / var(--sh);
+  container-type: inline-size;
+}
+.wn-privacy-art::before {
+  content: '';
+  position: absolute;
+  inset: -12% 8% -6% -14%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 55%, transparent);
+}
+.wn-privacy-art > * {
+  position: absolute;
+  top: calc(var(--y) / var(--sh) * 100%);
+  left: calc(var(--x) / var(--sw) * 100%);
+  width: calc(var(--w) / var(--sw) * 100%);
+}
+.wn-privacy-art svg {
+  display: block;
+  overflow: visible;
+}
+
+/* The PC */
+.wn-privacy-pc {
+  --x: 0;
+  --y: 0;
+  --w: 584;
+  height: calc(480 / var(--sh) * 100%);
+  padding: 1.5cqw;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 3cqw;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 22%, var(--card)), var(--card) 40%, color-mix(in srgb, var(--accent) 14%, var(--card)));
+  box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 26%, transparent), 0 34px 70px #27143826;
+}
+html[data-theme='dark'] .wn-privacy-pc {
+  box-shadow: 0 0 70px color-mix(in srgb, var(--accent) 24%, transparent), 0 34px 70px #0000007a;
+}
+.wn-privacy-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.7cqw;
+  background:
+    radial-gradient(60% 75% at 88% 4%, color-mix(in srgb, var(--accent) 16%, transparent), transparent),
+    linear-gradient(180deg, var(--card), color-mix(in srgb, var(--soft) 70%, var(--card)));
+}
+html[data-theme='dark'] .wn-privacy-screen {
+  background:
+    radial-gradient(60% 75% at 88% 4%, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
+    linear-gradient(180deg, var(--bg), var(--card));
+}
+.wn-privacy-taskbar {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  height: 7.9%;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4cqw;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+}
+.wn-privacy-taskbar > svg {
+  width: 2.2cqw;
+  fill: var(--accent);
+}
+.wn-privacy-taskbar i {
+  width: 2.2cqw;
+  aspect-ratio: 1;
+  border-radius: 0.5cqw;
+  background: color-mix(in srgb, var(--accent) 26%, var(--line));
+}
+.wn-privacy-taskbar > .wn-privacy-tray {
+  position: absolute;
+  right: 1.8cqw;
+  width: 2.9cqw;
+}
+.wn-privacy-stand {
+  --x: 192;
+  --y: 476;
+  --w: 200;
+  height: calc(64 / var(--sh) * 100%);
+  background:
+    linear-gradient(180deg, #1a0b2e42, transparent 45%) 50% 0 / 36% 100% no-repeat,
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 38%, var(--card)), color-mix(in srgb, var(--accent) 16%, var(--card)) 45%, color-mix(in srgb, var(--accent) 34%, var(--card))) 50% 0 / 36% 100% no-repeat;
+}
+.wn-privacy-stand::before {
+  content: '';
+  position: absolute;
+  inset: auto -70% -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 70%, transparent), transparent);
+}
+.wn-privacy-stand::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 18%;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 99px 99px 5px 5px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, var(--card)), var(--card));
+}
+
+/* Words in the drawing */
+.wn-privacy-place,
+.wn-privacy-name {
+  color: var(--ink);
+  font-size: clamp(14px, 2.2cqw, 17.5px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.wn-privacy-place {
+  --x: 36;
+  --y: 32;
+  --w: 200;
+}
+.wn-privacy-name {
+  color: var(--body);
+  font-size: clamp(12.5px, 1.8cqw, 14.5px);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+.wn-privacy-name span {
+  display: block;
+}
+.wn-privacy-name b,
+b.wn-privacy-name {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: clamp(14px, 2.2cqw, 17.5px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.wn-privacy-name.is-voice {
+  --x: 84;
+  --y: 290;
+  --w: 200;
+}
+.wn-privacy-name.is-offline {
+  --x: 368;
+  --y: 374;
+  --w: 180;
+}
+.wn-privacy-name.is-away {
+  --x: 598;
+  --y: 374;
+  --w: 200;
+}
+
+/* The voice: the pill's bars, held in a lock */
+.wn-privacy-voice {
+  --x: 28;
+  --y: 69;
+  --w: 312;
+}
+.wn-privacy .is-green {
+  stop-color: var(--green);
+}
+.wn-privacy .is-accent {
+  stop-color: var(--accent);
+}
+.wn-privacy .is-high {
+  stop-color: var(--wnp-high);
+}
+.wn-privacy-voice #wnp-lock .is-high {
+  stop-color: color-mix(in srgb, var(--green) 45%, var(--card));
+}
+html[data-theme='dark'] .wn-privacy-voice #wnp-lock .is-high {
+  stop-color: color-mix(in srgb, var(--green) 40%, var(--ink));
+}
+.wn-privacy-ring {
+  fill: var(--wnp-field);
+  stroke: color-mix(in srgb, var(--green) 34%, transparent);
+}
+.wn-privacy-ring.is-far {
+  stroke: color-mix(in srgb, var(--green) 18%, transparent);
+}
+.wn-privacy-lockglow {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 14;
+  opacity: 0.32;
+  filter: url(#wnp-blur);
+}
+html[data-theme='dark'] .wn-privacy-lockglow {
+  opacity: 0.55;
+}
+.wn-privacy-shackle {
+  fill: none;
+  stroke-width: 16;
+}
+.wn-privacy-lock {
+  fill: #14141c;
+  stroke-width: 3;
+}
+.wn-privacy-shine {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.5;
+}
+.wn-privacy-bar {
+  fill: var(--hue);
+}
+
+/* The text and its two ways */
+.wn-privacy-text {
+  --x: 368;
+  --y: 166;
+  --w: 180;
+  display: grid;
+  height: calc(84 / var(--sh) * 100%);
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 1.6cqw;
+  background: var(--card);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 24%, transparent), 0 14px 30px #2714381f;
+  color: var(--ink);
+  font: 600 clamp(14px, 2.6cqw, 21px) / 1.3 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+}
+.wn-privacy-routes {
+  --x: 0;
+  --y: 0;
+  --w: var(--sw);
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wn-privacy-routes .is-local {
+  stroke: var(--green);
+  stroke-width: 3.5;
+}
+.wn-privacy-routes .is-cloud {
+  stroke: var(--accent);
+  stroke-dasharray: 7 8;
+  stroke-width: 2.25;
+}
+.wn-privacy-routes .is-head,
+.wn-privacy-routes circle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.25;
+}
+.wn-privacy-routes circle {
+  fill: var(--card);
+}
+.wn-privacy-art > .is-tall {
+  display: none;
+}
+.wn-privacy-note {
+  --x: 616;
+  --y: 191;
+  --w: 28;
+  fill: var(--card);
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+.wn-privacy-chip {
+  --x: 384;
+  --y: 294;
+  --w: 148;
+  fill: var(--ink);
+}
+.wn-privacy-chip > rect {
+  fill: color-mix(in srgb, var(--green-soft) 80%, var(--card));
+  stroke: var(--green);
+  stroke-width: 2;
+}
+.wn-privacy-pins {
+  stroke: var(--green);
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+.wn-privacy-cloud {
+  --x: 590;
+  --y: 244;
+  --w: 216;
+  fill: var(--ink);
+}
+.wn-privacy-cloudglow {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 9;
+  opacity: 0.4;
+  filter: url(#wnp-blur);
+}
+.wn-privacy-cloudfill {
+  fill: color-mix(in srgb, var(--soft) 70%, var(--card));
+}
+.wn-privacy-cloudrim {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 16;
+  opacity: 0.42;
+  filter: url(#wnp-blur);
+}
+.wn-privacy-cloudedge {
+  fill: none;
+  stroke-width: 2;
+}
+
+/* One column: words, drawing, then the two notes side by side. */
+@media (max-width: 1199px) {
+  .wn-privacy .wrap {
+    display: block;
+  }
+  .wn-privacy .section-top {
+    margin: 0 0 40px;
+  }
+  .wn-privacy-art {
+    max-width: 800px;
+    margin-inline: auto;
+  }
+  .wn-privacy-more {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    margin-top: 36px;
+  }
+  .wn-privacy-more > div + div {
+    margin-top: 0;
+  }
+}
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .wn-privacy .section-top {
+    display: grid;
+    grid-template-columns: 1fr 470px;
+    gap: 0 65px;
+  }
+  .wn-privacy .section-top > p {
+    align-self: end;
+    margin: 0;
+  }
+  .wn-privacy .eyebrow {
+    grid-column: 1 / -1;
+  }
+}
+/* A phone has its own stage: each shape stands under the text, its words on the left. */
+@media (max-width: 600px) {
+  .wn-privacy .section-top {
+    margin-bottom: 26px;
+  }
+  .wn-privacy-art {
+    --sw: 358;
+    --sh: 424;
+  }
+  .wn-privacy-art > .is-wide,
+  .wn-privacy-taskbar > .wn-privacy-tray {
+    display: none;
+  }
+  .wn-privacy-art > .is-tall {
+    display: block;
+  }
+  .wn-privacy-pc {
+    --w: 358;
+    height: calc(292 / var(--sh) * 100%);
+    padding: 2cqw;
+    border-radius: 5cqw;
+  }
+  .wn-privacy-screen {
+    border-radius: 3.2cqw;
+  }
+  .wn-privacy-taskbar {
+    gap: 2.4cqw;
+  }
+  .wn-privacy-taskbar > svg,
+  .wn-privacy-taskbar i {
+    width: 3.4cqw;
+  }
+  .wn-privacy-stand {
+    --x: 119;
+    --y: 290;
+    --w: 120;
+    height: calc(30 / var(--sh) * 100%);
+  }
+  .wn-privacy-place {
+    --x: 21;
+    --y: 15;
+  }
+  .wn-privacy-voice {
+    --x: 12;
+    --y: 49;
+    --w: 176;
+  }
+  .wn-privacy-ring.is-far {
+    r: 142px;
+  }
+  .wn-privacy-routes .is-local {
+    stroke-width: 2.5;
+  }
+  .wn-privacy-routes .is-cloud,
+  .wn-privacy-routes .is-head,
+  .wn-privacy-routes circle {
+    stroke-width: 1.8;
+  }
+  .wn-privacy-name.is-voice {
+    --x: 30;
+    --y: 168;
+    --w: 140;
+  }
+  .wn-privacy-text {
+    --x: 208;
+    --y: 98;
+    --w: 136;
+    height: calc(58 / var(--sh) * 100%);
+    border-radius: 2.8cqw;
+    font-size: clamp(14px, 4.2cqw, 16px);
+  }
+  .wn-privacy-chip {
+    --x: 223;
+    --y: 201;
+    --w: 90;
+  }
+  .wn-privacy-note {
+    --x: 324;
+    --y: 305;
+    --w: 20;
+  }
+  .wn-privacy-cloud {
+    --x: 236;
+    --y: 346;
+    --w: 126;
+  }
+  .wn-privacy-name.is-offline,
+  .wn-privacy-name.is-away {
+    --x: 0;
+    --y: 206;
+    --w: 214;
+    text-align: right;
+  }
+  .wn-privacy-name.is-away {
+    --y: 356;
+  }
+  .wn-privacy-more {
+    display: block;
+    margin-top: 24px;
+    padding-top: 20px;
+  }
+  .wn-privacy-more > div + div {
+    margin-top: 8px;
+  }
+}
