@@ -11,6 +11,16 @@ html[data-theme='dark'] .wn-privacy {
   --wnp-high: color-mix(in srgb, var(--ink) 80%, var(--accent));
   --wnp-field: color-mix(in srgb, var(--green) 7%, transparent);
 }
+/* No script means no data-theme. features/tokens.css then keeps its light greens
+ * on a dark screen, so its dark ones are repeated here. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .wn-privacy {
+    --green: #80d4b4;
+    --green-soft: #1e3930;
+    --wnp-high: color-mix(in srgb, var(--ink) 80%, var(--accent));
+    --wnp-field: color-mix(in srgb, var(--green) 7%, transparent);
+  }
+}
 .wn-privacy .wrap {
   display: grid;
   grid-template: 'art copy' auto 'art more' 1fr / minmax(0, 1.77fr) minmax(0, 1fr);
