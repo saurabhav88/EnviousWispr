@@ -75,6 +75,7 @@ function init(root) {
   const shipped = { clock: clock.textContent, levels: meter.map((bar) => bar.style.getPropertyValue('--level')) };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let visible = false;
+  let asked = false; // the visitor pressed the button, so any part on screen is enough
   let paused = false;
   let failed = false;
   let pasted = false;
@@ -182,6 +183,7 @@ function init(root) {
   }
 
   action.addEventListener('click', () => {
+    asked = visible = true;
     if (pasted && elapsed < END) return;
     if (pasted) elapsed = 0;
     pasted = !pasted;
@@ -200,10 +202,11 @@ function init(root) {
   document.addEventListener('visibilitychange', update);
   new IntersectionObserver(
     (entries) => {
-      visible = entries.at(-1).intersectionRatio >= 0.4;
+      const { isIntersecting, intersectionRatio } = entries.at(-1);
+      visible = isIntersecting && (asked || intersectionRatio >= 0.4);
       update();
     },
-    { threshold: 0.4 },
+    { threshold: [0, 0.4] },
   ).observe(art);
   show();
 }
