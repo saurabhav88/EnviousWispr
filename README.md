@@ -32,9 +32,9 @@
 
 ---
 
-https://github.com/user-attachments/assets/2655d632-1ad8-4a00-bac8-d6c3cc2f6aad
+https://github.com/user-attachments/assets/b5c82e3f-3044-4095-8e78-0d2fa27b3832
 
-*In the GitHub mobile app? Watch the [30-second intro on YouTube](https://www.youtube.com/watch?v=srS5OgTj3O4) or explore the [interactive feature demos](https://enviouswispr.com/features/).*
+*The narration is an AI version of founder Saurabh Vaish's own voice. In the GitHub mobile app? Watch the [80-second feature film](https://enviouswispr.com/film/enviouswispr-features.mp4) or explore the [interactive feature demos](https://enviouswispr.com/features/).*
 
 ## Quick Start
 
