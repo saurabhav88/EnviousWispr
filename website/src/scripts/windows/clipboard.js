@@ -7,9 +7,9 @@
 const PRESS = 0.8;
 const RELEASE = 3.8; // the keys come up
 const LANDS = 4.5; // the finished message is in the chat
-const BACK = 5.2; // the link returns to the clipboard
-const REST = 5.8; // the story waits for the visitor
-const END = 6.5; // the link is pasted
+const BACK = 5.5; // the link returns to the clipboard
+const REST = 6.1; // the story waits for the visitor
+const END = 6.8; // the link is pasted
 
 // 0 before `from`, 1 after `to`, easing out.
 function between(t, from, to) {
@@ -119,6 +119,9 @@ function init(root) {
     after.style.opacity = f.saved;
     after.style.setProperty('--pop', f.saved);
     path.style.opacity = 0.3 + 0.7 * f.saved;
+    // The arrow points at the caret, then makes room for the link.
+    const reach = path.getBoundingClientRect().left - line.getBoundingClientRect().left - 14;
+    path.style.setProperty('--reach', `${Math.max(0, reach) * (1 - between(f.flight, 0.3, 1))}px`);
     line.style.opacity = f.flight >= 1 ? 1 : 0;
     fly(f.flight);
   }
@@ -128,7 +131,7 @@ function init(root) {
     delete root.dataset.live;
     root.dataset.caret = 'none';
     for (const el of moved) {
-      for (const name of ['opacity', 'transform', '--glow', '--pop']) el.style.removeProperty(name);
+      for (const name of ['opacity', 'transform', '--glow', '--pop', '--reach']) el.style.removeProperty(name);
       el.removeAttribute('data-pressed');
     }
     words.forEach((word) => (word.hidden = false));

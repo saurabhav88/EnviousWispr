@@ -42,3 +42,9 @@ html[data-theme='dark'] .windows-room-art {
       linear-gradient(0deg, var(--bg), transparent 12%);
   }
 }
+/* The headline keeps its three lines on a very wide screen. */
+@media (min-width: 1573px) {
+  .windows-hero .hero-message h1 {
+    font-size: 70px;
+  }
+}

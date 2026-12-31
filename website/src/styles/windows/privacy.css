@@ -68,7 +68,10 @@ html[data-theme='dark'] .wn-privacy {
   content: '';
   position: absolute;
   inset: -12% 8% -6% -14%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 55%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), color-mix(in srgb, var(--accent) 6%, transparent) 55%, transparent);
+}
+html[data-theme='dark'] .wn-privacy-art::before {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 28%, transparent), color-mix(in srgb, var(--accent) 10%, transparent) 55%, transparent);
 }
 .wn-privacy-art > * {
   position: absolute;
@@ -91,7 +94,7 @@ html[data-theme='dark'] .wn-privacy {
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   border-radius: 3cqw;
   background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 22%, var(--card)), var(--card) 40%, color-mix(in srgb, var(--accent) 14%, var(--card)));
-  box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 26%, transparent), 0 34px 70px #27143826;
+  box-shadow: 0 0 36px color-mix(in srgb, var(--accent) 12%, transparent), 0 20px 44px #27143818;
 }
 html[data-theme='dark'] .wn-privacy-pc {
   box-shadow: 0 0 70px color-mix(in srgb, var(--accent) 24%, transparent), 0 34px 70px #0000007a;

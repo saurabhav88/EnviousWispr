@@ -1,15 +1,17 @@
 /* Section 02 of /windows/, the feature explorer (components/windows/FeatureSpotlight.astro).
- * One landscape runs behind all the examples: --at (0% to 100%) is where each one
- * stands in it. Every drawing is complete without a script; [data-in] elements make
+ * AI polish and Live Preview stand in the landscape (--at is the place in it); every
+ * other example has a light of its own (--hue, --spot). Every drawing is complete without a script; [data-in] elements make
  * their one change only inside a [data-play] example and only when motion is allowed. */
 .wn-spot .sp {
   --wall: var(--day);
+  --mix: 24%;
   --paper: var(--card);
   --shade: 0 26px 60px #2714382e, 0 4px 14px #27143814;
   --rainbow: linear-gradient(90deg, #ff2a40, #ff8c00, #ffd700, #3fcf6b, #1ea7ff, #4169e1, #8a2be2);
 }
 html[data-theme='dark'] .wn-spot .sp {
   --wall: var(--night);
+  --mix: 34%;
   --paper: color-mix(in srgb, var(--card) 93%, var(--accent));
   --shade: 0 26px 60px #00000080, 0 2px 8px #0000004d;
 }
@@ -17,6 +19,7 @@ html[data-theme='dark'] .wn-spot .sp {
 @media (prefers-color-scheme: dark) {
   html:not([data-theme]) .wn-spot .sp {
     --wall: var(--night);
+    --mix: 34%;
     --paper: color-mix(in srgb, var(--card) 93%, var(--accent));
     --shade: 0 26px 60px #00000080, 0 2px 8px #0000004d;
     --green: #80d4b4;
@@ -124,6 +127,33 @@ html[data-theme='dark'] .wn-spot .sp {
     linear-gradient(var(--surface) 24%, color-mix(in srgb, var(--surface) 74%, transparent) 42%, transparent 70%),
     var(--wall) var(--at) 100% / auto 92% var(--surface);
   box-shadow: var(--shadow);
+}
+.wn-spot .sp-panel:not(#spot-polish, #spot-preview) {
+  background: radial-gradient(var(--spot), color-mix(in srgb, var(--hue) var(--mix), transparent), transparent 75%), var(--surface);
+}
+.wn-spot #spot-dictionary {
+  --hue: #22c784;
+  --spot: 70% 74% at 66% 60%;
+}
+.wn-spot #spot-screen {
+  --hue: var(--accent);
+  --spot: 90% 60% at 50% 104%;
+}
+.wn-spot #spot-snippets {
+  --hue: #ff9d3c;
+  --spot: 82% 90% at 84% 78%;
+}
+.wn-spot #spot-history {
+  --hue: var(--accent);
+  --spot: 76% 62% at 50% 48%;
+}
+.wn-spot #spot-files {
+  --hue: #1e90ff;
+  --spot: 64% 82% at 50% 74%;
+}
+.wn-spot #spot-meet {
+  --hue: #4338ca;
+  --spot: 78% 84% at 30% 68%;
 }
 .wn-spot summary {
   display: flex;
@@ -737,8 +767,10 @@ html[data-theme='dark'] .wn-spot .sp {
 }
 .wn-spot .sp-call {
   grid-area: 1 / 1;
+  display: grid;
   width: min(444px, 57%);
-  align-self: start;
+  grid-template-rows: 1fr auto;
+  margin-bottom: 40px;
   padding: 12px;
   border: 1px solid #ffffff24;
   border-radius: 16px;
@@ -753,10 +785,12 @@ html[data-theme='dark'] .wn-spot .sp {
 .wn-spot .sp-people span {
   --tone: #ffc1d0;
   position: relative;
-  overflow: hidden;
-  border-radius: 10px;
-  background: linear-gradient(#0000, #14101b66), color-mix(in srgb, var(--tone) 42%, #30203f);
-  aspect-ratio: 1 / 1.12;
+  display: grid;
+  place-content: center;
+  border-radius: 12px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--tone) 30%, #30203f), color-mix(in srgb, var(--tone) 10%, #211630));
+  color: var(--tone);
+  text-align: center;
 }
 .wn-spot .sp-people span:nth-child(2) {
   --tone: #80d4b4;
@@ -764,40 +798,26 @@ html[data-theme='dark'] .wn-spot .sp {
 .wn-spot .sp-people span:nth-child(3) {
   --tone: #bd91ff;
 }
-.wn-spot .sp-people svg {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-}
-.wn-spot .sp-hair {
-  fill: color-mix(in srgb, var(--tone) 16%, #1b1525);
-}
-.wn-spot .sp-body {
-  fill: color-mix(in srgb, var(--tone) 82%, #30203f);
-}
-.wn-spot .sp-neck {
-  fill: color-mix(in srgb, var(--tone) 12%, #cf9a80);
-}
-.wn-spot .sp-face {
-  fill: color-mix(in srgb, var(--tone) 12%, #f3c5ab);
-}
 .wn-spot .sp-people b {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  padding: 3px 9px;
-  border-radius: 7px;
-  background: #14101bd9;
-  color: #fff;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
 }
-.wn-spot .sp-people span:first-child::after {
-  content: '';
+.wn-spot .sp-people small {
+  margin-top: 3px;
+  color: #dcd3e6;
+  font-size: 14px;
+}
+/* Who speaks: first the question, then the answer, where the ring stays. */
+.wn-spot .sp-people i {
   position: absolute;
   inset: 0;
-  border: 3px solid #bd91ff;
+  border: 3px solid var(--tone);
   border-radius: inherit;
+  box-shadow: 0 0 22px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+.wn-spot .sp-people .is-asking {
+  opacity: 0;
 }
 .wn-spot .sp-controls {
   display: flex;
@@ -1108,15 +1128,21 @@ html[data-theme='dark'] .wn-spot .sp {
   .wn-spot .sp-call {
     width: 100%;
     grid-area: 1 / 1;
+    margin-bottom: 0;
     padding: 9px;
   }
   .wn-spot .sp-people {
     gap: 7px;
   }
+  .wn-spot .sp-people span {
+    aspect-ratio: 1 / 1.05;
+  }
   .wn-spot .sp-people b {
-    bottom: 5px;
-    left: 5px;
-    padding: 2px 7px;
+    font-size: 20px;
+  }
+  .wn-spot .sp-people small {
+    margin-top: 1px;
+    font-size: 12px;
   }
   .wn-spot .sp-controls {
     padding: 9px 0 16px;
@@ -1135,6 +1161,13 @@ html[data-theme='dark'] .wn-spot .sp {
   .wn-spot .sp-minutes .sp-foot {
     margin-top: 12px;
     padding-top: 10px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 999px) {
+  .wn-spot .sp-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
   }
 }
 
@@ -1230,6 +1263,12 @@ html[data-theme='dark'] .wn-spot .sp {
   .wn-spot [data-play] [data-in='out'] {
     animation-name: wn-spot-out;
   }
+  .wn-spot [data-play] .sp-people .is-asking {
+    animation: wn-spot-turn 1.3s linear 0.2s;
+  }
+  .wn-spot [data-play] .sp-people .is-answering {
+    animation: wn-spot-fade 0.3s ease-out 1.4s backwards;
+  }
   .wn-spot [data-play] del::after {
     animation: wn-spot-grow 0.3s ease-out 0.15s backwards;
   }
@@ -1240,6 +1279,12 @@ html[data-theme='dark'] .wn-spot .sp {
   .wn-spot .sp-tabs button,
   .wn-spot .sp-tabs i {
     transition: none;
+  }
+}
+@keyframes wn-spot-turn {
+  12%,
+  88% {
+    opacity: 1;
   }
 }
 @keyframes wn-spot-rise {

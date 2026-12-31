@@ -193,9 +193,9 @@ html:not([data-theme='dark']) .wn-key {
 }
 @media (max-width: 600px) {
   .wn-section.section {
-    padding-block: 52px;
+    padding-block: 44px;
   }
   .wn-section .section-top {
-    margin-bottom: 28px;
+    margin-bottom: 22px;
   }
 }

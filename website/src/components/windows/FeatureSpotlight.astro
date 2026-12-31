@@ -26,12 +26,8 @@ const wave = (count: number) =>
     const level = phrase * (0.35 + 0.65 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.6)));
     return `--hue:color-mix(in srgb, ${rainbow[low + 1]} ${Math.round((at - low) * 100)}%, ${rainbow[low]});--level:${Math.max(0.12, level).toFixed(2)};--d:${((i / count) * 0.45).toFixed(2)}`;
   });
-// The three people of the call, drawn as simple portraits.
-const people = [
-  { name: 'MC', back: 'M27 78c-6-14-4-24-3-36 1-17 11-26 26-26s25 9 26 26c1 12 3 22-3 36z', front: 'M33 44c1-9 5-14 12-17 6 5 14 7 22 8v9c4-16-4-25-17-25s-21 9-17 25z' },
-  { name: 'LP', front: 'M32 45c-6-18 3-29 19-29s23 10 17 29c-1-7-3-10-6-12-8 1-17 0-23-3-4 4-6 8-7 15z' },
-  { name: 'You', back: 'M41 17a9 9 0 1 1 18 0z', front: 'M32 46c-5-19 4-29 18-29s23 10 18 29c-2-9-7-14-18-14s-16 5-18 14z' },
-];
+// The three people of the call, as in the pictures of /meetings/.
+const people = [{ sign: 'MC', name: 'Maya', turn: 'is-asking' }, { sign: 'LP', name: 'Leo', turn: 'is-answering' }, { sign: 'You' }];
 const controls = [
   'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21',
   'M3 7h12v10H3zM15 10.5l6-3v9l-6-3z',
@@ -149,17 +145,12 @@ const controls = [
                 {f.id === 'meet' && (
                   <div class="sp-meet" aria-hidden="true">
                     <div class="sp-call">
-                      <div class="sp-people">{people.map((one) => (
-                        <span>
-                          <svg viewBox="0 0 100 100">{one.back && <path class="sp-hair" d={one.back} />}<path class="sp-neck" d="M42 58h16v16c-4 6-12 6-16 0z" /><path class="sp-body" d="M10 102c2-22 14-29 32-31 4 6 12 6 16 0 18 2 30 9 32 31z" /><path class="sp-face" d="M32 42c0-14 7-21 18-21s18 7 18 21c0 15-8 26-18 26S32 57 32 42z" /><path class="sp-hair" d={one.front} /></svg>
-                          <b>{one.name}</b>
-                        </span>
-                      ))}</div>
+                      <div class="sp-people">{people.map((one) => <span>{one.turn && <i class={one.turn} />}<b>{one.sign}</b>{one.name && <small>{one.name}</small>}</span>)}</div>
                       <div class="sp-controls">{controls.map((d) => <i><svg viewBox="0 0 24 24"><path d={d} /></svg></i>)}</div>
                     </div>
                     <div class="sp-sheet sp-minutes" data-in="rise" style="--d:.15">
                       <small>Transcript</small>
-                      <p data-in="rise" style="--d:.4">Can we finish the homepage this week?</p><p data-in="rise" style="--d:.7">Yes, Thursday works.</p>
+                      <p data-in="rise" style="--d:.4">Can we finish the homepage this week?</p><p data-in="rise" style="--d:1.5">Yes, Thursday works.</p>
                       <small class="sp-foot">Optional summaries with OpenAI, Claude, Gemini or Ollama.</small>
                     </div>
                   </div>

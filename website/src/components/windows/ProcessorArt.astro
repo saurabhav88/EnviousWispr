@@ -237,7 +237,7 @@ const sentence = [['Can', 'we', 'meet'], ['on', 'Thursday?']];
           </defs>
 
           <ellipse class="wn-lit" cx={d.cx} cy={d.cy + 10} rx={d.glow[0]} ry={d.glow[1]} fill={`url(#wnc-aura-${d.name})`} />
-          <g fill="none" stroke={`url(#wnc-fade-${d.name})`} stroke-width="1.8" stroke-linejoin="round">
+          <g fill="none" stroke={`url(#wnc-fade-${d.name})`} stroke-width="1.25" stroke-linejoin="round">
             <path d={d.wires.join('')} />
             {d.vias.map(([x, y]) => <ellipse class="wn-via" cx={round(x)} cy={round(y)} rx="4.6" ry="3.8" />)}
           </g>

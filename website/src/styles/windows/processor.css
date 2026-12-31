@@ -7,7 +7,7 @@
   --u: calc(100cqw / 1240);
   --glass: #14141c;
   --violet: #8a2be2;
-  --aura: color-mix(in srgb, var(--violet) 46%, transparent);
+  --aura: color-mix(in srgb, var(--violet) 28%, transparent);
   --wire: color-mix(in srgb, var(--accent) 50%, var(--line));
   --base-a: color-mix(in srgb, var(--accent) 12%, var(--card));
   --base-b: color-mix(in srgb, var(--accent) 40%, var(--card));
@@ -28,7 +28,7 @@
   background: var(--surface);
 }
 html[data-theme='dark'] .wn-chip {
-  --aura: color-mix(in srgb, var(--violet) 62%, transparent);
+  --aura: color-mix(in srgb, var(--violet) 45%, transparent);
   --base-a: color-mix(in srgb, var(--violet) 52%, var(--card));
   --base-b: color-mix(in srgb, var(--violet) 14%, var(--card));
   --side-a: color-mix(in srgb, var(--violet) 80%, var(--accent));
@@ -45,7 +45,7 @@ html[data-theme='dark'] .wn-chip {
     --green: #80d4b4;
     --rose: #ffc1d0;
     --muted: #ac9fbb;
-    --aura: color-mix(in srgb, var(--violet) 62%, transparent);
+    --aura: color-mix(in srgb, var(--violet) 45%, transparent);
     --base-a: color-mix(in srgb, var(--violet) 52%, var(--card));
     --base-b: color-mix(in srgb, var(--violet) 14%, var(--card));
     --side-a: color-mix(in srgb, var(--violet) 80%, var(--accent));
@@ -78,7 +78,7 @@ html[data-theme='dark'] .wn-chip {
 }
 .wn-chip .wn-strands {
   stroke-width: 1.8;
-  opacity: 0.8;
+  opacity: 0.55;
 }
 .wn-chip .wn-strand-glow {
   stroke-width: 5;
@@ -89,7 +89,7 @@ html[data-theme='dark'] .wn-chip {
   transform-origin: center;
 }
 .wn-chip .wn-bars-glow {
-  opacity: 0.6;
+  opacity: 0.35;
 }
 .wn-chip .wn-cast {
   fill: var(--cast);
@@ -144,7 +144,7 @@ html[data-theme='dark'] .wn-chip {
 }
 .wn-chip .wn-page-glow {
   fill: var(--violet);
-  opacity: 0.42;
+  opacity: 0.2;
   transform: translateY(14px);
 }
 .wn-chip .wn-paper {
@@ -166,7 +166,7 @@ html[data-theme='dark'] .wn-chip {
   fill: none;
   stroke: var(--green);
   stroke-width: 9;
-  opacity: 0.45;
+  opacity: 0.18;
 }
 .wn-chip .wn-gpu path {
   stroke-linejoin: round;
@@ -392,10 +392,11 @@ html[data-theme='dark'] .wn-chip {
   }
   .wn-chip .wn-facts {
     grid-template-columns: 1fr;
-    gap: 22px;
+    gap: 16px;
+    margin-top: 36px;
   }
   .wn-chip .wn-facts > div + div {
-    padding-top: 20px;
+    padding-top: 16px;
     border-top: 1px solid var(--line);
   }
   .wn-chip .wn-facts h3 {

@@ -151,7 +151,7 @@ html[data-theme='dark'] .wn-faq .wn-faq-box {
   text-underline-offset: 4px;
 }
 
-/* Beside the list: larger text, and a closing link sits on the box's floor. */
+/* Beside the list: larger text, and a line above the closing link. */
 .wn-faq .wn-faq-panel .wn-faq-a {
   display: flex;
   flex: 1;
@@ -162,8 +162,8 @@ html[data-theme='dark'] .wn-faq .wn-faq-box {
 }
 .wn-faq .wn-faq-panel .wn-faq-a p:has(> a:only-child) {
   max-width: none;
-  margin-top: auto;
-  padding-top: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 

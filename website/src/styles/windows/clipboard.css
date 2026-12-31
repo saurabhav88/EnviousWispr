@@ -10,10 +10,11 @@
   --draft: clamp(16px, 1.32vw, 19px);
   --app-h: 330px;
   --talk-h: 106px;
-  --aura: 13%;
+  --aura: 7%;
   --shade: #27143829;
   --sheet: linear-gradient(155deg, var(--card) 45%, var(--bg));
   background: linear-gradient(var(--bg), var(--surface) 220px);
+  overflow-x: clip; /* the slip of paper lifts past a phone's edge */
 }
 html[data-theme='dark'] .wn-clip {
   --aura: 25%;
@@ -263,20 +264,24 @@ html[data-theme='dark'] .wn-clip {
   background: color-mix(in srgb, var(--soft) 55%, var(--card));
   rotate: -5.5deg;
 }
-.wn-clip-under::before,
-.wn-clip-under::after {
-  content: '';
+.wn-clip-under small {
   position: absolute;
-  top: 40%;
+  top: 27%;
   left: 8.4cqw;
-  width: 74%;
-  height: 8px;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--body) 34%, transparent);
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
 }
-.wn-clip-under::after {
-  top: 52%;
-  width: 55%;
+.wn-clip-under p {
+  position: absolute;
+  top: 41%;
+  left: 8.4cqw;
+  width: 78%;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
 }
 .wn-clip-slip {
   filter: drop-shadow(0 18px 26px var(--shade)) drop-shadow(0 2px 3px #2714381a);
@@ -414,9 +419,18 @@ html[data-theme='dark'] .wn-clip {
 .wn-clip-path .wn-clip-arrow {
   position: absolute;
   bottom: -7px;
-  left: -5px;
+  left: calc(-5px - var(--reach, 0px));
   width: 14px;
   height: 14px;
+}
+.wn-clip-path::before {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: calc(0px - var(--reach, 0px));
+  width: var(--reach, 0px);
+  height: 2px;
+  background: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
 .wn-clip-arrow path {
   stroke: color-mix(in srgb, var(--accent) 60%, var(--line));
@@ -604,6 +618,10 @@ html[data-theme='dark'] .wn-clip {
   .wn-clip-path .wn-clip-arrow {
     top: -7px;
   }
+  .wn-clip-path::before {
+    top: -1px;
+    bottom: auto;
+  }
   .wn-clip-keys {
     grid-area: 2 / 1;
     justify-items: start;
@@ -690,14 +708,14 @@ html[data-theme='dark'] .wn-clip {
   .wn-clip-under {
     rotate: -2.4deg;
   }
-  .wn-clip-under::before,
-  .wn-clip-under::after {
-    top: 34%;
-    left: 16px;
-    height: 7px;
+  .wn-clip-under small {
+    display: none;
   }
-  .wn-clip-under::after {
-    top: 58%;
+  .wn-clip-under p {
+    top: 24%;
+    left: 16px;
+    width: 82%;
+    font-size: 14px;
   }
   .wn-clip-slip {
     filter: drop-shadow(0 8px 12px var(--shade));
