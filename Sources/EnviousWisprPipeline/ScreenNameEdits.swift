@@ -94,7 +94,7 @@ struct ScreenNameEdits: Sendable {
   ///   - codeChecker: answers the questions about them. Without its answers only a name that the AI
   ///     polish wrote in its own way changes.
   ///   - spelling: the other names in the window, or nil when it showed none.
-  ///   - saved: the words the user added. A name on screen never replaces one.
+  ///   - saved: the words the user added. Another name on screen never replaces one.
   ///   - checker: answers the questions about names that only sound alike. Nil: no such name changes.
   ///   - fileRules: finds the file names, or nil when the window showed none.
   ///   - blocked: the pairs the user blocked (`CorrectionPairKey`). The names step leaves them as heard.
