@@ -600,11 +600,11 @@ html[data-theme='dark'] .wn-spot .sp {
   height: 44px;
   place-items: center;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--soft);
 }
 .wn-spot .sp-play svg {
-  width: 30px;
-  fill: var(--card);
+  width: 26px;
+  fill: var(--accent);
 }
 .wn-spot .sp-take p {
   grid-column: 2;
@@ -830,7 +830,7 @@ html[data-theme='dark'] .wn-spot .sp {
 .wn-spot .sp-minutes {
   z-index: 1;
   grid-area: 1 / 1;
-  width: min(348px, 46%);
+  width: min(348px, 44%);
   align-self: end;
   justify-self: end;
   padding: 24px 30px 26px;
@@ -950,11 +950,7 @@ html[data-theme='dark'] .wn-spot .sp {
   .wn-spot .sp-learned {
     height: 84px;
   }
-  .wn-spot .sp-learned + small {
-    order: 1;
-  }
   .wn-spot .sp-dictionary p + .sp-text {
-    order: 1;
     padding-block: 16px 12px;
   }
 
@@ -1172,7 +1168,7 @@ html[data-theme='dark'] .wn-spot .sp {
 @media (min-width: 1000px) {
   .wn-spot .sp[data-tabs] {
     display: grid;
-    grid-template-columns: clamp(210px, 48vw - 281px, 410px) minmax(0, 1fr);
+    grid-template-columns: clamp(236px, 48vw - 281px, 410px) minmax(0, 1fr);
     gap: clamp(28px, 3.5vw, 50px);
   }
   .wn-spot .sp[data-tabs] .sp-deck {

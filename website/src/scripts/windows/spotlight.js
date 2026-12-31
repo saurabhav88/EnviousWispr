@@ -2,7 +2,8 @@
 // The page ships the examples as native disclosures. This script turns them into
 // tabs with one example at a time. Only the visitor changes the example; its
 // drawing then makes one short change, which CSS leaves out with reduced motion.
-const KEYS = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+const LIST_KEYS = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+const CHIP_KEYS = { ArrowRight: 1, ArrowLeft: -1 };
 
 function init(root) {
   const list = root.querySelector('[role="tablist"]');
@@ -26,7 +27,8 @@ function init(root) {
   tabs.forEach((tab, i) => {
     tab.addEventListener('click', () => pick(i));
     tab.addEventListener('keydown', (event) => {
-      const next = { Home: 0, End: tabs.length - 1 }[event.key] ?? (event.key in KEYS ? (i + KEYS[event.key] + tabs.length) % tabs.length : -1);
+      const keys = wide.matches ? LIST_KEYS : CHIP_KEYS;
+      const next = { Home: 0, End: tabs.length - 1 }[event.key] ?? (event.key in keys ? (i + keys[event.key] + tabs.length) % tabs.length : -1);
       if (next < 0 || event.ctrlKey || event.altKey || event.metaKey) return;
       event.preventDefault();
       pick(next);
