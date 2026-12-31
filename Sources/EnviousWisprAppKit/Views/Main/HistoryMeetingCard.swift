@@ -462,12 +462,10 @@ struct HistoryMeetingCard: View {
     switch line {
     case .subtitle(let text):
       // Full-height wrap so lengthier takeaways and trailing search matches stay visible (#5769).
-      if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-        HistoryParagraphText.searchText(text, query: query)
-          .font(.stCardText)
-          .foregroundStyle(.stTextBody)
-          .fixedSize(horizontal: false, vertical: true)
-      }
+      HistoryParagraphText.searchText(text, query: query)
+        .font(.stCardText)
+        .foregroundStyle(.stTextBody)
+        .fixedSize(horizontal: false, vertical: true)
     case .summary(let text), .preview(let text):
       // A meeting with no words (a few seconds of silence) draws no empty line (#4611).
       if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

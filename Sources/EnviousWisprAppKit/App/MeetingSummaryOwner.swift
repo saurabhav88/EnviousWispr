@@ -715,7 +715,7 @@ final class MeetingSummaryOwner {
         inputs: candidate.inputs.summaryInputs, writtenInParts: candidate.answer.inParts,
         writer: candidate.answer.writer, references: matchingDoc,
         approvedUserEdit: candidate.base?.sha256, publication: .replacing(candidate.base),
-        subtitle: candidate.answer.writer == .excerpts ? nil : candidate.subtitle)
+        subtitle: candidate.subtitle)
       if case .comparing(let current) = previews[meetingID], current.id == candidateID {
         previews[meetingID] = nil
       }
@@ -752,7 +752,7 @@ final class MeetingSummaryOwner {
       writtenInParts: candidate.answer.inParts, writer: candidate.answer.writer,
       approvedUserEdit: candidate.base?.sha256,
       publication: .replacing(candidate.base),
-      subtitle: candidate.answer.writer == .excerpts ? nil : candidate.subtitle)
+      subtitle: candidate.subtitle)
     if case .comparing(let current) = previews[meetingID], current.id == candidateID {
       previews[meetingID] = nil
     }
@@ -1316,7 +1316,7 @@ final class MeetingSummaryOwner {
     // Leading Title:/Subtitle: lines are never part of the saved summary, usable or not (R6, #5769).
     let header = MeetingSummary.splitHeader(answer.text)
     let title = header.title
-    let subtitle = answer.writer == .excerpts ? nil : header.subtitle
+    let subtitle = header.subtitle
     let text = header.summary
     // An answer that was only Title:/Subtitle: is no summary: the one saved before stays (review r4 F5).
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

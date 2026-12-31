@@ -791,18 +791,13 @@ public enum MeetingSummary {
   static func withReferences(_ written: Written, _ references: ReferenceRequest) -> Written {
     let normalized = written.text.replacingOccurrences(of: "\r\n", with: "\n")
       .replacingOccurrences(of: "\r", with: "\n")
-    var pairs: [(raw: String, stripped: String)] = []
-    for raw in normalized.components(separatedBy: "\n") {
-      let (lineStripped, tags) = MeetingSummaryReferences.strip(raw)
-      if !tags.isEmpty, lineStripped.trimmingCharacters(in: .whitespaces).isEmpty { continue }
-      pairs.append((raw: raw, stripped: lineStripped))
+    let pairs = normalized.components(separatedBy: "\n").map { raw in
+      (raw: raw, stripped: MeetingSummaryReferences.strip(raw).text)
     }
-    let stripped = pairs.map(\.stripped).joined(separator: "\n")
-      .trimmingCharacters(in: .whitespacesAndNewlines)
     let extracted = extractLeadingHeaders(from: pairs)
-    let summary = extracted.remaining.map(\.stripped).joined(separator: "\n")
-      .trimmingCharacters(in: .whitespacesAndNewlines)
     let tagged = extracted.remaining.map(\.raw).joined(separator: "\n")
+    let stripped = MeetingSummaryReferences.strippingTags(normalized)
+    let summary = MeetingSummaryReferences.strippingTags(tagged)
     let document = MeetingSummaryReferences.document(
       taggedSummary: tagged, summary: summary, sources: references.sources,
       inputs: references.inputs)

@@ -296,6 +296,28 @@ struct MeetingSummaryReferencesTests {
         == "I will send the deck by Monday.")
   }
 
+  @Test("#5769: a citation on its own line below a bullet stays attached after header stripping")
+  func standaloneTagLineBelowBullet() async throws {
+    let calls = Calls()
+    calls.answer = { _ in
+      "Title: Deck sync\nSubtitle: Deck goes out Monday.\n\n## Action items\n- I will send the deck by Monday.\n[T1]"
+    }
+    let written = try await MeetingSummary.write(
+      transcript: Self.sources.taggedTranscript, notes: "", facts: "",
+      window: .init(contextTokens: 128_000, outputReserveTokens: 1_500), callTimeoutSeconds: 60,
+      references: .init(sources: Self.sources, inputs: Self.inputs), admit: {},
+      complete: calls.complete)
+    let header = MeetingSummary.splitHeader(written.text)
+    #expect(header.title == "Deck sync")
+    #expect(header.subtitle == "Deck goes out Monday.")
+    #expect(!header.summary.contains("[T1]"))
+    let document = try #require(written.document)
+    #expect(document.renderedMarkdownSHA256 == MeetingDocumentHash.sha256(header.summary))
+    #expect(
+      document.sections.first?.items.first?.citations.first?.quote
+        == "I will send the deck by Monday.")
+  }
+
   @Test("a meeting written in parts keeps each line's tag through parts, combining and the end")
   func chunkedProvenance() async throws {
     // Many tagged turns and long part answers, so the small window needs parts and at least

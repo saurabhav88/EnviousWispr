@@ -684,12 +684,11 @@ final class MeetingDocumentsOwner {
       if case .replacing = publication { return .baseChanged }
       guard await flushSummary(meetingID) else { return nil }
     }
-    let savedSubtitle = writer == .excerpts ? nil : subtitle
     let newEntry = MeetingSummaryTemplateCache.CachedSummary(
       templateKey: templateKey, templateName: templateName,
       templateFingerprint: templateFingerprint, markdown: text, origin: .generated,
       inputs: inputs, writtenInParts: writtenInParts, writer: writer,
-      checkboxesBaselineSHA256: nil, references: references, subtitle: savedSubtitle,
+      checkboxesBaselineSHA256: nil, references: references, subtitle: subtitle,
       updatedAt: Date())
     let editRevision = entries[meetingID]?.summaryEditRevision ?? 0
     let gen = generation(meetingID)
@@ -751,7 +750,7 @@ final class MeetingDocumentsOwner {
       let outcome = try $0.saveGeneratedSummary(
         text, inputs: inputs, writtenInParts: writtenInParts, writer: writer,
         approvedUserEdit: approvedUserEdit, meeting: meetingID, publication: publication,
-        subtitle: writer == .excerpts ? nil : subtitle)
+        subtitle: subtitle)
       let committedCache = try? $0.loadSummaryTemplateCache(meeting: meetingID)
       return (outcome, committedCache)
     }

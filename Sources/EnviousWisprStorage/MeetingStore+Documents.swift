@@ -549,8 +549,10 @@ extension MeetingStore {
     var baseManifest = read.loaded.manifest
     baseManifest.summaryPending = nil
     baseManifest.summaryMissed = nil
-    cache.entries[entry.templateKey] = entry
-    cache.activeTemplateKey = entry.templateKey
+    var stored = entry
+    if stored.writer == .excerpts { stored.subtitle = nil }
+    cache.entries[stored.templateKey] = stored
+    cache.activeTemplateKey = stored.templateKey
     return .saved(
       try writeTemplateCacheProjection(
         cache, baseManifest: baseManifest, priorProjectedSHA256: read.rawSummarySHA256,
@@ -722,13 +724,13 @@ extension MeetingStore {
     manifest.summaryPending = nil
     manifest.summaryMissed = nil
     if manifest.summary?.inputs != inputs { manifest.summaryNoticeDismissed = nil }
+    let savedSubtitle = writer == .excerpts ? nil : subtitle
     if var cache = existingCache {
       let name =
         cache.entries[targetKey]?.templateName
         ?? MeetingSummaryTemplateBuiltIn(rawValue: targetKey)?.displayName
         ?? targetKey
       cache.activeTemplateKey = targetKey
-      let savedSubtitle = writer == .excerpts ? nil : subtitle
       cache.entries[targetKey] = MeetingSummaryTemplateCache.CachedSummary(
         templateKey: targetKey, templateName: name, templateFingerprint: inputs.templateFingerprint,
         markdown: text, origin: .generated, inputs: inputs, writtenInParts: writtenInParts,
@@ -739,7 +741,6 @@ extension MeetingStore {
           cache, baseManifest: manifest, priorProjectedSHA256: read.rawSummarySHA256, meeting: id
         ).manifest)
     }
-    let savedSubtitle = writer == .excerpts ? nil : subtitle
     manifest.summary = MeetingDocumentsManifest.Summary(
       sha256: MeetingDocumentHash.sha256(text), origin: .generated, inputs: inputs,
       writtenInParts: writtenInParts, writer: writer, subtitle: savedSubtitle)
