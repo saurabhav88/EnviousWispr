@@ -68,6 +68,7 @@ html[data-theme='dark'] .wn-chip {
   width: 100%;
   height: auto;
   overflow: visible;
+  pointer-events: none;
 }
 .wn-chip .is-tall {
   display: none;
@@ -285,7 +286,7 @@ html[data-theme='dark'] .wn-chip {
   display: grid;
   grid-template-columns: 1.2fr 1fr 1fr;
   gap: 0 64px;
-  margin-top: 36px;
+  margin-top: 60px;
 }
 .wn-chip .wn-facts h3 {
   display: flex;
@@ -315,7 +316,8 @@ html[data-theme='dark'] .wn-chip {
     gap: 0 40px;
   }
   .wn-chip .wn-facts .is-first h3 {
-    font-size: 35px;
+    font-size: clamp(30px, 3.4vw, 35px);
+    white-space: nowrap;
   }
 }
 @media (max-width: 900px) {
