@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { DownloadCounter, deleteRetiredIpMarkers, notAMacPerson, pruneOldDeliveryRecords } from "../src/index.js";
+import worker, { DownloadCounter, deleteRetiredIpMarkers, notAMacPerson, notAWindowsPerson, pruneOldDeliveryRecords, pruneOldHourlyBuckets } from "../src/index.js";
 
 class FakeStorage {
   constructor() {
@@ -874,6 +874,21 @@ function fakeDoNamespace(counter) {
   };
 }
 
+function fakeNamedDoNamespace() {
+  const instances = new Map();
+  return {
+    instances,
+    idFromName: (name) => name,
+    get: (name) => {
+      if (!instances.has(name)) {
+        instances.set(name, makeSerializingCounter());
+      }
+      const { counter } = instances.get(name);
+      return { fetch: (url, init) => counter.fetch(new Request(url, init)) };
+    },
+  };
+}
+
 test("Worker: missing/wrong x-trigger-secret is rejected before the Durable Object is touched", async () => {
   const { counter } = makeCounter();
   const env = { TRIGGER_SECRET: "correct-secret", DOWNLOAD_COUNTER: fakeDoNamespace(counter) };
@@ -994,4 +1009,399 @@ test("Worker: /adjust needs the secret and a bounded non-zero delta and a short 
     assert.equal((await call("s", { adjustmentId, delta: -1 })).status, 400, `id=${JSON.stringify(adjustmentId)}`);
   }
   assert.equal(storage.map.size, 0, "no storage write may happen for a rejected request");
+});
+
+test("notAWindowsPerson allows Windows and unknown devices and rejects non-Windows and preview hosts", () => {
+  for (const os of ["Windows", "", null, undefined]) {
+    assert.equal(notAWindowsPerson({ os, siteUrl: "https://enviouswispr.com/windows/" }), null);
+  }
+  for (const os of ["Mac OS X", "iOS", "Android", "Linux"]) {
+    assert.equal(notAWindowsPerson({ os, siteUrl: "https://enviouswispr.com/windows/" }), "not-windows");
+  }
+  assert.equal(
+    notAWindowsPerson({ os: "Windows", siteUrl: "https://windows-page.enviouswispr.pages.dev/windows/" }),
+    "preview-site",
+  );
+});
+
+test("Windows download notification formats on-site and off-site cards cleanly and deduplicates by person and IP", async () => {
+  const ns = fakeNamedDoNamespace();
+  const env = { TRIGGER_SECRET: "s", DOWNLOAD_COUNTER: ns };
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  try {
+    const req1 = new Request("https://worker/count", {
+      method: "POST",
+      headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId: "win-dl-1",
+        event: "windows_download_clicked",
+        ip: "203.0.113.10",
+        personId: "win-person-1",
+        siteUrl: "https://enviouswispr.com/windows/",
+        city: "Rome",
+        country: "Italy",
+        countryCode: "IT",
+        referrer: "https://www.google.com/",
+        page: "/windows/",
+        browser: "Chrome",
+        os: "Windows",
+        lang: "it-IT",
+        campaign: "win-launch",
+      }),
+    });
+    const res1 = await worker.fetch(req1, env);
+    assert.deepEqual(await res1.json(), { counted: true, total: 1 });
+
+    // Repeat with same personId from another IP is suppressed.
+    const reqDup = new Request("https://worker/count", {
+      method: "POST",
+      headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId: "win-dl-2",
+        event: "windows_download_clicked",
+        ip: "203.0.113.99",
+        personId: "win-person-1",
+        siteUrl: "https://enviouswispr.com/windows/",
+        os: "Windows",
+      }),
+    });
+    const resDup = await worker.fetch(reqDup, env);
+    assert.deepEqual(await resDup.json(), { counted: false, reason: "duplicate" });
+
+    // On-site server twin redirect is excluded.
+    const reqTwin = new Request("https://worker/count", {
+      method: "POST",
+      headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId: "win-dl-twin",
+        event: "windows_download_redirect",
+        excludedReason: "",
+        sourceBucket: "onsite",
+        ip: "203.0.113.55",
+        personId: "win-person-2",
+        os: "Windows",
+      }),
+    });
+    const resTwin = await worker.fetch(reqTwin, env);
+    assert.deepEqual(await resTwin.json(), { counted: false, reason: "excluded" });
+
+    // Off-site GitHub README redirect counts into the same windows-downloads instance.
+    const reqOff = new Request("https://worker/count", {
+      method: "POST",
+      headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventId: "win-dl-off",
+        event: "windows_download_redirect",
+        excludedReason: "",
+        sourceBucket: "github_readme",
+        ip: "198.51.100.7",
+        personId: "anon-abc",
+        siteUrl: "https://enviouswispr.com/windows/download?source=github_readme",
+        country: "United States",
+        countryCode: "US",
+        referrer: "$direct",
+        campaign: "enviouswispr-evergreen-readme",
+      }),
+    });
+    const resOff = await worker.fetch(reqOff, env);
+    assert.deepEqual(await resOff.json(), { counted: true, total: 2 });
+
+    assert.equal(mock.calls.length, 2);
+    assert.equal(
+      JSON.parse(mock.calls[0].init.body).content,
+      ":tada: **Windows Download #1!** Someone just grabbed EnviousWispr for Windows\n" +
+        "> :flag_it: **Location:** Rome, Italy\n" +
+        "> **Platform:** Windows / Chrome\n" +
+        "> **Referred by:** https://www.google.com/\n" +
+        "> **Page:** /windows/\n" +
+        "> **Language:** it-IT\n" +
+        "> **Campaign:** win-launch",
+    );
+    assert.equal(
+      JSON.parse(mock.calls[1].init.body).content,
+      ":tada: **Windows Download #2!** Someone just grabbed EnviousWispr for Windows\n" +
+        "> :flag_us: **Location:** United States\n" +
+        "> **Source:** the GitHub README\n" +
+        "> **Referred by:** Direct visit\n" +
+        "> **Campaign:** enviouswispr-evergreen-readme",
+    );
+
+    // Mac "global" and "windows-first-open" instances remained untouched.
+    assert.equal(ns.instances.has("global"), false);
+    assert.equal(ns.instances.has("windows-first-open"), false);
+    assert.equal(ns.instances.has("windows-downloads"), true);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Worker routes Mac, Windows downloads, and Windows first-open to isolated Durable Objects and rejects invalid counters", async () => {
+  const ns = fakeNamedDoNamespace();
+  const env = { TRIGGER_SECRET: "s", DOWNLOAD_COUNTER: ns };
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  try {
+    // Seed each counter separately.
+    const badSeed = await worker.fetch(
+      new Request("https://worker/seed", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify({ total: 1, counter: "bogus" }),
+      }),
+      env,
+    );
+    assert.equal(badSeed.status, 400);
+
+    await worker.fetch(
+      new Request("https://worker/seed", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify({ total: 100 }),
+      }),
+      env,
+    );
+    await worker.fetch(
+      new Request("https://worker/seed", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify({ total: 10, counter: "windows-downloads", knownPersonIds: ["seeded-win-dl"] }),
+      }),
+      env,
+    );
+    await worker.fetch(
+      new Request("https://worker/seed", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          total: 3,
+          counter: "windows-first-open",
+          knownPersonIds: ["seeded-install"],
+          recentTimestamps: [Date.now() - 2 * 60 * 60 * 1000, Date.now() - 3 * 24 * 60 * 60 * 1000],
+        }),
+      }),
+      env,
+    );
+
+    const macRes = await worker.fetch(
+      new Request("https://worker/count", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify(onSiteEvent({ eventId: "route-mac" })),
+      }),
+      env,
+    );
+    assert.equal((await macRes.json()).total, 101);
+
+    // Seeded Windows download personId is suppressed.
+    const dupWinDl = await worker.fetch(
+      new Request("https://worker/count", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: "route-win-dl-dup",
+          event: "windows_download_clicked",
+          personId: "seeded-win-dl",
+          os: "Windows",
+        }),
+      }),
+      env,
+    );
+    assert.deepEqual(await dupWinDl.json(), { counted: false, reason: "duplicate" });
+
+    // Seeded Windows first-open install is suppressed.
+    const dupWinFo = await worker.fetch(
+      new Request("https://worker/count", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: "route-win-fo-dup",
+          event: "app.launched",
+          personId: "seeded-install",
+          app: "enviouswispr-windows",
+          environment: "production",
+          isFreshInstall: true,
+          appVersion: "1.0.1",
+        }),
+      }),
+      env,
+    );
+    assert.deepEqual(await dupWinFo.json(), { counted: false, reason: "duplicate" });
+
+    // Fresh Windows first-open increments from 3 to 4 with rolling 24h=2, 7d=3.
+    const winFo = await worker.fetch(
+      new Request("https://worker/count", {
+        method: "POST",
+        headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: "route-win-fo-new",
+          event: "app.launched",
+          personId: "new-install-1",
+          app: "enviouswispr-windows",
+          environment: "production",
+          isFreshInstall: true,
+          appVersion: "1.0.1",
+          osVersion: "10.0.26300.0",
+          packaging: "direct",
+          cpuVendor: "intel",
+          gpuVendors: "amd,nvidia",
+          ramGbBucket: "32",
+        }),
+      }),
+      env,
+    );
+    assert.deepEqual(await winFo.json(), { counted: true, total: 4, last24h: 2, last7d: 3 });
+
+    const foCard = JSON.parse(mock.calls.at(-1).init.body).content;
+    assert.equal(
+      foCard,
+      "**New Windows user #4**\n" +
+        "**Channel:** Direct installer\n" +
+        "Last 24h: 2 · Last 7 days: 3 · All time: 4\n" +
+        "v1.0.1 · Windows 11 (26300) · Intel · AMD + NVIDIA GPU · 32 GB RAM",
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Windows first-open excludes non-production, non-fresh, dev/rc/probe versions, and non-Windows apps", async () => {
+  const { counter, storage } = makeCounter();
+  const base = {
+    eventId: "fo-ex",
+    event: "app.launched",
+    personId: "install-1",
+    app: "enviouswispr-windows",
+    environment: "production",
+    isFreshInstall: true,
+    appVersion: "1.0.1",
+  };
+  const rejectedCases = [
+    { ...base, eventId: "fo-1", app: "enviouswispr" },
+    { ...base, eventId: "fo-2", environment: "development" },
+    { ...base, eventId: "fo-3", isFreshInstall: false },
+    { ...base, eventId: "fo-4", personId: "" },
+    { ...base, eventId: "fo-5", appVersion: "1.0.0-rc.1" },
+    { ...base, eventId: "fo-6", appVersion: "0.19.0-probe.5" },
+    { ...base, eventId: "fo-7", appVersion: "1.0.1-dev" },
+  ];
+  for (const payload of rejectedCases) {
+    const res = await counter.fetch(countRequest(payload));
+    assert.deepEqual(await res.json(), { counted: false, reason: "excluded" }, payload.eventId);
+  }
+  assert.equal(storage.map.get("counter"), undefined);
+});
+
+test("Windows first-open retry and concurrent duplicate eventId never double-count and preserve rolling counts", async () => {
+  const { counter } = makeSerializingCounter();
+  let attempt = 0;
+  const mock = mockFetch(() => {
+    attempt += 1;
+    return new Response(null, { status: attempt <= 2 ? 500 : 204 });
+  });
+  const payload = {
+    eventId: "fo-retry-1",
+    event: "app.launched",
+    personId: "install-retry",
+    app: "enviouswispr-windows",
+    environment: "production",
+    isFreshInstall: true,
+    appVersion: "1.0.1",
+    packaging: "msix",
+    osVersion: "10.0.22631.0",
+    cpuVendor: "amd",
+    gpuVendors: "none",
+    ramGbBucket: "<=8",
+  };
+  try {
+    const first = await counter.fetch(countRequest(payload));
+    assert.equal(first.status, 502);
+    const second = await counter.fetch(countRequest(payload));
+    assert.deepEqual(await second.json(), { counted: true, total: 1, last24h: 1, last7d: 1 });
+    const third = await counter.fetch(countRequest(payload));
+    assert.deepEqual(await third.json(), {
+      counted: true,
+      total: 1,
+      last24h: 1,
+      last7d: 1,
+      reason: "already-delivered",
+    });
+    assert.equal(mock.calls.length, 3, "2 failed attempts + 1 successful retry, never a 4th post");
+    assert.equal(
+      JSON.parse(mock.calls[2].init.body).content,
+      "**New Windows user #1**\n" +
+        "**Channel:** Microsoft Store\n" +
+        "Last 24h: 1 · Last 7 days: 1 · All time: 1\n" +
+        "v1.0.1 · Windows 11 (22631) · AMD · CPU only · Up to 8 GB RAM",
+    );
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Windows first-open rolling 24h and 7d hourly buckets roll forward and prune buckets past 7 days", async (t) => {
+  const start = Date.UTC(2027, 0, 1, 12, 0, 0);
+  t.mock.timers.enable({ apis: ["Date"], now: start });
+  const { counter, storage } = makeCounter();
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  const sendInstall = async (suffix) => {
+    const res = await counter.fetch(
+      countRequest({
+        eventId: `fo-time-${suffix}`,
+        event: "app.launched",
+        personId: `user-${suffix}`,
+        app: "enviouswispr-windows",
+        environment: "production",
+        isFreshInstall: true,
+        appVersion: "1.0.1",
+      }),
+    );
+    return res.json();
+  };
+  try {
+    assert.deepEqual(await sendInstall("1"), { counted: true, total: 1, last24h: 1, last7d: 1 });
+
+    // 25 hours later: first install leaves 24h window, remains in 7d window.
+    t.mock.timers.setTime(start + 25 * 60 * 60 * 1000);
+    assert.deepEqual(await sendInstall("2"), { counted: true, total: 2, last24h: 1, last7d: 2 });
+
+    // 8 days after start (167h after install 2): install 1 expired while install 2 stays in 7d window.
+    t.mock.timers.setTime(start + 8 * 24 * 60 * 60 * 1000);
+    assert.deepEqual(await sendInstall("3"), { counted: true, total: 3, last24h: 1, last7d: 2 });
+
+    // 16 days after start: all earlier buckets expire and prune cleanly.
+    t.mock.timers.setTime(start + 16 * 24 * 60 * 60 * 1000);
+    assert.deepEqual(await sendInstall("4"), { counted: true, total: 4, last24h: 1, last7d: 1 });
+
+    const remainingBuckets = [...storage.map.keys()].filter((k) => k.startsWith("bucket:"));
+    assert.equal(remainingBuckets.length, 1);
+
+    await storage.put("bucket:100", 5);
+    await pruneOldHourlyBuckets(storage, Date.now());
+    assert.equal(storage.map.get("bucket:100"), undefined);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Worker validates /seed optional arrays", async () => {
+  const ns = fakeNamedDoNamespace();
+  const env = { TRIGGER_SECRET: "s", DOWNLOAD_COUNTER: ns };
+  const badKnown = await worker.fetch(
+    new Request("https://worker/seed", {
+      method: "POST",
+      headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+      body: JSON.stringify({ total: 1, counter: "windows-downloads", knownPersonIds: [""] }),
+    }),
+    env,
+  );
+  assert.equal(badKnown.status, 400);
+
+  const badTs = await worker.fetch(
+    new Request("https://worker/seed", {
+      method: "POST",
+      headers: { "x-trigger-secret": "s", "Content-Type": "application/json" },
+      body: JSON.stringify({ total: 1, counter: "windows-first-open", recentTimestamps: [-5] }),
+    }),
+    env,
+  );
+  assert.equal(badTs.status, 400);
 });

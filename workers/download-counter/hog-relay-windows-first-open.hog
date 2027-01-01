@@ -1,0 +1,50 @@
+// PostHog Hog script for the "Discord: Windows First Open" CDP destination.
+// Relays production Windows app first-open events (`app.launched` with
+// `is_fresh_install = true`) to workers/download-counter/, which tracks 24h,
+// 7-day, and all-time install counts in its own Durable Object instance without
+// querying PostHog's Query API.
+
+if (not match(inputs.workerUrl, '^https://.*')) {
+    throw Error('Invalid worker URL. Must start with https://')
+}
+if (match(inputs.workerUrl, '/$')) {
+    throw Error('Invalid worker URL. Must not end with a trailing slash')
+}
+
+let p := event.properties
+if (
+    event.event != 'app.launched' or
+    p.app != 'enviouswispr-windows' or
+    p.environment != 'production' or
+    p.is_fresh_install != true
+) {
+    print('Skipped: not a production Windows first open')
+    return
+}
+
+let res := fetch(f'{inputs.workerUrl}/count', {
+    'method': 'POST',
+    'headers': {
+        'Content-Type': 'application/json',
+        'x-trigger-secret': inputs.workerSecret
+    },
+    'body': {
+        'eventId': event.uuid,
+        'event': event.event,
+        'personId': event.distinct_id ?? '',
+        'app': p.app ?? '',
+        'environment': p.environment ?? '',
+        'isFreshInstall': p.is_fresh_install == true,
+        'appVersion': p.app_version ?? p.version ?? '',
+        'osVersion': p.os_version ?? '',
+        'packaging': p.packaging ?? '',
+        'hardware': p.hardware ?? '',
+        'cpuVendor': p.cpu_vendor ?? '',
+        'gpuVendors': p.gpu_vendors ?? '',
+        'ramGbBucket': p.ram_gb_bucket ?? ''
+    }
+})
+
+if (res.status >= 400) {
+    throw Error(f'Windows first-open counter Worker call failed: {res.status}')
+}

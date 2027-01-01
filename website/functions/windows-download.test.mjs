@@ -76,3 +76,90 @@ test("a HEAD request is redirected and not recorded", async () => {
   assertRedirect(response, WINDOWS);
   assert.equal(sent.length, 0);
 });
+
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+test("SiteServices captures windows_download_clicked for /windows/download links without touching /download", async () => {
+  const testDir = path.dirname(fileURLToPath(import.meta.url));
+  const servicesPath = path.resolve(testDir, "../src/components/SiteServices.astro");
+  const services = fs.readFileSync(servicesPath, "utf8");
+  const scriptMatch = services.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, "SiteServices must contain a script block");
+  const body = scriptMatch[1].replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+';/, "");
+  const playAttr = await import("../src/utils/play-attribution.js");
+
+  const listeners = { click: [], auxclick: [] };
+  const captured = [];
+  const context = {
+    document: {
+      referrer: "",
+      createElement: () => ({}),
+      getElementsByTagName: () => [{ parentNode: { insertBefore: () => {} } }],
+      head: { appendChild: () => {} },
+      querySelectorAll: () => [],
+      addEventListener: (ev, fn) => {
+        if (!listeners[ev]) listeners[ev] = [];
+        listeners[ev].push(fn);
+      },
+    },
+    URL,
+    setTimeout: () => {},
+    location: {
+      href: "https://enviouswispr.com/windows/",
+      search: "",
+      hostname: "enviouswispr.com",
+      pathname: "/windows/",
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    performance: { getEntriesByType: () => [{ type: "navigate" }] },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    STORAGE_KEY: playAttr.STORAGE_KEY,
+    isSameSiteContinuation: playAttr.isSameSiteContinuation,
+    resolveVisitAttribution: playAttr.resolveVisitAttribution,
+    buildPlayTarget: playAttr.buildPlayTarget,
+  };
+  context.window = context;
+  vm.runInNewContext(body, context);
+  context.posthog.capture = (name, props) => captured.push([name, props]);
+
+  const makeLink = ({ href, dataset = {}, closestMatch = null }) => ({
+    href,
+    dataset,
+    closest: (selector) => (selector === closestMatch ? {} : null),
+  });
+
+  const winHeroLink = makeLink({
+    href: "https://enviouswispr.com/windows/download?source=onsite&placement=windows-hero",
+  });
+  for (const fn of listeners.click) {
+    fn({ type: "click", target: { closest: (sel) => (sel === 'a[href^="/windows/download"]' ? winHeroLink : null) } });
+  }
+
+  const winNavLink = makeLink({
+    href: "https://enviouswispr.com/windows/download?source=onsite",
+    closestMatch: "nav",
+  });
+  for (const fn of listeners.auxclick) {
+    fn({ type: "auxclick", button: 1, target: { closest: (sel) => (sel === 'a[href^="/windows/download"]' ? winNavLink : null) } });
+  }
+
+  const macLink = makeLink({
+    href: "https://enviouswispr.com/download?source=onsite",
+    dataset: { downloadSource: "hero" },
+  });
+  for (const fn of listeners.click) {
+    fn({ type: "click", target: { closest: (sel) => (sel === 'a[href^="/download"]' ? macLink : null) } });
+  }
+
+  assert.equal(winHeroLink.href, "https://enviouswispr.com/windows/download?source=onsite&placement=windows-hero");
+  assert.equal(winNavLink.href, "/windows/download?source=onsite&placement=nav");
+  assert.deepEqual(JSON.parse(JSON.stringify(captured)), [
+    ["windows_download_clicked", { app: "enviouswispr-windows", source: "windows-hero", page: "/windows/" }],
+    ["windows_download_clicked", { app: "enviouswispr-windows", source: "nav", page: "/windows/" }],
+    ["download_clicked", { source: "hero", page: "/windows/" }],
+  ]);
+});

@@ -1,0 +1,42 @@
+// PostHog Hog script for the "Discord: Windows Download Notification" CDP
+// destination. Relays windows_download_clicked (browser) and
+// windows_download_redirect (server doorway) to workers/download-counter/, which
+// owns counting (one per new Windows person), retry-safe Discord delivery, and
+// card formatting.
+
+if (not match(inputs.workerUrl, '^https://.*')) {
+    throw Error('Invalid worker URL. Must start with https://')
+}
+if (match(inputs.workerUrl, '/$')) {
+    throw Error('Invalid worker URL. Must not end with a trailing slash')
+}
+
+let res := fetch(f'{inputs.workerUrl}/count', {
+    'method': 'POST',
+    'headers': {
+        'Content-Type': 'application/json',
+        'x-trigger-secret': inputs.workerSecret
+    },
+    'body': {
+        'eventId': event.uuid,
+        'event': event.event,
+        'ip': event.properties.$ip ?? '',
+        'personId': event.distinct_id ?? '',
+        'siteUrl': event.properties.$current_url ?? '',
+        'city': event.properties.$geoip_city_name ?? '',
+        'country': event.properties.$geoip_country_name ?? '',
+        'countryCode': event.properties.$geoip_country_code ?? '',
+        'referrer': event.properties.$referrer ?? '',
+        'page': event.properties.page ?? '',
+        'browser': event.properties.$browser ?? '',
+        'os': event.properties.$os ?? '',
+        'lang': event.properties.$browser_language ?? '',
+        'excludedReason': event.properties.excluded_reason ?? '',
+        'sourceBucket': event.properties.source_bucket ?? '',
+        'campaign': event.properties.utm_campaign ?? ''
+    }
+})
+
+if (res.status >= 400) {
+    throw Error(f'Download counter Worker call failed: {res.status}')
+}

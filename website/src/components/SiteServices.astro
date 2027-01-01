@@ -222,6 +222,41 @@
   document.addEventListener('click', trackDownload);
   document.addEventListener('auxclick', trackDownload);
 
+  // Windows downloads go through /windows/download (functions/windows/download.js).
+  // Capture the browser click separately so on-site Windows download pings carry
+  // the visit's first referrer, UTM campaign, browser, OS, and GeoIP like Mac.
+  function trackWindowsDownload(e) {
+    const link = e.target.closest('a[href^="/windows/download"]');
+    if (!link) return;
+    const target = new URL(link.href, window.location.href);
+    const existingPlacement = target.searchParams.get('placement');
+    const source =
+      link.dataset.windowsDownloadSource ||
+      existingPlacement ||
+      (link.closest('nav') && 'nav') ||
+      (link.closest('.hero-section') && 'hero') ||
+      (link.closest('.cta-section') && 'bottom-cta') ||
+      (link.closest('footer') && 'footer') ||
+      (link.closest('.blog-cta') && 'blog-post') ||
+      'unknown';
+    if (!existingPlacement) {
+      target.searchParams.set('placement', source);
+      link.href = target.pathname + target.search;
+    }
+    if (
+      (e.type === 'click' || (e.type === 'auxclick' && e.button === 1)) &&
+      typeof window.posthog !== 'undefined'
+    ) {
+      window.posthog.capture('windows_download_clicked', {
+        app: 'enviouswispr-windows',
+        source: source,
+        page: window.location.pathname,
+      });
+    }
+  }
+  document.addEventListener('click', trackWindowsDownload);
+  document.addEventListener('auxclick', trackWindowsDownload);
+
   // #4161: a Google Play button is an Android install intent, not a Mac
   // download, so it gets its own event and never feeds download_clicked.
   // Links are prepared immediately from the current page; sessionStorage sync
