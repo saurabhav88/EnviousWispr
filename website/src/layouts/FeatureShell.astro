@@ -5,6 +5,7 @@
 import ThemedLayout from './ThemedLayout.astro';
 import '../styles/features/index.css';
 import { entryFor, webPage, breadcrumbs, featureItemList } from '../utils/features/structured-data.js';
+import { getPlatformSchemaRefs } from '../data/platforms.js';
 interface Props {
   path: string;
   title: string;
@@ -12,12 +13,26 @@ interface Props {
   activePage?: string;
   ogImage?: string;
   ogImageAlt?: string;
+  /** Optional SoftwareApplication / MobileApplication ref(s) for WebPage.about. */
+  about?: object | object[] | null;
+  /** Optional platform ids (e.g. ['mac', 'windows']) resolved via getPlatformSchemaRefs. */
+  platforms?: string[];
   /** Extra JSON-LD blocks for this page, such as /android/'s SoftwareApplication. */
   extraLd?: object[];
 }
-const { path, title, description, activePage = 'features', ogImage, ogImageAlt, extraLd = [] } = Astro.props;
+const { path, title, description, activePage = 'features', ogImage, ogImageAlt, about, platforms, extraLd = [] } = Astro.props;
 const entry = entryFor(path);
-const ld = [webPage({ path, name: entry.name, description, updated: entry.updated }), breadcrumbs(path, entry.name)];
+const resolvedAbout =
+  about !== undefined
+    ? about
+    : platforms
+      ? getPlatformSchemaRefs(platforms)
+      : entry.platforms
+        ? getPlatformSchemaRefs(entry.platforms)
+        : undefined;
+const webPageOptions = { path, name: entry.name, description, updated: entry.updated };
+if (resolvedAbout !== undefined) webPageOptions.about = resolvedAbout;
+const ld = [webPage(webPageOptions), breadcrumbs(path, entry.name)];
 if (path === '/features/') ld.push(featureItemList());
 ld.push(...extraLd);
 ---

@@ -17,12 +17,12 @@ const cards = await Promise.all(posts.map(presentPost));
 const path = archivePath(page);
 const title =
   page === 1
-    ? "EnviousWispr Blog: Mac Dictation Guides and How-Tos"
-    : `Mac Dictation Guides: Page ${page} | EnviousWispr Blog`;
+    ? "EnviousWispr Blog: AI Dictation Guides and How-Tos"
+    : `AI Dictation Guides: Page ${page} | EnviousWispr Blog`;
 const description =
   page === 1
-    ? "Guides to writing by voice, working offline, and getting more from dictation on your Mac. Explore practical workflows and stories behind EnviousWispr."
-    : `Page ${page} of the EnviousWispr blog: older guides to writing by voice, working offline, and getting more from dictation on your Mac.`;
+    ? "Guides to writing by voice, working offline, and getting more from dictation across your devices. Practical workflows and stories behind EnviousWispr."
+    : `Page ${page} of the EnviousWispr blog: practical guides to writing by voice, working offline, and getting more from dictation across your devices.`;
 const structured = JSON.stringify([
   {
     "@context": "https://schema.org",

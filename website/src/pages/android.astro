@@ -11,7 +11,7 @@ import AndroidDemo from '../components/AndroidDemo.astro';
 import FeatureFaq from '../components/features/FeatureFaq.astro';
 import DownloadClosing from '../components/DownloadClosing.astro';
 import { downloadUrl } from '../data/site-navigation.js';
-import { ANDROID_APP } from '../data/entities.js';
+import { ANDROID_APP, ANDROID_APP_REF } from '../data/entities.js';
 import { androidPaired } from '../data/cleanup-test.js';
 import '../styles/android.css';
 import cleanup from '../assets/android/transcription-3.png';
@@ -81,6 +81,7 @@ const androidApp = { '@context': 'https://schema.org', ...ANDROID_APP };
   activePage="android"
   title="EnviousWispr for Android: Free Offline AI Dictation"
   description={description}
+  about={ANDROID_APP_REF}
   extraLd={[androidApp]}
 >
   <section class="product-hero android-hero wrap">

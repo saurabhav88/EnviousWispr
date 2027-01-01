@@ -16,7 +16,7 @@ const SITE = 'https://enviouswispr.com';
  *
  * Not a style preference: both live one segment under /help/, and two dynamic
  * routes cannot both own a single segment. Emitting them together also makes
- * the namespace collision detectable — Astro errors on a duplicate path, and
+ * the namespace collision detectable: Astro errors on a duplicate path, and
  * the explicit assertion below names the offending slug first.
  */
 export async function getStaticPaths() {
@@ -128,6 +128,26 @@ const showSectionHeadings = props.kind === 'category' && sections.length > 1
   && articlesInCategory(articles, props.categorySlug).length > 4;
 const nav = article ? neighbours(articles, article) : { prev: null, next: null };
 const alsoRead = article ? related(articles, article) : [];
+
+const GITHUB_ISSUE_REPO_BY_CATEGORY: Record<string, string | null> = {
+  android: 'https://github.com/Envious-Labs-LLC/EnviousWispr-Android/issues/new',
+  windows: 'https://github.com/Envious-Labs-LLC/enviouswispr-windows/issues/new',
+  ios: null,
+};
+const DEFAULT_GITHUB_ISSUE_REPO = 'https://github.com/saurabhav88/EnviousWispr/issues/new';
+const githubIssueBase = article
+  ? (category.slug in GITHUB_ISSUE_REPO_BY_CATEGORY
+      ? GITHUB_ISSUE_REPO_BY_CATEGORY[category.slug]
+      : DEFAULT_GITHUB_ISSUE_REPO)
+  : null;
+const feedbackHelpHref = article
+  ? category.slug === 'android'
+    ? '/help/android-privacy/#feedback-you-choose-to-send'
+    : category.slug === 'windows' || category.slug === 'ios'
+      ? `/contact/?from=${article.id}`
+      : '/help/sending-feedback/'
+  : null;
+const feedbackHasDedicatedGuide = article !== null && category.slug !== 'windows' && category.slug !== 'ios';
 ---
 
 <HelpLayout
@@ -244,10 +264,34 @@ const alsoRead = article ? related(articles, article) : [];
         <section class="help-stuck">
           <h2>Still stuck?</h2>
           <p>
-            <a href="/help/sending-feedback/">Send feedback from the app</a>,{' '}
-            <a href={`/contact/?from=${article!.id}`}>contact us</a>
-            <span class="help-stuck-or">or</span>
-            <a href={`https://github.com/saurabhav88/EnviousWispr/issues/new?title=${encodeURIComponent(`Help: ${article!.data.title}`)}`} target="_blank" rel="noopener">open an issue on GitHub</a>
+            {feedbackHasDedicatedGuide ? (
+              <>
+                <a href={feedbackHelpHref!}>Send feedback from the app</a>
+                {githubIssueBase ? (
+                  <>
+                    ,{' '}
+                    <a href={`/contact/?from=${article!.id}`}>contact us</a>
+                    <span class="help-stuck-or">or</span>
+                    <a href={`${githubIssueBase}?title=${encodeURIComponent(`Help: ${article!.data.title}`)}`} target="_blank" rel="noopener">open an issue on GitHub</a>
+                  </>
+                ) : (
+                  <>
+                    <span class="help-stuck-or">or</span>
+                    <a href={`/contact/?from=${article!.id}`}>contact us</a>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <a href={feedbackHelpHref!}>Contact us</a>
+                {githubIssueBase && (
+                  <>
+                    <span class="help-stuck-or">or</span>
+                    <a href={`${githubIssueBase}?title=${encodeURIComponent(`Help: ${article!.data.title}`)}`} target="_blank" rel="noopener">open an issue on GitHub</a>
+                  </>
+                )}
+              </>
+            )}
           </p>
         </section>
       </footer>

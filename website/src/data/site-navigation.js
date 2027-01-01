@@ -9,6 +9,7 @@
 // publish a false freshness signal).
 
 import { buildStaticPlayUrl } from '../utils/play-attribution.js';
+import { getLivePlatforms } from './platforms.js';
 
 export const githubUrl = 'https://github.com/saurabhav88/EnviousWispr';
 // #2953: every on-site download goes through the /download doorway, which
@@ -175,12 +176,36 @@ export const catalog = [
     updated: '2026-12-31',
     footerLink: true,
   },
+  {
+    slug: 'downloads',
+    path: '/downloads/',
+    name: 'Downloads',
+    updated: '2027-01-01',
+    nonFeature: true,
+    footerLink: true,
+  },
 ];
 
 export const menuProducts = catalog.filter((entry) => entry.menuProduct);
 export const menuFoot = catalog.filter((entry) => entry.menuFoot);
 export const headerLinks = catalog.filter((entry) => entry.headerLink);
 export const itemList = catalog.filter((entry) => entry.slug !== 'features');
+
+// Live platforms for the header Platforms menu and footer Platforms column.
+export const platformLinks = [
+  ...getLivePlatforms().map((platform) => ({
+    id: platform.id,
+    name: platform.name,
+    href: platform.pageHref,
+    requirement: platform.requirement,
+  })),
+  {
+    id: 'downloads',
+    name: 'All Downloads',
+    href: '/downloads/',
+    requirement: 'Mac, Windows and Android',
+  },
+];
 
 // #4432: [label, path, activePage slug]. Why Offline? moved here from the top bar.
 export const resources = [

@@ -10,7 +10,7 @@ seeAlso: "on-device-vs-cloud-dictation-privacy"
 updated: 2026-12-27
 deflection: "show_but_always_send"
 ---
-EnviousWispr is a free dictation app for macOS. Your voice becomes text on your own Mac, and the audio never leaves it. There is no account and nothing to sign up for.
+EnviousWispr is a free dictation app for macOS (see also [Privacy on Windows](/help/windows-privacy/) and [Privacy on Android](/help/android-privacy/)). Your voice becomes text on your own Mac, and your audio stays on your device. There is no account and nothing to sign up for, so there is no cross-device sync: each device keeps its own history and dictionary locally.
 
 ## Does my dictation stay on my Mac?
 

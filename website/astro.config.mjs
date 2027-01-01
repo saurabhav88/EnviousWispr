@@ -83,7 +83,8 @@ const isFeatureUrl = (url) =>
   url === `${SITE}/customization/` ||
   url === `${SITE}/android/` ||
   url === `${SITE}/windows/` ||
-  url === `${SITE}/meetings/`;
+  url === `${SITE}/meetings/` ||
+  url === `${SITE}/downloads/`;
 
 export default defineConfig({
   site: SITE,

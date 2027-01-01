@@ -22,12 +22,13 @@ const SITE = 'https://enviouswispr.com';
 
 // Pages whose catalog entry has no card line of its own.
 const CATALOG_NOTES: Record<string, string> = {
-  features: 'Every feature of the free Mac app, each on its own page.',
+  features: 'Every EnviousWispr feature, each on its own page.',
   privacy: 'What cloud dictation sends away, what EnviousWispr keeps local, and what goes out only if you choose cloud text polish or cloud meeting summaries.',
   customization: 'Record key, start and stop sounds, how text lands, and the overlay position.',
-  meetings: 'EnviousMeet, built into the free Mac app: meeting notes with no bot, a transcript with who said what, and an optional summary that can run on the Mac or use your own AI account.',
+  meetings: 'EnviousMeet, built into the Mac and Windows apps: meeting notes with no bot, a transcript, and an optional summary that can run on your device or use your own AI account.',
   android: 'The free, open-source Android app on Google Play: on-device Parakeet Ultra (25 languages) and Cohere Small (14 languages) speech recognition, EG-1 Micro and S1-mini on-device AI polish, Self-Learning Dictionary, Snippets, and keep-your-own-keyboard text insertion. Android 13+, 64-bit ARM, 6 GB memory or more.',
-  windows: 'The free, open-source Windows 11 app: on-device speech recognition with Parakeet Ultra, Cohere or Whisper, EG-1 AI polish on the PC, Self-Learning Dictionary, Snippets, Transcribe a File and searchable History. 64-bit Intel or AMD.',
+  windows: 'The free, open-source Windows 11 app: on-device speech recognition with Parakeet Ultra, Cohere or Whisper, EG-1 AI polish on the PC, EnviousMeet Beta (mic and system loopback), Screen Awareness, Self-Learning Dictionary, Snippets, File Transcription and searchable History. 64-bit Intel or AMD.',
+  downloads: 'Download EnviousWispr free for Mac (DMG or Homebrew Cask), Windows 11 (installer), or Android (Google Play).',
 };
 
 const COMPARISONS: [string, string, string][] = [
@@ -47,6 +48,7 @@ const COMPARISONS: [string, string, string][] = [
   ['vox', 'vs Vox', 'Two Mac dictation apps compared.'],
   ['juno', 'vs Juno', 'Two Mac dictation apps compared.'],
   ['willow-voice', 'vs Willow Voice', 'A free on-device alternative to a cloud-first subscription.'],
+  ['openwhispr', 'vs OpenWhispr', 'Two free, open-source dictation apps compared on AI polish, privacy, platforms, and cleanup benchmarks.'],
   ['openwispr', 'vs OpenWispr (Android)', 'Two free, on-device Android dictation apps compared on EG-1 Micro vs Qwen3-0.6B cleanup, Snippets, selection rewrite, and licenses.'],
   ['futo-voice-input', 'vs FUTO Voice Input', 'Offline Android dictation with EG-1 Micro AI polish and Gboard/Samsung Keyboard compatibility versus transcription-only FUTO Voice Input.'],
   ['otter-ai', 'vs Otter.ai', 'Meetings recorded on your Mac with no bot, plus dictation, versus a cloud meeting service.'],
@@ -76,16 +78,16 @@ export async function GET() {
   const out: string[] = [
     '# EnviousWispr',
     '',
-    `> Free, private voice-to-text for macOS, Windows 11 and Android. Hold a keybind on Mac or Windows, or tap the floating bubble beside your keyboard on Android, speak, and polished text lands where you type. On Mac, transcription runs on-device with Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages). Optional AI polish on Mac is led by EG-1 (our own custom dictation model in three sizes, scoring up to 96.8% on our public 1,462-dictation English benchmark at https://enviouswispr.com/benchmarks/), alongside Apple Intelligence, S1-mini, local or hosted Ollama, and OpenAI (ChatGPT Plus or Pro plan or API key), Gemini, and Claude under your own account. On Android (Google Play: https://play.google.com/store/apps/details?id=com.envi.wispr), transcription runs on-device with Parakeet Ultra (25 European languages) or Cohere Small (14 languages), and AI polish runs on your phone with our EG-1 Micro model (92.4% on our Mac cleanup test; ${androidPaired.englishPct}% English and ${androidPaired.otherLangsPct}% across ${androidPaired.otherLangsCount} other languages in our paired test of the Android models) or S1-mini, plus Self-Learning Dictionary, Snippets, and keep-your-own-keyboard insertion. EnviousMeet, built into the Mac app, records calls and in-person meetings with no bot and writes a transcript and AI summary on your Mac with EG-M, Apple Intelligence, or local Ollama, or with a cloud summary engine you choose. No account, no subscription. Free download.`,
+    `> Free, private voice-to-text for macOS, Windows 11 and Android. Your audio stays on your device. Hold a keybind on Mac or Windows, or tap the floating bubble beside your keyboard on Android, speak, and polished text lands where you type. On Mac, transcription runs on-device with Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages). Optional AI polish on Mac is led by EG-1 (our own custom dictation model in three sizes, scoring up to 96.8% on our public 1,462-dictation English benchmark at https://enviouswispr.com/benchmarks/), alongside Apple Intelligence, S1-mini, local or hosted Ollama, and OpenAI (ChatGPT Plus or Pro plan or API key), Gemini, and Claude under your own account. On Windows 11 (https://enviouswispr.com/windows/), transcription runs on-device with Parakeet Ultra (25 languages), Cohere Large or Small (14 languages), or Whisper (99+ languages), paired with EG-1, EG-1 Mini, EG-1 Micro, local or hosted Ollama, or cloud AI polish, EnviousMeet Beta (mic and system loopback with Ollama or cloud summaries), File Transcription, Screen Awareness, Live Preview, custom dictionary, snippets, and history. On Android (Google Play: https://play.google.com/store/apps/details?id=com.envi.wispr), transcription runs on-device with Parakeet Ultra (25 European languages) or Cohere Small (14 languages), and AI polish runs on your phone with our EG-1 Micro model (92.4% on our Mac cleanup test; ${androidPaired.englishPct}% English and ${androidPaired.otherLangsPct}% across ${androidPaired.otherLangsCount} other languages in our paired test of the Android models) or S1-mini, plus Self-Learning Dictionary, Contacts import, Snippets, and keep-your-own-keyboard insertion. EnviousMeet, built into the Mac and Windows apps, records calls and in-person meetings with no bot and writes a transcript and AI summary on your device (Mac adds Note Apps export to Obsidian, Notion and Apple Notes, plus speaker labels on File Transcription). EnviousWispr for iPhone is in pre-release development. No account, no subscription. Free download.`,
     '',
     'Maker: Envious Labs LLC (Connecticut, USA). Founder: Saurabh Vaish.',
     'License: Mac, Windows and Android apps are open source under GNU General Public License v3 (GPLv3) on GitHub; EG-1, EG-1 Mini, and EG-1 Micro are Envious Labs\' own free on-device models under the EG-1 Community Model License.',
-    'Platform: macOS 14 (Sonoma) or later, Apple Silicon only (https://github.com/saurabhav88/EnviousWispr). Android app: Android 13 or later, 64-bit ARM, 6 GB memory or more (Google Play com.envi.wispr, source at https://github.com/Envious-Labs-LLC/EnviousWispr-Android). Windows app: Windows 11, 64-bit Intel or AMD (https://enviouswispr.com/windows/, source at https://github.com/Envious-Labs-LLC/enviouswispr-windows). Pre-release development repo: iPhone (https://github.com/Envious-Labs-LLC/EnviousWispr-iOS).',
+    'Platform: macOS 14 (Sonoma) or later, Apple Silicon only (https://github.com/saurabhav88/EnviousWispr). Windows app: Windows 11, 64-bit Intel or AMD (https://enviouswispr.com/windows/, source at https://github.com/Envious-Labs-LLC/enviouswispr-windows). Android app: Android 13 or later, 64-bit ARM, 6 GB memory or more (Google Play com.envi.wispr, source at https://github.com/Envious-Labs-LLC/EnviousWispr-Android). Pre-release development: iPhone (internal TestFlight development only; not yet on the App Store).',
     `Last-updated: ${lastUpdated}`,
     '',
     '## Product',
     '',
-    line('Homepage', '/', 'Download, core value proposition, system requirements (Apple Silicon, macOS 14+).'),
+    line('Homepage', '/', 'Download, core value proposition, and system requirements for Mac, Windows 11 and Android.'),
     line('Local speech to text on Mac', '/speech-to-text-mac/', 'How on-device transcription works on Apple Silicon: models, latency, offline behaviour and limits.'),
     line('Compare to alternatives', '/compare/', 'Side-by-side price, privacy and AI cleanup comparisons, plus the full comparison directory.'),
     line('Cleanup test results', '/benchmarks/', 'Our own test of dictation cleanup models from EnviousWispr and other apps, with scores by skill and language, setup and limits.'),
@@ -130,7 +132,9 @@ export async function GET() {
     line('Contact', '/contact/'),
     line('Privacy policy', '/privacy-policy/'),
     line('Terms of service', '/terms-of-service/'),
-    '- [GitHub repository](https://github.com/saurabhav88/EnviousWispr): Open source under GPLv3.',
+    '- [GitHub (Mac)](https://github.com/saurabhav88/EnviousWispr): Mac app source code, open source under GPLv3.',
+    '- [GitHub (Windows)](https://github.com/Envious-Labs-LLC/enviouswispr-windows): Windows app source code, open source under GPLv3.',
+    '- [GitHub (Android)](https://github.com/Envious-Labs-LLC/EnviousWispr-Android): Android app source code, open source under GPLv3.',
     '',
   );
 
