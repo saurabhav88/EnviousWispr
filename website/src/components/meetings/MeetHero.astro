@@ -32,8 +32,8 @@ const heroVars = `--hero-light:url(${art.light[1].src});--hero-dark:url(${art.da
   <div class="demo">
     <div class="vframe">
       {/* No src here: scripts/meetings/index.js sets the file once the film is near the screen, so a visitor who never scrolls to it downloads none of the 2.4 MB. It starts silent; the button plays it from the start with the voice. */}
-      <video id="heroVideo" muted loop controls playsinline preload="none" poster="/film/enviousmeet-tour.jpg" aria-label="EnviousMeet film: it offers to take notes on a Zoom call, shows the live words of each speaker, then the finished summary."><track kind="captions" src="/film/enviousmeet-tour.vtt" srclang="en" label="English" /></video>
-      <noscript><style>#heroVideo{display:none}</style><video src="/film/enviousmeet-tour.mp4" controls playsinline preload="none" poster="/film/enviousmeet-tour.jpg" aria-label="EnviousMeet film: it offers to take notes on a Zoom call, shows the live words of each speaker, then the finished summary."><track kind="captions" src="/film/enviousmeet-tour.vtt" srclang="en" label="English" /></video></noscript>
+      <video id="heroVideo" muted loop controls playsinline preload="none" poster="/film/enviousmeet-tour.jpg" aria-label="EnviousMeet film: it offers to take notes on a Zoom call, shows the live words of each speaker, then the finished summary."></video>
+      <noscript><style>#heroVideo{display:none}</style><video src="/film/enviousmeet-tour.mp4" controls playsinline preload="none" poster="/film/enviousmeet-tour.jpg" aria-label="EnviousMeet film: it offers to take notes on a Zoom call, shows the live words of each speaker, then the finished summary."></video></noscript>
     </div>
     <div class="vbar">
       <button type="button" class="vsound" id="heroSound" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.7 7.7 0 0 1 0 11" /></svg>Play with sound</button>

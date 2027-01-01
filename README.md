@@ -32,7 +32,7 @@
 
 ---
 
-https://github.com/user-attachments/assets/b5c82e3f-3044-4095-8e78-0d2fa27b3832
+https://github.com/user-attachments/assets/9c89a06d-ee9c-41ce-8c99-2bf1f0bed356
 
 *The narration is an AI version of founder Saurabh Vaish's own voice. In the GitHub mobile app? Watch the [80-second feature film](https://enviouswispr.com/film/enviouswispr-features.mp4) or explore the [interactive feature demos](https://enviouswispr.com/features/).*
 
@@ -71,7 +71,7 @@ Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_r
 
 ## EnviousMeet
 
-https://github.com/user-attachments/assets/e1744b9c-4be8-409f-98e1-64d22023aed0
+https://github.com/user-attachments/assets/656266af-c2be-476c-963b-f97db8552888
 
 *The narration is an AI version of founder Saurabh Vaish's own voice. In the GitHub mobile app? Watch the [EnviousMeet film](https://enviouswispr.com/film/enviousmeet-tour.mp4) or visit the [EnviousMeet page](https://enviouswispr.com/meetings/?utm_source=github&utm_medium=referral&utm_campaign=enviousmeet-readme).*
 
