@@ -112,7 +112,7 @@ const helpTitles = Object.fromEntries((await getHelpArticles()).map((a) => [a.id
       Looking for a quick answer? <a href="/help/">Search the help centre</a>.
     </p>
     <p class="contact-help-callout">
-      Already using EnviousWispr? Use Send Feedback inside the app on Mac, Windows, or Android, or <a href="/help/sending-feedback/">see how in-app feedback works</a>.
+      Already using EnviousWispr? Use Send Feedback inside the app on Mac, Windows, or Android, or read the <a href="/help/sending-feedback/">Mac feedback instructions</a>.
     </p>
   </div>
 </section>
@@ -181,14 +181,14 @@ const helpTitles = Object.fromEntries((await getHelpArticles()).map((a) => [a.id
     btn.textContent = 'Sending...';
 
     try {
-      const platform = form.elements.namedItem('platform')?.value?.trim() || '';
-      const messageText = platform ? `Platform: ${platform}\n\n${form.message.value}` : form.message.value;
+      const platform = form.elements.namedItem('platform')?.value || '';
       const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: form.email.value,
-          message: messageText,
+          platform,
+          message: form.message.value,
           turnstileToken: token,
         }),
       });

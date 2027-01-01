@@ -674,7 +674,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     flex: 1;
     min-width: 0;
     justify-content: center;
-    gap: 24px;
+    gap: 20px;
     margin-left: 0;
     font-size: 16px;
   }
@@ -764,7 +764,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     padding: 0 14px;
   }
   html[data-nav-js] .chrome-header .main-nav {
-    gap: 14px;
+    gap: 10px;
   }
   html[data-nav-js] .chrome-header .nav-trigger,
   html[data-nav-js] .chrome-header .nav-link {

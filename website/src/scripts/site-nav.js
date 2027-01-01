@@ -96,7 +96,6 @@ export function install(doc = document, win = typeof window !== 'undefined' ? wi
       'click',
       (event) => {
         if (event.target?.closest?.('a[href]')) {
-          closeAllPanels();
           setMobile(false);
         }
       },
