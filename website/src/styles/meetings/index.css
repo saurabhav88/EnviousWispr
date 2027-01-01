@@ -56,8 +56,14 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
   linear-gradient(90deg, color-mix(in srgb, var(--bg) 78%, transparent), color-mix(in srgb, var(--bg) 55%, transparent) 30%, color-mix(in srgb, var(--bg) 15%, transparent) 55%, transparent 70%),
   linear-gradient(180deg, color-mix(in srgb, var(--bg) 45%, transparent), transparent 22%),
   linear-gradient(0deg, var(--bg), color-mix(in srgb, var(--bg) 60%, transparent) 10%, transparent 22%); }
-.vframe { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--bg2); box-shadow: 0 30px 80px #00000066; aspect-ratio: 4 / 3; max-width: 100%; }
+.vframe { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--bg2); box-shadow: 0 30px 80px #00000066; aspect-ratio: 16 / 9; max-width: 100%; }
 .vframe video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vbar { display: flex; align-items: center; justify-content: center; gap: 14px; width: fit-content; max-width: 100%; min-height: 56px; margin: 14px auto 0; padding: 8px 18px 8px 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.vbar p { font-size: 13px; line-height: 1.4; color: var(--body); text-wrap: balance; }
+.vsound { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 40px; padding: 0 14px 0 11px; border: 0; border-radius: 12px; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.vsound[hidden] { display: none; }
+.vsound[hidden] + p { padding-left: 10px; }
+.vsound svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hero-grid { position: relative; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; }
 .eyebrow { display: inline-flex; align-items: center; gap: 12px; font-size: 12.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--body); }
 .eyebrow.rule::after { content: ""; width: 54px; height: 1px; background: var(--muted); opacity: .6; }

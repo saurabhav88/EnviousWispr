@@ -6,6 +6,8 @@
 /windows/update.json https://github.com/Envious-Labs-LLC/enviouswispr-windows/releases/latest/download/update.json 302
 # Tools that probe the default sitemap path find the real index.
 /sitemap.xml /sitemap-index.xml 301
+# The old EnviousMeet clip was linked from the GitHub README; the film took its place.
+/meetings/enviousmeet-demo.mp4 /film/enviousmeet-tour.mp4 301
 /pricing / 301
 /pricing/ / 301
 /changelog https://github.com/saurabhav88/EnviousWispr/releases 302
