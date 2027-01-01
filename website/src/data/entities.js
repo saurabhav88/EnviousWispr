@@ -37,6 +37,24 @@ export const APP_REF = {
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
 };
 
+export const WINDOWS_APP_REF = {
+  '@type': 'SoftwareApplication',
+  '@id': WINDOWS_APP_ID,
+  name: 'EnviousWispr for Windows',
+  operatingSystem: 'Windows 11',
+  applicationCategory: 'ProductivityApplication',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+
+export const ANDROID_APP_REF = {
+  '@type': 'MobileApplication',
+  '@id': ANDROID_APP_ID,
+  name: 'EnviousWispr: Voice to Text',
+  operatingSystem: 'Android 13+',
+  applicationCategory: 'ProductivityApplication',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+
 /**
  * EnviousWispr for Android (#4161, #4171), the full node: published on the homepage
  * beside the Mac app and on /android/, under one @id. Name, requirement and wording

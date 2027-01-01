@@ -1,0 +1,348 @@
+---
+// /downloads/: central download hub for all publicly released platforms (Mac, Windows, Android).
+// Strictly gated by platforms.js: iPhone appears only as a plain non-linked pre-release note
+// while platforms.ios.isLive === false.
+import FeatureShell from '../layouts/FeatureShell.astro';
+import DownloadButton from '../components/features/DownloadButton.astro';
+import WindowsButton from '../components/WindowsButton.astro';
+import PlayButton from '../components/PlayButton.astro';
+import DownloadClosing from '../components/DownloadClosing.astro';
+import { PLATFORMS, getPlatformSchemaRefs } from '../data/platforms.js';
+
+const title = 'Download EnviousWispr Free for Mac, Windows & Android';
+const description =
+  'Download EnviousWispr free for Mac, Windows 11, and Android. On-device speech recognition and AI polish with no account, subscription, or voice upload.';
+const about = getPlatformSchemaRefs();
+
+const macRepo = 'https://github.com/saurabhav88/EnviousWispr';
+const windowsRepo = 'https://github.com/Envious-Labs-LLC/enviouswispr-windows';
+const androidRepo = 'https://github.com/Envious-Labs-LLC/EnviousWispr-Android';
+---
+
+<FeatureShell
+  path="/downloads/"
+  activePage="downloads"
+  title={title}
+  description={description}
+  about={about}
+>
+  <section class="hero center wrap downloads-hero">
+    <span class="page-label">Downloads</span>
+    <h1>Download EnviousWispr<br /><span class="accent-ink">for your devices.</span></h1>
+    <p>
+      Free, private voice-to-text for Mac, Windows 11, and Android. Your audio stays on your device, with no account and no subscription.
+    </p>
+    <nav class="downloads-jump" aria-label="Jump to platform">
+      <a href="#mac">Mac</a>
+      <a href="#windows">Windows</a>
+      <a href="#android">Android</a>
+    </nav>
+  </section>
+
+  <section class="wrap downloads-grid" aria-label="Available platforms">
+    <article class="downloads-card" id="mac" aria-labelledby="mac-title">
+      <div class="downloads-card-head">
+        <span class="downloads-tag">Desktop</span>
+        <h2 id="mac-title">EnviousWispr for Mac</h2>
+        <p class="downloads-req">{PLATFORMS.mac.requirement}</p>
+      </div>
+      <div class="downloads-cta">
+        <DownloadButton source="downloads" />
+      </div>
+      <div class="downloads-brew">
+        <span class="downloads-brew-label">Or install with Homebrew:</span>
+        <div class="downloads-brew-box">
+          <code id="downloads-brew-code">brew install --cask enviouswispr</code>
+          <button class="text-button" id="downloads-brew-copy" type="button" hidden>Copy</button>
+        </div>
+        <small class="downloads-brew-status" role="status" id="downloads-brew-status"></small>
+      </div>
+      <ul class="downloads-list">
+        <li><strong>Speech models:</strong> Parakeet Ultra (25 languages), Cohere Large and Small (14 languages), and Whisper Large v3 Turbo (99+ languages).</li>
+        <li><strong>AI polish:</strong> EG-1, EG-1 Mini, EG-1 Micro, S1-mini, Apple Intelligence (macOS 26+), Ollama, or your own Cloud key.</li>
+        <li><strong>Built-in tools:</strong> EnviousMeet Beta (EG-M, Apple Intelligence, Ollama, or Cloud summaries; export to Obsidian, Notion, and Apple Notes), File Transcription (speaker labels, SRT/VTT), Screen Awareness, Live Preview, Paste Last Dictation (<code>Ctrl+Cmd+V</code>), Self-Learning Dictionary, Snippets, History, and Profiles.</li>
+      </ul>
+      <div class="downloads-links">
+        <a class="text-link" href="/features/">Explore features <span aria-hidden="true">→</span></a>
+        <a class="text-link" href="/meetings/">EnviousMeet <span aria-hidden="true">→</span></a>
+        <a class="text-link" href={macRepo} target="_blank" rel="noopener">Mac source (GPLv3) ↗</a>
+      </div>
+    </article>
+
+    <article class="downloads-card" id="windows" aria-labelledby="windows-title">
+      <div class="downloads-card-head">
+        <span class="downloads-tag">Desktop</span>
+        <h2 id="windows-title">EnviousWispr for Windows</h2>
+        <p class="downloads-req">{PLATFORMS.windows.requirement}</p>
+      </div>
+      <div class="downloads-cta">
+        <WindowsButton source="downloads" />
+      </div>
+      <ul class="downloads-list">
+        <li><strong>Speech models:</strong> Parakeet Ultra (25 languages), Cohere Large and Small (14 languages), and Whisper (99+ languages).</li>
+        <li><strong>AI polish:</strong> EG-1, EG-1 Mini, EG-1 Micro, Ollama, or your own Cloud key.</li>
+        <li><strong>Built-in tools:</strong> EnviousMeet Beta (microphone and system loopback with Ollama or Cloud summaries), File Transcription, Screen Awareness, Live Preview, Paste Last Dictation (<code>Alt+Shift+Z</code>), mouse side button trigger, Fast Bluetooth Mode, Custom Dictionary, Snippets, and History.</li>
+      </ul>
+      <div class="downloads-links">
+        <a class="text-link" href="/windows/">Windows overview <span aria-hidden="true">→</span></a>
+        <a class="text-link" href={windowsRepo} target="_blank" rel="noopener">Windows source (GPLv3) ↗</a>
+      </div>
+    </article>
+
+    <article class="downloads-card" id="android" aria-labelledby="android-title">
+      <div class="downloads-card-head">
+        <span class="downloads-tag">Phone</span>
+        <h2 id="android-title">EnviousWispr for Android</h2>
+        <p class="downloads-req">{PLATFORMS.android.requirement}</p>
+      </div>
+      <div class="downloads-cta">
+        <PlayButton source="downloads" label="Get it on Google Play" />
+      </div>
+      <ul class="downloads-list">
+        <li><strong>Speech models:</strong> Parakeet Ultra (25 languages) and Cohere Small (14 languages).</li>
+        <li><strong>AI polish:</strong> EG-1 Micro, S1-mini, or your own Cloud key.</li>
+        <li><strong>Built-in tools:</strong> Keep your own keyboard (floating voice bubble beside Gboard, Samsung Keyboard, or any keyboard), Self-Learning Dictionary, Contacts import, Snippets, and History.</li>
+      </ul>
+      <div class="downloads-links">
+        <a class="text-link" href="/android/">Android overview <span aria-hidden="true">→</span></a>
+        <a class="text-link" href={androidRepo} target="_blank" rel="noopener">Android source (GPLv3) ↗</a>
+      </div>
+    </article>
+  </section>
+
+  <section class="wrap downloads-notes" aria-label="iPhone status, privacy, and licensing">
+    <div class="downloads-note-card">
+      <h3>iPhone</h3>
+      <p>EnviousWispr for iPhone is in pre-release development.</p>
+    </div>
+    <div class="downloads-note-card">
+      <h3>Privacy and local storage</h3>
+      <p>
+        Your audio stays on your device. There is no account and no cross-device sync, so each device stores its own History and Dictionary locally. Read more in our <a class="text-link" href="/why-offline/">privacy guide</a> and <a class="text-link" href="/privacy-policy/">privacy policy</a>.
+      </p>
+    </div>
+    <div class="downloads-note-card">
+      <h3>Open-source apps and model licenses</h3>
+      <p>
+        The EnviousWispr apps for Mac, Windows, and Android are open source under GPLv3. EG-1, EG-1 Mini, and EG-1 Micro are Envious Labs' own free on-device models distributed under the EG-1 Community Model License.
+      </p>
+    </div>
+  </section>
+
+  <DownloadClosing
+    source="downloads-closing"
+    android="button"
+    description="Free, private dictation for Mac, Windows and Android. No account. No subscription."
+  />
+</FeatureShell>
+
+<style>
+  .downloads-hero {
+    padding-bottom: 36px;
+  }
+  .downloads-jump {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 26px;
+  }
+  .downloads-jump a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 18px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    transition: border-color 0.18s, color 0.18s, background 0.18s;
+  }
+  .downloads-jump a:hover {
+    border-color: var(--accent);
+    background: var(--soft);
+    color: var(--accent);
+  }
+  .downloads-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    padding-bottom: 48px;
+  }
+  .downloads-card {
+    display: flex;
+    flex-direction: column;
+    padding: 28px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--card);
+    scroll-margin-top: 112px;
+  }
+  .downloads-tag {
+    display: inline-block;
+    padding: 4px 11px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--body);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .downloads-card h2 {
+    margin-top: 14px;
+    font-size: 26px;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+  }
+  .downloads-req {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .downloads-cta {
+    margin-top: 22px;
+  }
+  .downloads-cta :global(.button) {
+    width: 100%;
+  }
+  .downloads-cta :global(.download-pc) {
+    display: block;
+    width: 23px;
+    height: 23px;
+    flex-shrink: 0;
+  }
+  .downloads-brew {
+    margin-top: 18px;
+  }
+  .downloads-brew-label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--body);
+    font-size: 13px;
+  }
+  .downloads-brew-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--surface);
+  }
+  .downloads-brew-box code {
+    flex: 1;
+    min-width: 0;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, monospace;
+    overflow-wrap: anywhere;
+  }
+  .downloads-brew-box .text-button {
+    border: 0;
+    font-weight: 600;
+    min-height: 36px;
+    padding: 4px 6px;
+    flex-shrink: 0;
+  }
+  .downloads-brew-status {
+    display: block;
+    min-height: 18px;
+    margin-top: 5px;
+    color: var(--accent);
+    font-size: 12px;
+  }
+  .downloads-list {
+    display: grid;
+    gap: 12px;
+    margin: 22px 0 0;
+    padding: 20px 0 0;
+    border-top: 1px solid var(--line);
+    list-style: none;
+    color: var(--body);
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .downloads-list strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .downloads-list code {
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    font: 13px/1.4 ui-monospace, SFMono-Regular, monospace;
+  }
+  .downloads-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: auto;
+    padding-top: 22px;
+  }
+  .downloads-notes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    padding-bottom: 72px;
+  }
+  .downloads-note-card {
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--surface);
+  }
+  .downloads-note-card h3 {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .downloads-note-card p {
+    margin-top: 10px;
+    color: var(--body);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .downloads-note-card .text-link {
+    min-height: auto;
+    font-size: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 1050px) {
+    .downloads-grid,
+    .downloads-notes {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 600px) {
+    .downloads-card,
+    .downloads-note-card {
+      padding: 22px;
+    }
+    .downloads-notes {
+      padding-bottom: 48px;
+    }
+  }
+</style>
+
+<script>
+  const copy = document.getElementById('downloads-brew-copy');
+  const code = document.getElementById('downloads-brew-code');
+  const status = document.getElementById('downloads-brew-status');
+  if (copy && code && status) {
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? '');
+        status.textContent = 'Copied to clipboard.';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        status.textContent = 'Command selected. Copy it with your keyboard.';
+      }
+    });
+    copy.hidden = false;
+  }
+</script>

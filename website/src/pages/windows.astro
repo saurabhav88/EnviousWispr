@@ -13,7 +13,7 @@ import PrivacyRoutes from '../components/windows/PrivacyRoutes.astro';
 import WindowsFaq from '../components/windows/WindowsFaq.astro';
 import DownloadClosing from '../components/DownloadClosing.astro';
 import { downloadUrl } from '../data/site-navigation.js';
-import { WINDOWS_APP } from '../data/entities.js';
+import { WINDOWS_APP, WINDOWS_APP_REF } from '../data/entities.js';
 import { heroArt } from '../utils/home/hero-art.js';
 import '../styles/android.css';
 import '../styles/windows.css';
@@ -32,6 +32,7 @@ const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
   activePage="windows"
   title="EnviousWispr for Windows 11: Free Private AI Dictation"
   description={description}
+  about={WINDOWS_APP_REF}
   extraLd={[windowsApp]}
 >
   <section class="windows-room" style={room}>

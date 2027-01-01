@@ -13,7 +13,7 @@ const contactPageJsonLd = JSON.stringify({
   "@context": "https://schema.org",
   "@type": "ContactPage",
   "name": "Contact EnviousWispr",
-  "description": "Send us feedback, report a bug, or ask a question about EnviousWispr.",
+  "description": "Send feedback, report a bug, or ask a question about EnviousWispr for Mac, Windows, and Android. We read every note and reply within 24 hours.",
   "url": `${siteUrl}/contact/`,
   "isPartOf": { "@type": "WebSite", "url": siteUrl, "name": "EnviousWispr" },
   "publisher": {
@@ -44,7 +44,7 @@ const helpTitles = Object.fromEntries((await getHelpArticles()).map((a) => [a.id
 
 <BaseLayout
   title="Contact | EnviousWispr"
-  description="Send us feedback, report a bug, or ask a question about EnviousWispr."
+  description="Send feedback, report a bug, or ask a question about EnviousWispr for Mac, Windows, and Android. We read every note and reply within 24 hours."
   activePage="contact"
   canonicalPath="/contact/"
 >
@@ -112,7 +112,7 @@ const helpTitles = Object.fromEntries((await getHelpArticles()).map((a) => [a.id
       Looking for a quick answer? <a href="/help/">Search the help centre</a>.
     </p>
     <p class="contact-help-callout">
-      Already using EnviousWispr? Click the bug button beside Record in the app to <a href="/help/sending-feedback/">send feedback without leaving it</a>.
+      Already using EnviousWispr? Use Send Feedback inside the app on Mac, Windows, or Android, or <a href="/help/sending-feedback/">see how in-app feedback works</a>.
     </p>
   </div>
 </section>
@@ -126,6 +126,16 @@ const helpTitles = Object.fromEntries((await getHelpArticles()).map((a) => [a.id
     <div class="form-group">
       <label class="form-label" for="email">Your email</label>
       <input class="form-input" type="email" id="email" name="email" placeholder="you@example.com" required />
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="platform">Platform or topic</label>
+      <select class="form-input" id="platform" name="platform">
+        <option value="">General / All platforms</option>
+        <option value="Mac">Mac</option>
+        <option value="Windows">Windows</option>
+        <option value="Android">Android</option>
+        <option value="iPhone (TestFlight)">iPhone (pre-release TestFlight)</option>
+      </select>
     </div>
     <div class="form-group">
       <label class="form-label" for="message">Message</label>
@@ -171,12 +181,14 @@ const helpTitles = Object.fromEntries((await getHelpArticles()).map((a) => [a.id
     btn.textContent = 'Sending...';
 
     try {
+      const platform = form.elements.namedItem('platform')?.value?.trim() || '';
+      const messageText = platform ? `Platform: ${platform}\n\n${form.message.value}` : form.message.value;
       const res = await fetch('/api/feedback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: form.email.value,
-          message: form.message.value,
+          message: messageText,
           turnstileToken: token,
         }),
       });

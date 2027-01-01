@@ -3,7 +3,7 @@
 // tagline, the catalog links, Blog, Help and GitHub, then the legal line. The mock's
 // footer has no download link. The homepage passes motionControl so its
 // existing "Pause motion" control keeps rendering there.
-import { footerLinks, githubUrl } from '../data/site-navigation.js';
+import { githubUrl, platformLinks } from '../data/site-navigation.js';
 
 interface Props {
   motionControl?: boolean;
@@ -18,9 +18,39 @@ const year = new Date().getFullYear();
       <a class="chrome-brand" href="/" aria-label="EnviousWispr home"><span>EnviousWispr</span></a>
       <p>Free apps for Mac, Windows and Android.</p>
     </div>
-    <nav class="chrome-footer-links" aria-label="Footer">
-      {footerLinks.map(([label, href]) => <a href={href}>{label}</a>)}
-      <a href={githubUrl} target="_blank" rel="noopener">GitHub ↗</a>
+    <nav class="chrome-footer-columns" aria-label="Footer">
+      <div class="chrome-footer-col">
+        <p class="chrome-footer-heading">Platforms</p>
+        <ul>
+          {
+            platformLinks.map((platform) => (
+              <li>
+                <a href={platform.href}>{platform.name}</a>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+      <div class="chrome-footer-col">
+        <p class="chrome-footer-heading">Product</p>
+        <ul>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/meetings/">EnviousMeet</a></li>
+          <li><a href="/customization/">Make it yours</a></li>
+          <li><a href="/compare/">Compare</a></li>
+          <li><a href="/benchmarks/">Benchmarks</a></li>
+        </ul>
+      </div>
+      <div class="chrome-footer-col">
+        <p class="chrome-footer-heading">Resources</p>
+        <ul>
+          <li><a href="/why-offline/">Why Offline?</a></li>
+          <li><a href="/blog/">Blog</a></li>
+          <li><a href="/help/">Help</a></li>
+          <li><a href="/contact/">Contact</a></li>
+          <li><a href={githubUrl} target="_blank" rel="noopener">GitHub ↗</a></li>
+        </ul>
+      </div>
     </nav>
     <span class="chrome-footer-legal"
       >© {year} Envious Labs · GPLv3 app <a href="/privacy-policy/">Privacy</a>
