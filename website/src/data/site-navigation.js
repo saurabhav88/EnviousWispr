@@ -172,7 +172,7 @@ export const catalog = [
     slug: 'meetings',
     path: '/meetings/',
     name: 'EnviousMeet',
-    updated: '2026-12-25',
+    updated: '2026-12-31',
     footerLink: true,
   },
 ];

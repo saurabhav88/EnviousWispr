@@ -1,4 +1,4 @@
-// EnviousMeet page (#4432): FAQ, card cycler, hero video theme swap, lotus fit. Ported from the mock-up.
+// EnviousMeet page (#4432): FAQ, card cycler, hero film, lotus fit. Ported from the mock-up.
 
 
 
@@ -88,41 +88,28 @@ function cycler(items, onShow, ms, holder) {
 })();
 
 (function video() {
-  var v = document.getElementById('heroVideo');
-  if (!v) return;
-  var mq = window.matchMedia('(prefers-color-scheme: light)');
-  var started = false, near = false;
-  function pick() {
-    var forced = document.documentElement.getAttribute('data-theme');
-    var light = forced ? forced === 'light' : mq.matches;
-    var poster = light ? '/meetings/enviousmeet-poster.jpg' : '/meetings/enviousmeet-poster-dark.jpg';
-    if (v.getAttribute('poster') !== poster) v.setAttribute('poster', poster);
-    if (!started) return;
-    var src = light ? '/meetings/enviousmeet-demo.mp4' : '/meetings/enviousmeet-demo-dark.mp4';
-    if (v.getAttribute('src') !== src) {
-      v.setAttribute('src', src); v.load(); if (near && !reduce && !saveData) v.play().catch(function () {});
-    }
-  }
-  /* The clip (2.4 MB) loads only once the video is near the screen. With reduced motion, or with the
-     browser's data saver on, it gets controls and preload="none" keeps it from downloading until the
-     visitor presses play. */
-  var saveData = !!(navigator.connection && navigator.connection.saveData);
-  function start() { if (started) return; started = true; pick(); }
-  pick();
-  if (mq.addEventListener) mq.addEventListener('change', pick);
-  new MutationObserver(pick).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  if (reduce || saveData) { v.controls = true; start(); }
+  var v = document.getElementById('heroVideo'), b = document.getElementById('heroSound');
+  if (!v || !b) return;
+  /* The film (2.4 MB) loads only once it is near the screen, and then plays silent. With reduced motion, or
+     with the browser's data saver on, preload="none" keeps it from downloading until the visitor presses play. */
+  var calm = reduce || !!(navigator.connection && navigator.connection.saveData);
+  /* ours: the page starts and pauses the silent film. It ends when the visitor pauses it or turns the sound on. */
+  var ours = !calm, near = false;
+  function load() { if (!v.getAttribute('src')) v.setAttribute('src', '/film/enviousmeet-tour.mp4'); }
+  function play() { load(); v.play().catch(function () {}); }
+  b.hidden = false;
+  b.addEventListener('click', function () { load(); v.muted = false; v.currentTime = 0; play(); v.focus(); });
+  v.addEventListener('volumechange', function () { if (!v.muted && v.volume > 0) { ours = false; v.loop = false; b.hidden = true; } });
+  v.addEventListener('pause', function () { if (near) ours = false; });
+  if (calm) load();
   else if ('IntersectionObserver' in window) {
-    /* The observer stays connected: the clip pauses off screen and resumes on return, as a native
-       autoplay video does in Safari. A theme switch while it is off screen swaps the file but only
-       plays it once it is near the screen again. */
+    /* The film pauses off screen and resumes on return, as a native autoplay video does in Safari. */
     new IntersectionObserver(function (es) {
-      near = es.some(function (e) { return e.isIntersecting; });
-      if (near && !started) start();
-      else if (near) v.play().catch(function () {});
-      else if (started) v.pause();
+      near = es[es.length - 1].isIntersecting;
+      if (!ours) return;
+      if (near) play(); else v.pause();
     }, { rootMargin: '200px 0px' }).observe(v);
-  } else { near = true; start(); }
+  } else play();
 })();
 
 /* phones: scale the lotus to the screen */
