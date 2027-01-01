@@ -1,44 +1,66 @@
 /**
  * EnviousWispr Download-Notification Counter (#1691)
  *
- * Replaces a brittle Hog-script live PostHog query (which shared PostHog's
+ * Replaces brittle Hog-script live PostHog queries (which shared PostHog's
  * project-wide 3-concurrent-query ceiling and intermittently rendered
  * "Download #?!" in Discord) with an owned, always-fast counter. PostHog's
- * CDP destination becomes a thin relay: it POSTs the event's fields here,
- * and this Worker owns counting, retry-safe Discord delivery, and message
- * formatting.
+ * CDP destinations become thin relays: they POST event fields here, and this
+ * Worker owns counting, retry-safe Discord delivery, and message formatting.
  *
- * It counts PEOPLE, not clicks: one number and one Discord post for each new
- * person on a Mac. A repeat click, a device that cannot run the Mac app, and
- * our own preview sites never count and never post.
+ * Each track lives in its own hardcoded Durable Object instance inside the
+ * DOWNLOAD_COUNTER namespace (instance names come only from closed allowlists,
+ * never directly from a request):
+ *   - "global"             -> Mac website & doorway downloads
+ *   - "windows-downloads"  -> Windows website & doorway downloads
+ *   - "windows-first-open" -> Confirmed Windows production first app opens
  *
  * Plan (design rationale, five grounded-review rounds, all findings):
  * docs/feature-requests/issue-1691-2026-07-19-download-counter-worker.md
- *
- * The counter, the seen-before markers, and per-event Discord-delivery state all
- * live in one singleton Durable Object (`DownloadCounter`, instance name
- * always "global" for production traffic — never taken from the request).
- * A Durable Object was required, not Workers KV: KV enforces a 60s minimum
- * write TTL and 1 write/sec/key, both of which the counter's
- * read-increment-write pattern would violate under PostHog's own retry
- * bursts (grounded review round 1).
  */
 
-import { isOffsiteRedirect, qualifiesDownloadIntent } from "../../shared/download-intent.js";
+import {
+  isOffsiteRedirect,
+  isOffsiteWindowsRedirect,
+  qualifiesDownloadIntent,
+  qualifiesWindowsDownloadIntent,
+} from "../../shared/download-intent.js";
 
-const REQUIRED_EVENT_TYPES = ["download_clicked", "download_redirect"];
+const COUNTER_INSTANCES = Object.freeze({
+  mac: "global",
+  "windows-downloads": "windows-downloads",
+  "windows-first-open": "windows-first-open",
+});
+
+const EVENT_COUNTER_ROUTES = Object.freeze({
+  download_clicked: "mac",
+  download_redirect: "mac",
+  windows_download_clicked: "windows-downloads",
+  windows_download_redirect: "windows-downloads",
+  "app.launched": "windows-first-open",
+});
+
 const MAX_EVENT_ID_LEN = 200;
+const MAX_SEED_LIST_LEN = 5000;
+const MAX_SEED_ID_LEN = 256;
 
 const LEASE_MS = 15_000;
 const DISCORD_ATTEMPT_TIMEOUT_MS = 4_000;
 const MAX_RETRY_DELAY_MS = 2_000;
 
+const HOUR_MS = 60 * 60 * 1000;
+const TWENTY_FOUR_HOURS = 24;
+const SEVEN_DAY_HOURS = 168;
+const STORAGE_BATCH_LIMIT = 128;
+
 // `$os` as both senders write it: posthog-js in the browser, and
 // platformFromUserAgent in website/functions/download.js.
 const MAC_OS = "Mac OS X";
+const WINDOWS_OS = "Windows";
 // Every Cloudflare Pages preview of the website lives under this domain. The
 // public site never does.
 const PREVIEW_SITE_DOMAIN = "pages.dev";
+
+const EXCLUDED_APP_VERSION_RE = /(?:-dev|-rc|-probe)/i;
 
 // /adjust corrects the counter after the fact, e.g. robot downloads counted
 // before the doorway learned to exclude them (#4456). The bound keeps a typo
@@ -50,10 +72,7 @@ const MAX_ADJUSTMENT_ID_LEN = 100;
 // (discord-webhooks.md FACT: posting-contract). Every field folded into the
 // message is forwarded, attacker-influenceable request data (referrer, page,
 // source), so both a length cap and disabling mention parsing are required —
-// not just a formatting nicety. Without a cap, an oversized field would
-// permanently mark a real download's delivery "failed" (never retried) even
-// though the counter had already advanced; without allowed_mentions, a
-// crafted "@everyone" in a referrer would actually ping the channel.
+// not just a formatting nicety.
 const DISCORD_CONTENT_MAX_LEN = 2000;
 
 // Discord responses indicating the webhook URL/token itself is wrong, stale,
@@ -63,13 +82,7 @@ const DISCORD_CONTENT_MAX_LEN = 2000;
 const WEBHOOK_CONFIG_ERROR_STATUSES = new Set([401, 403, 404]);
 
 // Delivery records are retained (not pruned after minutes) specifically to
-// preserve retry-safety — see the design note at their write site. But
-// "retained" must not mean "forever, unbounded": 90 days is far longer than
-// any realistic PostHog retry/replay window (observed retries resolve in
-// seconds), so pruning past it is pure storage hygiene, not a replay-safety
-// change. A small opportunistic, bounded sweep (not a scheduled job — none
-// is needed at real volume, ~1-5 downloads/day) keeps the singleton
-// Durable Object's storage from growing without bound over years.
+// preserve retry-safety. Pruning past 90 days is pure storage hygiene.
 const DELIVERY_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const PRUNE_SAMPLE_SIZE = 50;
 const PRUNE_PROBABILITY = 0.02;
@@ -91,9 +104,7 @@ export async function pruneOldDeliveryRecords(storage, now) {
 }
 
 // `seen:` markers belong to the retired 30-second IP window. Nothing reads or
-// writes them now. They cannot be reused as `address:` markers: they also hold
-// phones and preview sites, so a person who looked on a phone first would never
-// count on the Mac at the same address. The sampled sweep deletes them.
+// writes them now. The sampled sweep deletes them.
 export async function deleteRetiredIpMarkers(storage) {
   const entries = await storage.list({ prefix: "seen:", limit: PRUNE_SAMPLE_SIZE });
   if (entries.size > 0) {
@@ -101,13 +112,30 @@ export async function deleteRetiredIpMarkers(storage) {
   }
 }
 
+function parseBucketHour(key) {
+  if (!key.startsWith("bucket:")) return null;
+  const raw = key.slice("bucket:".length);
+  if (!/^-?\d+$/.test(raw)) return null;
+  const hour = Number(raw);
+  return Number.isSafeInteger(hour) ? hour : null;
+}
+
+function ineligiblePerson(requiredOs, mismatchReason, { os, siteUrl }) {
+  if (isPreviewSite(siteUrl)) return "preview-site";
+  if (os && os !== requiredOs) return mismatchReason;
+  return null;
+}
+
 /** Why a download intent is not a possible new Mac person, or null when it is.
  * An unknown device and an unknown site both count: the doorway cannot name
  * every User-Agent, and losing a real person is worse than one extra. */
-export function notAMacPerson({ os, siteUrl }) {
-  if (isPreviewSite(siteUrl)) return "preview-site";
-  if (os && os !== MAC_OS) return "not-mac";
-  return null;
+export function notAMacPerson(fields) {
+  return ineligiblePerson(MAC_OS, "not-mac", fields);
+}
+
+/** Windows twin of notAMacPerson. */
+export function notAWindowsPerson(fields) {
+  return ineligiblePerson(WINDOWS_OS, "not-windows", fields);
 }
 
 function isPreviewSite(siteUrl) {
@@ -145,6 +173,61 @@ const SOURCE_LABELS = {
   unknown_referrer: "an unrecognized site",
 };
 
+const CHANNEL_LABELS = {
+  direct: "Direct installer",
+  msix: "Microsoft Store",
+  store: "Microsoft Store",
+  packaged: "Microsoft Store",
+};
+
+const CPU_LABELS = {
+  intel: "Intel",
+  amd: "AMD",
+  qualcomm: "Qualcomm",
+};
+
+const GPU_LABELS = {
+  nvidia: "NVIDIA",
+  amd: "AMD",
+  intel: "Intel",
+  qualcomm: "Qualcomm",
+};
+
+const RAM_LABELS = {
+  "<=8": "Up to 8 GB RAM",
+  "16": "16 GB RAM",
+  "32": "32 GB RAM",
+  "64+": "64+ GB RAM",
+};
+
+function validateSeedPayload(payload) {
+  if (!Number.isInteger(payload.total) || payload.total < 0) {
+    return Response.json({ error: "invalid_total" }, { status: 400 });
+  }
+  if (payload.counter !== undefined && !Object.hasOwn(COUNTER_INSTANCES, payload.counter)) {
+    return Response.json({ error: "invalid_counter" }, { status: 400 });
+  }
+  if (payload.knownPersonIds !== undefined) {
+    if (
+      !Array.isArray(payload.knownPersonIds) ||
+      payload.knownPersonIds.length > MAX_SEED_LIST_LEN ||
+      payload.knownPersonIds.some((id) => typeof id !== "string" || id.length === 0 || id.length > MAX_SEED_ID_LEN)
+    ) {
+      return Response.json({ error: "invalid_known_person_ids" }, { status: 400 });
+    }
+  }
+  if (payload.recentTimestamps !== undefined) {
+    if (
+      !Array.isArray(payload.recentTimestamps) ||
+      payload.recentTimestamps.length > MAX_SEED_LIST_LEN ||
+      payload.recentTimestamps.some((ts) => typeof ts !== "number" || !Number.isFinite(ts) || ts < 0)
+    ) {
+      return Response.json({ error: "invalid_recent_timestamps" }, { status: 400 });
+    }
+  }
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -167,11 +250,15 @@ export default {
     } catch {
       return Response.json({ error: "invalid_json" }, { status: 400 });
     }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return Response.json({ error: "invalid_json" }, { status: 400 });
+    }
 
+    let counterKey;
     if (url.pathname === "/seed") {
-      if (!Number.isInteger(payload.total) || payload.total < 0) {
-        return Response.json({ error: "invalid_total" }, { status: 400 });
-      }
+      const err = validateSeedPayload(payload);
+      if (err) return err;
+      counterKey = payload.counter ?? "mac";
     } else if (url.pathname === "/adjust") {
       if (
         !Number.isInteger(payload.delta) ||
@@ -187,8 +274,12 @@ export default {
       ) {
         return Response.json({ error: "invalid_adjustment_id" }, { status: 400 });
       }
+      if (payload.counter !== undefined && !Object.hasOwn(COUNTER_INSTANCES, payload.counter)) {
+        return Response.json({ error: "invalid_counter" }, { status: 400 });
+      }
+      counterKey = payload.counter ?? "mac";
     } else {
-      if (!REQUIRED_EVENT_TYPES.includes(payload.event)) {
+      if (!Object.hasOwn(EVENT_COUNTER_ROUTES, payload.event)) {
         return Response.json({ error: "invalid_event" }, { status: 400 });
       }
       if (
@@ -198,15 +289,11 @@ export default {
       ) {
         return Response.json({ error: "invalid_event_id" }, { status: 400 });
       }
+      counterKey = EVENT_COUNTER_ROUTES[payload.event];
     }
 
-    // Durable Object instance is always "global" — never taken from the
-    // request. Isolation for the smoke-test script comes from a separate
-    // Wrangler environment (its own Worker deployment + DO namespace), not
-    // from a caller-supplied instance name (grounded review round 4 rejected
-    // an earlier design that accepted one here as a production trust-boundary
-    // risk).
-    const id = env.DOWNLOAD_COUNTER.idFromName("global");
+    const instanceName = COUNTER_INSTANCES[counterKey];
+    const id = env.DOWNLOAD_COUNTER.idFromName(instanceName);
     const stub = env.DOWNLOAD_COUNTER.get(id);
     return stub.fetch(`https://download-counter${url.pathname}`, {
       method: "POST",
@@ -259,7 +346,6 @@ export class DownloadCounter {
         return Response.json({ error: "would_go_negative", before }, { status: 409 });
       }
       const record = { delta, before, after, appliedAt: Date.now() };
-      // Atomic: the counter and the record of this adjustment commit together.
       await storage.put({ counter: after, [key]: record });
       return Response.json(record);
     });
@@ -267,22 +353,107 @@ export class DownloadCounter {
 
   async handleSeed(payload) {
     const storage = this.ctx.storage;
-    // Same reasoning as handleCount: the check-then-write must be one
-    // indivisible step, or two overlapping /seed calls (or a /seed racing
-    // the very first real /count) could both observe "uninitialized" and
-    // both write, silently corrupting the one-time bootstrap contract.
     return this.ctx.blockConcurrencyWhile(async () => {
       const existingCounter = await storage.get("counter");
       const existingDeliveries = await storage.list({ prefix: "delivery:", limit: 1 });
       if (existingCounter !== undefined || existingDeliveries.size > 0) {
         return Response.json({ error: "already_seeded" }, { status: 409 });
       }
-      await storage.put("counter", payload.total);
+
+      const now = Date.now();
+      const batch = { counter: payload.total };
+
+      if (Array.isArray(payload.knownPersonIds) && payload.knownPersonIds.length > 0) {
+        const prefix = payload.counter === "windows-first-open" ? "install:" : "person:";
+        for (const id of payload.knownPersonIds) {
+          if (typeof id === "string" && id.length > 0) {
+            batch[`${prefix}${await keyedHash(id, this.env.IP_HASH_SECRET)}`] = now;
+          }
+        }
+      }
+
+      if (payload.counter === "windows-first-open" && Array.isArray(payload.recentTimestamps)) {
+        const currentHour = Math.floor(now / HOUR_MS);
+        const oldestHour = currentHour - (SEVEN_DAY_HOURS - 1);
+        const counts = new Map();
+        for (const ts of payload.recentTimestamps) {
+          if (typeof ts !== "number" || !Number.isFinite(ts) || ts < 0) continue;
+          const hour = Math.floor(ts / HOUR_MS);
+          if (hour >= oldestHour && hour <= currentHour) {
+            counts.set(hour, (counts.get(hour) ?? 0) + 1);
+          }
+        }
+        for (const [hour, count] of counts) {
+          batch[`bucket:${hour}`] = count;
+        }
+      }
+
+      const entries = Object.entries(batch);
+      await storage.transaction(async (txn) => {
+        for (let start = 0; start < entries.length; start += STORAGE_BATCH_LIMIT) {
+          await txn.put(Object.fromEntries(entries.slice(start, start + STORAGE_BATCH_LIMIT)));
+        }
+      });
       return Response.json({ total: payload.total });
     });
   }
 
   async handleCount(payload) {
+    if (payload.event === "app.launched") {
+      return this.handleWindowsFirstOpen(payload);
+    }
+    if (payload.event === "windows_download_clicked" || payload.event === "windows_download_redirect") {
+      return this.handleDownloadCount(payload, "windows");
+    }
+    return this.handleDownloadCount(payload, "mac");
+  }
+
+  async resolveExistingDelivery(deliveryKey, record, now, extraFields = {}) {
+    if (record.status === "delivered") {
+      return {
+        respond: Response.json({ counted: true, total: record.total, ...extraFields, reason: "already-delivered" }),
+      };
+    }
+    if (record.status === "failed") {
+      return {
+        respond: Response.json({ counted: true, total: record.total, ...extraFields, reason: "discord-rejected" }),
+      };
+    }
+    if (record.leaseUntil > now) {
+      return { respond: new Response(null, { status: 503, headers: { "Retry-After": "2" } }) };
+    }
+    const updated = { ...record, leaseUntil: now + LEASE_MS };
+    await this.ctx.storage.put(deliveryKey, updated);
+    return { record: updated };
+  }
+
+  async deliverWithLease(deliveryKey, record, content, extraFields = {}) {
+    const safeContent = this.env.SMOKE === "true" ? `🧪 SMOKE TEST — ignore\n${content}` : content;
+    const result = await postToDiscord(this.env.DISCORD_WEBHOOK_URL, safeContent, {
+      timeoutMs: DISCORD_ATTEMPT_TIMEOUT_MS,
+      maxRetryDelayMs: MAX_RETRY_DELAY_MS,
+    });
+
+    if (result.outcome === "delivered") {
+      await this.ctx.storage.put(deliveryKey, { ...record, status: "delivered" });
+      return Response.json({ counted: true, total: record.total, ...extraFields });
+    }
+
+    if (result.outcome === "rejected") {
+      await this.ctx.storage.put(deliveryKey, { ...record, status: "failed", failedStatus: result.status });
+      console.error(
+        `download-counter: Discord permanently rejected post (status ${result.status}) for delivery=${deliveryKey}, total=${record.total}`,
+      );
+      return Response.json({ counted: true, total: record.total, ...extraFields, reason: "discord-rejected" });
+    }
+
+    // Exhausted network/429/5xx retries. Clear the lease immediately so
+    // PostHog's next retry can reacquire it right away.
+    await this.ctx.storage.put(deliveryKey, { ...record, leaseUntil: 0 });
+    return new Response(null, { status: 502 });
+  }
+
+  async handleDownloadCount(payload, platform) {
     const {
       eventId,
       event,
@@ -302,73 +473,29 @@ export class DownloadCounter {
       campaign,
     } = payload;
 
-    // Qualification (#1243's definition; since #2953 owned by
-    // workers/shared/download-intent.js): on-site clicks always qualify;
-    // off-site redirects qualify only when not bot-excluded; the on-site
-    // redirect is the click's server-side twin and never counts twice.
-    const qualifies = qualifiesDownloadIntent({ event, excludedReason, sourceBucket });
+    const qualifies =
+      platform === "windows"
+        ? qualifiesWindowsDownloadIntent({ event, excludedReason, sourceBucket })
+        : qualifiesDownloadIntent({ event, excludedReason, sourceBucket });
     if (!qualifies) {
       return Response.json({ counted: false, reason: "excluded" });
     }
-    const notMacReason = notAMacPerson({ os, siteUrl });
-    if (notMacReason) {
-      return Response.json({ counted: false, reason: notMacReason });
+    const ineligibleReason =
+      platform === "windows" ? notAWindowsPerson({ os, siteUrl }) : notAMacPerson({ os, siteUrl });
+    if (ineligibleReason) {
+      return Response.json({ counted: false, reason: ineligibleReason });
     }
 
     const storage = this.ctx.storage;
     const deliveryKey = `delivery:${eventId}`;
 
-    // The read (does this event/person already have state?), the decision (is it
-    // excluded/duplicate/already-resolved?), and the reservation write must
-    // all happen as one indivisible step. A Durable Object's storage.put is
-    // atomic, but storage.get + a decision + a later storage.put is NOT —
-    // Durable Objects are single-threaded but can still interleave two
-    // DIFFERENT requests across `await` points (confirmed: Cloudflare's own
-    // docs state "multiple request events may still be processed
-    // out-of-order"). Without blockConcurrencyWhile, two genuinely different
-    // new events overlapping here could both read the same stale counter and
-    // both reserve the same total, and two events from one person could both
-    // pass the seen-before check before either had written its marker.
-    // blockConcurrencyWhile defers every OTHER request to this Durable Object
-    // instance until this callback resolves; the (potentially slow) Discord
-    // POST below stays outside it on purpose, since overlapping requests
-    // there are expected and already handled by the posting lease.
     const decision = await this.ctx.blockConcurrencyWhile(async () => {
       const now = Date.now();
-      let record = await storage.get(deliveryKey);
-
+      const record = await storage.get(deliveryKey);
       if (record) {
-        if (record.status === "delivered") {
-          return {
-            respond: Response.json({ counted: true, total: record.total, reason: "already-delivered" }),
-          };
-        }
-        if (record.status === "failed") {
-          return {
-            respond: Response.json({ counted: true, total: record.total, reason: "discord-rejected" }),
-          };
-        }
-        // status === "pending": either a legitimate retry to resume, or a
-        // genuinely concurrent overlapping request for the same event (a
-        // Durable Object yields control on `await fetch()`, so two requests
-        // for the same eventId can interleave around the Discord call).
-        if (record.leaseUntil > now) {
-          return { respond: new Response(null, { status: 503, headers: { "Retry-After": "2" } }) };
-        }
-        record = { ...record, leaseUntil: now + LEASE_MS };
-        await storage.put(deliveryKey, record);
-        return { record };
+        return this.resolveExistingDelivery(deliveryKey, record, now);
       }
 
-      // Genuinely new event. It is a new PERSON only when neither the browser's
-      // PostHog id nor the network address has counted before. Both are needed:
-      // a cleared cookie or a second browser changes the id, and an off-site
-      // redirect with no cookie carries a random one. The markers are kept for
-      // good, so a person counts once ever. Only keyed hashes are stored.
-      //
-      // Only a COUNTED download writes markers. A repeat must not: two people
-      // can share an office address, and remembering the second one's browser
-      // there would also drop them, and everyone near them, at home.
       const markerKeys = await seenBeforeKeys({ personId, ip }, this.env.IP_HASH_SECRET);
       for (const key of markerKeys) {
         if ((await storage.get(key)) !== undefined) {
@@ -380,9 +507,6 @@ export class DownloadCounter {
       const newRecord = { status: "pending", total, leaseUntil: now + LEASE_MS, createdAt: now };
       const batch = { counter: total, [deliveryKey]: newRecord };
       for (const key of markerKeys) batch[key] = now;
-      // Atomic: counter, seen-before markers, and delivery record commit together or
-      // not at all — the counter is never persisted separately from its
-      // reservation.
       await storage.put(batch);
       if (Math.random() < PRUNE_PROBABILITY) {
         await pruneOldDeliveryRecords(storage, now);
@@ -396,9 +520,15 @@ export class DownloadCounter {
     }
     const record = decision.record;
 
-    let content = formatMessage({
+    const isOffsite =
+      platform === "windows"
+        ? isOffsiteWindowsRedirect({ event, sourceBucket })
+        : isOffsiteRedirect({ event, sourceBucket });
+
+    const content = formatMessage({
+      platform,
       total: record.total,
-      isOffsite: isOffsiteRedirect({ event, sourceBucket }),
+      isOffsite,
       city,
       country,
       countryCode,
@@ -410,36 +540,134 @@ export class DownloadCounter {
       sourceBucket,
       campaign,
     });
-    // The smoke environment shares the production Discord webhook (README) so
-    // it can prove a real post lands; every post it makes must be visually
-    // unmistakable from a real download in the shared channel.
-    if (this.env.SMOKE === "true") {
-      content = `🧪 SMOKE TEST — ignore\n${content}`;
+
+    return this.deliverWithLease(deliveryKey, record, content);
+  }
+
+  async handleWindowsFirstOpen(payload) {
+    const {
+      eventId,
+      app,
+      environment,
+      isFreshInstall,
+      personId,
+      appVersion,
+      osVersion,
+      packaging,
+      cpuVendor,
+      gpuVendors,
+      ramGbBucket,
+    } = payload;
+
+    const excludedVersion = typeof appVersion === "string" && EXCLUDED_APP_VERSION_RE.test(appVersion);
+    if (
+      app !== "enviouswispr-windows" ||
+      environment !== "production" ||
+      isFreshInstall !== true ||
+      typeof personId !== "string" ||
+      personId.length === 0 ||
+      excludedVersion
+    ) {
+      return Response.json({ counted: false, reason: "excluded" });
     }
 
-    const result = await postToDiscord(this.env.DISCORD_WEBHOOK_URL, content, {
-      timeoutMs: DISCORD_ATTEMPT_TIMEOUT_MS,
-      maxRetryDelayMs: MAX_RETRY_DELAY_MS,
+    const storage = this.ctx.storage;
+    const deliveryKey = `delivery:${eventId}`;
+
+    const decision = await this.ctx.blockConcurrencyWhile(async () => {
+      const now = Date.now();
+      const record = await storage.get(deliveryKey);
+      if (record) {
+        return this.resolveExistingDelivery(deliveryKey, record, now, {
+          last24h: record.last24h,
+          last7d: record.last7d,
+        });
+      }
+
+      const installKey = `install:${await keyedHash(personId, this.env.IP_HASH_SECRET)}`;
+      if ((await storage.get(installKey)) !== undefined) {
+        return { respond: Response.json({ counted: false, reason: "duplicate" }) };
+      }
+
+      const storedCounter = (await storage.get("counter")) ?? 0;
+      const total = storedCounter + 1;
+
+      const currentHour = Math.floor(now / HOUR_MS);
+      const min24hHour = currentHour - (TWENTY_FOUR_HOURS - 1);
+      const min7dHour = currentHour - (SEVEN_DAY_HOURS - 1);
+
+      const bucketEntries = await storage.list({ prefix: "bucket:" });
+      const currentBucketKey = `bucket:${currentHour}`;
+      const currentBucketCount = (bucketEntries.get(currentBucketKey) ?? 0) + 1;
+
+      let sum24h = currentBucketCount;
+      let sum7d = currentBucketCount;
+      const staleBucketKeys = [];
+
+      for (const [key, value] of bucketEntries) {
+        const hour = parseBucketHour(key);
+        if (hour === null || typeof value !== "number") continue;
+        if (hour < min7dHour) {
+          staleBucketKeys.push(key);
+          continue;
+        }
+        if (hour === currentHour) continue;
+        if (hour <= currentHour) {
+          sum7d += value;
+          if (hour >= min24hHour) {
+            sum24h += value;
+          }
+        }
+      }
+
+      const last7d = Math.min(total, sum7d);
+      const last24h = Math.min(last7d, sum24h);
+      const newRecord = {
+        status: "pending",
+        total,
+        last24h,
+        last7d,
+        leaseUntil: now + LEASE_MS,
+        createdAt: now,
+      };
+
+      await storage.put({
+        counter: total,
+        [installKey]: now,
+        [currentBucketKey]: currentBucketCount,
+        [deliveryKey]: newRecord,
+      });
+
+      if (staleBucketKeys.length > 0) {
+        await storage.delete(staleBucketKeys.slice(0, STORAGE_BATCH_LIMIT));
+      }
+      if (Math.random() < PRUNE_PROBABILITY) {
+        await pruneOldDeliveryRecords(storage, now);
+      }
+      return { record: newRecord };
     });
 
-    if (result.outcome === "delivered") {
-      await storage.put(deliveryKey, { ...record, status: "delivered" });
-      return Response.json({ counted: true, total: record.total });
+    if (decision.respond) {
+      return decision.respond;
     }
+    const record = decision.record;
 
-    if (result.outcome === "rejected") {
-      await storage.put(deliveryKey, { ...record, status: "failed", failedStatus: result.status });
-      console.error(
-        `download-counter: Discord permanently rejected post (status ${result.status}) for eventId=${eventId}, total=${record.total}`,
-      );
-      return Response.json({ counted: true, total: record.total, reason: "discord-rejected" });
-    }
+    const content = formatWindowsFirstOpenMessage({
+      total: record.total,
+      last24h: record.last24h,
+      last7d: record.last7d,
+      appVersion,
+      osVersion,
+      packaging,
+      cpuVendor,
+      gpuVendors,
+      ramGbBucket,
+    });
 
-    // Exhausted network/429/5xx retries. Clear the lease immediately (rather
-    // than leaving it to expire naturally) so PostHog's own next retry can
-    // reacquire it right away instead of waiting out the rest of LEASE_MS.
-    await storage.put(deliveryKey, { ...record, leaseUntil: 0 });
-    return new Response(null, { status: 502 });
+    return this.deliverWithLease(deliveryKey, record, content, {
+      last24h: record.last24h,
+      last7d: record.last7d,
+    });
   }
 }
 
@@ -490,24 +718,37 @@ function cardLink(value) {
   );
 }
 
-function formatMessage({ total, isOffsite, city, country, countryCode, referrer, page, browser, os, lang, sourceBucket, campaign }) {
+function formatMessage({
+  platform = "mac",
+  total,
+  isOffsite,
+  city,
+  country,
+  countryCode,
+  referrer,
+  page,
+  browser,
+  os,
+  lang,
+  sourceBucket,
+  campaign,
+}) {
+  const headline =
+    platform === "windows"
+      ? `:tada: **Windows Download #${total}!** Someone just grabbed EnviousWispr for Windows`
+      : `:tada: **Download #${total}!** Someone just grabbed EnviousWispr`;
   const resolvedCountry = cardText(country) || "Unknown location";
   const cityText = cardText(city);
   const location = cityText ? `${cityText}, ${resolvedCountry}` : resolvedCountry;
   const flag = /^[a-z]{2}$/i.test(cardText(countryCode)) ? `:flag_${countryCode.toLowerCase()}: ` : "";
   const referrerValue = (referrer !== "$direct" && cardLink(referrer)) || "Direct visit";
-  // The doorway records utm_campaign on every tagged link (#1240), and the
-  // page script's click carries it when the landing URL did. It is the only
-  // per-link signal a referrer cannot give: YouTube's referrer policy sends
-  // "https://www.youtube.com/" for every video, so the campaign is how the
-  // founder tells one video's description link from another (#2990).
   const campaignText = cardText(campaign);
   const campaignLine = campaignText ? `\n> **Campaign:** ${campaignText}` : "";
 
   if (isOffsite) {
     const sourceLabel = SOURCE_LABELS[sourceBucket] ?? "an off-site link";
     return (
-      `:tada: **Download #${total}!** Someone just grabbed EnviousWispr\n` +
+      `${headline}\n` +
       `> ${flag}**Location:** ${location}\n` +
       `> **Source:** ${sourceLabel}\n` +
       `> **Referred by:** ${referrerValue}` +
@@ -519,7 +760,7 @@ function formatMessage({ total, isOffsite, city, country, countryCode, referrer,
   const resolvedBrowser = cardText(browser) || "Unknown";
   const resolvedPage = cardLink(page) || "/";
   let content =
-    `:tada: **Download #${total}!** Someone just grabbed EnviousWispr\n` +
+    `${headline}\n` +
     `> ${flag}**Location:** ${location}\n` +
     `> **Platform:** ${resolvedOs} / ${resolvedBrowser}\n` +
     `> **Referred by:** ${referrerValue}\n` +
@@ -530,6 +771,80 @@ function formatMessage({ total, isOffsite, city, country, countryCode, referrer,
   }
   content += campaignLine;
   return content;
+}
+
+function formatWindowsOs(osVersion) {
+  if (typeof osVersion !== "string") return "";
+  const trimmed = osVersion.trim();
+  if (!trimmed) return "";
+  const match = trimmed.match(/^10\.0\.(\d+)/);
+  if (match) {
+    const build = Number(match[1]);
+    if (build >= 22000) {
+      return `Windows 11 (${build})`;
+    }
+  }
+  return `Windows (${cardText(trimmed)})`;
+}
+
+function formatWindowsHardware({ cpuVendor, gpuVendors, ramGbBucket }) {
+  const parts = [];
+  const cpuKey = typeof cpuVendor === "string" ? cpuVendor.trim().toLowerCase() : "";
+  if (cpuKey && Object.hasOwn(CPU_LABELS, cpuKey)) {
+    parts.push(CPU_LABELS[cpuKey]);
+  }
+
+  const gpuRaw = typeof gpuVendors === "string" ? gpuVendors.trim().toLowerCase() : "";
+  if (gpuRaw === "none") {
+    parts.push("CPU only");
+  } else if (gpuRaw && gpuRaw !== "unknown") {
+    const names = [];
+    for (const token of gpuRaw.split(",")) {
+      const key = token.trim();
+      if (Object.hasOwn(GPU_LABELS, key) && !names.includes(GPU_LABELS[key])) {
+        names.push(GPU_LABELS[key]);
+      }
+    }
+    if (names.length > 0) {
+      parts.push(`${names.join(" + ")} GPU`);
+    }
+  }
+
+  const ramRaw = typeof ramGbBucket === "string" ? ramGbBucket.trim() : "";
+  if (ramRaw && Object.hasOwn(RAM_LABELS, ramRaw)) {
+    parts.push(RAM_LABELS[ramRaw]);
+  }
+  return parts;
+}
+
+function formatWindowsFirstOpenMessage({
+  total,
+  last24h,
+  last7d,
+  appVersion,
+  osVersion,
+  packaging,
+  cpuVendor,
+  gpuVendors,
+  ramGbBucket,
+}) {
+  const pkgKey = typeof packaging === "string" ? packaging.trim().toLowerCase() : "";
+  const channelLabel = CHANNEL_LABELS[pkgKey] ?? "Unknown";
+
+  const details = [];
+  const verText = cardText(typeof appVersion === "string" ? appVersion.trim() : "");
+  if (verText) details.push(`v${verText}`);
+  const osLabel = formatWindowsOs(osVersion);
+  if (osLabel) details.push(osLabel);
+  details.push(...formatWindowsHardware({ cpuVendor, gpuVendors, ramGbBucket }));
+
+  const detailsLine = details.length > 0 ? `\n${details.join(" · ")}` : "";
+  return (
+    `**New Windows user #${total}**\n` +
+    `**Channel:** ${channelLabel}\n` +
+    `Current hour + prior 23 hours: ${last24h} · Current hour + prior 167 hours: ${last7d} · All time: ${total}` +
+    detailsLine
+  );
 }
 
 function truncateForDiscord(content) {
@@ -564,11 +879,6 @@ async function postToDiscord(webhookUrl, content, { timeoutMs, maxRetryDelayMs }
       }
       // 401/403/404 mean the webhook URL/token itself is wrong, stale, or
       // revoked — a config problem, not a defect in THIS event's content.
-      // Retrying the same request won't help immediately, but the config can
-      // be fixed later, and a permanently-"failed" delivery record would
-      // never resume even after that fix. Treat these as retryable (same
-      // outcome as an exhausted network/5xx attempt) rather than a permanent
-      // per-event rejection.
       if (WEBHOOK_CONFIG_ERROR_STATUSES.has(res.status)) {
         return { outcome: "exhausted" };
       }

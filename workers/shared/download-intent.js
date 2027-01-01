@@ -32,6 +32,12 @@ export const DOWNLOAD_INTENT = Object.freeze({
   onsiteBucket: "onsite",
 });
 
+export const WINDOWS_DOWNLOAD_INTENT = Object.freeze({
+  click: "windows_download_clicked",
+  redirect: "windows_download_redirect",
+  onsiteBucket: "onsite",
+});
+
 const p = DOWNLOAD_INTENT;
 
 /** HogQL: robot rows recorded BEFORE the doorway learned to exclude them, so
@@ -59,17 +65,35 @@ export const OFFSITE_REDIRECT_SQL =
 /** HogQL: every download intent, on-site or off-site, counted once. */
 export const DOWNLOAD_INTENT_SQL = `(event = '${p.click}' OR ${OFFSITE_REDIRECT_SQL})`;
 
-/** The same rule for a single relayed event (download-counter). It needs no
- * User-Agent check: every event relayed since #4453/#4455 already carries the
- * doorway's `excluded_reason`, and PRE_FILTER_BOT_UA_SQL only covers older rows. */
-export function qualifiesDownloadIntent({ event, excludedReason, sourceBucket }) {
+function qualifiesIntent(intent, { event, excludedReason, sourceBucket }) {
   return (
-    event === p.click ||
-    (event === p.redirect && (excludedReason ?? "") === "" && (sourceBucket ?? "") !== p.onsiteBucket)
+    event === intent.click ||
+    (event === intent.redirect && (excludedReason ?? "") === "" && (sourceBucket ?? "") !== intent.onsiteBucket)
   );
 }
 
+function isOffsiteForIntent(intent, { event, sourceBucket }) {
+  return event === intent.redirect && (sourceBucket ?? "") !== intent.onsiteBucket;
+}
+
+/** The same rule for a single relayed event (download-counter). It needs no
+ * User-Agent check: every event relayed since #4453/#4455 already carries the
+ * doorway's `excluded_reason`, and PRE_FILTER_BOT_UA_SQL only covers older rows. */
+export function qualifiesDownloadIntent(fields) {
+  return qualifiesIntent(DOWNLOAD_INTENT, fields);
+}
+
 /** Classify a relayed redirect as off-site; does not check bot exclusion (qualify first). */
-export function isOffsiteRedirect({ event, sourceBucket }) {
-  return event === p.redirect && (sourceBucket ?? "") !== p.onsiteBucket;
+export function isOffsiteRedirect(fields) {
+  return isOffsiteForIntent(DOWNLOAD_INTENT, fields);
+}
+
+/** Windows twin of qualifiesDownloadIntent for windows_download_clicked / windows_download_redirect. */
+export function qualifiesWindowsDownloadIntent(fields) {
+  return qualifiesIntent(WINDOWS_DOWNLOAD_INTENT, fields);
+}
+
+/** Windows twin of isOffsiteRedirect (qualify first). */
+export function isOffsiteWindowsRedirect(fields) {
+  return isOffsiteForIntent(WINDOWS_DOWNLOAD_INTENT, fields);
 }

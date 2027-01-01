@@ -132,6 +132,88 @@ async function main() {
     );
   }
 
+  console.log("\n6. Windows download event posts, deduplicates, and filters non-Windows/onsite-redirect");
+  const winPerson = newPerson();
+  const winFirst = await postCount(
+    smokeEvent({
+      ...winPerson,
+      event: "windows_download_clicked",
+      os: "Windows",
+      page: "/windows/",
+      siteUrl: "https://enviouswispr.com/windows/",
+    }),
+  );
+  const winDup = await postCount(
+    smokeEvent({
+      ...winPerson,
+      ip: newPerson().ip,
+      event: "windows_download_clicked",
+      os: "Windows",
+      page: "/windows/",
+      siteUrl: "https://enviouswispr.com/windows/",
+    }),
+  );
+  const winMacOs = await postCount(
+    smokeEvent({
+      ...newPerson(),
+      event: "windows_download_clicked",
+      os: "Mac OS X",
+      page: "/windows/",
+      siteUrl: "https://enviouswispr.com/windows/",
+    }),
+  );
+  const winTwin = await postCount(
+    smokeEvent({
+      ...newPerson(),
+      event: "windows_download_redirect",
+      excludedReason: "",
+      sourceBucket: "onsite",
+      os: "Windows",
+    }),
+  );
+  check("Windows download counted", winFirst.status === 200 && winFirst.json?.counted === true);
+  check("Windows download duplicate suppressed", winDup.json?.counted === false && winDup.json?.reason === "duplicate");
+  check("Mac OS rejected on Windows download", winMacOs.json?.counted === false && winMacOs.json?.reason === "not-windows");
+  check("Windows onsite redirect twin excluded", winTwin.json?.counted === false && winTwin.json?.reason === "excluded");
+
+  console.log("\n7. Windows first-open event posts with rolling counts, deduplicates, and filters dev/non-fresh");
+  const winInstallId = `smoke-install-${crypto.randomUUID()}`;
+  const foFirst = await postCount({
+    eventId: uniqueId("win-fo"),
+    event: "app.launched",
+    personId: winInstallId,
+    app: "enviouswispr-windows",
+    environment: "production",
+    isFreshInstall: true,
+    appVersion: "1.0.1",
+    osVersion: "10.0.26300.0",
+    packaging: "direct",
+    cpuVendor: "intel",
+    gpuVendors: "nvidia",
+    ramGbBucket: "32",
+  });
+  const foDup = await postCount({
+    eventId: uniqueId("win-fo-dup"),
+    event: "app.launched",
+    personId: winInstallId,
+    app: "enviouswispr-windows",
+    environment: "production",
+    isFreshInstall: true,
+    appVersion: "1.0.1",
+  });
+  const foDev = await postCount({
+    eventId: uniqueId("win-fo-dev"),
+    event: "app.launched",
+    personId: `smoke-install-${crypto.randomUUID()}`,
+    app: "enviouswispr-windows",
+    environment: "production",
+    isFreshInstall: true,
+    appVersion: "1.0.0-rc.1",
+  });
+  check("Windows first-open counted with rolling counts", foFirst.status === 200 && foFirst.json?.counted === true && typeof foFirst.json?.last24h === "number" && typeof foFirst.json?.last7d === "number");
+  check("Windows first-open duplicate install suppressed", foDup.json?.counted === false && foDup.json?.reason === "duplicate");
+  check("Windows prerelease version excluded", foDev.json?.counted === false && foDev.json?.reason === "excluded");
+
   console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : `${failures} CHECK(S) FAILED`}`);
   process.exit(failures === 0 ? 0 : 1);
 }

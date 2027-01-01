@@ -7,8 +7,11 @@ import {
   OFFSITE_REDIRECT_SQL,
   PRE_FILTER_BOT_UA_SQL,
   DISGUISED_FETCHER_UA,
+  WINDOWS_DOWNLOAD_INTENT,
   isOffsiteRedirect,
+  isOffsiteWindowsRedirect,
   qualifiesDownloadIntent,
+  qualifiesWindowsDownloadIntent,
 } from "../download-intent.js";
 
 // One contract test for the one rule (#2953). The SQL and the functions are two
@@ -28,7 +31,9 @@ test("intent contract: clicks and non-excluded off-site redirects count", () => 
   assert.equal(qualifiesDownloadIntent({ event: "download_redirect", excludedReason: "bot_ua", sourceBucket: "reddit" }), false);
   // The on-site redirect is the click's server-side twin, never a second intent.
   assert.equal(qualifiesDownloadIntent({ event: "download_redirect", sourceBucket: "onsite" }), false);
-  // Anything else is not a download at all.
+  // Anything else is not a Mac download at all.
+  assert.equal(qualifiesDownloadIntent({ event: "windows_download_clicked" }), false);
+  assert.equal(qualifiesDownloadIntent({ event: "windows_download_redirect", sourceBucket: "github_readme" }), false);
   assert.equal(qualifiesDownloadIntent({ event: "$pageview" }), false);
 });
 
@@ -37,6 +42,36 @@ test("off-site split: onsite bucket is on-site, everything else (including no bu
   assert.equal(isOffsiteRedirect({ event: "download_redirect", sourceBucket: "reddit" }), true);
   assert.equal(isOffsiteRedirect({ event: "download_redirect" }), true);
   assert.equal(isOffsiteRedirect({ event: "download_clicked", sourceBucket: "reddit" }), false);
+});
+
+test("Windows intent contract mirrors Mac without crossing event names", () => {
+  assert.equal(WINDOWS_DOWNLOAD_INTENT.click, "windows_download_clicked");
+  assert.equal(WINDOWS_DOWNLOAD_INTENT.redirect, "windows_download_redirect");
+  assert.equal(WINDOWS_DOWNLOAD_INTENT.onsiteBucket, "onsite");
+
+  assert.equal(qualifiesWindowsDownloadIntent({ event: "windows_download_clicked" }), true);
+  assert.equal(
+    qualifiesWindowsDownloadIntent({ event: "windows_download_clicked", excludedReason: "bot_ua", sourceBucket: "onsite" }),
+    true,
+  );
+  assert.equal(
+    qualifiesWindowsDownloadIntent({ event: "windows_download_redirect", excludedReason: "", sourceBucket: "github_readme" }),
+    true,
+  );
+  assert.equal(
+    qualifiesWindowsDownloadIntent({ event: "windows_download_redirect", excludedReason: "bot_ua", sourceBucket: "github_readme" }),
+    false,
+  );
+  assert.equal(
+    qualifiesWindowsDownloadIntent({ event: "windows_download_redirect", excludedReason: "", sourceBucket: "onsite" }),
+    false,
+  );
+  assert.equal(qualifiesWindowsDownloadIntent({ event: "download_clicked" }), false);
+  assert.equal(qualifiesWindowsDownloadIntent({ event: "download_redirect", sourceBucket: "reddit" }), false);
+
+  assert.equal(isOffsiteWindowsRedirect({ event: "windows_download_redirect", sourceBucket: "onsite" }), false);
+  assert.equal(isOffsiteWindowsRedirect({ event: "windows_download_redirect", sourceBucket: "github_readme" }), true);
+  assert.equal(isOffsiteWindowsRedirect({ event: "windows_download_clicked", sourceBucket: "github_readme" }), false);
 });
 
 test("the SQL renderings are exactly the predicate, byte for byte", () => {

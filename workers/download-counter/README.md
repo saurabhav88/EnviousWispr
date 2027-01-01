@@ -173,3 +173,12 @@ an in-memory mock can't reproduce). A passing run posts four test messages.
 3. Immediately PATCH the destination's `hog` field to the contents of `hog-relay.hog` (this file, committed) and `inputs_schema` to `[workerUrl (string, required), workerSecret (string, secret, required)]` — dropping `webhookUrl`/`phApiKey`. Set `workerUrl` to the production Worker's URL and `workerSecret` to the value in `enviouswispr.download-counter-trigger-secret`.
 
 **Verify with a REAL download, never a synthetic PostHog test event.** Once the destination is PATCHed, PostHog's "send test event" feature would invoke the actual live relay against the production Worker — it is not a sandbox — permanently incrementing the real counter and posting an unmarked, indistinguishable-from-real message claiming someone downloaded EnviousWispr when nobody did. Instead, trigger (or wait for) one genuine download and confirm the Discord post carries `<N>+1`. This also verifies the full real pipeline end to end, not just the Worker in isolation.
+
+## Windows tracks (`windows-downloads` and `windows-first-open`)
+
+In addition to the Mac `"global"` instance, the Worker routes two isolated Durable Object instances in the same namespace:
+
+- **`windows-downloads`** (`windows_download_clicked` and `windows_download_redirect`, `hog-relay-windows-download.hog`): counts each new Windows person from the website or off-site doorway links, omitting bots, `*.pages.dev` previews, known non-Windows operating systems, and the on-site redirect twin.
+- **`windows-first-open`** (`app.launched` with `app = 'enviouswispr-windows'`, `environment = 'production'`, `is_fresh_install = true`, `hog-relay-windows-first-open.hog`): counts each confirmed new Windows installation (website, GitHub Releases, WinGet, and Microsoft Store) once via `install:<hmac>` and tallies bounded hourly buckets (`bucket:<epochHour>`) covering the current hour plus the prior 23 and 167 clock hours (up to 168 live keys) without calling the PostHog Query API.
+
+`POST /seed` and `POST /adjust` accept an optional `counter` field (`"mac"`, `"windows-downloads"`, or `"windows-first-open"`, defaulting to `"mac"` for the Mac `"global"` counter). `/seed` also accepts optional `knownPersonIds` and (for `"windows-first-open"`) `recentTimestamps` (epoch ms) so pre-existing installs and launch-day test IDs never double-ping.
