@@ -674,7 +674,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     flex: 1;
     min-width: 0;
     justify-content: center;
-    gap: 28px;
+    gap: 24px;
     margin-left: 0;
     font-size: 16px;
   }
@@ -712,10 +712,10 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     font-size: 25px;
   }
 }
-/* Compact desktop band (1000px-1399px): full 18px nav + 25px wordmark + 28px
- * gaps starts at 1400px so 5-zone chrome + Dictation|Meetings switch + live
- * star count never collide on 1000px-1399px viewports. */
-@media (min-width: 1000px) and (max-width: 1399px) {
+/* Compact desktop band (1000px-1479px): full 18px nav + 25px wordmark + 24px
+ * gaps starts at 1480px so 5-zone chrome + Dictation|Meetings switch + live
+ * star count keep zero internal overflow and >=8px margins at every width. */
+@media (min-width: 1000px) and (max-width: 1479px) {
   html[data-nav-js] .chrome-header .main-nav {
     gap: 18px;
   }
@@ -731,7 +731,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     width: calc(100% - 64px);
   }
 }
-@media (max-width: 1399px) {
+@media (max-width: 1479px) {
   .chrome-header .chrome-inner {
     gap: 14px;
     padding: 0 18px;
@@ -758,13 +758,13 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     font-size: 13px;
   }
 }
-@media (min-width: 1000px) and (max-width: 1239px) {
+@media (min-width: 1000px) and (max-width: 1299px) {
   .chrome-header .chrome-inner {
     gap: 10px;
     padding: 0 14px;
   }
   html[data-nav-js] .chrome-header .main-nav {
-    gap: 13px;
+    gap: 14px;
   }
   html[data-nav-js] .chrome-header .nav-trigger,
   html[data-nav-js] .chrome-header .nav-link {
@@ -984,7 +984,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   color: var(--nav-ink);
   box-shadow: 0 1px 6px #0000002a;
 }
-@media (max-width: 1239px) {
+@media (max-width: 1299px) {
   .chrome-header .chrome-left {
     gap: 10px;
   }
