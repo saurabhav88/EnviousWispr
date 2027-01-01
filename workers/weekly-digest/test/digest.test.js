@@ -16,6 +16,7 @@ import worker, {
   resolveWeekWindow,
   fetchCloudflareStats,
   fetchGitHubDownloads,
+  fetchHomebrewDownloads,
   appUsageSql,
   onboardActivateSql,
   windowsDirectSql,
@@ -67,6 +68,8 @@ const ENV = {
   CLOUD_MODEL_ROUTINE_ENABLED: "false",
   CLOUD_MODEL_ROUTINE_LOG_ISSUE: "",
   CLOUD_MODEL_ROUTINE_WRITER_LOGIN: "",
+  HOMEBREW_CASK_API_URL: "https://formulae.brew.sh/api/cask/enviouswispr.json",
+  HOMEBREW_CASK_TOKEN: "enviouswispr",
 };
 
 // The real 2026-08-05 production release split, so the release line these tests
@@ -181,19 +184,33 @@ const CLOUD_LOG_PATH = `/repos/saurabhav88/EnviousWispr/issues/${CLOUD_ISSUE}/co
 // NOW is Monday 2026-08-03 13:00 UTC; last Monday's routine ran at 13:30 UTC.
 const LAST_MONDAY = "2026-07-27T13:31:00Z";
 
+const BREW_BODY = {
+  token: "enviouswispr",
+  analytics: {
+    install: {
+      "30d": { enviouswispr: 87 },
+      "90d": { enviouswispr: 87 },
+      "365d": { enviouswispr: 87 },
+    },
+  },
+};
+
 const RELEASES_PAGE = (count, startTag = 1) =>
   Array.from({ length: count }, (_, i) => ({
     tag_name: `v1.${startTag + i}.0`,
-    assets: [{ name: "EnviousWispr.dmg", download_count: 10 }],
+    assets: [
+      { name: "EnviousWispr.dmg", download_count: 10 },
+      { name: `EnviousWispr-1.${startTag + i}.0.dmg`, download_count: 25 },
+    ],
   }));
 
 /**
  * One harness driving the real runDigest. `overrides` replaces individual
  * PostHog query responses (keyed by the UNPREFIXED query name) or the
- * Cloudflare / GitHub behaviour.
+ * Cloudflare / GitHub / Homebrew behaviour.
  */
 function harness(overrides = {}) {
-  const state = { posts: [], queryNames: [], inFlight: 0, peakInFlight: 0, posthogCalls: 0, sentryCalls: 0, githubPages: [], sql: [], cloudflareCalls: 0 };
+  const state = { posts: [], queryNames: [], inFlight: 0, peakInFlight: 0, posthogCalls: 0, sentryCalls: 0, githubPages: [], homebrewCalls: 0, sql: [], cloudflareCalls: 0 };
 
   const fetchFn = async (url, init) => {
     if (String(url).includes("posthog.com")) {
@@ -239,6 +256,10 @@ function harness(overrides = {}) {
       state.githubPages.push(page);
       if (overrides.github) return overrides.github(page);
       return ok(page === 1 ? RELEASES_PAGE(100) : RELEASES_PAGE(45, 101));
+    }
+    if (String(url).startsWith("https://formulae.brew.sh/")) {
+      state.homebrewCalls += 1;
+      return overrides.homebrew ? overrides.homebrew() : ok(BREW_BODY);
     }
     if (String(url).includes("us.sentry.io")) {
       state.sentryCalls += 1;
@@ -622,25 +643,30 @@ test("all-time downloads reads every page, not just GitHub's first 30", async ()
   const h = harness();
   await h.run();
   assert.deepEqual(h.state.githubPages, [1, 2]);
-  // 100 releases on page 1 + 45 on page 2, one 10-download dmg each.
-  assert.match(h.state.posts[0].embeds[2].description, /1,450 downloads all time/);
+  // 100 releases on page 1 + 45 on page 2: 10 direct + 25 versioned each.
+  const downloads = h.state.posts[0].embeds[2].description;
+  assert.match(downloads, /1,450 direct installer downloads/);
+  assert.match(downloads, /3,625 versioned downloads/);
+  assert.match(downloads, /Homebrew \(official cask, opt-in analytics\): 87 installs in the last 30 days, 87 in the last 365 days\./);
 });
 
 test("one page is one request: a short first page must not fetch a second", async () => {
   const h = harness({ github: () => ok(RELEASES_PAGE(45)) });
   await h.run();
   assert.deepEqual(h.state.githubPages, [1]);
-  assert.match(h.state.posts[0].embeds[2].description, /450 downloads all time/);
+  const downloads = h.state.posts[0].embeds[2].description;
+  assert.match(downloads, /450 direct installer downloads/);
+  assert.match(downloads, /1,125 versioned downloads/);
 });
 
 test("a mid-pagination failure degrades the section rather than reporting a partial sum", async () => {
   const h = harness({ github: (page) => (page === 1 ? ok(RELEASES_PAGE(100)) : fail(502)) });
   await assert.rejects(() => h.run(), /unavailable sections/);
   const downloads = h.state.posts[0].embeds[2].description;
-  assert.match(downloads, /temporarily unavailable/);
-  // 1,000 is page one's real total, and exactly the plausible wrong number a
-  // partial sum would have shipped.
-  assert.doesNotMatch(downloads, /1,000 downloads/);
+  assert.match(downloads, /All-time GitHub download figures were temporarily unavailable/);
+  // 1,000 is page one's real direct total, and exactly the plausible wrong
+  // number a partial sum would have shipped.
+  assert.doesNotMatch(downloads, /1,000 direct installer downloads/);
 });
 
 test("GitHub non-2xx on the first page degrades instead of returning '?'", async () => {
@@ -709,7 +735,7 @@ test("formatSourceBreakdown: unavailable, genuine zero, and rows read differentl
 });
 
 test("every formatter degrades to prose, never to a number, when its input is null", () => {
-  for (const lines of [formatCloudflare(null), formatWebsite(null, null), formatDownloads(null, null, null), formatAppUsage(null, null)]) {
+  for (const lines of [formatCloudflare(null), formatWebsite(null, null), formatDownloads(null, null, null, null), formatAppUsage(null, null)]) {
     assert.match(lines.join("\n"), /temporarily unavailable/);
   }
   // Title line must survive so the embed is still well-formed.
@@ -720,7 +746,7 @@ test("formatters produce a title line plus a non-empty body of strings", () => {
   const cases = [
     formatCloudflare({ totalPageViews: 1, summedDailyUniques: 2, totalRequests: 3, topCountries: [] }),
     formatWebsite({ views: 1, visitors: 2 }, 3),
-    formatDownloads({ totalDownloads: 1, latestVersion: "v1" }, [], 0),
+    formatDownloads({ directDownloads: 1, versionedDownloads: 2, latestVersion: "v1" }, { install30d: 3, install365d: 4 }, [], 0),
     formatAppUsage({ active: 1, fresh: 2 }, { onboarded: 1, activated: 1 }),
   ];
   for (const lines of cases) {
@@ -740,14 +766,17 @@ test("the Cloudflare visitor line says what it counts, not 'unique visitors'", (
   assert.doesNotMatch(text, /Unique Visitors/i);
 });
 
-test("fetchCloudflareStats and fetchGitHubDownloads are callable in isolation", async () => {
+test("fetchCloudflareStats, fetchGitHubDownloads, and fetchHomebrewDownloads are callable in isolation", async () => {
   const w = resolveWeekWindow(NOW);
   const cf = await fetchCloudflareStats(ENV, w, { fetchFn: async () => ok(CF_BODY) });
   assert.equal(cf.totalPageViews, 900);
   assert.deepEqual(cf.topCountries[0], ["United States", 3000]);
   const gh = await fetchGitHubDownloads(ENV, { fetchFn: async () => ok(RELEASES_PAGE(2)) });
-  assert.equal(gh.totalDownloads, 20);
+  assert.equal(gh.directDownloads, 20);
+  assert.equal(gh.versionedDownloads, 50);
   assert.equal(gh.latestVersion, "v1.1.0");
+  const brew = await fetchHomebrewDownloads(ENV, { fetchFn: async () => ok(BREW_BODY) });
+  assert.deepEqual(brew, { install30d: 87, install365d: 87 });
 });
 
 // ---- Whole-diff review findings (#1589) --------------------------------------
@@ -845,16 +874,18 @@ test("a GitHub asset with a non-numeric download_count degrades, never undercoun
   const h = harness({ github: () => ok([{ tag_name: "v1.0.0", assets: [{ name: "a.dmg", download_count: null }] }]) });
   await assert.rejects(() => h.run(), /unavailable sections/);
   const text = h.state.posts[0].embeds[2].description;
-  assert.match(text, /temporarily unavailable/);
+  assert.match(text, /All-time GitHub download figures were temporarily unavailable/);
   // `|| 0` would have silently reported this as a real zero-download release.
-  assert.doesNotMatch(text, /0 downloads all time/);
+  assert.doesNotMatch(text, /0 versioned downloads/);
 });
 
 test("a genuine zero-download release still counts as zero, not as malformed", async () => {
   // Two-way control for the check above.
-  const h = harness({ github: () => ok([{ tag_name: "v1.0.0", assets: [{ name: "a.dmg", download_count: 0 }] }]) });
+  const h = harness({ github: () => ok([{ tag_name: "v1.0.0", assets: [{ name: "EnviousWispr.dmg", download_count: 0 }, { name: "EnviousWispr-1.0.0.dmg", download_count: 0 }] }]) });
   await h.run();
-  assert.match(h.state.posts[0].embeds[2].description, /0 downloads all time/);
+  const text = h.state.posts[0].embeds[2].description;
+  assert.match(text, /0 direct installer downloads/);
+  assert.match(text, /0 versioned downloads/);
 });
 
 test("a malformed dev-ID row degrades app usage rather than claiming a false exclusion", async () => {
@@ -927,7 +958,9 @@ test("a release that genuinely ships no dmg is data, not a malformed response", 
     { tag_name: "v1.0.0", assets: [{ name: "notes.txt", download_count: 3 }, { name: "a.dmg", download_count: 7 }] },
   ]) });
   await h.run();
-  assert.match(h.state.posts[0].embeds[2].description, /7 downloads all time/);
+  const text = h.state.posts[0].embeds[2].description;
+  assert.match(text, /0 direct installer downloads/);
+  assert.match(text, /7 versioned downloads/);
 });
 
 test("a country entry without a name degrades instead of publishing 'undefined'", async () => {
@@ -1973,4 +2006,74 @@ test("a failed Mac dev-id lookup does not hide the Windows line", async () => {
   const text = h.state.posts[0].embeds[3].description;
   assert.match(text, /The number of people who used the app was temporarily unavailable\./);
   assert.ok(text.endsWith("3 Windows direct installs dictated this week, our own test PCs included."), text);
+});
+
+// ---- GitHub negative check & Homebrew Cask analytics -----------------------
+
+test("a GitHub asset with a negative download_count degrades rather than lowering the sum", async () => {
+  const h = harness({
+    github: () => ok([{
+      tag_name: "v1.0.0",
+      assets: [
+        { name: "EnviousWispr.dmg", download_count: 10 },
+        { name: "EnviousWispr-1.0.0.dmg", download_count: -1 },
+      ],
+    }]),
+  });
+  await assert.rejects(() => h.run(), /unavailable sections/);
+  assert.match(h.state.posts[0].embeds[2].description, /All-time GitHub download figures were temporarily unavailable/);
+});
+
+test("Homebrew genuine zero install counts still report 0, not unavailable", async () => {
+  const h = harness({
+    homebrew: () => ok({
+      token: "enviouswispr",
+      analytics: { install: { "30d": { enviouswispr: 0 }, "365d": { enviouswispr: 0 } } },
+    }),
+  });
+  await h.run();
+  const text = h.state.posts[0].embeds[2].description;
+  assert.match(text, /Homebrew \(official cask, opt-in analytics\): 0 installs in the last 30 days, 0 in the last 365 days\./);
+  assert.doesNotMatch(text, /Homebrew install figures were temporarily unavailable/);
+});
+
+test("Homebrew HTTP failure degrades only the Homebrew line and keeps GitHub and off-site breakdown intact", async () => {
+  const h = harness({ homebrew: () => fail(502) });
+  await assert.rejects(() => h.run(), /unavailable sections/);
+  const text = h.state.posts[0].embeds[2].description;
+  assert.match(text, /1,450 direct installer downloads/);
+  assert.match(text, /Homebrew install figures were temporarily unavailable when this digest ran\./);
+  assert.match(text, /GitHub README: 20/);
+});
+
+test("Homebrew malformed 200 shapes degrade rather than publishing zero or undefined", async () => {
+  const malformedPayloads = [
+    [],
+    { token: "other-cask", analytics: { install: { "30d": { enviouswispr: 1 }, "365d": { enviouswispr: 1 } } } },
+    { token: "enviouswispr", analytics: {} },
+    { token: "enviouswispr", analytics: { install: { "30d": {}, "365d": { enviouswispr: 1 } } } },
+    { token: "enviouswispr", analytics: { install: { "30d": { enviouswispr: "87" }, "365d": { enviouswispr: 87 } } } },
+    { token: "enviouswispr", analytics: { install: { "30d": { enviouswispr: null }, "365d": { enviouswispr: 87 } } } },
+    { token: "enviouswispr", analytics: { install: { "30d": { enviouswispr: 1.5 }, "365d": { enviouswispr: 87 } } } },
+    { token: "enviouswispr", analytics: { install: { "30d": { enviouswispr: -1 }, "365d": { enviouswispr: 87 } } } },
+  ];
+  for (const payload of malformedPayloads) {
+    const h = harness({ homebrew: () => ok(payload) });
+    await assert.rejects(() => h.run(), /unavailable sections/);
+    assert.match(h.state.posts[0].embeds[2].description, /Homebrew install figures were temporarily unavailable/);
+  }
+});
+
+test("missing or invalid Homebrew configuration degrades cleanly", async () => {
+  for (const badEnv of [
+    { ...ENV, HOMEBREW_CASK_API_URL: "" },
+    { ...ENV, HOMEBREW_CASK_API_URL: "http://formulae.brew.sh/api/cask/enviouswispr.json" },
+    { ...ENV, HOMEBREW_CASK_API_URL: "https://" },
+    { ...ENV, HOMEBREW_CASK_TOKEN: "" },
+    { ...ENV, HOMEBREW_CASK_TOKEN: "../bad" },
+  ]) {
+    const h = harness();
+    await assert.rejects(() => h.run(badEnv), /unavailable sections/);
+    assert.match(h.state.posts[0].embeds[2].description, /Homebrew install figures were temporarily unavailable/);
+  }
 });

@@ -30,6 +30,7 @@ import { runDigest } from "./src/index.js";
 const SECTION_VARS = [
   "OLLAMA_ROUTINE_LOG_ISSUE", "OLLAMA_ROUTINE_ENABLED", "OLLAMA_LIBRARY_FEED_URL",
   "CLOUD_MODEL_ROUTINE_ENABLED", "CLOUD_MODEL_ROUTINE_LOG_ISSUE", "CLOUD_MODEL_ROUTINE_WRITER_LOGIN",
+  "HOMEBREW_CASK_API_URL", "HOMEBREW_CASK_TOKEN",
 ];
 const wrangler = readFileSync(new URL("./wrangler.toml", import.meta.url), "utf8");
 const sectionVars = {};
