@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { DownloadCounter, deleteRetiredIpMarkers, notAMacPerson, notAWindowsPerson, pruneOldDeliveryRecords, pruneOldHourlyBuckets } from "../src/index.js";
+import worker, { DownloadCounter, deleteRetiredIpMarkers, notAMacPerson, notAWindowsPerson, pruneOldDeliveryRecords } from "../src/index.js";
 
 class FakeStorage {
-  constructor() {
-    this.map = new Map();
+  constructor(initialMap = new Map()) {
+    this.map = initialMap;
   }
   async get(key) {
     return this.map.get(key);
@@ -14,7 +14,11 @@ class FakeStorage {
       this.map.set(keyOrEntries, maybeValue);
       return;
     }
-    for (const [k, v] of Object.entries(keyOrEntries)) {
+    const entries = Object.entries(keyOrEntries);
+    if (entries.length > 128) {
+      throw new RangeError(`Exceeded Cloudflare 128-entry put limit: ${entries.length}`);
+    }
+    for (const [k, v] of entries) {
       this.map.set(k, v);
     }
   }
@@ -29,9 +33,18 @@ class FakeStorage {
   }
   async delete(keyOrKeys) {
     const keys = Array.isArray(keyOrKeys) ? keyOrKeys : [keyOrKeys];
+    if (keys.length > 128) {
+      throw new RangeError(`Exceeded Cloudflare 128-entry delete limit: ${keys.length}`);
+    }
     for (const k of keys) {
       this.map.delete(k);
     }
+  }
+  async transaction(fn) {
+    const staged = new FakeStorage(new Map(this.map));
+    const result = await fn(staged);
+    this.map = staged.map;
+    return result;
   }
 }
 
@@ -1255,7 +1268,7 @@ test("Worker routes Mac, Windows downloads, and Windows first-open to isolated D
       foCard,
       "**New Windows user #4**\n" +
         "**Channel:** Direct installer\n" +
-        "Last 24h: 2 · Last 7 days: 3 · All time: 4\n" +
+        "Current hour + prior 23 hours: 2 · Current hour + prior 167 hours: 3 · All time: 4\n" +
         "v1.0.1 · Windows 11 (26300) · Intel · AMD + NVIDIA GPU · 32 GB RAM",
     );
   } finally {
@@ -1329,7 +1342,7 @@ test("Windows first-open retry and concurrent duplicate eventId never double-cou
       JSON.parse(mock.calls[2].init.body).content,
       "**New Windows user #1**\n" +
         "**Channel:** Microsoft Store\n" +
-        "Last 24h: 1 · Last 7 days: 1 · All time: 1\n" +
+        "Current hour + prior 23 hours: 1 · Current hour + prior 167 hours: 1 · All time: 1\n" +
         "v1.0.1 · Windows 11 (22631) · AMD · CPU only · Up to 8 GB RAM",
     );
   } finally {
@@ -1373,10 +1386,6 @@ test("Windows first-open rolling 24h and 7d hourly buckets roll forward and prun
 
     const remainingBuckets = [...storage.map.keys()].filter((k) => k.startsWith("bucket:"));
     assert.equal(remainingBuckets.length, 1);
-
-    await storage.put("bucket:100", 5);
-    await pruneOldHourlyBuckets(storage, Date.now());
-    assert.equal(storage.map.get("bucket:100"), undefined);
   } finally {
     mock.restore();
   }
@@ -1404,4 +1413,99 @@ test("Worker validates /seed optional arrays", async () => {
     env,
   );
   assert.equal(badTs.status, 400);
+});
+test("Seed handles >128 knownPersonIds and >128 hourly buckets inside bounded transactions", async (t) => {
+  const now = Date.UTC(2027, 0, 10, 12, 0, 0);
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const { counter, storage } = makeCounter();
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  const knownPersonIds = Array.from({ length: 130 }, (_, i) => `seeded-install-${i}`);
+  const recentTimestamps = Array.from({ length: 130 }, (_, i) => now - i * 60 * 60 * 1000);
+  try {
+    const seedRes = await counter.fetch(
+      new Request("https://worker/seed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          total: 200,
+          counter: "windows-first-open",
+          knownPersonIds,
+          recentTimestamps,
+        }),
+      }),
+    );
+    assert.equal(seedRes.status, 200);
+    assert.deepEqual(await seedRes.json(), { total: 200 });
+    assert.equal(storage.map.get("counter"), 200);
+
+    const dupRes = await counter.fetch(
+      countRequest({
+        eventId: "fo-seeded-dup",
+        event: "app.launched",
+        personId: "seeded-install-129",
+        app: "enviouswispr-windows",
+        environment: "production",
+        isFreshInstall: true,
+        appVersion: "1.0.1",
+      }),
+    );
+    assert.deepEqual(await dupRes.json(), { counted: false, reason: "duplicate" });
+
+    const nextRes = await counter.fetch(
+      countRequest({
+        eventId: "fo-after-big-seed",
+        event: "app.launched",
+        personId: "brand-new-install",
+        app: "enviouswispr-windows",
+        environment: "production",
+        isFreshInstall: true,
+        appVersion: "1.0.1",
+      }),
+    );
+    assert.deepEqual(await nextRes.json(), { counted: true, total: 201, last24h: 25, last7d: 131 });
+  } finally {
+    mock.restore();
+  }
+});
+
+test("Windows first-open deletes >128 stale hourly buckets in bounded slices without failing", async (t) => {
+  const now = Date.UTC(2027, 1, 1, 12, 0, 0);
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const { counter, storage } = makeCounter();
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  const currentHour = Math.floor(now / (60 * 60 * 1000));
+  for (let i = 0; i < 140; i += 1) {
+    await storage.put(`bucket:${currentHour - 200 - i}`, 1);
+  }
+  try {
+    const first = await counter.fetch(
+      countRequest({
+        eventId: "fo-stale-1",
+        event: "app.launched",
+        personId: "user-stale-1",
+        app: "enviouswispr-windows",
+        environment: "production",
+        isFreshInstall: true,
+        appVersion: "1.0.1",
+      }),
+    );
+    assert.deepEqual(await first.json(), { counted: true, total: 1, last24h: 1, last7d: 1 });
+    assert.equal([...storage.map.keys()].filter((k) => k.startsWith("bucket:")).length, 13);
+
+    const second = await counter.fetch(
+      countRequest({
+        eventId: "fo-stale-2",
+        event: "app.launched",
+        personId: "user-stale-2",
+        app: "enviouswispr-windows",
+        environment: "production",
+        isFreshInstall: true,
+        appVersion: "1.0.1",
+      }),
+    );
+    assert.deepEqual(await second.json(), { counted: true, total: 2, last24h: 2, last7d: 2 });
+    assert.equal([...storage.map.keys()].filter((k) => k.startsWith("bucket:")).length, 1);
+  } finally {
+    mock.restore();
+  }
 });

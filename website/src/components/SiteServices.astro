@@ -192,28 +192,57 @@
   // PostHog snippet installs a queueing stub synchronously, so a click before
   // the library arrives is queued; delivery needs the library to load and
   // drain the queue before this document is destroyed.
+  // Mac downloads hit /download (download_clicked); Windows downloads hit
+  // /windows/download (windows_download_clicked). One consolidated handler owns
+  // activation detection, placement lookup, and PostHog capture.
+  const DOWNLOAD_TRACKERS = [
+    {
+      selector: 'a[href^="/download"]',
+      eventName: 'download_clicked',
+      sourceDatasetKey: 'downloadSource',
+      preserveExistingPlacement: false,
+      extraProps: {},
+    },
+    {
+      selector: 'a[href^="/windows/download"]',
+      eventName: 'windows_download_clicked',
+      sourceDatasetKey: 'windowsDownloadSource',
+      preserveExistingPlacement: true,
+      extraProps: { app: 'enviouswispr-windows' },
+    },
+  ];
   function trackDownload(e) {
-    const link = e.target.closest('a[href^="/download"]');
-    if (!link) return;
-    const source =
-      link.dataset.downloadSource ||
-      (link.closest('nav') && 'nav') ||
-      (link.closest('.hero-section') && 'hero') ||
-      (link.closest('.cta-section') && 'bottom-cta') ||
-      (link.closest('footer') && 'footer') ||
-      (link.closest('.blog-cta') && 'blog-post') ||
-      'unknown';
-    const target = new URL(link.href, window.location.href);
-    target.searchParams.set('placement', source);
-    link.href = target.pathname + target.search;
-    if (
-      (e.type === 'click' || (e.type === 'auxclick' && e.button === 1)) &&
-      typeof window.posthog !== 'undefined'
-    ) {
-      window.posthog.capture('download_clicked', {
-        source: source,
-        page: window.location.pathname,
-      });
+    for (const cfg of DOWNLOAD_TRACKERS) {
+      const link = e.target.closest(cfg.selector);
+      if (!link) continue;
+      const target = new URL(link.href, window.location.href);
+      const existingPlacement = cfg.preserveExistingPlacement
+        ? target.searchParams.get('placement')
+        : null;
+      const source =
+        link.dataset[cfg.sourceDatasetKey] ||
+        existingPlacement ||
+        (link.closest('nav') && 'nav') ||
+        (link.closest('.hero-section') && 'hero') ||
+        (link.closest('.cta-section') && 'bottom-cta') ||
+        (link.closest('footer') && 'footer') ||
+        (link.closest('.blog-cta') && 'blog-post') ||
+        'unknown';
+      if (!existingPlacement) {
+        target.searchParams.set('placement', source);
+        link.href = target.pathname + target.search;
+      }
+      if (
+        (e.type === 'click' || (e.type === 'auxclick' && e.button === 1)) &&
+        typeof window.posthog !== 'undefined'
+      ) {
+        window.posthog.capture(cfg.eventName, {
+          ...cfg.extraProps,
+          source: source,
+          page: window.location.pathname,
+        });
+      }
+      return;
     }
   }
   // Track primary activation (including cmd-click) and middle-button auxclick;
@@ -221,41 +250,6 @@
   // as it stands when the handler returns.
   document.addEventListener('click', trackDownload);
   document.addEventListener('auxclick', trackDownload);
-
-  // Windows downloads go through /windows/download (functions/windows/download.js).
-  // Capture the browser click separately so on-site Windows download pings carry
-  // the visit's first referrer, UTM campaign, browser, OS, and GeoIP like Mac.
-  function trackWindowsDownload(e) {
-    const link = e.target.closest('a[href^="/windows/download"]');
-    if (!link) return;
-    const target = new URL(link.href, window.location.href);
-    const existingPlacement = target.searchParams.get('placement');
-    const source =
-      link.dataset.windowsDownloadSource ||
-      existingPlacement ||
-      (link.closest('nav') && 'nav') ||
-      (link.closest('.hero-section') && 'hero') ||
-      (link.closest('.cta-section') && 'bottom-cta') ||
-      (link.closest('footer') && 'footer') ||
-      (link.closest('.blog-cta') && 'blog-post') ||
-      'unknown';
-    if (!existingPlacement) {
-      target.searchParams.set('placement', source);
-      link.href = target.pathname + target.search;
-    }
-    if (
-      (e.type === 'click' || (e.type === 'auxclick' && e.button === 1)) &&
-      typeof window.posthog !== 'undefined'
-    ) {
-      window.posthog.capture('windows_download_clicked', {
-        app: 'enviouswispr-windows',
-        source: source,
-        page: window.location.pathname,
-      });
-    }
-  }
-  document.addEventListener('click', trackWindowsDownload);
-  document.addEventListener('auxclick', trackWindowsDownload);
 
   // #4161: a Google Play button is an Android install intent, not a Mac
   // download, so it gets its own event and never feeds download_clicked.

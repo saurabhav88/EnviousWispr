@@ -50,6 +50,7 @@ const MAX_RETRY_DELAY_MS = 2_000;
 const HOUR_MS = 60 * 60 * 1000;
 const TWENTY_FOUR_HOURS = 24;
 const SEVEN_DAY_HOURS = 168;
+const STORAGE_BATCH_LIMIT = 128;
 
 // `$os` as both senders write it: posthog-js in the browser, and
 // platformFromUserAgent in website/functions/download.js.
@@ -108,22 +109,6 @@ export async function deleteRetiredIpMarkers(storage) {
   const entries = await storage.list({ prefix: "seen:", limit: PRUNE_SAMPLE_SIZE });
   if (entries.size > 0) {
     await storage.delete([...entries.keys()]);
-  }
-}
-
-/** Deletes hourly bucket keys strictly older than the trailing 7-day window. */
-export async function pruneOldHourlyBuckets(storage, now) {
-  const minHour = Math.floor(now / HOUR_MS) - (SEVEN_DAY_HOURS - 1);
-  const entries = await storage.list({ prefix: "bucket:" });
-  const staleKeys = [];
-  for (const key of entries.keys()) {
-    const hour = parseBucketHour(key);
-    if (hour !== null && hour < minHour) {
-      staleKeys.push(key);
-    }
-  }
-  if (staleKeys.length > 0) {
-    await storage.delete(staleKeys);
   }
 }
 
@@ -403,7 +388,12 @@ export class DownloadCounter {
         }
       }
 
-      await storage.put(batch);
+      const entries = Object.entries(batch);
+      await storage.transaction(async (txn) => {
+        for (let start = 0; start < entries.length; start += STORAGE_BATCH_LIMIT) {
+          await txn.put(Object.fromEntries(entries.slice(start, start + STORAGE_BATCH_LIMIT)));
+        }
+      });
       return Response.json({ total: payload.total });
     });
   }
@@ -649,7 +639,7 @@ export class DownloadCounter {
       });
 
       if (staleBucketKeys.length > 0) {
-        await storage.delete(staleBucketKeys);
+        await storage.delete(staleBucketKeys.slice(0, STORAGE_BATCH_LIMIT));
       }
       if (Math.random() < PRUNE_PROBABILITY) {
         await pruneOldDeliveryRecords(storage, now);
@@ -852,7 +842,7 @@ function formatWindowsFirstOpenMessage({
   return (
     `**New Windows user #${total}**\n` +
     `**Channel:** ${channelLabel}\n` +
-    `Last 24h: ${last24h} · Last 7 days: ${last7d} · All time: ${total}` +
+    `Current hour + prior 23 hours: ${last24h} · Current hour + prior 167 hours: ${last7d} · All time: ${total}` +
     detailsLine
   );
 }
