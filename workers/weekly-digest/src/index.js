@@ -3,7 +3,7 @@
  *
  * Runs Monday 09:00 America/New_York via QStash HTTP trigger (#3570) and posts ONE Discord
  * message with eight sections: all website traffic (Cloudflare), tracked visitor
- * activity (PostHog), downloads (GitHub + PostHog), app usage (PostHog), meeting
+ * activity (PostHog), downloads (GitHub + Homebrew + PostHog), app usage (PostHog), meeting
  * echo cleanup (PostHog, #4355), the Ollama model list and its weekly routine (#3837), the cloud model routine
  * (#4353), and the week's errors on the current release line (Sentry, #1965).
  *
@@ -286,7 +286,8 @@ export async function fetchGitHubDownloads(env, { fetchFn = fetch } = {}) {
   const headers = { "User-Agent": "EnviousWispr-Digest-Worker" };
   if (env.GITHUB_TOKEN) headers.Authorization = `token ${env.GITHUB_TOKEN}`;
 
-  let totalDownloads = 0;
+  let directDownloads = 0;
+  let versionedDownloads = 0;
   let latestVersion = "?";
 
   for (let page = 1; page <= GITHUB_MAX_PAGES; page += 1) {
@@ -324,15 +325,89 @@ export async function fetchGitHubDownloads(env, { fetchFn = fetch } = {}) {
         // the wrong shape must not become a number. `|| 0` here would silently
         // undercount a dmg whose counter came back null or a string, which
         // reads as a quiet week rather than as the malformed response it is.
-        if (typeof asset.download_count !== "number" || !Number.isFinite(asset.download_count)) {
+        if (
+          typeof asset.download_count !== "number" ||
+          !Number.isFinite(asset.download_count) ||
+          asset.download_count < 0
+        ) {
           throw new Error("GitHub releases returned a non-numeric download_count");
         }
-        totalDownloads += asset.download_count;
+        if (asset.name === "EnviousWispr.dmg") {
+          directDownloads += asset.download_count;
+        } else {
+          versionedDownloads += asset.download_count;
+        }
       }
     }
-    if (releases.length < GITHUB_PAGE_SIZE) return { totalDownloads, latestVersion };
+    if (releases.length < GITHUB_PAGE_SIZE) {
+      return { directDownloads, versionedDownloads, latestVersion };
+    }
   }
   throw new Error(`GitHub releases exceeded ${GITHUB_MAX_PAGES} pages`);
+}
+
+// ----- Homebrew Cask analytics ----------------------------------------------
+
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Official Homebrew Cask opt-in analytics from formulae.brew.sh.
+ *
+ * Reads 30-day and 365-day install counts for `HOMEBREW_CASK_TOKEN`. Strictly
+ * validates every field read from the JSON payload so a malformed 200 response
+ * degrades the line instead of printing a silent zero or undefined.
+ */
+export async function fetchHomebrewDownloads(env, { fetchFn = fetch } = {}) {
+  const apiUrl = env?.HOMEBREW_CASK_API_URL;
+  if (typeof apiUrl !== "string" || !apiUrl.startsWith("https://")) {
+    throw new Error("HOMEBREW_CASK_API_URL is missing or not https");
+  }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(apiUrl);
+  } catch {
+    throw new Error("HOMEBREW_CASK_API_URL is not a valid URL");
+  }
+  if (parsedUrl.protocol !== "https:") {
+    throw new Error("HOMEBREW_CASK_API_URL is missing or not https");
+  }
+
+  const token = env?.HOMEBREW_CASK_TOKEN;
+  if (typeof token !== "string" || !/^[a-z0-9][a-z0-9@._+-]*$/.test(token)) {
+    throw new Error("HOMEBREW_CASK_TOKEN is missing or invalid");
+  }
+
+  const res = await fetchFn(apiUrl, {
+    headers: { "User-Agent": "EnviousWispr-Digest-Worker" },
+  });
+  if (!res.ok) throw new Error(`Homebrew API HTTP ${res.status}`);
+
+  const body = await res.json();
+  if (!isPlainObject(body) || body.token !== token) {
+    throw new Error("Homebrew API returned an unexpected cask token");
+  }
+  if (!isPlainObject(body.analytics) || !isPlainObject(body.analytics.install)) {
+    throw new Error("Homebrew API returned missing analytics.install");
+  }
+
+  const readWindow = (winKey) => {
+    const bucket = body.analytics.install[winKey];
+    if (!isPlainObject(bucket) || !Object.hasOwn(bucket, token)) {
+      throw new Error(`Homebrew API returned missing install.${winKey} entry`);
+    }
+    const count = bucket[token];
+    if (typeof count !== "number" || !Number.isInteger(count) || !Number.isFinite(count) || count < 0) {
+      throw new Error(`Homebrew API returned an invalid install.${winKey} count`);
+    }
+    return count;
+  };
+
+  return {
+    install30d: readWindow("30d"),
+    install365d: readWindow("365d"),
+  };
 }
 
 // ----- Ollama model list (#3837) --------------------------------------------
@@ -937,11 +1012,14 @@ export function formatWebsite(site, intents) {
   return lines;
 }
 
-export function formatDownloads(gh, sources, botsExcluded) {
+export function formatDownloads(gh, brew, sources, botsExcluded) {
   const lines = ["Downloads"];
   lines.push(gh
-    ? `${n(gh.totalDownloads)} downloads all time, across every release. Latest release is ${gh.latestVersion}.`
-    : `All-time download figures were ${UNAVAILABLE} when this digest ran.`);
+    ? `GitHub Releases all time (${gh.latestVersion} latest): ${n(gh.directDownloads)} direct installer downloads (includes website and README links), plus ${n(gh.versionedDownloads)} versioned downloads (mostly in-app auto-updates and Homebrew).`
+    : `All-time GitHub download figures were ${UNAVAILABLE} when this digest ran.`);
+  lines.push(brew
+    ? `Homebrew (official cask, opt-in analytics): ${n(brew.install30d)} installs in the last 30 days, ${n(brew.install365d)} in the last 365 days.`
+    : `Homebrew install figures were ${UNAVAILABLE} when this digest ran.`);
   lines.push("", "Where this week's off-site downloads came from:", "```", formatSourceBreakdown(sources), "```");
   lines.push(botsExcluded == null
     ? `Bot downloads excluded: ${UNAVAILABLE}.`
@@ -1341,7 +1419,7 @@ export async function runDigest(env, deps = {}) {
   const windowsDirectIndex = posthogTasks.length;
   posthogTasks.push(() => querySection(env, windowsDirectSql(window.win), "windows_direct", hogqlOpts));
 
-  const [posthogOutcome, cfOutcome, ghOutcome, sentryOutcome, ollamaOutcome, cloudOutcome] = await Promise.allSettled([
+  const [posthogOutcome, cfOutcome, ghOutcome, brewOutcome, sentryOutcome, ollamaOutcome, cloudOutcome] = await Promise.allSettled([
     runLimited(posthogTasks.map((task) => async () => {
       try {
         return { status: "fulfilled", value: await task() };
@@ -1351,6 +1429,7 @@ export async function runDigest(env, deps = {}) {
     }), CONCURRENCY_LIMIT),
     fetchCloudflareStats(env, window, { fetchFn }),
     fetchGitHubDownloads(env, { fetchFn }),
+    fetchHomebrewDownloads(env, { fetchFn }),
     // Sentry is a fourth API with no shared ceiling, so it runs alongside the
     // limiter exactly as Cloudflare and GitHub do rather than queueing behind
     // PostHog's 3-query allowance for work that is not PostHog's.
@@ -1411,8 +1490,12 @@ export async function runDigest(env, deps = {}) {
 //   GitHub            releases                     array
   //                     rel.assets                   array (missing != empty)
   //                     asset.name                   string
-  //                     asset.download_count         finite number
+  //                     asset.download_count         finite number >= 0
   //                     releases[0].tag_name         string
+  //   Homebrew          body.token                   exact configured token
+  //                     body.analytics.install       plain object
+  //                     install["30d"][token],
+  //                     install["365d"][token]       non-negative integers
   //
   // Two rules, both learned the hard way. Check the SHAPE, never the magnitude:
   // a zero is data, a missing field is a broken contract, and every check above
@@ -1542,6 +1625,7 @@ export async function runDigest(env, deps = {}) {
 
   const cf = valueOrNull(cfOutcome, failures, "cloudflare");
   const gh = valueOrNull(ghOutcome, failures, "github");
+  const brew = valueOrNull(brewOutcome, failures, "homebrew");
   const sentry = valueOrNull(sentryOutcome, failures, "sentry");
   const ollama = valueOrNull(ollamaOutcome, failures, "ollama_list");
   const cloud = valueOrNull(cloudOutcome, failures, "cloud_model_list");
@@ -1564,7 +1648,7 @@ export async function runDigest(env, deps = {}) {
     embeds: [
       toEmbed(formatCloudflare(cf)),
       toEmbed(formatWebsite(site, downloads ? downloads.intents : null)),
-      toEmbed(formatDownloads(gh, sources, downloads ? downloads.bots_excluded : null)),
+      toEmbed(formatDownloads(gh, brew, sources, downloads ? downloads.bots_excluded : null)),
       toEmbed(formatAppUsage(usage, funnel, windowsDirect)),
       toEmbed(formatMeetingEcho(meetingEcho, meetingEchoReasons)),
       toEmbed(formatLiveSpeakers(liveSpeakers, liveShares, loadChecks, failedMachines, failedOs)),

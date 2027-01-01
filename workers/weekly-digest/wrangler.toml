@@ -40,6 +40,10 @@ OLLAMA_LIBRARY_FEED_URL = "https://enviouswispr.com/ollama-library.json"
 CLOUD_MODEL_ROUTINE_ENABLED = "true"
 CLOUD_MODEL_ROUTINE_LOG_ISSUE = "4384"
 CLOUD_MODEL_ROUTINE_WRITER_LOGIN = "saurabhav88"
+# Homebrew Cask analytics (official Homebrew/homebrew-cask, merged 2026-12-14).
+# Public JSON on formulae.brew.sh; no secret needed.
+HOMEBREW_CASK_API_URL = "https://formulae.brew.sh/api/cask/enviouswispr.json"
+HOMEBREW_CASK_TOKEN = "enviouswispr"
 
 # Secrets (set via `npx wrangler secret put <NAME>`, never in this file):
 #   POSTHOG_PERSONAL_API_KEY  - GCP secret `posthog-personal-api-key`

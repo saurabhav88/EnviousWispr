@@ -5,6 +5,20 @@ activity, downloads, and app usage for the previous seven days, the Ollama
 model list and its weekly routine, the cloud model routine, and the week's
 errors.
 
+## Downloads section
+
+Reads GitHub Releases all-time `.dmg` counts split by installer filename:
+`EnviousWispr.dmg` (direct installer downloads, which include website clicks,
+README/off-site doorway redirects, and direct GitHub links) vs. versioned
+`EnviousWispr-*.dmg` files (mostly Sparkle in-app auto-updates plus Homebrew
+installs).
+
+Also reads official Homebrew Cask opt-in analytics (`30d` and `365d` install
+counts) from `HOMEBREW_CASK_API_URL` for `HOMEBREW_CASK_TOKEN` on
+`formulae.brew.sh`. Both `token` and the `30d`/`365d` integer buckets must
+match strict shape checks; a non-200 or malformed response degrades only the
+affected line to `"temporarily unavailable"` and fails the run after delivery.
+
 ## Live speaker labels section (#4355 PR C)
 
 Four production-only queries over the week: `meetingLiveSpeakersSql` (one row per `meeting.ended` attempt: known rows with `live_speaker_state`, the state split, how many had live call words, how many showed a call-app name, backlog skips, dropped model updates and unpositioned call audio; sums coalesce to 0 and `known` = 0 says nothing was measured), `meetingLiveShareSql` (attempts per `live_attributed_share` range; ranges are listed, never averaged), `speakerLabelsLoadCheckSql` (`speaker_labels.load_check` loaded vs failed) `speakerLabelsFailedOsSql` (failed checks by the macOS version the check itself reported) and `speakerLabelsFailedMachinesSql` (installs with a failed check, by the Mac model their `app.launched` rows reported in the window; counts installs, not checks). Counts are per meeting ATTEMPT (Transcribe again repeats a recording). A failed query degrades only its part of the section, says so, and fails the run after delivery.
