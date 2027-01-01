@@ -58,7 +58,7 @@ export const windowsFaq = [
     group: 'Using it every day',
     q: 'How do updates work?',
     a: [
-      'EnviousWispr looks for a new version when it starts and once a day, and tells you when there is one. It installs only when you press the button. Your settings, History and models stay.',
+      'EnviousWispr looks for a new version when it starts and about once an hour. A new install updates itself while nobody is using the PC. If you already had the app, it waits until you press Install update. You can change this in App Settings. Your settings, History and models stay.',
     ],
   },
 ];

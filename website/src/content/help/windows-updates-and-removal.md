@@ -6,10 +6,10 @@ section: "Getting Started on Windows"
 order: 3
 keywords: ["update windows app", "install update", "check for updates windows", "uninstall windows", "remove from pc", "delete all data windows", "app does not open after update", "update not installed", "repair"]
 related: ["windows-setup", "windows-privacy"]
-updated: 2026-12-31
+updated: 2027-01-01
 deflection: "never_intervene"
 ---
-EnviousWispr for Windows checks for a new version when it starts and once a day. It only installs a new version when you say so. Your settings, History and models stay on your PC.
+EnviousWispr for Windows checks for a new version when it starts and about once an hour. A new install from our website updates itself while nobody is using the PC. If you had the app before version 1.1.0, it installs a new version only when you say so, until you turn on **Install updates automatically** in **App Settings**, under **Updates & Licenses**. Your settings, History and models stay on your PC.
 
 ### Install an update
 
