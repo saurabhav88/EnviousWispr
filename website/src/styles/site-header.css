@@ -335,6 +335,7 @@ html[data-theme='dark'] .site-chrome {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex-shrink: 0;
 }
 .site-chrome .chrome-button {
   display: inline-flex;
@@ -671,6 +672,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   }
   html[data-nav-js] .chrome-header .main-nav {
     flex: 1;
+    min-width: 0;
     justify-content: center;
     gap: 28px;
     margin-left: 0;
@@ -707,14 +709,13 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     min-height: 48px;
   }
   .chrome-header .chrome-brand {
-    font-size: 26px;
+    font-size: 25px;
   }
 }
-/* The compact desktop band. The pill and the button need 1123px of header
- * in the 1340px-up layout, so that layout starts there; here the brand, nav
- * gaps and actions tighten so everything fits from 1000px with room to spare
- * (#2849: measured 921px needed inside a 934px header at 1000px). */
-@media (min-width: 1000px) and (max-width: 1339px) {
+/* Compact desktop band (1000px-1399px): full 18px nav + 25px wordmark + 28px
+ * gaps starts at 1400px so 5-zone chrome + Dictation|Meetings switch + live
+ * star count never collide on 1000px-1399px viewports. */
+@media (min-width: 1000px) and (max-width: 1399px) {
   html[data-nav-js] .chrome-header .main-nav {
     gap: 18px;
   }
@@ -730,7 +731,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     width: calc(100% - 64px);
   }
 }
-@media (max-width: 1339px) {
+@media (max-width: 1399px) {
   .chrome-header .chrome-inner {
     gap: 14px;
     padding: 0 18px;
@@ -746,14 +747,33 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     gap: 16px;
   }
   .chrome-header .chrome-actions {
-    gap: 7px;
+    gap: 8px;
   }
   .chrome-header .chrome-actions .chrome-button {
-    padding: 10px 13px;
-    font-size: 13px;
+    padding: 10px 14px;
+    font-size: 13.5px;
   }
   .chrome-header .chrome-actions .chrome-pill {
     padding: 0 11px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 1000px) and (max-width: 1239px) {
+  .chrome-header .chrome-inner {
+    gap: 10px;
+    padding: 0 14px;
+  }
+  html[data-nav-js] .chrome-header .main-nav {
+    gap: 13px;
+  }
+  html[data-nav-js] .chrome-header .nav-trigger,
+  html[data-nav-js] .chrome-header .nav-link {
+    font-size: 14.5px;
+  }
+  .chrome-header .chrome-actions .chrome-button {
+    padding: 9px 12px;
+    min-height: 44px;
+    gap: 8px;
     font-size: 13px;
   }
 }
@@ -928,13 +948,17 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     width: 27px;
     height: 27px;
   }
+  .chrome-header .product-switch a {
+    padding: 5px 9px;
+    font-size: 12.5px;
+  }
 }
 /* #4432: Dictation | Meetings switch beside the logo */
 .chrome-header .chrome-left {
   display: flex;
   align-items: center;
   gap: 16px;
-  min-width: 0;
+  flex-shrink: 0;
 }
 .chrome-header .product-switch {
   display: inline-flex;
@@ -942,6 +966,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   padding: 4px;
   border-radius: 999px;
   background: var(--nav-soft);
+  flex-shrink: 0;
 }
 .chrome-header .product-switch a {
   padding: 6px 15px;
@@ -959,12 +984,16 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   color: var(--nav-ink);
   box-shadow: 0 1px 6px #0000002a;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1239px) {
   .chrome-header .chrome-left {
     gap: 10px;
   }
   .chrome-header .chrome-left .chrome-brand span {
     display: none;
+  }
+  .chrome-header .product-switch a {
+    padding: 5px 12px;
+    font-size: 13.5px;
   }
 }
 @media (max-width: 600px) {
