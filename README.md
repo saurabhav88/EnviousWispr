@@ -71,9 +71,9 @@ Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_r
 
 ## EnviousMeet
 
-https://github.com/user-attachments/assets/c7626f5f-089b-42fa-b8aa-7a391684641b
+https://github.com/user-attachments/assets/e1744b9c-4be8-409f-98e1-64d22023aed0
 
-*In the GitHub mobile app? Watch the [EnviousMeet tour clip](https://enviouswispr.com/meetings/enviousmeet-demo.mp4) or visit the [EnviousMeet page](https://enviouswispr.com/meetings/?utm_source=github&utm_medium=referral&utm_campaign=enviousmeet-readme).*
+*The narration is an AI version of founder Saurabh Vaish's own voice. In the GitHub mobile app? Watch the [EnviousMeet film](https://enviouswispr.com/film/enviousmeet-tour.mp4) or visit the [EnviousMeet page](https://enviouswispr.com/meetings/?utm_source=github&utm_medium=referral&utm_campaign=enviousmeet-readme).*
 
 Private meeting notes on your Mac with no bot in the participant list:
 
