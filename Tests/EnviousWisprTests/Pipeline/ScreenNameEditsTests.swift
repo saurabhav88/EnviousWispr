@@ -321,20 +321,29 @@ struct ScreenNameEditsTests {
     #expect(deliveredTokens[projected[1].tokenRange] == ["BryanNotes.swift"])
     #expect(deliveredTokens[projected[2].tokenRange] == ["retryCount"])
 
-    // Layout exceeding maxAlignmentCells returns empty instead of crashing or guessing indices.
+    // Long Apple Mail formatted draft (> 500 words) preserves spans via O(n) wordTokenMap,
+    // while mismatched delivered text returns empty cleanly.
     let tail = Array(repeating: "word", count: 505).joined(separator: " ")
-    let longSaid = "Hi Joakim \(tail)"
+    let longSaid = "Hi Joakim could you \(tail) thanks Owen"
     let longRange = try #require(longSaid.range(of: "Joakim"))
     let longEdits = ScreenNameEdits(
       said: longSaid,
       names: [ScreenSpelling.Edit(range: longRange, heard: "Joakim", shown: "Joaquin")])
     let longNames = try #require(longEdits.text(in: longSaid))
-    let longDelivered = "Hi Joaquin,\n\n\(tail)"
+    let longDelivered = try #require(
+      EmailEnvelope.layout(longNames, language: .english, startsLine: true, endsLine: true)?.text)
+    let longProjected = longEdits.appliedEdits(
+      inPlain: longSaid, namesText: longNames, deliveredText: longDelivered)
     #expect(
-      longEdits.appliedEdits(inPlain: longSaid, namesText: longNames, deliveredText: longDelivered)
+      longProjected == [
+        ScreenAppliedEdit(
+          kind: .personName, heard: "Joakim", shown: "Joaquin", tokenRange: 1..<2,
+          learnablePair: ScreenPair(heard: "Joakim", shown: "Joaquin"))
+      ])
+    #expect(
+      InverseTextNormalizer.splitWords(longDelivered)[longProjected[0].tokenRange] == ["Joaquin,"])
+    #expect(
+      longEdits.appliedEdits(inPlain: longSaid, namesText: longNames, deliveredText: "completely different")
         .isEmpty)
-    #expect(
-      EditAlignment.alignTokenSteps(
-        Array(repeating: "a", count: 501), Array(repeating: "b", count: 501)) == nil)
   }
 }

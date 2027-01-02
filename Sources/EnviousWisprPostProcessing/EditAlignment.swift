@@ -108,12 +108,6 @@ package enum EditAlignment {
   /// upstream does not bound TOKENS, so alignment bounds them itself.
   package static let maxAlignmentCells = 250_000
 
-  /// Bounded token-level alignment enforcing `maxAlignmentCells`. Returns nil when exceeded.
-  package static func alignTokenSteps(_ a: [String], _ b: [String]) -> [Step]? {
-    guard (a.count + 1) * (b.count + 1) <= maxAlignmentCells else { return nil }
-    return alignTokens(a, b)
-  }
-
   /// Align and extract the eligible runs. Deterministic tie-breaking in the
   /// Levenshtein backtrace: prefer the diagonal (match or casing, then
   /// substitute), then consuming an original word (delete), then an edited
@@ -121,9 +115,10 @@ package enum EditAlignment {
   package static func align(pasted: String, edited: String) -> Result {
     let a = InverseTextNormalizer.splitWords(pasted)
     let b = InverseTextNormalizer.splitWords(edited)
-    guard let steps = alignTokenSteps(a, b) else {
+    guard (a.count + 1) * (b.count + 1) <= maxAlignmentCells else {
       return Result(runs: [], dropped: [], steps: [], limitExceeded: true)
     }
+    let steps = alignTokens(a, b)
     var runs: [Run] = []
     var dropped: [Dropped] = []
     var i = 0

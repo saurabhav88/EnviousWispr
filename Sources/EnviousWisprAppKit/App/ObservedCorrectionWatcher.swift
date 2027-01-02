@@ -239,13 +239,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let region: String
     let evidence: SettleEvidence
     let revision: UInt64
-    let target: PastedRegionTarget?
+    let target: PastedRegionTarget
     /// nil: the text was judged already, only the release remains, or this settle only changed
     /// screen-applied tokens (#5791). Otherwise whether the snapshot is inside the judge budget.
     let judgeable: Bool?
     /// Pre-aligned and revert-filtered at settle admission (#5791) so screen-only settles never
     /// consume judge bursts and weak-hold releases reuse the same filtered view.
-    let alignment: EditAlignment.Result?
+    let alignment: EditAlignment.Result
     let filteredRuns: [EditAlignment.Run]
     let screenEdits: [ScreenAppliedEdit]
     /// The watch's books; a strong settle releases from them when it runs.
@@ -269,11 +269,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     /// (this paste takes no look-alike shortcut) and once observation ended (accepted settles
     /// and holds keep their own copies).
     var witnessBaseline: LearnMemory.WitnessBaseline?
-    /// #5157: the last settle accepted with strong evidence, the region of the last event, and
-    /// whether the observer's end reason permits replay
-    /// (`PastedRegionEndReason.flushesPendingEdit`).
+    /// #5157: the last settle accepted with strong evidence, and whether the observer's end
+    /// reason permits replay (`PastedRegionEndReason.flushesPendingEdit`).
     var lastStrong: Settle?
-    var latestRegion: String?
     var releasesAfterEnd = false
     var judge: (any CorrectionJudging)?
     var target: PastedRegionTarget?
@@ -551,16 +549,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     case .changed(let region):
       watch?.revision &+= 1
       watch?.strongRegion = nil
-      watch?.latestRegion = region
       watch?.books.latestRegion = region
     case .settled(let region, let evidence):
-      watch?.latestRegion = region
       watch?.books.latestRegion = region
-      let alignment = w.target.map { EditAlignment.align(pasted: $0.pastedText, edited: region) }
-      let filteredRuns =
-        alignment.map {
-          ScreenEditRevertGuard.filterRuns($0.runs, screenEdits: w.event.screenEdits)
-        } ?? []
+      guard let target = w.target else { return }
+      let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
+      let filteredRuns = ScreenEditRevertGuard.filterRuns(
+        alignment.runs, screenEdits: w.event.screenEdits)
       // #3101: strong evidence for text a weak settle already judged saves
       // what the weak evidence held back; no second judge call.
       // Strong evidence first releases what weak evidence held back (when it runs, in order,
@@ -572,41 +567,34 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         accept(
           Settle(
             generation: gen, region: region, evidence: evidence, revision: w.revision,
-            target: w.target, judgeable: nil, alignment: alignment, filteredRuns: filteredRuns,
+            target: target, judgeable: nil, alignment: alignment, filteredRuns: filteredRuns,
             screenEdits: w.event.screenEdits, books: w.books,
             witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
         return
       }
       guard !w.settledSnapshots.contains(region) else { return }
       watch?.settledSnapshots.insert(region)
-      // #5791: when screen edits are present, a settle that changes ONLY screen-applied
-      // tokens (or hits alignment bounds) must not consume the paste's two judge bursts.
-      let screenOnly =
-        !w.event.screenEdits.isEmpty
-        && ((alignment?.limitExceeded ?? false) || filteredRuns.isEmpty)
-      if screenOnly {
+      // #5791: when screen edits are present, defer settledBursts accounting until judgeBurst
+      // actually reserves a judge request so screen-only settles and pure reverts after an
+      // earlier fix never spend the paste's two judge slots.
+      let judgeable: Bool?
+      if w.event.screenEdits.isEmpty {
+        let canJudge = w.settledBursts < Self.maxJudgeCallsPerPaste
+        if canJudge { watch?.settledBursts += 1 }
+        judgeable = canJudge
+      } else if alignment.limitExceeded || filteredRuns.isEmpty {
         let hasPendingRelease =
           evidence == .strong
           && (!w.books.weakHeld.isEmpty || !w.books.weakRefusedKeys.isEmpty || w.judgeCalls > 0)
         guard hasPendingRelease else { return }
-        accept(
-          Settle(
-            generation: gen, region: region, evidence: evidence, revision: w.revision,
-            target: w.target, judgeable: nil, alignment: alignment, filteredRuns: [],
-            screenEdits: w.event.screenEdits, books: w.books,
-            witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
-        return
+        judgeable = nil
+      } else {
+        judgeable = w.judgeCalls < Self.maxJudgeCallsPerPaste
       }
-      // #3975: snapshot admission is separate from the judge budget. The
-      // first two distinct settled snapshots are judged as today; later ones
-      // reach repeat handling only, so neither two bursts nor two judge calls
-      // hide a repeat, and ordinary learning is unchanged.
-      let judgeable = w.settledBursts < Self.maxJudgeCallsPerPaste
-      if judgeable { watch?.settledBursts += 1 }
       accept(
         Settle(
           generation: gen, region: region, evidence: evidence, revision: w.revision,
-          target: w.target, judgeable: judgeable, alignment: alignment, filteredRuns: filteredRuns,
+          target: target, judgeable: judgeable, alignment: alignment, filteredRuns: filteredRuns,
           screenEdits: w.event.screenEdits, books: w.books,
           witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
     case .ended(let reason):
@@ -644,7 +632,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let books = settle.books
     // A strong settle reads first and looks at the books after: a learn still in flight can give
     // its correction back while this read is waiting.
-    if settle.evidence == .strong, let target = settle.target,
+    if settle.evidence == .strong,
       settle.judgeable != nil || !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
     {
       _ = await deps.memory.admitRefresh().result()
@@ -660,16 +648,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         !books.weakHeld.isEmpty || !books.weakRefusedKeys.isEmpty
       {
         let release = books.takeWeakRelease()
-        if releaseWeakHeld(release, presentIn: settle, target: target) { fresh = false }
+        if releaseWeakHeld(release, presentIn: settle) { fresh = false }
       }
     }
     guard let judgeable = settle.judgeable else { return }
     if !fresh { _ = await deps.memory.admitRefresh().result() }
-    judgeBurst(
-      region: settle.region, evidence: settle.evidence, judgeable: judgeable,
-      generation: settle.generation, revision: settle.revision, forgetEpoch: settle.forgetEpoch,
-      witnessBaseline: settle.witnessBaseline, alignment: settle.alignment,
-      filteredRuns: settle.filteredRuns)
+    judgeBurst(settle: settle, settleJudgeable: judgeable)
   }
 
   /// The ONE place a watcher refusal is admitted to the memory. `epoch` is the Forget epoch of
@@ -726,18 +710,16 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// any suspension, so two bursts cannot both submit the same pair.
   /// `judgeable` false (a third or later settled snapshot) handles repeats
   /// only (#3975).
-  private func judgeBurst(
-    region: String, evidence: SettleEvidence, judgeable: Bool, generation gen: UInt64,
-    revision: UInt64, forgetEpoch: Int, witnessBaseline: LearnMemory.WitnessBaseline?,
-    alignment precomputedAlignment: EditAlignment.Result?,
-    filteredRuns precomputedRuns: [EditAlignment.Run]
-  ) {
+  private func judgeBurst(settle: Settle, settleJudgeable: Bool) {
+    let (region, evidence, gen, revision, forgetEpoch, witnessBaseline, target, alignment, activeRuns) =
+      (
+        settle.region, settle.evidence, settle.generation, settle.revision, settle.forgetEpoch,
+        settle.witnessBaseline, settle.target, settle.alignment, settle.filteredRuns
+      )
     // Not `isLive`: a settle accepted before the observer ended still runs (see the header).
-    guard let w = watch, w.generation == gen, !w.cancelled, let judge = w.judge,
-      let target = w.target
-    else { return }
-    let alignment =
-      precomputedAlignment ?? EditAlignment.align(pasted: target.pastedText, edited: region)
+    guard let w = watch, w.generation == gen, !w.cancelled, let judge = w.judge else { return }
+    let judgeable =
+      settleJudgeable && (w.event.screenEdits.isEmpty || w.judgeCalls < Self.maxJudgeCallsPerPaste)
     #if DEBUG
       // Local debug log only: a settled edit that teaches nothing says why (#3953).
       if alignment.limitExceeded {
@@ -748,10 +730,6 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           "not judged \"\(d.run.original)\" -> \"\(d.run.replacement)\" reason=\(d.reason.rawValue)")
       }
     #endif
-    let activeRuns =
-      precomputedAlignment != nil
-      ? precomputedRuns
-      : ScreenEditRevertGuard.filterRuns(alignment.runs, screenEdits: w.event.screenEdits)
     guard !alignment.limitExceeded, !activeRuns.isEmpty else { return }
     // The live words and the pairs the user blocked (#3975); no open-proposal
     // ledger any more (2026-09-21 plan §3.1 step 11).
@@ -885,6 +863,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     }
     // The first four pairs go in one call and the next four in a second. Pairs beyond the
     // per-paste call budget are left unreserved.
+    var recordedBurst = false
     while !waiting.isEmpty {
       guard let live = watch, live.generation == gen, !live.cancelled,
         live.judgeCalls < Self.maxJudgeCallsPerPaste, live.revision == revision
@@ -913,6 +892,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       }
       // Reservation, atomically with the checks above (no suspension so far).
       watch?.judgeCalls += 1
+      if !live.event.screenEdits.isEmpty, !recordedBurst {
+        watch?.settledBursts += 1
+        recordedBurst = true
+      }
       for key in prepared.byID.values.map(\.pairKey) { watch?.sentPairKeys.insert(key) }
       Task { @MainActor [weak self] in
         await self?.ask(
@@ -1068,8 +1051,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     }
     guard let w = watch, w.generation == gen, w.ended, w.releasesAfterEnd,
       !w.cancelled, !w.books.cancelled, w.bookedForgetEpoch == deps.memory.forgetEpoch,
-      let last = w.lastStrong, last.target != nil,
-      last.revision == w.revision, last.region == w.latestRegion
+      let last = w.lastStrong,
+      last.revision == w.revision, last.region == w.books.latestRegion
     else { return nil }
     return last
   }
@@ -1089,14 +1072,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       return
     }
     guard await deps.memory.wait(for: deps.memory.admitRefresh()) == true,
-      deps.memory.isVerified, let last = endReleaseSnapshot(generation: gen),
-      let target = last.target
+      deps.memory.isVerified, let last = endReleaseSnapshot(generation: gen)
     else {
       initial.books.dropLookAlikeHolds()
       return
     }
-    releaseWeakHeld(
-      last.books.takeWeakRelease(afterEnd: true), presentIn: last, target: target, afterEnd: true)
+    releaseWeakHeld(last.books.takeWeakRelease(afterEnd: true), presentIn: last, afterEnd: true)
   }
 
   /// A judge request that was not asked or whose answer was dropped: its pairs may be judged
@@ -1226,12 +1207,9 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// discarded). Returns whether a refusal was admitted.
   @discardableResult
   private func releaseWeakHeld(
-    _ release: WeakRelease, presentIn settle: Settle, target: PastedRegionTarget,
-    afterEnd: Bool = false
+    _ release: WeakRelease, presentIn settle: Settle, afterEnd: Bool = false
   ) -> Bool {
-    let (gen, region) = (settle.generation, settle.region)
-    let alignment =
-      settle.alignment ?? EditAlignment.align(pasted: target.pastedText, edited: region)
+    let (gen, target, alignment) = (settle.generation, settle.target, settle.alignment)
     // Save the spelling the text holds NOW (a later case fix wins), matched by
     // pair key: whole changed runs first, then single-word steps, so an edit to
     // a neighbouring word that merges into the same run does not hide the fix.
@@ -1259,12 +1237,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       record(CorrectionPairKey.make(original: original, corrected: corrected), original, corrected, start)
     }
     let blocked = deps.memory.blockedKeys
-    let runs =
-      settle.alignment != nil
-      ? settle.filteredRuns
-      : ScreenEditRevertGuard.filterRuns(alignment.runs, screenEdits: settle.screenEdits)
     for f in CorrectionCandidateFilter.filter(
-      runs: runs,
+      runs: settle.filteredRuns,
       inputs: .init(
         userWords: deps.userWords(), packTerms: deps.packTerms(), blockedPairKeys: blocked))
     {

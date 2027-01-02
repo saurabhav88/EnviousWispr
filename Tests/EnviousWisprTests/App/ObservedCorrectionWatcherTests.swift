@@ -2381,4 +2381,30 @@ struct ObservedCorrectionWatcherTests {
     #expect(await waitUntil { library.userWords.contains { $0.canonical == "Kairav" } })
     #expect(watcher.isWatching)
   }
+
+  @Test("#5791: reverting a screen edit after an earlier fix does not burn the second judge slot")
+  func revertAfterEarlierFixPreservesSecondJudgeSlot() async throws {
+    edits.proven = false
+    let pasted = "Ask Kairav to check getup and review Kubernetties today"
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(paste(pasted, screenEdits: [Self.kerovEdit]))
+    #expect(await waitUntil { observer.starts == 1 })
+
+    // 1. Fix getup -> GitHub (judge call #1, settledBursts = 1).
+    observer.fire(.settled(region: "Ask Kairav to check GitHub and review Kubernetties today"))
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "GitHub" } })
+
+    // 2. Revert Kairav -> Kerov while GitHub stays; judgeBurst sends 0 calls and must not consume slot #2.
+    observer.fire(.settled(region: "Ask Kerov to check GitHub and review Kubernetties today"))
+    #expect(await waitUntil { watcher.settlesFinished == 2 })
+
+    // 3. Fix Kubernetties -> Kubernetes; slot #2 must still judge and save Kubernetes.
+    observer.fire(.settled(region: "Ask Kerov to check GitHub and review Kubernetes today"))
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "Kubernetes" } })
+    observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { telemetry.events.contains(.observationEnded(.focusChanged, 2, .native)) })
+    #expect(judge.requests.count == 2)
+    #expect(judge.requests.map { $0.candidates.map(\.original) } == [["getup"], ["Kubernetties"]])
+  }
 }

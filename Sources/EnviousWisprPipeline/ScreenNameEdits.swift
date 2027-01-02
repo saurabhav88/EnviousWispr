@@ -62,7 +62,7 @@ struct ScreenNameEdits: Sendable {
 
   /// Every screen replacement applied in `payload`, projected onto `deliveredText` whitespace-split
   /// token coordinates (#5791). Returns empty when `payload` does not match `core`, `namesText`
-  /// disagrees, or layout token alignment exceeds `EditAlignment.maxAlignmentCells`.
+  /// disagrees, or `deliveredText` cannot be projected cleanly onto `namesText`.
   func appliedEdits(
     inPlain payload: String, namesText: String, deliveredText: String
   ) -> [ScreenAppliedEdit] {
@@ -127,44 +127,17 @@ struct ScreenNameEdits: Sendable {
   private static func projectEdits(
     _ edits: [ScreenAppliedEdit], from namesText: String, to deliveredText: String
   ) -> [ScreenAppliedEdit] {
-    let namesTokens = namesText.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-    let deliveredTokens = deliveredText.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-    if namesTokens == deliveredTokens { return edits }
-    let normNames = namesTokens.map(layoutNormalizedToken)
-    let normDelivered = deliveredTokens.map(layoutNormalizedToken)
-    guard let steps = EditAlignment.alignTokenSteps(normNames, normDelivered) else { return [] }
-
-    var deliveredIndexForNameToken = [Int?](repeating: nil, count: namesTokens.count)
-    var ai = 0
-    var bi = 0
-    for step in steps {
-      switch step.label {
-      case .match, .casing, .substitute:
-        if ai < namesTokens.count, bi < deliveredTokens.count {
-          deliveredIndexForNameToken[ai] = bi
-        }
-        ai += 1
-        bi += 1
-      case .delete:
-        ai += 1
-      case .insert:
-        bi += 1
-      }
+    if deliveredText == namesText { return edits }
+    guard let tokenMap = EmailEnvelope.wordTokenMap(from: namesText, to: deliveredText) else {
+      return []
     }
     return edits.compactMap { edit in
-      let mapped = edit.tokenRange.compactMap {
-        $0 < deliveredIndexForNameToken.count ? deliveredIndexForNameToken[$0] : nil
-      }
+      let mapped = edit.tokenRange.compactMap { tokenMap[$0] }
       guard let first = mapped.first, let last = mapped.last else { return nil }
       return ScreenAppliedEdit(
         kind: edit.kind, heard: edit.heard, shown: edit.shown, tokenRange: first..<(last + 1),
         learnablePair: edit.learnablePair)
     }
-  }
-
-  private static func layoutNormalizedToken(_ token: String) -> String {
-    let trimmed = token.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ",.;?"))
-    return trimmed.isEmpty ? token.lowercased() : trimmed
   }
 
   /// Which places are in `payload`, and how far from its start they count.
