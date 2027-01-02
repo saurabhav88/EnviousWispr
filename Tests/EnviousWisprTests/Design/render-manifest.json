@@ -3887,24 +3887,6 @@
       "state": "brand mark, still: lips"
     },
     {
-      "name": "logo-logo-mark-light",
-      "producer": "DesignRenderHarness",
-      "fixture": "logo-logo-mark",
-      "pageWidth": 0,
-      "appearance": "light",
-      "locale": "en_US",
-      "state": "brand mark, still: logo-mark"
-    },
-    {
-      "name": "logo-logo-mark-dark",
-      "producer": "DesignRenderHarness",
-      "fixture": "logo-logo-mark",
-      "pageWidth": 0,
-      "appearance": "dark",
-      "locale": "en_US",
-      "state": "brand mark, still: logo-mark"
-    },
-    {
       "name": "logo-envious-meet-light",
       "producer": "DesignRenderHarness",
       "fixture": "logo-envious-meet",

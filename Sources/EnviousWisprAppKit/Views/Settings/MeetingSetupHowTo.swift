@@ -415,7 +415,7 @@ private struct MeetingHowToMenuBar<Icon: View>: View {
 /// The menu bar's idle EnviousWispr lips, drawn monochrome like the real template icon.
 private struct MeetingHowToIdleLips: View {
   var body: some View {
-    WisprLogoMark().saturation(0).brightness(0.3).frame(width: 20, height: 18)
+    RainbowLipsIcon(size: 18).saturation(0).brightness(0.3).frame(width: 20, height: 18)
   }
 }
 

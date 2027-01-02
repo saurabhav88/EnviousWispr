@@ -420,7 +420,6 @@ enum DesignPageCaptures {
   static func logo(_ key: String) throws -> AnyView {
     switch key {
     case "lips": return AnyView(RainbowLipsIcon(size: 64))
-    case "logo-mark": return AnyView(WisprLogoMark().frame(width: 64, height: 64))
     case "envious-meet":
       return AnyView(
         MeetingRainbowLogo(size: 48).environment(\.holdsAnimatedMarksStill, true).padding(4))

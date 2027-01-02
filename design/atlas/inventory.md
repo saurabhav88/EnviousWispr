@@ -362,10 +362,7 @@ Short messages that take the pill's place after or around a recording. Built fro
 Use the files in `logos/`; never redraw a mark. Each SVG names its Swift owner.
 
 ## logo-lips
-**Rainbow lips, at rest: the full logo.** 9 upper and 9 lower rounded bars in the rainbow, mirrored colors. The pill's mark; in motion the bars rise from this shape and always return to it (#5354). SVG: `logos/lips.svg`. Swift: `RainbowLipsIcon` (still), `RainbowLipsMotionView` (moving), numbers in `RainbowLipsGeometry`.
-
-## logo-logo-mark
-**Logo mark.** The rainbow waveform mark in the Settings sidebar (the website favicon adds a glow; the app does not). SVG: `logos/logo-mark.svg`. Swift: `WisprLogoMark`.
+**Rainbow lips, at rest: the full logo.** 9 upper and 9 lower rounded bars in the rainbow, mirrored colors. The one logo: the pill, the main window's title bar and sidebar, the EnviousMeet card. In motion the bars rise from this shape and always return to it (#5354). SVG: `logos/lips.svg`. Swift: `RainbowLipsIcon` (still), `RainbowLipsMotionView` (moving), numbers in `RainbowLipsGeometry`.
 
 ## logo-envious-meet
 **EnviousMeet mark.** Apple's two-people-with-sound-waves symbol (`person.2.wave.2`, semibold) filled with the rainbow gradient. Plays its iterative variable-color wave twice on appear and then rests still (captured still in the harness, #4987). Picture only. Swift: `MeetingRainbowLogo`.

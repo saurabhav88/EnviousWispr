@@ -42,7 +42,6 @@ struct DesignLiteralRatchetTests {
 
   static let excluded: Set<String> = [
     "Sources/EnviousWisprAppKit/Views/Design/DesignTokens.generated.swift",
-    "Sources/EnviousWisprAppKit/Views/Settings/WisprLogoMark.swift",
     "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift",
     "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsIcon.swift",
     "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMotionView.swift",

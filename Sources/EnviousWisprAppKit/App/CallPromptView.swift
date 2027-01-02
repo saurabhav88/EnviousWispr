@@ -433,9 +433,8 @@ private struct CallPromptCard: View {
   }
 }
 
-/// The brand mark on a tile (#4232). At rest it is the normal logo (`WisprLogoMark`, the
-/// favicon geometry), never the closed-mouth level-0 lips; while the notes are written it is the
-/// rainbow lips with the soft rail's slow wave (#5354). Reduce Motion shows the normal logo: the
+/// The brand mark on a tile (#4232). At rest it is the full logo; while the notes are
+/// written the same lips move with the soft rail's slow wave (#5354). Reduce Motion shows the normal logo: the
 /// caller passes `animated: false`.
 struct CallNotesLips: View {
   let size: CGFloat
@@ -447,8 +446,7 @@ struct CallNotesLips: View {
         RainbowLipsMotionView(size: size * 0.82, motion: .softRail, reduceMotion: false)
           .frame(width: size * 0.82, height: size * 0.82)
       } else {
-        WisprLogoMark()
-          .padding(size * 0.14)
+        RainbowLipsIcon(size: size * 0.82)
       }
     }
     .frame(width: size, height: size)

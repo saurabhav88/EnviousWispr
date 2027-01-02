@@ -723,16 +723,6 @@
       }
     },
     {
-      "id": "logo-logo-mark",
-      "kind": "harness",
-      "group": "Logos",
-      "title": "Logo mark (sidebar)",
-      "view": "WisprLogoMark",
-      "source": {
-        "manifest": "logo-logo-mark"
-      }
-    },
-    {
       "id": "logo-envious-meet",
       "kind": "harness",
       "group": "Logos",

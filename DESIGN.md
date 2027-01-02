@@ -542,7 +542,6 @@ The approved logo is the thick rainbow lips (founder 2027-01-01). Places that st
 |---|---|
 | The logo: rainbow lips numbers (bar table, recording motion and waiting motion) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift` |
 | Logo files for everything outside the app (clear, one color, profile picture, numbers as JSON) | `assets/brand/lips/`, written by `scripts/design/generate-lips.py` from the numbers above |
-| Older thin logo, being retired (#5787) | `Sources/EnviousWisprAppKit/Views/Settings/WisprLogoMark.swift` (main window, EnviousMeet card and set-up pictures only; never use it in new work) |
 | Rainbow lips icon (still: rainbow, red alert, grey silent mic) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsIcon.swift` |
 | Rainbow lips in motion (recording pill voice, soft rail while working) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMotionView.swift` |
 | Rainbow lips moves (Setup one-shots and tour film poses, from the approved mockup) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMoves.swift` |

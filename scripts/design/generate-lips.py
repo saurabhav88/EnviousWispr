@@ -8,6 +8,7 @@ the bar table there and writes:
 - assets/brand/lips/lips-mono.svg  one color, for themed icons
 - assets/brand/lips/avatar.svg     profile picture, safe inside a circle crop
 - website/public/favicon.svg     the same picture as lips.svg
+- design/atlas/logos/app-icon.svg  a copy of assets/app-icon/AppIcon.svg
 - website/src/data/lips.js       the bars every website drawing uses
 - the bars between `<!-- lips:bars -->` and `<!-- /lips:bars -->` in each EMBEDDED file
 
@@ -33,7 +34,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 OWNER = "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift"
 OUT = "assets/brand/lips"
-EMBEDDED = ["assets/readme/icon.svg"]
+EMBEDDED = ["assets/readme/icon.svg", "assets/app-icon/AppIcon.svg"]
 SCALE = 4  # the SVG files use a 256 box, the owner a 64 box
 # Puts the middle of the lips at (127, 132.2) of 256, where the retired thin logo had it,
 # so a file can be swapped without moving the logo in its layout.
@@ -130,6 +131,7 @@ def outputs(root: Path) -> dict[str, str]:
             raise LipsError(f"{path}: expected one lips:bars block")
         body = rects(lips, "    ", classes=True)
         files[path] = MARKED.sub(lambda m: f"{m['open']}{body}\n{m['close']}", text)
+    files["design/atlas/logos/app-icon.svg"] = files["assets/app-icon/AppIcon.svg"]
     return files
 
 
@@ -172,7 +174,7 @@ def self_test() -> None:
         assert logo.count("<rect") == 18
         owner = (root / OWNER).read_text(encoding="utf-8")
         (root / OWNER).write_text(owner.replace("barWidth: CGFloat = 4.5", "barWidth: CGFloat = 3.5"))
-        assert len(stale(root)) == 6 + len(EMBEDDED), "a changed owner must fail every file"
+        assert len(stale(root)) == 7 + len(EMBEDDED), "a changed owner must fail every file"
         (root / OWNER).write_text(owner.replace("    Bar(x: 4, y: 22.25", "    // Bar(x: 4, y: 22.25", 1).replace("h: 5, red: 1.0", "h: five, red: 1.0", 1))
         refuses(root, "an unreadable bar")
         (root / OWNER).write_text(owner.replace("barWidth: CGFloat = 4.5", "barWidth: CGFloat = 4.5 + 0.5"))
