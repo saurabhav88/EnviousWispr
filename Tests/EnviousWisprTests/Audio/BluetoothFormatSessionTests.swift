@@ -609,7 +609,10 @@
       rig.session.speakerHandedOff("test")
       claim.retired(42, safe: true)
       try #require(await rig.log.waitFor(step == 1 ? "return confirmed" : "unsettled"))
+      try #require(await rig.log.waitFor("music"))
+      #expect(rig.log.count("quarantine given up") == 0)
       let next = try #require(rig.session.register(nil))
+      #expect(next.conflict == nil)
       #expect(
         await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2)) == .ready)
       #expect(rig.log.count("write-format-1") == 1)
