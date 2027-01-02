@@ -1,5 +1,5 @@
 import AppKit
-import ApplicationServices
+@preconcurrency import ApplicationServices
 import EnviousWisprCore
 import Foundation
 
@@ -757,6 +757,10 @@ package protocol PastedRegionAXOperations: AnyObject {
     -> SelectionReader.SubroleOutcome
   func selectedRange(of element: AXUIElement, budget: PasteLandingPrepareBudget?)
     -> PastedRegionSelectedRange
+  func selectedRange(
+    of element: AXUIElement, using reader: PastedRegionTextReader,
+    budget: PasteLandingPrepareBudget?
+  ) -> PastedRegionSelectedRange
   func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String?
   func roleRead(of element: AXUIElement) -> PastedRegionRoleRead
   func title(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String?
@@ -803,6 +807,18 @@ extension PastedRegionAXOperations {
     -> PastedRegionSelectedRange
   {
     selectedRange(of: element)
+  }
+
+  package func selectedRange(
+    of element: AXUIElement, using reader: PastedRegionTextReader,
+    budget: PasteLandingPrepareBudget?
+  ) -> PastedRegionSelectedRange {
+    switch reader {
+    case .value, .range:
+      return selectedRange(of: element, budget: budget)
+    case .textMarkers:
+      return .unavailable
+    }
   }
 
   package func role(of element: AXUIElement, budget: PasteLandingPrepareBudget?) -> String? {
@@ -2428,8 +2444,27 @@ package final class PastedRegionObserver: PastedRegionObserving {
     guard case .text(let value) = valueRead else {
       return .failure(.unreadable)
     }
-    let shown = value.trimmingCharacters(in: .newlines)
-    if shown.isEmpty { return .success(role) }
+    // Preserve space-only refusal on `.value`/`.range` (`replacedBoxRefusals`) while trimming
+    // whitespace-and-newlines for `.textMarkers` and confirming via an actual empty marker read.
+    let trimSet: CharacterSet =
+      target.reader == .textMarkers ? .whitespacesAndNewlines : .newlines
+    let shown = value.trimmingCharacters(in: trimSet)
+    if shown.isEmpty {
+      if target.reader == .textMarkers {
+        let markerRead = Self.readText(
+          of: candidate, using: .textMarkers, ax: ax, admit: budget.admit,
+          onError: { budget.noteAXError($0) })
+        if budget.refusal == .timeoutNotInstalled { return .failure(.timeoutNotInstalled) }
+        if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+        guard case .text(let marker) = markerRead else {
+          return .failure(.unreadable)
+        }
+        guard marker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+          return .failure(.notEmpty)
+        }
+      }
+      return .success(role)
+    }
 
     for attribute in [kAXPlaceholderValueAttribute as CFString, kAXDescriptionAttribute as CFString] {
       guard budget.admit(candidate) else {
@@ -2439,7 +2474,7 @@ package final class PastedRegionObserver: PastedRegionObserving {
       let placeholder = ax.placeholderAttribute(of: candidate, attribute: attribute, budget: budget)
       if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
       if let placeholder, !placeholder.isEmpty,
-        placeholder.trimmingCharacters(in: .newlines) == shown
+        placeholder.trimmingCharacters(in: trimSet) == shown
       {
         return .success(role)
       }
@@ -2614,7 +2649,7 @@ package final class PastedRegionObserver: PastedRegionObserving {
           deferStillEditing = true
           break
         }
-        let range = ax.selectedRange(of: focused, budget: budget)
+        let range = ax.selectedRange(of: focused, using: w.target.reader, budget: budget)
         if budget.isExhaustedOrRefused {
           deferStillEditing = true
           break
@@ -2930,6 +2965,107 @@ package final class LivePastedRegionAXOperations: PastedRegionAXOperations {
         of: element, onError: { error in budget?.noteAXError(error) })
     else { return .unavailable }
     return .range(location: range.location, length: range.length)
+  }
+
+  static let selectedTextMarkerRangeAttribute = "AXSelectedTextMarkerRange" as CFString
+
+  package func selectedRange(
+    of element: AXUIElement, using reader: PastedRegionTextReader,
+    budget: PasteLandingPrepareBudget?
+  ) -> PastedRegionSelectedRange {
+    switch reader {
+    case .value, .range:
+      return selectedRange(of: element, budget: budget)
+    case .textMarkers:
+      return selectedMarkerRange(of: element, budget: budget)
+    }
+  }
+
+  /// Reads the caret or selection directly in `.textMarkers` UTF-16 coordinates (`#5791`).
+  /// Never falls back to `kAXSelectedTextRangeAttribute`, which reflects collapsed `AXValue`.
+  private func selectedMarkerRange(
+    of element: AXUIElement, budget: PasteLandingPrepareBudget?
+  ) -> PastedRegionSelectedRange {
+    func markerRange(_ value: CFTypeRef?) -> AXTextMarkerRange? {
+      guard let value, CFGetTypeID(value) == AXTextMarkerRangeGetTypeID() else { return nil }
+      return unsafeDowncast(value, to: AXTextMarkerRange.self)
+    }
+    guard budget?.admit(element) ?? true else { return .unavailable }
+    let wholeBefore: AXTextMarkerRange
+    switch textMarkerRange(of: element) {
+    case .range(let ref):
+      guard let range = markerRange(ref) else { return .unavailable }
+      wholeBefore = range
+    case .absent:
+      return .unavailable
+    case .failed(let error):
+      budget?.noteAXError(error)
+      return .unavailable
+    }
+
+    guard budget?.admit(element) ?? true else { return .unavailable }
+    var selectedRef: CFTypeRef?
+    let selectedError = AXUIElementCopyAttributeValue(
+      element, Self.selectedTextMarkerRangeAttribute, &selectedRef)
+    if selectedError == .cannotComplete { budget?.noteAXError(selectedError) }
+    guard selectedError == .success, let selRange = markerRange(selectedRef) else {
+      return .unavailable
+    }
+
+    let docStart = AXTextMarkerRangeCopyStartMarker(wholeBefore)
+    let selStart = AXTextMarkerRangeCopyStartMarker(selRange)
+    let selEnd = AXTextMarkerRangeCopyEndMarker(selRange)
+
+    let location: Int
+    if CFEqual(docStart, selStart) {
+      location = 0
+    } else {
+      guard budget?.admit(element) ?? true else { return .unavailable }
+      let prefixRange = AXTextMarkerRangeCreate(nil, docStart, selStart)
+      switch string(of: element, textMarkerRange: prefixRange) {
+      case .text(let prefix):
+        location = prefix.utf16.count
+        guard location <= PastedRegionTiming.maxValueUTF16 else { return .unavailable }
+      case .failed(let error):
+        budget?.noteAXError(error)
+        return .unavailable
+      case .absent, .notText, .tooLong, .unstable:
+        return .unavailable
+      }
+    }
+
+    let length: Int
+    if CFEqual(selStart, selEnd) {
+      length = 0
+    } else {
+      guard budget?.admit(element) ?? true else { return .unavailable }
+      switch string(of: element, textMarkerRange: selRange) {
+      case .text(let selected):
+        length = selected.utf16.count
+        let (selectionEnd, overflow) = location.addingReportingOverflow(length)
+        guard !overflow, selectionEnd <= PastedRegionTiming.maxValueUTF16 else {
+          return .unavailable
+        }
+      case .failed(let error):
+        budget?.noteAXError(error)
+        return .unavailable
+      case .absent, .notText, .tooLong, .unstable:
+        return .unavailable
+      }
+    }
+
+    guard budget?.admit(element) ?? true else { return .unavailable }
+    switch textMarkerRange(of: element) {
+    case .range(let wholeAfter):
+      guard CFEqual(wholeAfter, wholeBefore) else { return .unavailable }
+    case .absent:
+      return .unavailable
+    case .failed(let error):
+      budget?.noteAXError(error)
+      return .unavailable
+    }
+
+    return .range(location: location, length: length)
   }
 
   package func readValue(of element: AXUIElement) -> PastedRegionValueRead {

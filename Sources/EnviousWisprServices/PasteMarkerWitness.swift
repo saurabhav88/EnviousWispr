@@ -50,6 +50,7 @@ final class PasteMarkerWitness {
   private let readsEnabled: Bool
   private var original: AXUIElement?
   private var baselineCount: Int?
+  private(set) var initialMarkerText: String?
   private var foundMs: Int?
   private var samples = 0
   private var allowanceMs = PastedRegionTiming.arrivalPollMs
@@ -92,11 +93,12 @@ final class PasteMarkerWitness {
       return
     }
     original = field
-    if let count = readCount(
+    if let snapshot = readCount(
       field, payload: context.payload, ax: ax, scheduler: scheduler,
       limitMs: min(remainingPreparationMs, allowanceMs), checkingRole: true)
     {
-      baselineCount = count
+      baselineCount = snapshot.count
+      initialMarkerText = snapshot.text
     } else {
       stop("no_baseline")
     }
@@ -256,19 +258,19 @@ final class PasteMarkerWitness {
     ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling
   ) -> Bool {
     guard let original, let baselineCount,
-      let count = readCount(
+      let snapshot = readCount(
         original, payload: payload, ax: ax, scheduler: scheduler, limitMs: limitMs,
         checkingRole: false)
     else { return false }
     samples += 1
-    if count > baselineCount { foundMs = scheduler.nowMs - committedAtMs }
+    if snapshot.count > baselineCount { foundMs = scheduler.nowMs - committedAtMs }
     return true
   }
 
   private func readCount(
     _ field: AXUIElement, payload: String, ax: any PastedRegionAXOperations,
     scheduler: any PastedRegionScheduling, limitMs: Int, checkingRole: Bool
-  ) -> Int? {
+  ) -> (count: Int, text: String)? {
     guard limitMs > 0 else {
       stop("budget")
       return nil
@@ -305,7 +307,7 @@ final class PasteMarkerWitness {
       stop("budget")
       return nil
     }
-    return hits.count
+    return (hits.count, text)
   }
 
   /// Adds the monotonic wall time of `body` to `cost_us`. Diagnostic only: decisions use the

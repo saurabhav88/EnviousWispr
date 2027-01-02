@@ -116,10 +116,26 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
   /// Runs on every caret read: tests use it to move the logical clock while
   /// the observer is "inside" the AX call.
   var onSelectedRangeRead: (() -> Void)?
+  var markerSelectedRange: PastedRegionSelectedRange = .unavailable
+  private(set) var markerSelectedRangeReads = 0
+  var onMarkerSelectedRangeRead: (() -> Void)?
   func selectedRange(of element: AXUIElement) -> PastedRegionSelectedRange {
     selectedRangeReads += 1
     onSelectedRangeRead?()
     return selectedRange
+  }
+  func selectedRange(
+    of element: AXUIElement, using reader: PastedRegionTextReader,
+    budget: PasteLandingPrepareBudget?
+  ) -> PastedRegionSelectedRange {
+    switch reader {
+    case .value, .range:
+      return selectedRange(of: element, budget: budget)
+    case .textMarkers:
+      markerSelectedRangeReads += 1
+      onMarkerSelectedRangeRead?()
+      return markerSelectedRange
+    }
   }
 
   /// #3368: per-element value reads keyed by the handle's own pid (a field handle is pid + 10_000),
@@ -183,8 +199,10 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
   var roleError: AXError?
   var roleReads = 0
   var markerRanges: [PastedRegionMarkerRangeRead] = []
+  var markerRangesByElement: [pid_t: [PastedRegionMarkerRangeRead]] = [:]
   var markerRangeCalls = 0
   var markerReads: [PastedRegionValueRead] = []
+  var markerReadsByElement: [pid_t: [PastedRegionValueRead]] = [:]
   var markerStringCalls = 0
   /// The opaque range a marker-range read hands out, so a test can see it come back unchanged.
   static let markerRange: CFTypeRef = "fake-marker-range" as CFString
@@ -203,12 +221,24 @@ final class PastedRegionFakeAX: PastedRegionAXOperations {
   }
   func textMarkerRange(of element: AXUIElement) -> PastedRegionMarkerRangeRead {
     markerRangeCalls += 1
+    let key = Self.handlePID(element)
+    if var scripted = markerRangesByElement[key], !scripted.isEmpty {
+      let answer = scripted.count > 1 ? scripted.removeFirst() : scripted[0]
+      markerRangesByElement[key] = scripted
+      return answer
+    }
     guard !markerRanges.isEmpty else { return .absent }
     return markerRanges.count > 1 ? markerRanges.removeFirst() : markerRanges[0]
   }
   func string(of element: AXUIElement, textMarkerRange: CFTypeRef) -> PastedRegionValueRead {
     markerStringCalls += 1
     markerRangesPassed.append(textMarkerRange)
+    let key = Self.handlePID(element)
+    if var scripted = markerReadsByElement[key], !scripted.isEmpty {
+      let answer = scripted.count > 1 ? scripted.removeFirst() : scripted[0]
+      markerReadsByElement[key] = scripted
+      return answer
+    }
     guard !markerReads.isEmpty else { return .absent }
     return markerReads.count > 1 ? markerReads.removeFirst() : markerReads[0]
   }
@@ -1578,13 +1608,116 @@ struct PastedRegionObserverWatchTests {
       #expect(t.events.list.last == .ended(.captureUnsupported), "\(name)")
       #expect(!t.events.list.contains(.ended(.elementDestroyed)), "\(name)")
     }
-    // Focus still on the watched element: nothing replaced it.
+    // Control: focus still on the watched element: nothing replaced it.
     let t = try! PastedRegionObserverWatchTests()
     t.scriptReplacement()
     t.start()
     t.ax.readsByElement[10_042] = [.failed(.invalidUIElement)]
     t.scheduler.advance(ms: 750 * 3)
     #expect(t.events.list == [.ended(.captureUnsupported)], "same element")
+  }
+
+  @Test(
+    "#5791: text-marker watch reads AXSelectedTextMarkerRange (never collapsed AXSelectedTextRange) and requires actual empty markers on replacement",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"))
+  func textMarkersCaretSelectionAndReplacementBox() throws {
+    let host = "Prior: Ask Sarah today please"
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("\n")]
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text(host)]
+    guard
+      case .readable(let field) = observer.attemptArrival(
+        pid: pid, pastedText: "Ask Sarah today",
+        preferredReader: PastedRegionReaderPreference(
+          element: PastedRegionFakeAX.field(pid), reader: .textMarkers))
+    else {
+      Issue.record("expected .textMarkers readable field on collapsed AXValue")
+      return
+    }
+    #expect(field.reader == .textMarkers)
+    #expect(field.occurrences == .complete([.init(text: "Ask Sarah today", start: 7, end: 22)]))
+
+    // Capture a real `.textMarkers` target, then run the watch against collapsed AXValue == "\n" `AXTextArea`.
+    ax.role = "AXWebArea"
+    ax.reads = [.text("")]
+    guard
+      case .captured(let markerTarget) = observer.capture(
+        pid: pid, pastedText: "Ask Sarah today", pastedAtMs: 0)
+    else {
+      Issue.record("expected captured .textMarkers target")
+      return
+    }
+    #expect(markerTarget.reader == .textMarkers)
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("\n")]
+
+    // Collapsed AXValue reports AXSelectedTextRange at (0,0), outside [13..<16), while marker caret is inside.
+    ax.selectedRange = .range(location: 0, length: 0)
+    ax.markerSelectedRange = .range(location: 15, length: 0)
+    let e = Events()
+    let o = PastedRegionObserver(ax: ax, scheduler: scheduler)
+    o.start(markerTarget) { e.list.append($0) }
+    ax.markerReads = [.text("Prior: Ask Saira today please")]
+    scheduler.advance(ms: 750)
+    scheduler.advance(ms: 1500)
+    #expect(e.list == [.changed(region: "Ask Saira today")], "marker caret inside span must defer")
+
+    // Unavailable marker caret settles .weak; poll must not upgrade while marker caret stays inside.
+    ax.markerSelectedRange = .unavailable
+    scheduler.advance(ms: 1500)
+    #expect(e.list.last == .settled(region: "Ask Saira today", evidence: .weak))
+    ax.markerSelectedRange = .range(location: 15, length: 0)
+    scheduler.advance(ms: 750)
+    #expect(e.list.last == .settled(region: "Ask Saira today", evidence: .weak))
+
+    // Marker caret outside span upgrades to .strong; empty marker text flushes as textboxEmptied.
+    ax.markerSelectedRange = .range(location: 23, length: 0)
+    scheduler.advance(ms: 750)
+    #expect(e.list.last == .settled(region: "Ask Saira today", evidence: .strong))
+    ax.markerReads = [.text("")]
+    scheduler.advance(ms: 750)
+    #expect(e.list.last == .ended(.textboxEmptied))
+
+    // Replacement box whose AXValue is "\n" must require an actual empty .text("") marker read.
+    for badMarker in [
+      PastedRegionValueRead.absent, .failed(.cannotComplete), .text("Non-empty other draft"),
+    ] {
+      let o2 = PastedRegionObserver(ax: ax, scheduler: scheduler)
+      let e2 = Events()
+      ax.readsByElement = [:]
+      ax.markerRangesByElement = [:]
+      ax.markerReadsByElement = [:]
+      ax.reads = [.text("\n")]
+      ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+      ax.markerReads = [.text(host)]
+      ax.focused[pid] = .element(PastedRegionFakeAX.field(pid))
+      scriptReplacement(role: "AXTextArea", value: .text("\n"))
+      o2.start(markerTarget) { e2.list.append($0) }
+      let registration = try #require(ax.registrations.last)
+      sendReplacingTheBox()
+      ax.markerRangesByElement[10_042] = [.failed(.invalidUIElement)]
+      ax.markerReadsByElement[10_043] = [badMarker]
+      for _ in 0..<3 { registration.fire(.focusedElementChanged) }
+      #expect(e2.list == [.ended(.captureUnsupported)], "\(badMarker)")
+    }
+
+    let o3 = PastedRegionObserver(ax: ax, scheduler: scheduler)
+    let e3 = Events()
+    ax.readsByElement = [:]
+    ax.markerRangesByElement = [:]
+    ax.markerReadsByElement = [:]
+    ax.reads = [.text("\n")]
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text(host)]
+    ax.focused[pid] = .element(PastedRegionFakeAX.field(pid))
+    scriptReplacement(role: "AXTextArea", value: .text("\n"))
+    o3.start(markerTarget) { e3.list.append($0) }
+    sendReplacingTheBox()
+    ax.markerRangesByElement[10_042] = [.failed(.invalidUIElement)]
+    ax.markerReadsByElement[10_043] = [.text("")]
+    scheduler.advance(ms: 750)
+    #expect(e3.list == [.ended(.elementDestroyed)])
   }
 
   @Test("a ceiling that passes during the replacement reads ends ceilingElapsed, never a late destroyed end")
@@ -3322,6 +3455,13 @@ struct PastedRegionCumulativeBudgetTests {
         hits.append("budgeted:selectedRange")
         return .unavailable
       }
+      func selectedRange(
+        of element: AXUIElement, using reader: PastedRegionTextReader,
+        budget: PasteLandingPrepareBudget?
+      ) -> PastedRegionSelectedRange {
+        hits.append("budgeted:selectedRangeUsing")
+        return .unavailable
+      }
       func characterCount(of element: AXUIElement) -> PastedRegionCountRead { .absent }
       func string(of element: AXUIElement, location: Int, length: Int) -> PastedRegionValueRead {
         .absent
@@ -3404,6 +3544,7 @@ struct PastedRegionCumulativeBudgetTests {
     _ = proto.enableManualAccessibility(app, budget: budget)
     _ = proto.subrole(of: field, budget: budget)
     _ = proto.selectedRange(of: field, budget: budget)
+    _ = proto.selectedRange(of: field, using: .textMarkers, budget: budget)
     _ = proto.role(of: field, budget: budget)
     _ = proto.roleRead(of: field)
     _ = proto.title(of: app, budget: budget)
@@ -3419,6 +3560,7 @@ struct PastedRegionCumulativeBudgetTests {
         "budgeted:enableManualAX",
         "budgeted:subrole",
         "budgeted:selectedRange",
+        "budgeted:selectedRangeUsing",
         "budgeted:role",
         "budgeted:roleRead",
         "budgeted:title",

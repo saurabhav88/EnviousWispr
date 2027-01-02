@@ -395,6 +395,16 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     case unreadable
   }
 
+  /// Pre-paste text-marker snapshot kept strictly for `#996` edit-watch capture when a listed host
+  /// (`PasteLandingPolicy.markerWitnessApps`) collapses `AXValue` to whitespace/newlines (`#5791`).
+  /// Never read by `PASTE_LANDING` and never joins `patience.markerWitnesses`.
+  private struct MarkerBaseline {
+    let element: AXUIElement
+    let value: String
+    let occurrences: PastedRegionLocator.Occurrences
+    let selection: PastedRegionSelectedRange
+  }
+
   package enum Phase: Sendable, Equatable {
     /// Prepared, not yet written.
     case armed
@@ -460,6 +470,7 @@ package final class PasteArrivalCapture: PasteEditCapturing {
   private var lateCheck: PasteArrivalLateCheck = .notApplicable
   /// #3305: the second witness for an app whose primary value can hide pasted text; nil elsewhere.
   private var markerWitness: PasteMarkerWitness?
+  private var markerBaseline: MarkerBaseline?
   private var reported = false
   private var landingWaiters: [CheckedContinuation<PasteArrivalLanding?, Never>] = []
 
@@ -581,20 +592,69 @@ package final class PasteArrivalCapture: PasteEditCapturing {
     let finished = budget.completedPreparation()
     session.beforeMs = finished.elapsedMs
     session.prepareBudgetExhausted = finished.exhausted || budget.isExhaustedOrRefused
-    if let patience, let bundleID = context.bundleID,
-      PasteLandingPolicy.markerWitnessApps.contains(bundleID)
-    {
-      session.markerWitness = PasteMarkerWitness(
-        context: context, baseline: baseline, active: patience.markerWitnesses,
-        // For marker reads and verdict, `!finished.exhausted` overlaps `PasteMarkerWitness.readCount`
-        // refusing `limitMs <= 0` (`remainingPreparationMs <= 0`), though removing it would log
-        // `stop=budget` instead of `stop=no_baseline`.
-        registrationComplete: session.registrationComplete && !finished.exhausted,
-        remainingPreparationMs: PasteLandingPrepareBudget.defaultMs - finished.elapsedMs,
-        ax: ax, scheduler: scheduler)
+    if let bundleID = context.bundleID, PasteLandingPolicy.markerWitnessApps.contains(bundleID) {
+      if let patience {
+        session.markerWitness = PasteMarkerWitness(
+          context: context, baseline: baseline, active: patience.markerWitnesses,
+          // For marker reads and verdict, `!finished.exhausted` overlaps `PasteMarkerWitness.readCount`
+          // refusing `limitMs <= 0` (`remainingPreparationMs <= 0`), though removing it would log
+          // `stop=budget` instead of `stop=no_baseline`.
+          registrationComplete: session.registrationComplete && !finished.exhausted,
+          remainingPreparationMs: PasteLandingPrepareBudget.defaultMs - finished.elapsedMs,
+          ax: ax, scheduler: scheduler)
+      }
+      session.populateMarkerBaseline(ax: ax, scheduler: scheduler, prepareBudget: budget)
     }
     if let capturedTarget { _ = ax.setMessagingTimeout(capturedTarget, seconds: restoreSeconds) }
     return session
+  }
+
+  private func populateMarkerBaseline(
+    ax: any PastedRegionAXOperations, scheduler: any PastedRegionScheduling,
+    prepareBudget: PasteLandingPrepareBudget
+  ) {
+    guard case .field(let element, .value, let beforeValue, .complete, _) = baseline else {
+      return
+    }
+    let markerText: String
+    var selectionBudget: PasteLandingPrepareBudget?
+    if let initial = markerWitness?.initialMarkerText {
+      markerText = initial
+    } else {
+      guard beforeValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+      let readBudget = PasteLandingPrepareBudget(
+        totalMs: max(0, PasteLandingPrepareBudget.defaultMs - prepareBudget.elapsedMs),
+        scheduler: scheduler, ax: ax)
+      guard readBudget.admit(element) else { return }
+      defer { _ = ax.setMessagingTimeout(element, seconds: PasteService.axMessagingTimeoutSeconds) }
+      guard case .role("AXTextArea") = ax.roleRead(of: element),
+        case .text(let readText)? = PastedRegionObserver.readText(
+          of: element, using: .textMarkers, ax: ax, admit: readBudget.admit)
+      else { return }
+      markerText = readText
+      selectionBudget = readBudget
+    }
+    let occurrences = PastedRegionLocator.occurrences(ofPasted: context.payload, in: markerText)
+    let selection: PastedRegionSelectedRange
+    if case .complete(let beforeHits) = occurrences, !beforeHits.isEmpty {
+      let budget =
+        selectionBudget
+        ?? PasteLandingPrepareBudget(
+          totalMs: max(0, PasteLandingPrepareBudget.defaultMs - prepareBudget.elapsedMs),
+          scheduler: scheduler, ax: ax)
+      if budget.admit(element) {
+        selection = ax.selectedRange(of: element, using: .textMarkers, budget: budget)
+        if selectionBudget == nil {
+          _ = ax.setMessagingTimeout(element, seconds: PasteService.axMessagingTimeoutSeconds)
+        }
+      } else {
+        selection = .unavailable
+      }
+    } else {
+      selection = .unavailable
+    }
+    markerBaseline = MarkerBaseline(
+      element: element, value: markerText, occurrences: occurrences, selection: selection)
   }
 
   /// Tier 1 (AX direct) wrote the field itself, so there is no key paste to observe: no baseline,
@@ -1318,7 +1378,34 @@ extension PasteArrivalCapture {
   private func editAttempt(
     pastedAtMs: Int, budget: PasteLandingPrepareBudget
   ) -> (PastedRegionCaptureOutcome, retryable: Bool) {
-    switch reader.attemptArrival(pid: context.pid, pastedText: context.payload, budget: budget) {
+    var attempt = reader.attemptArrival(
+      pid: context.pid, pastedText: context.payload, budget: budget)
+    if !budget.isExhaustedOrRefused,
+      let bundleID = context.bundleID,
+      PasteLandingPolicy.markerWitnessApps.contains(bundleID),
+      case .readable(let field) = attempt,
+      field.reader == .value,
+      case .complete(let hits) = field.occurrences, hits.isEmpty,
+      field.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    {
+      guard budget.admit(field.element) else {
+        return (.ended(.captureUnsupported), false)
+      }
+      switch ax.roleRead(of: field.element) {
+      case .failed(let error):
+        if error == .cannotComplete { budget.noteAXError(error) }
+        return (.ended(PastedRegionObserver.endReason(forQueryFailure: error)), false)
+      case .role("AXTextArea"):
+        attempt = reader.attemptArrival(
+          pid: context.pid, pastedText: context.payload,
+          preferredReader: PastedRegionReaderPreference(
+            element: field.element, reader: .textMarkers),
+          budget: budget)
+      case .role:
+        break
+      }
+    }
+    switch attempt {
     case .readable(let field):
       guard case .complete(let hits) = field.occurrences else {
         return (.ended(.captureUnsupported), false)
@@ -1380,22 +1467,44 @@ extension PasteArrivalCapture {
   private func newRegion(
     in field: PastedRegionReadableField, hits: [PastedRegionLocator.Located]
   ) -> NewRegion {
-    guard
-      case .field(
-        let element, let reader, let beforeValue, .complete(let beforeHits), let selection) =
-        baseline,
+    let comparable:
+      (
+        beforeValue: String, beforeHits: [PastedRegionLocator.Located],
+        selection: PastedRegionSelectedRange
+      )?
+    if case .field(
+      let element, let reader, let beforeValue, .complete(let beforeHits), let selection) =
+      baseline,
       CFEqual(element, field.element), field.reader == reader
-    else {
+    {
+      comparable = (beforeValue, beforeHits, selection)
+    } else if field.reader == .textMarkers,
+      let markerBaseline,
+      CFEqual(markerBaseline.element, field.element),
+      case .complete(let beforeHits) = markerBaseline.occurrences
+    {
+      comparable = (markerBaseline.value, beforeHits, markerBaseline.selection)
+    } else {
+      comparable = nil
+    }
+    guard let (beforeValue, beforeHits, selection) = comparable else {
       switch hits.count {
       case 0: return .notYet
       case 1: return .region(hits[0])
       default:
         let why: String
-        switch baseline {
-        case .noFocus: why = "baseline_no_focus"
-        case .unreadable: why = "baseline_unreadable"
-        case .field(_, _, _, .complete, _): why = "baseline_other_field_or_reader"
-        case .field: why = "baseline_incomplete"
+        if field.reader == .textMarkers, let markerBaseline,
+          CFEqual(markerBaseline.element, field.element),
+          case .incomplete = markerBaseline.occurrences
+        {
+          why = "baseline_incomplete"
+        } else {
+          switch baseline {
+          case .noFocus: why = "baseline_no_focus"
+          case .unreadable: why = "baseline_unreadable"
+          case .field(_, _, _, .complete, _): why = "baseline_other_field_or_reader"
+          case .field: why = "baseline_incomplete"
+          }
         }
         return .ambiguous("rule=\(why) hits=\(hits.count)")
       }
