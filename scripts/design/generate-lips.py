@@ -14,6 +14,8 @@ Usage:
   python3 scripts/design/generate-lips.py --check      # exit 1 if a file is out of date
   python3 scripts/design/generate-lips.py --self-test  # prove the reader and the check can fail
 
+In an EMBEDDED file only the marked bars are checked; the rest of that file is written by hand.
+
 Exit 2: the owner file or a marker could not be read.
 """
 
@@ -47,7 +49,7 @@ def num(value: float) -> str:
 
 def read_owner(text: str) -> dict:
     def constant(name: str) -> float:
-        found = re.findall(rf"static let {name}: CGFloat = ([0-9.]+)", text)
+        found = re.findall(rf"static let {name}: CGFloat = ([0-9.]+)[ \t]*$", text, re.MULTILINE)
         if len(found) != 1:
             raise LipsError(f"{OWNER}: expected one `{name}`, found {len(found)}")
         return float(found[0])
@@ -133,6 +135,14 @@ def write(root: Path) -> None:
         (root / path).write_text(text, encoding="utf-8")
 
 
+def refuses(root: Path, case: str) -> None:
+    try:
+        outputs(root)
+    except LipsError:
+        return
+    raise AssertionError(f"{case} must stop the script")
+
+
 def self_test() -> None:
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -153,12 +163,9 @@ def self_test() -> None:
         (root / OWNER).write_text(owner.replace("barWidth: CGFloat = 4.5", "barWidth: CGFloat = 3.5"))
         assert len(stale(root)) == 4 + len(EMBEDDED), "a changed owner must fail every file"
         (root / OWNER).write_text(owner.replace("    Bar(x: 4, y: 22.25", "    // Bar(x: 4, y: 22.25", 1).replace("h: 5, red: 1.0", "h: five, red: 1.0", 1))
-        try:
-            outputs(root)
-        except LipsError:
-            pass
-        else:
-            raise AssertionError("an unreadable bar must stop the script")
+        refuses(root, "an unreadable bar")
+        (root / OWNER).write_text(owner.replace("barWidth: CGFloat = 4.5", "barWidth: CGFloat = 4.5 + 0.5"))
+        refuses(root, "a width that is not a plain number")
     print("generate-lips self-test: OK")
 
 
