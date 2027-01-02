@@ -866,7 +866,7 @@ h2 { font-size: clamp(32px, 4.4vw, 60px); line-height: 1.03; letter-spacing: -0.
 @keyframes lift { from { opacity: 0; } to { opacity: 1; } }
 .plab b { font-size: 17px; font-weight: 700; letter-spacing: -.3px; color: #fff; text-shadow: 0 2px 12px #1a0638, 0 0 2px #1a0638; max-width: 130px; line-height: 1.15; }
 .plogo svg { width: 42px; height: 42px; display: block; filter: drop-shadow(0 4px 12px #00000066); }
-.plogo .mlips { width: 52px; height: 52px; }
+.plogo .mlips { width: 52px; height: 52px; filter: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .lcore { position: absolute; z-index: 1; left: 50%; top: 65.31%; width: 248px; height: 248px; transform: translate(-50%, -50%); border-radius: 50%;
   display: grid; place-items: center; align-content: center; gap: 8px; padding-bottom: 30px; color: #fff;
