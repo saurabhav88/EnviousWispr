@@ -1,28 +1,22 @@
 ---
-// The /windows/ hero scene (enviouswispr-windows#42): one dictation while the
-// computer around it changes. The Mac side is on the left of a rainbow line and
-// the Windows 11 side is on its right; the recording pill and the words stay in
-// the same place. Both sides use the same layout, so the line can stand anywhere.
-// The page renders a finished frame with the line in the middle, so it reads
-// correctly with no script or with reduced motion; scripts/windows-demo.js plays
-// the scene, and the handle on the laptop's edge lets a visitor move the line.
-// The pill is the app's Reading Well design: OverlayRecordingSurface.cs,
-// RecordingPillGeometry.cs and PillTokens.xaml in enviouswispr-windows. The keys
-// are the default shortcuts: Right Option on Mac, Ctrl + Win on Windows.
+// The /windows/ hero scene: native Windows 11 dictation in action.
+// Hold Ctrl + Win (or a mouse side button), speak into the Reading Well pill,
+// let go, and polished writing lands in the active Windows 11 window.
+// The page ships the finished frame (`data-step="2" data-phase="landed"`) so it
+// reads cleanly with JavaScript off or reduced motion.
 import { getImage } from 'astro:assets';
 import dawn from '../assets/features/dawn-landscape.png';
 import dusk from '../assets/features/twilight-landscape.png';
 import Logo from './home/Logo.astro';
 import '../styles/windows-demo.css';
 
-const [macWall, pcWall] = await Promise.all(
+const [dayWall, nightWall] = await Promise.all(
   [dawn, dusk].map((src) => getImage({ src, width: 1800, format: 'webp', quality: 80 })),
 );
 const spoken = 'Hi Maya, um the new homepage is ready. Can we uh go through it Thursday at three PM? Thanks'.split(' ');
 const email = ['Hi Maya,', '', 'The new homepage is ready. Can we go', 'through it Thursday at 3 PM?', '', 'Thanks!'];
 const steps = ['Speak', 'Polish', 'Paste'];
 const meter = Array.from({ length: 24 });
-const beam = Array.from({ length: 27 });
 const wheel = Array.from({ length: 12 });
 const apps = [
   { key: 'files', path: 'M4 7.5h6l2 2.5h8v8.5H4z' },
@@ -33,83 +27,196 @@ const apps = [
 ];
 ---
 
-<figure class="ews" data-windows-demo data-step="2" data-phase="landed">
+<figure class="ews" data-win11-demo data-step="2" data-phase="landed">
   <div class="ews-stage">
     <div
       class="ews-scene"
       role="img"
-      aria-label="One email on two computers. A person holds the shortcut and talks, and the EnviousWispr pill shows the live words. A rainbow line crosses the screen and the Mac becomes a Windows 11 laptop. The person lets go, and the finished email appears without the ums."
+      aria-label="EnviousWispr on Windows 11. You hold Ctrl and Win, speak into the EnviousWispr pill, let go, and the polished email lands in a Windows 11 message window without the ums."
     >
-      {
-        ['mac', 'pc'].map((side) => (
-          <div class={`ews-side ews-${side}`} aria-hidden="true">
-            <div class="ews-lid">
-              <div class="ews-screen" style={`--wall:url(${side === 'mac' ? macWall.src : pcWall.src})`}>
-                {side === 'mac' ? (
-                  <div class="ews-menubar">
-                    <b>Mail</b><span>File</span><span>Edit</span><span>View</span>
-                    <span class="ews-menu-right"><Logo class="ews-lips" /><i class="ews-battery" /><span>Thu 9:41</span></span>
-                  </div>
-                ) : (
-                  <div class="ews-taskbar">
-                    <span class="ews-start"><i /><i /><i /><i /></span>
-                    {apps.map((app) => <span class={`ews-app ews-app-${app.key}`}><svg viewBox="0 0 24 24"><path d={app.path} /></svg></span>)}
-                    <span class="ews-tray"><Logo class="ews-lips" /><i class="ews-battery" /><span>9:41 AM<br />12/31</span></span>
-                  </div>
-                )}
-                {side === 'mac' && (
-                  <div class="ews-dock">
-                    {apps.map((app) => <span class={`ews-app ews-app-${app.key}`}><svg viewBox="0 0 24 24"><path d={app.path} /></svg></span>)}
-                  </div>
-                )}
-                <div class="ews-mail">
-                  <div class="ews-title">
-                    {side === 'mac' ? (
-                      <Fragment><span class="ews-lights"><i /><i /><i /></span><b>New Message</b></Fragment>
-                    ) : (
-                      <Fragment>
-                        <b>New message</b>
-                        <span class="ews-caption">
-                          <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5h7v7h-7z" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
-                        </span>
-                      </Fragment>
-                    )}
-                  </div>
-                  <div class="ews-field"><span>To</span><em>Maya Chen</em></div>
-                  <div class="ews-field"><span>Subject</span>Homepage review</div>
-                  <div class="ews-body">
-                    <i class="ews-caret" />
-                    <p class="ews-email">{email.map((line) => (line ? <span>{line}</span> : <span class="ews-gap" />))}</p>
-                  </div>
-                </div>
+      <div class="ews-pc" aria-hidden="true">
+        <div class="ews-lid">
+          <div class="ews-screen" style={`--wall-light:url(${dayWall.src});--wall-dark:url(${nightWall.src})`}>
+            <div class="ews-taskbar">
+              <span class="ews-start"><i /><i /><i /><i /></span>
+              {apps.map((app) => <span class={`ews-app ews-app-${app.key}`}><svg viewBox="0 0 24 24"><path d={app.path} /></svg></span>)}
+              <span class="ews-tray"><Logo class="ews-lips" /><i class="ews-battery" /><span>9:41 AM<br />12/31</span></span>
+            </div>
+            <div class="ews-mail">
+              <div class="ews-title">
+                <b>New message</b>
+                <span class="ews-caption">
+                  <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5h7v7h-7z" /></svg><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
+                </span>
+              </div>
+              <div class="ews-field"><span>To</span><em>Maya Chen</em></div>
+              <div class="ews-field"><span>Subject</span>Homepage review</div>
+              <div class="ews-body">
+                <i class="ews-caret" />
+                <p class="ews-email">{email.map((line) => (line ? <span>{line}</span> : <span class="ews-gap" />))}</p>
               </div>
             </div>
-            <div class="ews-base"></div>
-            <div class="ews-keys">
-              {side === 'mac' ? (
-                <span class="ews-key"><i>⌥</i>option</span>
-              ) : (
-                <Fragment><span class="ews-key">Ctrl</span><span class="ews-key">Win</span></Fragment>
-              )}
-            </div>
           </div>
-        ))
-      }
+        </div>
+        <div class="ews-base"></div>
+        <div class="ews-keys">
+          <span class="ews-key">Ctrl</span>
+          <span class="ews-key">Win</span>
+        </div>
+      </div>
+
       <div class="ews-pill ews-well" aria-hidden="true">
         <div class="ews-well-top"><span class="ews-clock">0:00</span><span class="ews-meter">{meter.map(() => <i />)}</span><small>LISTENING</small></div>
         <p>{spoken.map((word) => <span class:list={{ 'is-filler': word === 'um' || word === 'uh' }}>{word} </span>)}</p>
       </div>
       <div class="ews-pill ews-polish" aria-hidden="true"><span class="ews-wheel">{wheel.map((_, i) => <i style={`--i:${i}`} />)}</span>Polishing…</div>
-      <div class="ews-seam" aria-hidden="true"><span class="ews-glow"></span>{beam.map(() => <i />)}</div>
     </div>
-    <input class="ews-range" type="range" min="0" max="100" step="1" value="50" aria-label="Move the line between Mac and Windows" data-windows-demo-range hidden />
   </div>
   <figcaption class="ews-steps">
     <ol>{steps.map((step) => <li>{step}</li>)}</ol>
-    <button type="button" class="ews-toggle" data-windows-demo-toggle hidden>Pause</button>
+    <button type="button" class="ews-toggle" data-win11-demo-toggle hidden>Pause</button>
   </figcaption>
 </figure>
 
 <script>
-  import '../scripts/windows-demo.js';
+  const LOOP = 10.6;
+  const RELEASE = 4.6;
+  const LANDS = 5.6;
+  const REST_TIME = 9.6;
+  const RAINBOW = ['#ff2a40', '#ff8c00', '#ffd700', '#adff2f', '#00fa9a', '#00ffff', '#1e90ff', '#4169e1', '#8a2be2'];
+
+  function between(t, from, to) {
+    const v = Math.min(1, Math.max(0, (t - from) / (to - from)));
+    return v * v * (3 - 2 * v);
+  }
+
+  function voice(t) {
+    if (t < 0.7 || t > RELEASE) return 0;
+    const phrase = (t - 0.7) % 2.1;
+    if (phrase > 1.85) return 0;
+    const envelope = Math.min(phrase * 5, 1) * Math.min((1.85 - phrase) * 4, 1);
+    return Math.max(0, (0.6 + 0.4 * Math.sin(phrase * 33)) * envelope);
+  }
+
+  function spectrum(i, count) {
+    const at = (i / (count - 1)) * (RAINBOW.length - 1);
+    const low = Math.floor(at);
+    const high = Math.min(low + 1, RAINBOW.length - 1);
+    return `color-mix(in srgb, ${RAINBOW[high]} ${Math.round((at - low) * 100)}%, ${RAINBOW[low]})`;
+  }
+
+  function frame(t) {
+    return {
+      pressed: t >= 0.4 && t < RELEASE,
+      well: between(t, 0.5, 0.8) * (1 - between(t, RELEASE, RELEASE + 0.18)),
+      polish: between(t, RELEASE + 0.1, RELEASE + 0.28) * (1 - between(t, LANDS, LANDS + 0.25)),
+      said: t > 0.8 ? (t - 0.8) / 0.2 : 0,
+      seconds: Math.max(0, Math.floor(Math.min(t, RELEASE) - 0.5)),
+      landed: t >= LANDS && t < REST_TIME,
+      step: t < RELEASE || t >= REST_TIME ? 0 : t < LANDS ? 1 : 2,
+    };
+  }
+
+  function init(root) {
+    const scene = root.querySelector('.ews-scene');
+    const well = root.querySelector('.ews-well');
+    const polish = root.querySelector('.ews-polish');
+    const wheel = root.querySelector('.ews-wheel');
+    const clock = root.querySelector('.ews-clock');
+    const words = [...root.querySelectorAll('.ews-well p span')];
+    const meter = [...root.querySelectorAll('.ews-meter i')];
+    const toggle = root.querySelector('[data-win11-demo-toggle]');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let visible = false;
+    let paused = false;
+    let failed = false;
+    let raf = 0;
+    let last = 0;
+    let elapsed = 0;
+
+    meter.forEach((bar, i) => (bar.style.background = spectrum(i, meter.length)));
+
+    function draw(t) {
+      const f = frame(t);
+      root.toggleAttribute('data-pressed', f.pressed);
+      root.toggleAttribute('data-caret', Math.floor(t * 2) % 2 === 0);
+      root.dataset.phase = f.landed ? 'landed' : 'talking';
+      root.dataset.step = String(f.step);
+      well.style.opacity = f.well;
+      well.style.transform = `translateX(-50%) scale(${0.9 + 0.1 * f.well})`;
+      polish.style.opacity = f.polish;
+      polish.style.transform = `translateX(-50%) scale(${0.9 + 0.1 * f.polish})`;
+      wheel.style.transform = `rotate(${Math.floor(t * 12) * 30}deg)`;
+      clock.textContent = `0:${String(f.seconds).padStart(2, '0')}`;
+      words.forEach((word, i) => word.toggleAttribute('data-said', i < f.said));
+      meter.forEach((bar, i) => {
+        const level = voice(t - (meter.length - 1 - i) * 0.045);
+        bar.style.transform = `scaleY(${0.14 + 0.86 * level})`;
+      });
+    }
+
+    const running = () => !failed && visible && !paused && !reduced.matches && !document.hidden;
+
+    function rest() {
+      elapsed = 8;
+      root.removeAttribute('data-pressed');
+      root.removeAttribute('data-caret');
+      root.dataset.phase = 'landed';
+      root.dataset.step = '2';
+      well.style.opacity = 0;
+      polish.style.opacity = 0;
+    }
+
+    function tick(now) {
+      raf = 0;
+      if (!running()) return;
+      if (last) elapsed = (elapsed + Math.min(now - last, 100) / 1000) % LOOP;
+      last = now;
+      try {
+        draw(elapsed);
+        raf = requestAnimationFrame(tick);
+      } catch (error) {
+        failed = true;
+        rest();
+        toggle.hidden = true;
+        console.error('Windows demo stopped; the finished frame remains.', error);
+      }
+    }
+
+    function update() {
+      if (running()) {
+        if (!raf) {
+          last = 0;
+          raf = requestAnimationFrame(tick);
+        }
+      } else {
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        if (reduced.matches) rest();
+      }
+      toggle.hidden = reduced.matches || failed;
+      toggle.textContent = paused ? 'Play' : 'Pause';
+      toggle.setAttribute('aria-label', paused ? 'Play the demonstration' : 'Pause the demonstration');
+    }
+
+    toggle.addEventListener('click', () => {
+      paused = !paused;
+      update();
+    });
+    reduced.addEventListener('change', update);
+    document.addEventListener('visibilitychange', update);
+    new IntersectionObserver((entries) => {
+      visible = entries.some((e) => e.isIntersecting);
+      update();
+    }).observe(scene);
+    update();
+  }
+
+  for (const root of document.querySelectorAll('[data-win11-demo]')) {
+    try {
+      init(root);
+    } catch (error) {
+      console.error('Windows demo stopped; the finished frame remains.', error);
+    }
+  }
 </script>

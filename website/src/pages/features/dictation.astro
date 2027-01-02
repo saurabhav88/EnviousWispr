@@ -18,8 +18,9 @@ const steps = [
 
 <FeatureShell
   path="/features/dictation/"
-  title="AI polished dictation on Mac, with benchmark results"
-  description="Speak naturally and paste finished text. See the benchmark results, what was tested and graded, and why on-device polish reads well. Free on Apple Silicon."
+  platforms={['mac', 'windows', 'android']}
+  title="AI Polished Dictation: On-Device EG-1 & Cloud Polish"
+  description="Speak naturally and paste finished text on your device. See the EG-1 benchmark results, what was tested and graded, and why local AI polish reads well."
   ogImage="/images/og/dictation.jpg"
   ogImageAlt="EnviousWispr dictation: tuned for better dictation, benchmark results"
 >
@@ -28,7 +29,7 @@ const steps = [
     kind="dictation"
     label="AI Polished Dictation"
     title="Tuned for better dictation.<br><span class=&quot;accent-ink&quot;>The results are here.</span>"
-    copy="Our custom EG-1 dictation models clean up filler words, self-corrections, and spoken lists right on your Mac, scoring up to 96.8% on our public 1,462-dictation English benchmark."
+    copy="Our custom EG-1 dictation models clean up filler words, self-corrections, and spoken lists right on your device, scoring up to 96.8% on our public 1,462-dictation English benchmark."
   />
   <section class="benchmark-section wrap">
     <div class="evidence-highlights">
@@ -86,9 +87,20 @@ const steps = [
       <span class="eyebrow">Why it performs</span>
       <h2>More care for<br />what you meant.</h2>
       <p>We tune for the hard parts of spoken writing: keeping your voice, resolving corrections, and creating structure only where it belongs. We test those changes against the same written standards.</p>
+      <p>EG-1 Micro and S1-mini run locally on Mac, Windows and Android. Mac and Windows also support EG-1, EG-1 Mini and Ollama. On macOS 26 or later you can use Apple Intelligence. You can also connect your own cloud provider.</p>
     </div>
     <div class="benefit-visual"><FeatureFilm kind="correction" /></div>
   </section>
-  <FeatureHelpLink href="/help/your-first-dictation/" label="How to make your first dictation" />
-  <DownloadClosing title="Try it with your own words." />
+  <FeatureHelpLink
+    href="/help/your-first-dictation/"
+    label="Start dictating"
+    windows="On Windows, click where you want the text, hold Ctrl + Win, speak and release the keys."
+    android="/help/android-starting-a-dictation/"
+    windowsGuide="/help/windows-setup/#dictate"
+  />
+  <DownloadClosing
+    title="Try it with your own words."
+    platforms={['mac', 'windows', 'android']}
+    source="dictation-closing"
+  />
 </FeatureShell>

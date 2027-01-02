@@ -12,8 +12,9 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
 
 <FeatureShell
   path="/features/snippets/"
-  title="Snippets: speak a keyword, paste saved text instantly"
-  description="Save your email, address or calendar link once, then say a keyword to paste the whole thing at once. See how snippets work and how to set a trigger word."
+  platforms={['mac', 'windows', 'android']}
+  title="Snippets: Speak a Keyword, Paste Saved Text Instantly"
+  description="Save your email, address or calendar link once, then say a keyword to paste the whole thing on your device. Works across Mac, Windows and Android."
   ogImage="/images/og/snippets.jpg"
   ogImageAlt="EnviousWispr snippets: say a few words, skip the repeated typing"
 >
@@ -21,7 +22,9 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
     kind="snippets"
     label="Snippets"
     title={'Say a few words.<br><span class="accent-ink">Skip the repeated typing.</span>'}
-    copy="Your email. Your address. Your calendar link. Save the details you share again and again, then bring them back with a short spoken phrase."
+    copy="Your email. Your address. Your calendar link. Save the details you share again and again on Mac, Windows or Android, then bring them back with a short spoken phrase."
+    platforms={['mac', 'windows', 'android']}
+    source="snippets-hero"
   >
     <FeatureFilm kind="snippets" />
   </FeatureHero>
@@ -43,10 +46,19 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
       items={[
         { title: 'Find it quickly.', copy: 'Search your collection to find the snippet you need.' },
         { title: 'Keep it current.', copy: 'Edit your saved wording as your details change.' },
-        { title: 'Bring it with you.', copy: 'Import snippets from a file you exported, a CSV, a pasted list, Wispr Flow or TypeWhisper, and export a copy anytime.' },
+        { title: 'Bring it with you.', copy: 'Import snippets on Mac from a file you exported, a CSV, a pasted list, Wispr Flow or TypeWhisper, and export a copy anytime.' },
       ]}
     />
   </section>
-  <FeatureHelpLink href="/help/using-snippets/" label="How to add and say a snippet" />
-  <DownloadClosing title="Give repeated writing a shorter name." />
+  <FeatureHelpLink
+    href="/help/using-snippets/"
+    label="Create a snippet"
+    windows="On Windows, open Snippets and add a short phrase and the text it should insert. Say your keyword followed by the phrase."
+    android="/help/android-dictionary-and-history/#set-up-snippets"
+  />
+  <DownloadClosing
+    title="Give repeated writing a shorter name."
+    platforms={['mac', 'windows', 'android']}
+    source="snippets-closing"
+  />
 </FeatureShell>

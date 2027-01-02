@@ -1,0 +1,802 @@
+/* Flagship Craft System: Precision Hairline Install Console (DownloadsPreview).
+ * EnviousWispr Brand Purple Soul: Velvet Dark Purple + Sunlit Lavender Light
+ * Purple, >= 4.5:1 AA contrast, responsive 360px/390px zero horizontal overflow,
+ * reduced-motion, and html[data-motion='paused'] support. Uses ewp-/ewd-/ewm- prefixes only. */
+
+.ewp-scope {
+  --ewp-bg: #f8f5ff;
+  --ewp-ink: #0f0a1a;
+  --ewp-body: #4a3d60;
+  --ewp-muted: #65577f;
+  --ewp-accent: #6c22eb;
+  --ewp-border: rgba(124, 58, 237, 0.14);
+  --ewp-border-strong: rgba(124, 58, 237, 0.28);
+  --ewp-hairline: rgba(124, 58, 237, 0.1);
+
+  --ewp-surface: #ffffff;
+  --ewp-surface-subtle: #f3eefc;
+  --ewp-well: #eee7fa;
+  --ewp-tab-active-bg: #ffffff;
+  --ewp-tab-active-shadow: 0 2px 8px rgba(108, 34, 235, 0.1), 0 0 0 1px rgba(124, 58, 237, 0.18);
+
+  --ewp-card-bg: linear-gradient(160deg, #ffffff 0%, #f3ecfe 100%);
+  --ewp-card-active-bg: linear-gradient(160deg, #ffffff 0%, #faf7ff 100%);
+  --ewp-card-rim: rgba(124, 58, 237, 0.15);
+  --ewp-card-sheen: rgba(255, 255, 255, 0.96);
+  --ewp-card-shadow:
+    0 20px 46px rgba(88, 38, 168, 0.1),
+    0 4px 12px rgba(88, 38, 168, 0.05);
+  --ewp-card-active-shadow:
+    0 22px 50px rgba(88, 38, 168, 0.16),
+    0 8px 20px rgba(124, 58, 237, 0.09);
+
+  --ewp-status-live: #6c22eb;
+  --ewp-status-pre: #65577f;
+
+  --ewp-rim-mac: rgba(124, 58, 237, 0.48);
+  --ewp-rim-win: rgba(2, 132, 199, 0.44);
+  --ewp-rim-and: rgba(21, 128, 61, 0.44);
+  --ewp-rim-ios: rgba(101, 87, 127, 0.36);
+
+  --ewp-aura-mac: radial-gradient(50% 50% at 50% 50%, rgba(124, 58, 237, 0.16) 0%, transparent 72%);
+  --ewp-aura-win: radial-gradient(50% 50% at 50% 50%, rgba(14, 165, 233, 0.13) 0%, transparent 72%);
+  --ewp-aura-and: radial-gradient(50% 50% at 50% 50%, rgba(22, 163, 74, 0.12) 0%, transparent 72%);
+  --ewp-aura-ios: radial-gradient(50% 50% at 50% 50%, rgba(124, 58, 237, 0.11) 0%, transparent 72%);
+
+  --ewd-emblem-halo: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(124, 58, 237, 0.18) 0%,
+    rgba(167, 139, 250, 0.08) 48%,
+    transparent 74%
+  );
+
+  --ewp-cta-bg: #7c3aed;
+  --ewp-cta-bg-hover: #6d28d9;
+  --ewp-cta-ink: #ffffff;
+  --ewp-cta-shadow: 0 10px 26px rgba(124, 58, 237, 0.26);
+
+  --ewp-ghost-bg: #ffffff;
+  --ewp-ghost-bg-hover: #f3eefc;
+  --ewp-ghost-border: rgba(124, 58, 237, 0.2);
+  --ewp-ghost-border-hover: rgba(108, 34, 235, 0.38);
+  --ewp-ghost-ink: #1e1330;
+
+  --ewp-console-shadow: 0 14px 40px rgba(88, 38, 168, 0.07);
+  --ewp-code-bg: #f3eefc;
+  --ewp-focus: #6c22eb;
+
+  --ewm-mac-brand: #0f0a1a;
+  --ewm-win-brand: #0072c6;
+  --ewm-and-brand: #137a3a;
+
+  color: var(--ewp-ink);
+  font-family: Jakarta, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[data-theme='dark'] .ewp-scope {
+  --ewp-bg: #0d0b12;
+  --ewp-ink: #f5f2fa;
+  --ewp-body: #b8aed0;
+  --ewp-muted: #9388ad;
+  --ewp-accent: #a78bfa;
+  --ewp-border: rgba(167, 139, 250, 0.16);
+  --ewp-border-strong: rgba(167, 139, 250, 0.28);
+  --ewp-hairline: rgba(167, 139, 250, 0.11);
+
+  --ewp-surface: #151120;
+  --ewp-surface-subtle: #1b1529;
+  --ewp-well: #120e1c;
+  --ewp-tab-active-bg: #241b38;
+  --ewp-tab-active-shadow: 0 2px 8px rgba(5, 3, 12, 0.52), inset 0 0 0 1px rgba(167, 139, 250, 0.32);
+
+  --ewp-card-bg: linear-gradient(160deg, #1d172c 0%, #120e1c 100%);
+  --ewp-card-active-bg: linear-gradient(160deg, #251c39 0%, #151024 100%);
+  --ewp-card-rim: rgba(167, 139, 250, 0.18);
+  --ewp-card-sheen: rgba(216, 196, 255, 0.12);
+  --ewp-card-shadow:
+    0 28px 66px rgba(5, 2, 12, 0.74),
+    0 6px 18px rgba(12, 5, 28, 0.52);
+  --ewp-card-active-shadow:
+    0 38px 84px rgba(5, 2, 12, 0.84),
+    0 12px 30px rgba(130, 62, 240, 0.2);
+
+  --ewp-status-live: #a78bfa;
+  --ewp-status-pre: #9388ad;
+
+  --ewp-rim-mac: rgba(167, 139, 250, 0.52);
+  --ewp-rim-win: rgba(96, 205, 255, 0.48);
+  --ewp-rim-and: rgba(74, 222, 128, 0.46);
+  --ewp-rim-ios: rgba(167, 139, 250, 0.34);
+
+  --ewp-aura-mac: radial-gradient(50% 50% at 50% 50%, rgba(130, 62, 240, 0.22) 0%, transparent 72%);
+  --ewp-aura-win: radial-gradient(50% 50% at 50% 50%, rgba(56, 189, 248, 0.18) 0%, transparent 72%);
+  --ewp-aura-and: radial-gradient(50% 50% at 50% 50%, rgba(74, 222, 128, 0.16) 0%, transparent 72%);
+  --ewp-aura-ios: radial-gradient(50% 50% at 50% 50%, rgba(167, 139, 250, 0.16) 0%, transparent 72%);
+
+  --ewd-emblem-halo: radial-gradient(
+    50% 50% at 50% 50%,
+    rgba(139, 70, 240, 0.26) 0%,
+    rgba(108, 34, 235, 0.1) 48%,
+    transparent 74%
+  );
+
+  --ewp-cta-bg: #823ef0;
+  --ewp-cta-bg-hover: #7330e6;
+  --ewp-cta-ink: #ffffff;
+  --ewp-cta-shadow: 0 10px 28px rgba(130, 62, 240, 0.36);
+
+  --ewp-ghost-bg: rgba(167, 139, 250, 0.04);
+  --ewp-ghost-bg-hover: rgba(167, 139, 250, 0.12);
+  --ewp-ghost-border: rgba(167, 139, 250, 0.22);
+  --ewp-ghost-border-hover: rgba(167, 139, 250, 0.42);
+  --ewp-ghost-ink: #f5f2fa;
+
+  --ewp-console-shadow: 0 24px 64px rgba(5, 2, 12, 0.58);
+  --ewp-code-bg: rgba(167, 139, 250, 0.08);
+  --ewp-focus: #a78bfa;
+
+  --ewm-mac-brand: #f5f2fa;
+  --ewm-win-brand: #60cdff;
+  --ewm-and-brand: #3ddc84;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .ewp-scope {
+    --ewp-bg: #0d0b12;
+    --ewp-ink: #f5f2fa;
+    --ewp-body: #b8aed0;
+    --ewp-muted: #9388ad;
+    --ewp-accent: #a78bfa;
+    --ewp-border: rgba(167, 139, 250, 0.16);
+    --ewp-border-strong: rgba(167, 139, 250, 0.28);
+    --ewp-hairline: rgba(167, 139, 250, 0.11);
+
+    --ewp-surface: #151120;
+    --ewp-surface-subtle: #1b1529;
+    --ewp-well: #120e1c;
+    --ewp-tab-active-bg: #241b38;
+    --ewp-tab-active-shadow: 0 2px 8px rgba(5, 3, 12, 0.52), inset 0 0 0 1px rgba(167, 139, 250, 0.32);
+
+    --ewp-card-bg: linear-gradient(160deg, #1d172c 0%, #120e1c 100%);
+    --ewp-card-active-bg: linear-gradient(160deg, #251c39 0%, #151024 100%);
+    --ewp-card-rim: rgba(167, 139, 250, 0.18);
+    --ewp-card-sheen: rgba(216, 196, 255, 0.12);
+    --ewp-card-shadow:
+      0 28px 66px rgba(5, 2, 12, 0.74),
+      0 6px 18px rgba(12, 5, 28, 0.52);
+    --ewp-card-active-shadow:
+      0 38px 84px rgba(5, 2, 12, 0.84),
+      0 12px 30px rgba(130, 62, 240, 0.2);
+
+    --ewp-status-live: #a78bfa;
+    --ewp-status-pre: #9388ad;
+
+    --ewp-rim-mac: rgba(167, 139, 250, 0.52);
+    --ewp-rim-win: rgba(96, 205, 255, 0.48);
+    --ewp-rim-and: rgba(74, 222, 128, 0.46);
+    --ewp-rim-ios: rgba(167, 139, 250, 0.34);
+
+    --ewp-aura-mac: radial-gradient(50% 50% at 50% 50%, rgba(130, 62, 240, 0.22) 0%, transparent 72%);
+    --ewp-aura-win: radial-gradient(50% 50% at 50% 50%, rgba(56, 189, 248, 0.18) 0%, transparent 72%);
+    --ewp-aura-and: radial-gradient(50% 50% at 50% 50%, rgba(74, 222, 128, 0.16) 0%, transparent 72%);
+    --ewp-aura-ios: radial-gradient(50% 50% at 50% 50%, rgba(167, 139, 250, 0.16) 0%, transparent 72%);
+
+    --ewd-emblem-halo: radial-gradient(
+      50% 50% at 50% 50%,
+      rgba(139, 70, 240, 0.26) 0%,
+      rgba(108, 34, 235, 0.1) 48%,
+      transparent 74%
+    );
+
+    --ewp-cta-bg: #823ef0;
+    --ewp-cta-bg-hover: #7330e6;
+    --ewp-cta-ink: #ffffff;
+    --ewp-cta-shadow: 0 10px 28px rgba(130, 62, 240, 0.36);
+
+    --ewp-ghost-bg: rgba(167, 139, 250, 0.04);
+    --ewp-ghost-bg-hover: rgba(167, 139, 250, 0.12);
+    --ewp-ghost-border: rgba(167, 139, 250, 0.22);
+    --ewp-ghost-border-hover: rgba(167, 139, 250, 0.42);
+    --ewp-ghost-ink: #f5f2fa;
+
+    --ewp-console-shadow: 0 24px 64px rgba(5, 2, 12, 0.58);
+    --ewp-code-bg: rgba(167, 139, 250, 0.08);
+    --ewp-focus: #a78bfa;
+
+    --ewm-mac-brand: #f5f2fa;
+    --ewm-win-brand: #60cdff;
+    --ewm-and-brand: #3ddc84;
+  }
+}
+
+/* ── Shared Primitives ─────────────────────────────────────────────────────── */
+.ewp-wrap {
+  margin-inline: auto;
+  width: min(1160px, calc(100% - 48px));
+}
+.ewm-mark {
+  display: block;
+  flex-shrink: 0;
+}
+.ewm-mark.is-brand.is-mac,
+.ewm-mark.is-brand.is-ios {
+  color: var(--ewm-mac-brand);
+}
+.ewm-mark.is-brand.is-windows {
+  color: var(--ewm-win-brand);
+}
+.ewm-mark.is-brand.is-android {
+  color: var(--ewm-and-brand);
+}
+.ewp-arrow {
+  display: inline-block;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Shared Animated 18-Bar Rainbow Lips inside emblem */
+.ewp-scope .header-lips rect {
+  transform-box: fill-box;
+}
+.ewp-scope .header-lips .lip-upper {
+  animation: ewp-lip-beat 1194ms ease-in-out infinite;
+  animation-delay: var(--lip-delay, 0ms);
+  transform-origin: center bottom;
+}
+.ewp-scope .header-lips .lip-lower {
+  animation: ewp-lip-beat 1194ms ease-in-out infinite;
+  animation-delay: var(--lip-delay, 0ms);
+  transform-origin: center top;
+}
+@keyframes ewp-lip-beat {
+  0%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  25% {
+    transform: scaleY(1.22);
+  }
+  75% {
+    transform: scaleY(0.78);
+  }
+}
+
+.ewp-scope :is(a, button):focus-visible {
+  outline: 2.5px solid var(--ewp-focus);
+  outline-offset: 3px;
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+ * FLAGSHIP PRECISION /downloads/ STUDIO (DownloadsPreview)
+ * ═════════════════════════════════════════════════════════════════════════════ */
+.ewd-section {
+  padding-block: 64px 80px;
+}
+.ewd-wrap {
+  max-width: 820px;
+}
+.ewd-hero-stage {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  margin: 0 auto 30px;
+  max-width: 680px;
+  text-align: center;
+}
+
+/* Softly illuminated EnviousWispr app icon squircle (fv-windows.png caliber) */
+.ewd-emblem-wrap {
+  display: grid;
+  height: 76px;
+  margin-bottom: 24px;
+  place-items: center;
+  position: relative;
+  width: 76px;
+}
+.ewd-emblem-aura {
+  background: var(--ewd-emblem-halo);
+  border-radius: 50%;
+  height: 220px;
+  left: 50%;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 220px;
+}
+.ewd-emblem-tile {
+  align-items: center;
+  background: linear-gradient(180deg, #241b36 0%, #120d1d 100%);
+  border: 1px solid rgba(167, 139, 250, 0.24);
+  border-radius: 19px;
+  box-shadow:
+    0 20px 44px rgba(15, 7, 32, 0.42),
+    inset 0 1px 0 rgba(216, 196, 255, 0.2);
+  display: grid;
+  height: 72px;
+  place-items: center;
+  position: relative;
+  width: 72px;
+  z-index: 1;
+}
+.ewd-hero-logo {
+  display: block;
+  height: 46px;
+  width: 46px;
+}
+
+.ewd-hero-title,
+main > section:not(#opening).ewd-section .ewd-hero-title {
+  color: var(--ewp-ink);
+  font-size: clamp(36px, 4.4vw, 54px);
+  font-weight: 500;
+  letter-spacing: -0.032em;
+  line-height: 1.08;
+  margin: 0;
+  max-width: 680px;
+  text-wrap: balance;
+}
+.ewd-hero-sub {
+  color: var(--ewp-body);
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 1.6;
+  margin: 14px auto 0;
+  max-width: 520px;
+  text-wrap: pretty;
+}
+
+/* Invisible anchor rail right above OS Switcher for #mac / #windows / #android */
+.ewd-anchor-rail {
+  height: 0;
+  position: relative;
+  width: 100%;
+}
+.ewd-anchor {
+  display: block;
+  height: 0;
+  pointer-events: none;
+  scroll-margin-top: 112px;
+}
+
+/* Sleek OS Switcher Pill Bar */
+.ewd-switcher {
+  background: var(--ewp-well);
+  border: 1px solid var(--ewp-border);
+  border-radius: 13px;
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 28px;
+  padding: 4px;
+}
+.ewd-tab {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  color: var(--ewp-body);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 8px;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 18px;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+  white-space: nowrap;
+}
+.ewd-tab:hover {
+  color: var(--ewp-ink);
+}
+.ewd-tab[aria-selected='true'] {
+  background: var(--ewp-tab-active-bg);
+  box-shadow: var(--ewp-tab-active-shadow);
+  color: var(--ewp-ink);
+  font-weight: 600;
+}
+.ewd-tab[aria-selected='true'] .ewm-mark {
+  color: var(--ewp-accent);
+}
+
+/* Primary Hairline Install Console (max-width: 780px) */
+.ewd-console {
+  background: var(--ewp-surface);
+  border: 1px solid var(--ewp-border);
+  border-radius: 20px;
+  box-shadow: var(--ewp-console-shadow);
+  margin: 0 auto;
+  max-width: 780px;
+  overflow: hidden;
+}
+.ewd-console[data-tabs-ready='true'] .ewd-panel:not([data-active='true']) {
+  display: none;
+}
+.ewd-console[data-tabs-ready='true'] .ewd-panel-nojs-head {
+  display: none;
+}
+.ewd-panel-nojs-head {
+  align-items: center;
+  background: var(--ewp-surface-subtle);
+  border-bottom: 1px solid var(--ewp-hairline);
+  color: var(--ewp-ink);
+  display: flex;
+  font-size: 13.5px;
+  font-weight: 600;
+  gap: 8px;
+  padding: 12px 24px;
+}
+.ewd-console:not([data-tabs-ready='true']) .ewd-panel + .ewd-panel {
+  border-top: 1px solid var(--ewp-border);
+}
+
+.ewd-row {
+  align-items: center;
+  display: grid;
+  gap: 12px 22px;
+  grid-template-columns: 152px minmax(0, 1fr) auto;
+  padding: 20px 26px;
+}
+.ewd-row + .ewd-row {
+  border-top: 1px solid var(--ewp-hairline);
+}
+.ewd-row-label {
+  color: var(--ewp-ink);
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.ewd-row-detail {
+  color: var(--ewp-body);
+  font-size: 14px;
+  line-height: 1.55;
+  min-width: 0;
+}
+.ewd-row-detail code {
+  background: var(--ewp-code-bg);
+  border: 1px solid var(--ewp-hairline);
+  border-radius: 6px;
+  color: var(--ewp-ink);
+  font: 500 12.5px / 1.45 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  padding: 2px 7px;
+}
+.ewd-brew-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ewd-brew-code {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  width: fit-content;
+}
+.ewd-brew-code::-webkit-scrollbar {
+  display: none;
+}
+.ewd-brew-status {
+  color: var(--ewp-status-live);
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ewd-brew-status:empty {
+  display: none;
+}
+
+.ewd-row-action {
+  display: flex;
+  justify-content: flex-end;
+}
+.ewd-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Flagship primary pill CTA inside console (overrides global .button cleanly) */
+.ewp-scope .ewd-primary-pill.button,
+.ewp-scope .ewd-primary-pill {
+  align-items: center;
+  background: var(--ewp-cta-bg);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow: var(--ewp-cta-shadow);
+  color: var(--ewp-cta-ink);
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 9px;
+  justify-content: center;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  min-height: 44px;
+  padding: 0 20px;
+  text-decoration: none;
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease;
+  white-space: nowrap;
+  width: auto;
+}
+.ewp-scope .ewd-primary-pill.button:hover,
+.ewp-scope .ewd-primary-pill:hover {
+  background: var(--ewp-cta-bg-hover);
+  box-shadow: var(--ewp-cta-shadow);
+  transform: translateY(-1px);
+}
+.ewp-scope .ewd-primary-pill .download-apple,
+.ewp-scope .ewd-primary-pill .download-pc,
+.ewp-scope .ewd-primary-pill .download-phone {
+  display: block;
+  flex-shrink: 0;
+  height: 18px;
+  width: 18px;
+}
+
+/* Hairline ghost pill action (GitHub, Features, Copy, Overview) */
+.ewd-ghost-pill {
+  align-items: center;
+  appearance: none;
+  background: var(--ewp-ghost-bg);
+  border: 1px solid var(--ewp-ghost-border);
+  border-radius: 999px;
+  color: var(--ewp-ghost-ink);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 13.5px;
+  font-weight: 500;
+  gap: 6px;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 16px;
+  text-decoration: none;
+  transition:
+    background 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+  white-space: nowrap;
+}
+.ewd-ghost-pill:hover {
+  background: var(--ewp-ghost-bg-hover);
+  border-color: var(--ewp-ghost-border-hover);
+}
+.ewd-ghost-pill:hover .ewp-arrow {
+  transform: translateX(3px);
+}
+
+/* Compact 3-Column "Every platform at a glance" Hairline Strip */
+.ewd-glance-block {
+  margin: 36px auto 0;
+  max-width: 780px;
+}
+.ewd-subhead,
+main > section:not(#opening).ewd-section h2.ewd-subhead {
+  color: var(--ewp-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+  margin: 0 0 12px;
+  text-transform: uppercase;
+}
+.ewd-glance-grid {
+  background: var(--ewp-surface);
+  border: 1px solid var(--ewp-border);
+  border-radius: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+}
+.ewd-glance-item {
+  border-right: 1px solid var(--ewp-hairline);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 14px;
+  position: relative;
+  transition: background 0.18s ease;
+}
+.ewd-glance-item:last-child {
+  border-right: 0;
+}
+.ewd-glance-item[data-active='true'] {
+  background: var(--ewp-surface-subtle);
+}
+.ewd-glance-item[data-active='true']::before {
+  background: var(--ewp-accent);
+  content: '';
+  height: 2px;
+  left: 0;
+  opacity: 0.9;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.ewd-glance-top {
+  align-items: center;
+  color: var(--ewp-ink);
+  display: flex;
+  gap: 8px;
+}
+.ewd-glance-top h3 {
+  color: var(--ewp-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+.ewd-glance-req {
+  color: var(--ewp-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin: 6px 0 0;
+}
+.ewd-glance-links {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.ewd-glance-select {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: var(--ewp-ink);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 0;
+  transition: opacity 0.16s ease;
+}
+.ewd-glance-select[aria-pressed='true'] {
+  color: var(--ewp-status-live);
+}
+.ewd-glance-overview {
+  align-items: center;
+  color: var(--ewp-muted);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  gap: 4px;
+  min-height: 36px;
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+.ewd-glance-overview:hover {
+  color: var(--ewp-accent);
+}
+
+/* Serene 3-column bottom note row */
+.ewd-notes {
+  border-top: 1px solid var(--ewp-hairline);
+  display: grid;
+  gap: 28px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 44px auto 0;
+  max-width: 780px;
+  padding-top: 30px;
+}
+.ewd-note-head {
+  align-items: center;
+  color: var(--ewp-ink);
+  display: flex;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+.ewd-note h3 {
+  color: var(--ewp-ink);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+.ewd-note p {
+  color: var(--ewp-body);
+  font-size: 13.5px;
+  line-height: 1.62;
+  margin: 0;
+}
+.ewd-note a {
+  color: var(--ewp-accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--ewp-border-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.16s ease;
+}
+.ewd-note a:hover {
+  text-decoration-color: var(--ewp-accent);
+}
+
+/* ═════════════════════════════════════════════════════════════════════════════
+ * RESPONSIVE BREAKPOINTS (Mobile 360px / 390px verified 0px overflow)
+ * ═════════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+  .ewp-wrap {
+    width: calc(100% - 32px);
+  }
+
+  /* Downloads Studio Mobile */
+  .ewd-section {
+    padding-block: 42px 56px;
+  }
+  .ewd-hero-title,
+  main > section:not(#opening).ewd-section .ewd-hero-title {
+    font-size: clamp(32px, 8.6vw, 42px);
+  }
+  .ewd-switcher {
+    max-width: 100%;
+    width: 100%;
+  }
+  .ewd-tab {
+    flex: 1;
+    font-size: 13.5px;
+    padding: 0 10px;
+  }
+  .ewd-row {
+    gap: 10px;
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+  .ewd-row-action {
+    justify-content: flex-start;
+    padding-top: 4px;
+  }
+  .ewp-scope .ewd-primary-pill.button,
+  .ewp-scope .ewd-primary-pill {
+    width: 100%;
+  }
+  .ewd-brew-code {
+    font-size: 11.5px;
+  }
+  .ewd-glance-grid {
+    grid-template-columns: 1fr;
+  }
+  .ewd-glance-item {
+    border-bottom: 1px solid var(--ewp-hairline);
+    border-right: 0;
+    padding: 16px 18px 12px;
+  }
+  .ewd-glance-item:last-child {
+    border-bottom: 0;
+  }
+  .ewd-notes {
+    gap: 22px;
+    grid-template-columns: 1fr;
+    margin-top: 36px;
+    padding-top: 26px;
+  }
+}
+
+/* ── Reduced Motion & Site Motion Pause ────────────────────────────────────── */
+html[data-motion='paused'] .ewp-scope *,
+html[data-motion='paused'] .ewp-scope *::before,
+html[data-motion='paused'] .ewp-scope *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ewp-scope *,
+  .ewp-scope *::before,
+  .ewp-scope *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ewp-flagship-pill:hover,
+  .ewp-scope .ewd-primary-pill:hover {
+    transform: none;
+  }
+  .ewp-flagship-pill:hover .ewp-arrow,
+  .ewd-ghost-pill:hover .ewp-arrow {
+    transform: none;
+  }
+}

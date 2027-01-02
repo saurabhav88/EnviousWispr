@@ -1,11 +1,17 @@
 ---
-// One link from a feature page to the help article that owns its how-to steps,
-// for pages whose sections have no natural spot for an inline story-link.
 interface Props {
   href: string;
   label: string;
+  windows: string;
+  android?: string;
+  windowsGuide?: string;
 }
-const { href, label } = Astro.props;
+const { href, label, windows, android, windowsGuide } = Astro.props;
 ---
 
-<p class="feature-help-link wrap"><a class="story-link" href={href}>{label} <span aria-hidden="true">→</span></a></p>
+<section class="feature-help-link wrap" aria-label="Setup by platform">
+  <p>{windows}</p>
+  <a class="story-link" href={href}>{label} on Mac <span aria-hidden="true">→</span></a>
+  {windowsGuide && <a class="story-link" href={windowsGuide}>Windows setup <span aria-hidden="true">→</span></a>}
+  {android && <a class="story-link" href={android}>Android instructions <span aria-hidden="true">→</span></a>}
+</section>

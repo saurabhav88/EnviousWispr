@@ -3,40 +3,23 @@
     "name": "EnviousWispr",
     "own": true,
     "price": "Free",
-    "priceNote": "Dictation and local AI polish.",
-    "audio": "On your Mac",
-    "audioNote": "Your audio stays on-device.",
+    "priceNote": "Dictation and local AI polish on Mac, Windows, and Android.",
+    "audio": "On your device",
+    "audioNote": "Your audio stays on your device.",
     "polish": "EG-1 on-device AI",
-    "polishNote": "Up to 96.8% on our public English benchmark, or use your own cloud key.",
+    "polishNote": "96.8% on desktop English cleanup and EG-1 Micro on phones, or your own cloud key.",
     "start": "No account",
-    "startNote": "Download and choose your setup.",
+    "startNote": "Download and start speaking.",
     "url": "#download",
-    "cta": "Try EnviousWispr",
-    "sources": [["Features", "https://enviouswispr.com/features/"]]
-  },
-  {
-    "name": "Apple Dictation",
-    "slug": "apple-dictation",
-    "mark": "apple-dictation.ico",
-    "price": "Included",
-    "priceNote": "Built into macOS.",
-    "audio": "On-device or server",
-    "audioNote": "Depends on language and settings.",
-    "polish": "Separate Writing Tools",
-    "polishNote": "Requires a supported Apple Intelligence setup. On macOS 27, Macs with M3 or newer and 12GB of memory also format English dictation as you speak.",
-    "start": "Enable in settings",
-    "startNote": "System Settings → Keyboard.",
-    "sources": [
-      ["Dictation", "https://support.apple.com/en-gb/guide/mac-help/-mh40584/mac"],
-      ["Writing Tools", "https://support.apple.com/en-ie/guide/mac-help/mchldcd6c260/mac"]
-    ]
+    "cta": "Download EnviousWispr",
+    "sources": [["Benchmarks", "https://enviouswispr.com/benchmarks/"], ["Features", "https://enviouswispr.com/features/"]]
   },
   {
     "name": "Wispr Flow",
     "slug": "wisprflow",
     "mark": "wisprflow.png",
     "price": "Free + Pro",
-    "priceNote": "Free: 2,000 words/week on desktop. Pro: $15/month.",
+    "priceNote": "Weekly limit on the free plan. Pro costs $15 per month.",
     "audio": "Cloud transcription",
     "audioNote": "Internet connection required.",
     "polish": "Automatic cleanup",
@@ -64,6 +47,23 @@
     "sources": [
       ["Plans", "https://superwhisper.com/"],
       ["Offline mode", "https://superwhisper.com/offline-transcription"]
+    ]
+  },
+  {
+    "name": "Built-in OS Dictation",
+    "slug": "apple-dictation",
+    "mark": "apple-dictation.ico",
+    "price": "Included",
+    "priceNote": "Built into macOS, Windows, and Android.",
+    "audio": "On-device or server",
+    "audioNote": "Depends on OS, language, and settings.",
+    "polish": "Basic or separate tools",
+    "polishNote": "Limited automatic cleanup without extra OS features or third-party AI.",
+    "start": "Enable in OS settings",
+    "startNote": "Keyboard and dictation toggles vary by device.",
+    "sources": [
+      ["Apple Dictation", "https://support.apple.com/en-gb/guide/mac-help/-mh40584/mac"],
+      ["Writing Tools", "https://support.apple.com/en-ie/guide/mac-help/mchldcd6c260/mac"]
     ]
   }
 ]

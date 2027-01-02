@@ -13,7 +13,7 @@ import PrivacyRoutes from '../components/windows/PrivacyRoutes.astro';
 import WindowsFaq from '../components/windows/WindowsFaq.astro';
 import DownloadClosing from '../components/DownloadClosing.astro';
 import { downloadUrl } from '../data/site-navigation.js';
-import { WINDOWS_APP } from '../data/entities.js';
+import { WINDOWS_APP, WINDOWS_APP_REF } from '../data/entities.js';
 import { heroArt } from '../utils/home/hero-art.js';
 import '../styles/android.css';
 import '../styles/windows.css';
@@ -22,7 +22,7 @@ import '../styles/windows.css';
 const art = await heroArt();
 const room = `--room-light:url(${art.light[1].src});--room-dark:url(${art.dark[1].src})`;
 const description =
-  'EnviousWispr, the free dictation app people love on Mac, is now on Windows 11. Speech recognition and EG-1 AI polish run on your PC. No account needed.';
+  'Fast, private AI dictation for Windows 11. Speak naturally and paste polished writing with on-device speech models and EG-1 cleanup. Free, no account.';
 
 const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
 ---
@@ -32,6 +32,7 @@ const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
   activePage="windows"
   title="EnviousWispr for Windows 11: Free Private AI Dictation"
   description={description}
+  about={WINDOWS_APP_REF}
   extraLd={[windowsApp]}
 >
   <section class="windows-room" style={room}>
@@ -40,14 +41,16 @@ const windowsApp = { '@context': 'https://schema.org', ...WINDOWS_APP };
     <div class="product-hero windows-hero wrap">
       <div class="hero-message">
         <span class="page-label">EnviousWispr for Windows</span>
-        <h1>Everything you<br />love on Mac.<br /><span class="accent-ink">Now on Windows.</span></h1>
+        <h1>Fast, private<br />AI dictation.<br /><span class="accent-ink">Built for Windows 11.</span></h1>
         <p>
-          EnviousWispr, our free dictation app, is here for Windows 11. Hold a key, talk naturally, let go, and clean writing lands right where you were typing. Your voice stays on your PC, with no account and no subscription.
+          Free, open-source dictation and meeting notes built natively for Windows 11. Hold Ctrl + Win or a mouse side button, speak, and clean writing lands where you type. Your audio stays on your device, with no account and no subscription.
         </p>
         <div class="hero-actions">
           <WindowsButton source="windows-hero" />
           <small>Free · Windows 11 · 64-bit Intel or AMD</small>
-          <a class="android-mac-link" href={downloadUrl} data-download-source="windows-hero">On a Mac? Download for Mac</a>
+          <p class="windows-platform-links">
+            Also on <a href={downloadUrl} data-download-source="windows-hero">Mac</a> and <a href="/android/">Android</a> · <a href="/downloads/">All downloads <span aria-hidden="true">→</span></a>
+          </p>
         </div>
       </div>
       <div class="hero-visual">

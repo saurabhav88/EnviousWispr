@@ -68,6 +68,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .eyebrow { display: inline-flex; align-items: center; gap: 12px; font-size: 12.5px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--body); }
 .eyebrow.rule::after { content: ""; width: 54px; height: 1px; background: var(--muted); opacity: .6; }
 .beta { font-size: 11px; letter-spacing: 1px; font-weight: 800; color: var(--accent); background: var(--soft); border-radius: 6px; padding: 3px 7px; }
+.plat-pill { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--ink); background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; vertical-align: middle; }
+.plat-pill.mac { color: var(--accent); background: var(--soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.flip .plat-pill { margin-bottom: 10px; }
 h1 .l { white-space: nowrap; }
 h1 { font-size: clamp(34px, 3.9vw, 58px); line-height: 1; letter-spacing: -0.052em; margin: 14px 0 0; font-weight: 700; text-wrap: balance; }
 h1 em, h2 em { font-style: normal; color: var(--accent); }
@@ -78,7 +81,10 @@ h1 em, h2 em { font-style: normal; color: var(--accent); }
 .proofs li::before { content: "✓"; position: absolute; left: 0; top: 1px; width: 19px; height: 19px; border-radius: 50%; background: var(--soft); color: var(--accent); font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 .proofs b { color: var(--ink); }
 .cta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 18px; margin-top: 20px; }
-.btn.dl { font-size: 17px; padding: 14px 24px; border-radius: 15px; box-shadow: 0 8px 26px color-mix(in srgb, var(--accent) 30%, transparent); }
+.meet-cta-choices { --choice-bg: transparent; --choice-line: var(--accent); --choice-ink: var(--ink); }
+.btn.dl { font-size: 16.5px; padding: 14px 22px; border-radius: 15px; box-shadow: 0 8px 26px color-mix(in srgb, var(--accent) 30%, transparent); }
+.btn.dl .download-apple, .btn.dl .download-pc { display: block; width: 20px; height: 20px; flex-shrink: 0; }
+.download-closing .download-pc { display: block; width: 23px; height: 23px; flex-shrink: 0; }
 .trust { display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; color: var(--muted); line-height: 1.35; }
 .trust b { color: var(--ink); font-size: 14.5px; }
 .compat { margin-top: 14px; font-size: 12.5px; color: var(--muted); }

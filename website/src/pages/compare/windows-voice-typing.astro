@@ -1,0 +1,20 @@
+---
+import VersusLayout from '../../layouts/VersusLayout.astro';
+import VersusPage from '../../components/versus/VersusPage.astro';
+import data from '../../data/versus/windows-voice-typing.js';
+
+const meta = {
+  slug: 'windows-voice-typing',
+  title: 'EnviousWispr vs Windows Voice Typing: Free Offline Dictation',
+  description: 'Compare EnviousWispr and Windows 11 Voice Typing (Win+H) on offline privacy, AI polish without a Copilot+ PC, file transcription, and languages.',
+  headline: 'EnviousWispr vs Windows Voice Typing: Free Offline Dictation',
+  articleDescription: 'How EnviousWispr for Windows 11 and built-in Windows Voice Typing compare on offline privacy, Fluid dictation vs EG-1 AI polish, languages, files, and voice editing.',
+  breadcrumb: 'EnviousWispr vs Windows Voice Typing',
+  datePublished: '2027-01-01T00:00:00Z',
+  dateModified: '2027-01-02T00:00:00Z',
+};
+---
+
+<VersusLayout meta={meta} faqs={data.faqs}>
+  <VersusPage data={data} />
+</VersusLayout>

@@ -1,0 +1,560 @@
+---
+// Founder-approved cross-platform Devices showcase (#devices):
+// Interactive hardware stage with panoramic mountain wallpaper on idle screens
+// and live silent dictation previews across Mac, Windows, Android, and iPhone (Soon).
+import ReadingWell from './ReadingWell.astro';
+import { getImage } from 'astro:assets';
+import dawn from '../../assets/features/dawn-landscape.png';
+import twilight from '../../assets/features/twilight-landscape.png';
+import iosKeyboardLightRaw from '../../assets/home/ios-keyboard-light.png';
+import iosKeyboardDarkRaw from '../../assets/home/ios-keyboard-dark.png';
+
+const [lightScenery, darkScenery, iosKeyboardLight, iosKeyboardDark] = await Promise.all([
+  getImage({ src: dawn, width: 1086, format: 'webp', quality: 86 }),
+  getImage({ src: twilight, width: 1086, format: 'webp', quality: 86 }),
+  getImage({ src: iosKeyboardLightRaw, width: 804, format: 'webp', quality: 88 }),
+  getImage({ src: iosKeyboardDarkRaw, width: 804, format: 'webp', quality: 88 }),
+]);
+
+const sceneryStyle = `--devices-scenery-light:url(${lightScenery.src});--devices-scenery-dark:url(${darkScenery.src})`;
+
+const macDock = [
+  { slug: 'safari', brand: false },
+  { slug: 'gmail', brand: false },
+  { slug: 'slack', brand: false },
+  { slug: 'notion', brand: false },
+  { slug: 'enviouswispr-tile', brand: true },
+  { slug: 'obsidian', brand: false },
+  { slug: 'figma', brand: false },
+  { slug: 'whatsapp', brand: false },
+  { slug: 'vscode', brand: false },
+  { slug: 'chrome', brand: false },
+];
+
+const winDock = [
+  { slug: 'chrome', brand: false },
+  { slug: 'outlook', brand: false },
+  { slug: 'word', brand: false },
+  { slug: 'enviouswispr-tile', brand: true },
+  { slug: 'teams', brand: false },
+  { slug: 'vscode', brand: false },
+  { slug: 'slack', brand: false },
+];
+
+const androidKeysTop = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+const androidKeysQ = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'];
+const androidKeysA = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'];
+const androidKeysZ = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'];
+
+const androidMeterColors = [
+  '#ff2a40',
+  '#ff8c00',
+  '#ffd700',
+  '#adff2f',
+  '#00fa9a',
+  '#00ffff',
+  '#1e90ff',
+  '#4169e1',
+  '#8a2be2',
+  '#ff2a40',
+  '#ff8c00',
+];
+
+const applePath =
+  'M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.23 3.39 7.54 8.94 7.26c1.35.07 2.29.76 3.08.82 1.18-.24 2.31-.94 3.57-.85 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.43 4.13l.01-.01ZM12.03 7.2c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25Z';
+---
+
+<section id="devices" aria-labelledby="devices-title" class="horizon" style={sceneryStyle}>
+  <div class="wrap">
+    <h2 id="devices-title">On every device <span>you write on</span></h2>
+    <p class="invitation">Select a screen to see dictation in action.</p>
+
+    <div class="horizon-art" data-focus="mac">
+      <div class="pool" aria-hidden="true"></div>
+      <div class="hardware">
+        <button
+          type="button"
+          class="machine laptop featured"
+          data-pick="mac"
+          data-state="done"
+          tabindex="-1"
+          aria-label="Play the Apple Notes example on Mac"
+        >
+          <span class="deck"></span>
+          <span class="laptop-case">
+            <span class="glass">
+              <span class="scenery"></span>
+              <svg
+                class="playback notes-view"
+                viewBox="0 0 650 400"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <g class="appscene">
+                  <rect x="19" y="41" width="612" height="308" rx="13" fill="var(--sheet)"></rect>
+                  <rect x="19" y="41" width="135" height="308" rx="13" fill="var(--sidebar)"></rect>
+                  <rect x="139" y="41" width="15" height="308" rx="0" fill="var(--sidebar)"></rect>
+                  <rect x="154" y="41" width="1" height="308" rx="0" fill="var(--sl)"></rect>
+                  <circle cx="40" cy="63" r="6.3" fill="#ff5d55"></circle>
+                  <circle cx="59" cy="63" r="6.3" fill="#ffbd45"></circle>
+                  <circle cx="78" cy="63" r="6.3" fill="#2ac842"></circle>
+                  <text x="34" y="104" font-size="14" font-weight="600" fill="var(--faint)" text-anchor="start">iCloud</text>
+                  <rect x="26" y="115" width="120" height="31" rx="7" fill="#eaae35"></rect>
+                  <path d="M0 0v-10h6l2 2h8V2H0Z" transform="translate(36 132)" stroke="#fff" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <text x="61" y="135" font-size="15" font-weight="500" fill="#fff" text-anchor="start">Notes</text>
+                  <text x="136" y="135" font-size="14" font-weight="500" fill="#fff" text-anchor="end">9</text>
+                  <path d="M0 0v-10h6l2 2h8V2H0Z" transform="translate(36 167)" stroke="var(--si)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <text x="61" y="170" font-size="15" font-weight="500" fill="var(--si)" text-anchor="start">Work</text>
+                  <text x="136" y="170" font-size="14" font-weight="500" fill="var(--si)" text-anchor="end">5</text>
+                  <path d="M0 0v-10h6l2 2h8V2H0Z" transform="translate(36 202)" stroke="var(--si)" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <text x="61" y="205" font-size="15" font-weight="500" fill="var(--si)" text-anchor="start">Travel</text>
+                  <text x="136" y="205" font-size="14" font-weight="500" fill="var(--si)" text-anchor="end">3</text>
+                  <rect x="155" y="86" width="475" height="1" rx="0" fill="var(--sl)"></rect>
+                  <path d="M0 0h21v15H0ZM7 0v15" transform="translate(177 55)" stroke="var(--faint)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M0 2H18M0 8H18M0 14H18" transform="translate(225 55)" stroke="var(--faint)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M3 4V0h-9v16h15V9m-9 0L12-3" transform="translate(291 55)" stroke="var(--faint)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M0 2l2 2 4-4M10 2h11M0 13l2 2 4-4M10 13h11" transform="translate(428 55)" stroke="var(--faint)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M0 0h20v16H0ZM7 0v16M14 0v16M0 8h20" transform="translate(484 55)" stroke="var(--faint)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M2 4H0v14h17V4h-3M8.5 10V-4m-4 4 4-4 4 4" transform="translate(552 55)" stroke="var(--faint)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M12 13l6 6M14 7a7 7 0 1 0-14 0 7 7 0 1 0 14 0" transform="translate(594 55)" stroke="var(--faint)" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <text x="362" y="71" font-size="22" font-weight="500" fill="var(--faint)" text-anchor="start">Aa</text>
+                  <text x="393" y="111" font-size="15" font-weight="500" fill="var(--faint)" text-anchor="middle">Notes</text>
+                  <text x="184" y="155" font-size="33" font-weight="700" fill="var(--si)" text-anchor="start">Weekend hike</text>
+                  <circle cx="192" cy="188" r="8" fill="none" stroke="#e7a523" stroke-width="2"></circle>
+                  <text x="211" y="195" font-size="22" font-weight="400" fill="var(--si)" text-anchor="start">Pack water and a trail map.</text>
+                  <circle cx="192" cy="219" r="8" fill="none" stroke="#e7a523" stroke-width="2"></circle>
+                  <text x="211" y="226" font-size="22" font-weight="400" fill="var(--si)" text-anchor="start">Pick up Maya on the way.</text>
+                  <g class="pending">
+                    <rect x="184" y="244" width="2.6" height="26" rx="1" fill="#e7a523"></rect>
+                  </g>
+                  <g class="pasted">
+                    <text x="184" y="264" font-size="22" font-weight="400" fill="var(--si)" text-anchor="start">Meet at the trailhead at 8:30.</text>
+                    <rect x="459" y="245" width="2" height="24" rx="1" fill="#e7a523"></rect>
+                  </g>
+                </g>
+              </svg>
+              <ReadingWell />
+              <span class="mac-top">
+                <svg class="ico i-mac" aria-hidden="true" viewBox="0 0 24 24">
+                  <path d={applePath} fill="currentColor"></path>
+                </svg>
+                <b class="finder">Finder</b>
+                <b class="apple-note">Notes</b> File &nbsp; Edit &nbsp; View &nbsp; Go &nbsp; Window &nbsp; Help
+                <span class="mac-status">
+                  <svg aria-hidden="true" class="system-svg" viewBox="0 0 38 11">
+                    <path d="M0 10V7h2v3zm3 0V5h2v5zm3 0V3h2v7zm3 0V1h2v9zM13 3Q18-1 23 3l-5 7zM26 2h10v7H26zM37 4h1v3h-1z"></path>
+                  </svg> &nbsp; 9:41 AM
+                </span>
+              </span>
+              <span class="mac-camera"></span>
+              <span class="dock">
+                {
+                  macDock.map((item) => (
+                    <img
+                      class={item.brand ? 'brand-tile' : undefined}
+                      src={`/app-logos/${item.slug}.svg`}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ))
+                }
+              </span>
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="machine pc"
+          data-pick="windows"
+          tabindex="-1"
+          aria-label="Play the PowerShell example on Windows"
+        >
+          <span class="neck"></span>
+          <span class="foot"></span>
+          <span class="pc-case">
+            <span class="glass">
+              <span class="scenery"></span>
+              <svg
+                class="playback terminal-view"
+                viewBox="0 0 760 410"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <g class="appscene">
+                  <rect x="17" y="21" width="726" height="344" rx="12" fill="#121118"></rect>
+                  <rect x="17" y="21" width="726" height="47" rx="12" fill="#2e2d35"></rect>
+                  <rect x="17" y="50" width="726" height="21" rx="0" fill="#2e2d35"></rect>
+                  <rect x="28" y="29" width="291" height="42" rx="8" fill="#121118"></rect>
+                  <rect x="28" y="56" width="291" height="20" rx="0" fill="#121118"></rect>
+                  <path d="M4 0h23l-5 19H0Z" transform="translate(45 40)" fill="#367ddd"></path>
+                  <path d="M0 0l5 4-7 5m7 0h5" transform="translate(54 45)" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <text x="83" y="56" font-size="18" font-weight="500" fill="#f7f7fa" text-anchor="start">Windows PowerShell</text>
+                  <text x="287" y="57" font-size="24" font-weight="400" fill="#cccbd2" text-anchor="start">×</text>
+                  <text x="336" y="58" font-size="26" font-weight="400" fill="#f7f7fa" text-anchor="start">+</text>
+                  <path d="M0 0l5 5 5-5m216 1h15m33-6h13v12h-13zm46 0 12 12m0-12-12 12" transform="translate(378 47)" stroke="#e9e9f1" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <rect x="17" y="71" width="726" height="1" rx="0" fill="#383644"></rect>
+                  <g font-family="SFMono-Regular, Menlo, Consolas, monospace" fill="#eeeff9" font-size="21">
+                    <text x="40" y="117" fill="#f4f2f9">PS C:\Studio&gt; <tspan fill="#f6d085">git</tspan> status</text>
+                    <text x="40" y="151" font-size="21" font-weight="400" fill="#ebebf0" text-anchor="start">On branch main</text>
+                    <text x="40" y="185" font-size="21" font-weight="400" fill="#92e3a2" text-anchor="start">modified:   src/App.tsx</text>
+                    <text x="40" y="232" fill="#f4f2f9">PS C:\Studio&gt; <tspan fill="#f6d085">git</tspan> commit <tspan fill="#bbbcd2">-m</tspan> <tspan fill="#a2ddff">"</tspan></text>
+                    <g class="pending">
+                      <rect x="407" y="212" width="2.6" height="26" rx="1" fill="#ede7ff"></rect>
+                      <text x="410" y="232" font-size="21" font-weight="400" fill="#a2ddff" text-anchor="start">"</text>
+                    </g>
+                    <g class="pasted">
+                      <text x="407" y="232" font-size="21" font-weight="400" fill="#a2ddff" text-anchor="start">Fix the mobile menu"</text>
+                      <rect x="664" y="212" width="2.6" height="25" rx="1" fill="#ede7ff"></rect>
+                    </g>
+                  </g>
+                </g>
+              </svg>
+              <ReadingWell />
+              <span class="pc-bar">
+                <span class="xp"></span>
+                {
+                  winDock.map((item) => (
+                    <img
+                      class={item.brand ? 'brand-tile' : undefined}
+                      src={`/app-logos/${item.slug}.svg`}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ))
+                }
+                <span class="win-status">
+                  <svg aria-hidden="true" class="system-svg" viewBox="0 0 38 11">
+                    <path d="M0 10V7h2v3zm3 0V5h2v5zm3 0V3h2v7zm3 0V1h2v9zM13 3Q18-1 23 3l-5 7zM26 2h10v7H26zM37 4h1v3h-1z"></path>
+                  </svg> &nbsp; 9:41 AM
+                </span>
+              </span>
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="machine handset robot"
+          data-pick="android"
+          tabindex="-1"
+          aria-label="Play the WhatsApp example on Android"
+        >
+          <span class="phone-case">
+            <span class="glass">
+              <span class="scenery"></span>
+              <svg
+                class="playback wa-view"
+                viewBox="0 0 360 790"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <rect x="0" y="0" width="360" height="790" rx="0" fill="var(--chatbg)"></rect>
+                <rect x="0" y="0" width="360" height="110" rx="0" fill="var(--sheet)"></rect>
+                <text x="18" y="31" font-size="16" font-weight="650" fill="var(--si)" text-anchor="start">9:41</text>
+                <path d="M0 0h-17m8-8-8 8 8 8" transform="translate(30 75)" stroke="var(--si)" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <circle cx="58" cy="74" r="19" fill="#c9e7df"></circle>
+                <text x="58" y="81" font-size="19" font-weight="600" fill="#117567" text-anchor="middle">M</text>
+                <text x="87" y="81" font-size="21" font-weight="600" fill="var(--si)" text-anchor="start">Maya</text>
+                <path d="M0 0h17v14H0ZM17 5l6-4v12l-6-4" transform="translate(228 68)" stroke="var(--si)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path d="M1 0h5l3 6-3 3q3 5 8 6l2-3 6 3v5q-16 3-21-20Z" transform="translate(275 65)" stroke="var(--si)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <circle cx="334" cy="68" r="1.85" fill="var(--si)"></circle>
+                <circle cx="334" cy="75" r="1.85" fill="var(--si)"></circle>
+                <circle cx="334" cy="82" r="1.85" fill="var(--si)"></circle>
+                <rect x="0" y="109" width="360" height="1" rx="0" fill="var(--sl)"></rect>
+                <defs>
+                  <pattern id="devices-wa-doodles" width="82" height="87" patternUnits="userSpaceOnUse" patternTransform="rotate(-19)">
+                    <path d="M16 9c-12-14-21 1 0 14 21-13 14-28 0-14ZM53 37l12-7 11 9-7 11Zm3-28 3 3m-26 31 4-8m-27 23 9 9m24 3 3-8 3 8 8 3-8 3-3 8-3-8-8-3Z" stroke="var(--chatline)" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                    <circle cx="18" cy="42" r="3" fill="none" stroke="var(--chatline)"></circle>
+                  </pattern>
+                </defs>
+                <rect x="0" y="111" width="360" height="384" rx="0" fill="url(#devices-wa-doodles)"></rect>
+                <rect x="145" y="127" width="70" height="26" rx="8" fill="var(--sheet)"></rect>
+                <text x="180" y="145" font-size="14" font-weight="500" fill="var(--faint)" text-anchor="middle">Today</text>
+                <rect x="67" y="166" width="280" height="64" rx="11" fill="var(--outgoing)"></rect>
+                <text x="81" y="196" font-size="20" font-weight="400" fill="var(--si)" text-anchor="start">I just got off the train.</text>
+                <text x="298" y="218" font-size="12" font-weight="400" fill="var(--faint)" text-anchor="end">9:40 AM</text>
+                <path d="M0 4l4 4 7-8m-5 4 4 4 7-8" transform="translate(309 209)" stroke="#41abe1" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <rect x="13" y="241" width="241" height="63" rx="11" fill="var(--sheet)"></rect>
+                <text x="26" y="271" font-size="20" font-weight="400" fill="var(--si)" text-anchor="start">When will you be here?</text>
+                <text x="238" y="292" font-size="12" font-weight="400" fill="var(--faint)" text-anchor="end">9:41 AM</text>
+                <rect x="7" y="423" width="286" height="57" rx="26" fill="var(--sheet)"></rect>
+                <circle cx="325" cy="451" r="26" fill="#108960"></circle>
+                <circle cx="32" cy="451" r="10" fill="none" stroke="var(--faint)" stroke-width="2"></circle>
+                <path d="M-4 2q4 5 8 0M-4-3h1m6 0h1" transform="translate(32 451)" stroke="var(--faint)" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <g class="pending">
+                  <text x="57" y="459" font-size="20" font-weight="400" fill="var(--faint)" text-anchor="start">Message</text>
+                  <rect x="54" y="439" width="2" height="24" rx="0" fill="#0b9c76"></rect>
+                  <rect x="320.5" y="441" width="9" height="14" rx="4.5" fill="#fff"></rect>
+                  <path d="M-8-2a8 8 0 0 0 16 0M0 7v4m-4 0h8" transform="translate(325 451)" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M-9 0l9-9q9-6 10 3L0 6q-9 7-9-2L-1-4" transform="translate(250 450)" stroke="var(--faint)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                </g>
+                <g class="pasted">
+                  <text x="54" y="458" font-size="19" font-weight="400" fill="var(--si)" text-anchor="start">I’ll be there in 10 min.</text>
+                  <path d="M-9-10 14 0-9 10l2-9L4 0-7-1Z" transform="translate(325 451)" fill="white"></path>
+                </g>
+                <rect x="0" y="488" width="360" height="302" rx="0" fill="var(--keybase)"></rect>
+                {
+                  androidKeysTop.map((key, i) => (
+                    <>
+                      <rect x={(4 + i * 35.6).toFixed(1)} y="536" width="31.6" height="38" rx="6" fill="var(--key)"></rect>
+                      <text x={(19.8 + i * 35.6).toFixed(1)} y="561" font-size="18" font-weight="500" fill="var(--si)" text-anchor="middle">{key}</text>
+                    </>
+                  ))
+                }
+                {
+                  androidKeysQ.map((key, i) => (
+                    <>
+                      <rect x={(4 + i * 35.6).toFixed(1)} y="580" width="31.6" height="38" rx="6" fill="var(--key)"></rect>
+                      <text x={(19.8 + i * 35.6).toFixed(1)} y="605" font-size="18" font-weight="500" fill="var(--si)" text-anchor="middle">{key}</text>
+                    </>
+                  ))
+                }
+                {
+                  androidKeysA.map((key, i) => (
+                    <>
+                      <rect x={(21.8 + i * 35.6).toFixed(1)} y="624" width="31.6" height="38" rx="6" fill="var(--key)"></rect>
+                      <text x={(37.6 + i * 35.6).toFixed(1)} y="649" font-size="18" font-weight="500" fill="var(--si)" text-anchor="middle">{key}</text>
+                    </>
+                  ))
+                }
+                {
+                  androidKeysZ.map((key, i) => (
+                    <>
+                      <rect x={(57.4 + i * 35.6).toFixed(1)} y="668" width="31.6" height="38" rx="6" fill="var(--key)"></rect>
+                      <text x={(73.2 + i * 35.6).toFixed(1)} y="693" font-size="18" font-weight="500" fill="var(--si)" text-anchor="middle">{key}</text>
+                    </>
+                  ))
+                }
+                <rect x="4" y="668" width="46" height="38" rx="7" fill="var(--key)"></rect>
+                <text x="27" y="694" font-size="17" font-weight="600" fill="var(--si)" text-anchor="middle">⇧</text>
+                <rect x="310" y="668" width="46" height="38" rx="7" fill="var(--key)"></rect>
+                <text x="333" y="694" font-size="17" font-weight="600" fill="var(--si)" text-anchor="middle">⌫</text>
+                <rect x="4" y="712" width="57" height="38" rx="7" fill="var(--key)"></rect>
+                <text x="32.5" y="738" font-size="17" font-weight="600" fill="var(--si)" text-anchor="middle">?123</text>
+                <rect x="65" y="712" width="30" height="38" rx="7" fill="var(--key)"></rect>
+                <text x="80" y="738" font-size="17" font-weight="600" fill="var(--si)" text-anchor="middle">,</text>
+                <rect x="99" y="712" width="30" height="38" rx="7" fill="var(--key)"></rect>
+                <text x="114" y="738" font-size="17" font-weight="600" fill="var(--si)" text-anchor="middle">☺</text>
+                <rect x="133" y="712" width="112" height="38" rx="7" fill="var(--key)"></rect>
+                <rect x="249" y="712" width="31" height="38" rx="7" fill="var(--key)"></rect>
+                <text x="264.5" y="738" font-size="17" font-weight="600" fill="var(--si)" text-anchor="middle">.</text>
+                <rect x="284" y="712" width="72" height="38" rx="7" fill="var(--key)"></rect>
+                <text x="320" y="738" font-size="17" font-weight="600" fill="var(--si)" text-anchor="middle">↵</text>
+                <text x="21" y="521" font-size="23" font-weight="500" fill="var(--si)" text-anchor="start">▦</text>
+                <text x="73" y="519" font-size="15" font-weight="700" fill="var(--si)" text-anchor="start">GIF</text>
+                <text x="144" y="521" font-size="24" font-weight="500" fill="var(--si)" text-anchor="start">✧</text>
+                <text x="202" y="520" font-size="22" font-weight="500" fill="var(--si)" text-anchor="start">▧</text>
+                <text x="255" y="520" font-size="20" font-weight="500" fill="var(--si)" text-anchor="start">⚙</text>
+                <circle cx="326" cy="510" r="17" fill="#878792"></circle>
+                <rect x="321.5" y="500" width="9" height="14" rx="4.5" fill="#fff"></rect>
+                <path d="M-8-2a8 8 0 0 0 16 0M0 7v4m-4 0h8" transform="translate(326 510)" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <g class="float-idle">
+                  <rect x="296" y="352" width="48" height="48" rx="14" fill="#211c2cbd"></rect>
+                  <image x="301" y="357" width="38" height="38" href="/favicon.svg"></image>
+                </g>
+                <g class="float-live">
+                  <rect x="116" y="346" width="232" height="60" rx="30" fill="#15111edc"></rect>
+                  <text x="150" y="382" class="heard-time" font-size="16" font-weight="600" fill="#f7f2ff" text-anchor="middle">0:00</text>
+                  {
+                    androidMeterColors.map((fill, i) => (
+                      <rect
+                        x={(183 + i * 4.75).toFixed(2)}
+                        y="374"
+                        width="3.1"
+                        height="4"
+                        rx="1.55"
+                        fill={fill}
+                        class="meter"
+                        data-y="376"
+                      />
+                    ))
+                  }
+                  <circle cx="270" cy="376" r="20" fill="#ffffff1a"></circle>
+                  <path d="M-6-6 6 6M-6 6 6-6" transform="translate(270 376)" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <circle cx="318" cy="376" r="20" fill="#7c3aed"></circle>
+                  <path d="M-8 0l5 5 11-11" transform="translate(318 376)" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                </g>
+                <g class="tapEffect">
+                  <g class="tap" transform="translate(319 376)">
+                    <circle class="tapwave" r="31" stroke="#8c55f5" stroke-width="3" fill="#b589ff33"></circle>
+                    <circle class="touch" r="13" fill="#ffffffc9" stroke="#2c145faf" stroke-width="2.2"></circle>
+                  </g>
+                </g>
+              </svg>
+              <span class="pinhole"></span>
+              <span class="signals">
+                <svg aria-hidden="true" class="system-svg" viewBox="0 0 38 11">
+                  <path d="M0 10V7h2v3zm3 0V5h2v5zm3 0V3h2v7zm3 0V1h2v9zM13 3Q18-1 23 3l-5 7zM26 2h10v7H26zM37 4h1v3h-1z"></path>
+                </svg>
+              </span>
+              <span class="clock-face">9:41</span>
+              <span class="homebar"></span>
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="machine handset iphone"
+          data-pick="ios"
+          tabindex="-1"
+          aria-label="Play the iPhone keyboard example, coming soon"
+        >
+          <span class="phone-case">
+            <span class="glass">
+              <span class="scenery"></span>
+              <svg
+                class="playback messages-view"
+                viewBox="0 0 402 874"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <rect x="0" y="0" width="402" height="874" rx="0" fill="var(--sheet)"></rect>
+                <text x="31" y="34" font-size="16" font-weight="650" fill="var(--si)" text-anchor="start">9:41</text>
+                <circle cx="38" cy="100" r="22" fill="var(--ibg)"></circle>
+                <path d="M4-9-5 0l9 9" transform="translate(38 100)" stroke="var(--si)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <circle cx="201" cy="88" r="31" fill="#8a8fc9"></circle>
+                <text x="201" y="99" font-size="31" font-weight="500" fill="#fff" text-anchor="middle">A</text>
+                <text x="201" y="146" font-size="21" font-weight="600" fill="var(--si)" text-anchor="middle">Alex</text>
+                <circle cx="363" cy="100" r="22" fill="var(--ibg)"></circle>
+                <path d="M-11-7H4V7h-15ZM4-3l7-3V6L4 3" transform="translate(363 100)" stroke="var(--si)" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <text x="201" y="192" font-size="15" font-weight="500" fill="var(--faint)" text-anchor="middle">iMessage</text>
+                <text x="201" y="213" font-size="14" font-weight="500" fill="var(--faint)" text-anchor="middle">Today 9:41 AM</text>
+                <rect x="108" y="237" width="274" height="53" rx="24" fill="#087bfe"></rect>
+                <text x="124" y="270" font-size="21.5" font-weight="400" fill="#fff" text-anchor="start">Want to meet for coffee?</text>
+                <rect x="19" y="305" width="252" height="53" rx="24" fill="var(--ibg)"></rect>
+                <text x="37" y="338" font-size="22" font-weight="400" fill="var(--si)" text-anchor="start">Sure! What time?</text>
+                <circle cx="38" cy="488" r="23" fill="var(--ibg)"></circle>
+                <path d="M-8 0H8M0-8V8" transform="translate(38 488)" stroke="var(--si)" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                <rect x="74" y="464" width="315" height="50" rx="25" fill="var(--sheet)" stroke="var(--sl)" stroke-width="1.8"></rect>
+                <g class="pending">
+                  <text x="96" y="497" font-size="21" font-weight="400" fill="var(--faint)" text-anchor="start">iMessage</text>
+                  <rect x="91" y="476" width="2.6" height="27" rx="0" fill="#0780fb"></rect>
+                </g>
+                <g class="pasted">
+                  <text x="94" y="496" font-size="20" font-weight="400" fill="var(--si)" text-anchor="start">Does 10:30 work for you?</text>
+                  <circle cx="363" cy="489" r="19" fill="#087bfe"></circle>
+                  <path d="M0 10V-9m-8 7 8-8 8 8" transform="translate(363 489)" stroke="#fff" stroke-width="2.7" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                </g>
+                <svg x="0" y="536" width="402" height="328" viewBox="0 0 1206 984" overflow="hidden" preserveAspectRatio="none">
+                  <image data-href={iosKeyboardLight.src} width="1206" height="984" class="keys-light"></image>
+                  <image data-href={iosKeyboardDark.src} width="1206" height="984" class="keys-dark"></image>
+                </svg>
+                <rect x="0" y="863" width="402" height="11" rx="0" fill="var(--ikey)"></rect>
+                <rect x="64" y="796" width="338" height="78" rx="0" fill="var(--ikey)"></rect>
+                <rect x="128" y="859" width="146" height="5" rx="2.5" fill="var(--si)"></rect>
+                <g class="iphoneListen">
+                  <rect x="0" y="522" width="402" height="62" rx="0" fill="var(--ikey)"></rect>
+                  <circle cx="30" cy="558" r="19" fill="var(--key)"></circle>
+                  <path d="M-6-6 6 6M-6 6 6-6" transform="translate(30 558)" stroke="var(--si)" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <g class="voice-mark" transform="translate(126 535) scale(.76)">
+                    <rect x="4" y="22.25" width="4.5" height="5" rx="1.5" fill="#ff2a40"></rect>
+                    <rect x="10" y="17.6375" width="4.5" height="8" rx="1.5" fill="#ff8c00"></rect>
+                    <rect x="16" y="12.04" width="4.5" height="12" rx="1.5" fill="#ffd700"></rect>
+                    <rect x="22" y="16.96" width="4.5" height="9" rx="1.5" fill="#adff2f"></rect>
+                    <rect x="28" y="21.5575" width="4.5" height="6" rx="1.5" fill="#00fa9a"></rect>
+                    <rect x="34" y="16.96" width="4.5" height="9" rx="1.5" fill="#00ffff"></rect>
+                    <rect x="40" y="12.04" width="4.5" height="12" rx="1.5" fill="#1e90ff"></rect>
+                    <rect x="46" y="17.6375" width="4.5" height="8" rx="1.5" fill="#4169e1"></rect>
+                    <rect x="52" y="22.25" width="4.5" height="5" rx="1.5" fill="#8a2be2"></rect>
+                    <rect x="4" y="30.25" width="4.5" height="5" rx="1.5" fill="#4169e1"></rect>
+                    <rect x="10" y="28.6375" width="4.5" height="9" rx="1.5" fill="#1e90ff"></rect>
+                    <rect x="16" y="27.04" width="4.5" height="12" rx="1.5" fill="#00ffff"></rect>
+                    <rect x="22" y="28.96" width="4.5" height="15" rx="1.5" fill="#00fa9a"></rect>
+                    <rect x="28" y="30.5575" width="4.5" height="17" rx="1.5" fill="#adff2f"></rect>
+                    <rect x="34" y="28.96" width="4.5" height="15" rx="1.5" fill="#ffd700"></rect>
+                    <rect x="40" y="27.04" width="4.5" height="12" rx="1.5" fill="#ff8c00"></rect>
+                    <rect x="46" y="28.6375" width="4.5" height="9" rx="1.5" fill="#ff2a40"></rect>
+                    <rect x="52" y="30.25" width="4.5" height="5" rx="1.5" fill="#8a2be2"></rect>
+                  </g>
+                  <text x="182" y="565" class="voiceLabel" font-size="19" font-weight="550" fill="var(--si)" text-anchor="start">Listening</text>
+                  <circle cx="372" cy="558" r="19" fill="var(--ipurple)"></circle>
+                  <path d="M-8 0l5 5 11-11" transform="translate(372 558)" stroke="var(--ion)" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+                </g>
+                <g class="tapEffect">
+                  <g class="tap" transform="translate(372 558)">
+                    <circle class="tapwave" r="31" stroke="#8c55f5" stroke-width="3" fill="#b589ff33"></circle>
+                    <circle class="touch" r="13" fill="#ffffffc9" stroke="#2c145faf" stroke-width="2.2"></circle>
+                  </g>
+                </g>
+              </svg>
+              <span class="island"></span>
+              <span class="signals">
+                <svg aria-hidden="true" class="system-svg" viewBox="0 0 38 11">
+                  <path d="M0 10V7h2v3zm3 0V5h2v5zm3 0V3h2v7zm3 0V1h2v9zM13 3Q18-1 23 3l-5 7zM26 2h10v7H26zM37 4h1v3h-1z"></path>
+                </svg>
+              </span>
+              <span class="clock-face">9:41</span>
+              <span class="homebar"></span>
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <button type="button" class="sceneMotion round" aria-label="Pause device preview" title="Pause device preview">
+        <svg class="ico i-pause" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.5"></circle>
+          <path d="M10 9v6m4-6v6"></path>
+        </svg>
+        <svg class="ico i-play" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.5"></circle>
+          <path d="M10 8.7v6.6l5.5-3.3z" stroke-width="1.4" fill="currentColor"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="platform-index" role="tablist" aria-label="Explore by device">
+      <button type="button" id="on-mac" role="tab" aria-controls="platform-feature" aria-selected="true" tabindex="0" data-platform="mac" data-guide="/speech-to-text-mac/">
+        <svg class="ico i-mac" aria-hidden="true" viewBox="0 0 24 24">
+          <path d={applePath} fill="currentColor"></path>
+        </svg>
+        <span>Mac</span>
+      </button>
+      <button type="button" id="on-windows" role="tab" aria-controls="platform-feature" aria-selected="false" tabindex="-1" data-platform="windows" data-guide="/windows/">
+        <svg class="ico i-windows" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="3" y="3" width="8.3" height="8.3" rx="1.15"></rect>
+          <rect x="12.7" y="3" width="8.3" height="8.3" rx="1.15"></rect>
+          <rect x="3" y="12.7" width="8.3" height="8.3" rx="1.15"></rect>
+          <rect x="12.7" y="12.7" width="8.3" height="8.3" rx="1.15"></rect>
+        </svg>
+        <span>Windows</span>
+      </button>
+      <button type="button" id="on-android" role="tab" aria-controls="platform-feature" aria-selected="false" tabindex="-1" data-platform="android" data-guide="/android/">
+        <svg class="ico i-android" aria-hidden="true" viewBox="0 0 24 24">
+          <path fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" d="M6.8 5.6 8.6 8.7M17.2 5.6 15.4 8.7"></path>
+          <path fill="currentColor" fill-rule="evenodd" d="M3.5 17.5C3.5 12.7 7.1 9 12 9s8.5 3.7 8.5 8.5c0 .5-.4.9-.9.9H4.4a.9.9 0 0 1-.9-.9ZM8.7 13.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm6.6 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"></path>
+        </svg>
+        <span>Android</span>
+      </button>
+      <button type="button" id="on-ios" role="tab" aria-controls="platform-feature" aria-selected="false" tabindex="-1" data-platform="ios" data-guide="/platforms/#ios" aria-label="iPhone, coming soon">
+        <svg class="ico i-ios" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5.8" y="1.7" width="12.4" height="20.6" rx="3"></rect>
+          <path d="M11 4.7h2"></path>
+        </svg>
+        <span>iPhone</span>
+        <small>Soon</small>
+      </button>
+    </div>
+
+    <div class="device-narrative" id="platform-feature" role="tabpanel" tabindex="0" aria-labelledby="on-mac">
+      <span class="sr previewText" aria-live="off">A note in Apple Notes. The time is corrected to 8:30.</span>
+      <div class="lesson-links">
+        <a id="discover" class="link" href="/speech-to-text-mac/">
+          <span>Explore Mac</span>
+          <svg class="ico i-next" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12h16m-6-6 6 6-6 6"></path>
+          </svg>
+        </a>
+        <i aria-hidden="true"></i>
+        <a href="/platforms/" class="link compare-devices">Compare features</a>
+      </div>
+    </div>
+  </div>
+</section>

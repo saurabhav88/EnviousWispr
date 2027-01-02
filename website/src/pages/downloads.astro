@@ -1,0 +1,23 @@
+---
+// /downloads/: central download hub for all publicly released platforms (Mac, Windows, Android).
+// iOS has TestFlight help but no download tab before release.
+import FeatureShell from '../layouts/FeatureShell.astro';
+import DownloadsPreview from '../components/craft/DownloadsPreview.astro';
+import { getPlatformSchemaRefs } from '../data/platforms.js';
+
+const title = 'Download EnviousWispr Free for Mac, Windows & Android';
+const description =
+  'Download EnviousWispr free for Mac, Windows 11, and Android. On-device speech recognition and AI polish with no account, subscription, or voice upload.';
+const about = getPlatformSchemaRefs();
+---
+
+<FeatureShell
+  path="/downloads/"
+  activePage="downloads"
+  title={title}
+  description={description}
+  about={about}
+  motionControl
+>
+  <DownloadsPreview id="downloads-hub" headingLevel="h1" anchorPrefix="" />
+</FeatureShell>

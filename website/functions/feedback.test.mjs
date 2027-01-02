@@ -103,6 +103,36 @@ test("a message of exactly 5000 characters sends", async () => {
   assert.equal(calls.length, 1);
 });
 
+test("a 5000-character message with an allowed platform sends and prepends the platform in email text only", async () => {
+  for (const platform of ["Mac", "Windows", "Android", "iPhone (TestFlight)"]) {
+    const calls = fakeResend();
+    const message = "x".repeat(5000);
+    const res = await onRequestPost({ request: post({ ...ok, platform, message }), env });
+    assert.equal(res.status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].body.text, `From: reader@example.com\nPlatform: ${platform}\n\n${message}`);
+  }
+});
+
+test("a spaces-only message with an allowed platform is still refused", async () => {
+  const calls = fakeResend();
+  const res = await onRequestPost({ request: post({ ...ok, platform: "Android", message: "   \n\t  " }), env });
+  assert.equal(res.status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal(calls.verify.length, 0);
+  assert.equal(typeof (await res.json()).error, "string");
+});
+
+test("an unknown or non-string platform is ignored safely", async () => {
+  for (const platform of ["Linux\nBcc: evil@example.com", "UnknownOS", 123, { name: "Mac" }]) {
+    const calls = fakeResend();
+    const res = await onRequestPost({ request: post({ ...ok, platform }), env });
+    assert.equal(res.status, 200);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].body.text, `From: reader@example.com\n\n${ok.message}`);
+  }
+});
+
 test("a Resend failure returns 502 without Resend's error text", async () => {
   fakeResend(422, '{"message":"secret-ish provider detail"}');
   const logged = [];

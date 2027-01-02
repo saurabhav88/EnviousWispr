@@ -1,5 +1,8 @@
 ---
-// MeetHero (#4432): ported from the approved EnviousMeet mock-up.
+// MeetHero (#4432): Mac + Windows EnviousMeet hero.
+import DownloadButton from '../features/DownloadButton.astro';
+import WindowsButton from '../WindowsButton.astro';
+import OwnDownloadFirst from '../OwnDownloadFirst.astro';
 import { heroArt } from '../../utils/home/hero-art.js';
 const art = await heroArt();
 const heroVars = `--hero-light:url(${art.light[1].src});--hero-dark:url(${art.dark[1].src})`;
@@ -7,26 +10,34 @@ const heroVars = `--hero-light:url(${art.light[1].src});--hero-dark:url(${art.da
 
 <section class="hero" style={heroVars}><div class="hero-art" aria-hidden="true"></div><div class="hero-shade" aria-hidden="true"></div><div class="wrap hero-grid">
   <div class="h-top">
-    <span class="eyebrow">EnviousMeet <span class="beta">BETA</span></span>
-    <h1><span class="l">Premium meeting notes.</span><br><em class="l">Free, on your Mac.</em></h1>
-    <p class="category">A private AI notetaker that works fully offline.</p>
-    <p class="desc">Record calls and meetings in the room. Get a transcript with who said what, written on your Mac, and an AI summary led by EG-M on your Mac or any engine you choose.</p>
+    <span class="eyebrow">EnviousMeet <span class="beta">BETA</span> <span class="plat-pill">Mac &middot; Windows</span></span>
+    <h1><span class="l">Offline AI summaries.</span><br><em class="l">On Mac &amp; Windows.</em></h1>
+    <p class="category">Private meeting notes, free with EnviousWispr.</p>
+    <p class="desc">Get decisions and action items with our EG-M model on Macs with 16 GB or more, or use local Ollama on Mac and Windows. Send the notes to your favorite notes app.</p>
     <div class="cta-row m-only">
-      <a class="btn dl" href="/download?source=onsite" data-download-source="meetings-hero">Download free for Mac <span aria-hidden="true">↓</span></a>
+      <div class="download-choices meet-cta-choices">
+        <DownloadButton source="meetings" class="btn dl" />
+        <WindowsButton source="meetings" class="btn dl" />
+        <OwnDownloadFirst />
+      </div>
       <span class="trust"><b>Free and open source</b><span>No account. No subscription.</span></span>
     </div>
   </div>
   <div class="h-bottom">
     <ul class="proofs">
-      <li><b>Follows your mute.</b> When it can see your mute button in the Zoom app, the Teams app or Google Meet in Chrome or Safari, your voice stays out of the notes while you are muted.</li>
-      <li><b>Your audio never leaves your Mac.</b> Transcripts and summaries can run with no internet.</li>
+      <li><b>Follows your mute.</b> When it can see your mute button in Zoom, Microsoft Teams or Google Meet, your voice stays out of the notes while you are muted.</li>
+      <li><b>Your meeting audio stays on your device.</b> Transcripts run locally with no internet; summaries run via local Ollama, Mac models or your own API key.</li>
       <li><b>Keep dictating.</b> EnviousWispr dictation still works while a meeting records.</li>
     </ul>
     <div class="cta-row d-only">
-      <a class="btn dl" href="/download?source=onsite" data-download-source="meetings-hero">Download free for Mac <span aria-hidden="true">↓</span></a>
+      <div class="download-choices meet-cta-choices">
+        <DownloadButton source="meetings" class="btn dl" />
+        <WindowsButton source="meetings" class="btn dl" />
+        <OwnDownloadFirst />
+      </div>
       <span class="trust"><b>Free and open source</b><span>No account. No subscription.</span></span>
     </div>
-    <p class="compat">macOS 14+ · Apple Silicon (M1 or later) · Call sound needs macOS 14.2+</p>
+    <p class="compat">macOS 14+ (Apple Silicon; call sound needs 14.2+) · Windows 11 (64-bit Intel or AMD)</p>
   </div>
 
   <div class="demo">

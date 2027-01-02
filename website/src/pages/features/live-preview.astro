@@ -1,6 +1,6 @@
 ---
-// Live Preview (#2816): the homepage's live-preview well inside a film, then
-// the two engines. Copy from the mock's page_content.py.
+// Live Preview (#2816, Mac · Windows): the live-preview well inside a film, then
+// Mac (Apple & Universal) and Windows (Parakeet & Whisper) options.
 import FeatureShell from '../../layouts/FeatureShell.astro';
 import FeatureHero from '../../components/features/FeatureHero.astro';
 import FeatureFilm from '../../components/features/FeatureFilm.astro';
@@ -10,31 +10,51 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
 
 <FeatureShell
   path="/features/live-preview/"
-  title="Live preview: watch your words appear as you speak"
-  description="See your draft build on screen while you talk, then get the finished text when you stop. Works in English, German and Japanese with either engine. Free."
+  platforms={['mac', 'windows']}
+  title="Live Preview: Watch Your Words Appear on Mac & Windows"
+  description="See your draft build in the recording pill while you talk on Mac and Windows, then get the finished text when you stop. Free, private and on-device."
   ogImage="/images/og/live-preview.jpg"
   ogImageAlt="EnviousWispr live preview: see the words as you speak"
 >
   <FeatureHero
     kind="live-preview"
-    label="Live Preview"
+    label="Live Preview · Mac & Windows"
     title={'Keep your train<br><span class="accent-ink">of thought in view.</span>'}
-    copy="See words appear while you speak. A little feedback can help you stay with the thought, before the final transcription and polish are ready."
+    copy="Available on Mac and Windows. Watch words appear in the recording pill while you speak, before the final transcription and polish land where you type."
+    platforms={['mac', 'windows']}
+    source="live-preview-hero"
   >
     <FeatureFilm kind="preview" />
   </FeatureHero>
   <section class="language-section wrap">
     <div class="section-top">
-      <div><span class="eyebrow">More room for your language</span><h2>Your words.<br />As they take shape.</h2></div>
-      <p>Choose between two local preview engines, with different language resources and Mac requirements.</p>
+      <div><span class="eyebrow">Built for desktop</span><h2>Your words.<br />As they take shape.</h2></div>
+      <p>On Mac, pick between Apple and Universal local preview engines. On Windows 11, Live Preview runs locally with Parakeet or Whisper.</p>
     </div>
     <div class="language-ribbon" aria-label="Illustrative language examples"><span>Hello</span><span>Hallo</span><span>こんにちは</span><span>Bonjour</span><span>Hola</span></div>
-    <div class="preview-options">
-      <div><h3>Apple</h3><p>Apple’s speech recognition and supported language packs.</p><small>macOS 26+ · Some languages need a download</small></div>
-      <div><h3>Universal</h3><p>A local preview model with broader language coverage.</p><small>macOS 14+ · About 270 MB download</small></div>
+    <div class="preview-options preview-options-three">
+      <div><h3>Mac · Apple</h3><p>Apple’s speech recognition and supported language packs.</p><small>macOS 26+ · Some languages need a download</small></div>
+      <div><h3>Mac · Universal</h3><p>A local preview model with broader language coverage.</p><small>macOS 14+ · About 270 MB download</small></div>
+      <div><h3>Windows 11 · Local</h3><p>Live draft inside the recording pill while you speak.</p><small>Windows 11 · Runs with Parakeet or Whisper</small></div>
     </div>
-    <p class="note">Preview is a live draft. Your transcription engine and cleanup produce the final text. Language support depends on the selected engine and installed resources.</p>
+    <p class="note">Preview is a live draft. Your transcription engine and cleanup produce the final text. Language support depends on your platform, selected engine and installed resources.</p>
   </section>
-  <FeatureHelpLink href="/help/live-preview-words-on-screen/" label="How to turn Live Preview on or off" />
-  <DownloadClosing title="Keep your thought in view." />
+  <FeatureHelpLink
+    href="/help/live-preview-words-on-screen/"
+    label="Set up Live Preview"
+    windows="On Windows, open Dictation Settings, turn on Live Preview and choose Parakeet or Whisper."
+  />
+  <DownloadClosing
+    title="Keep your thought in view."
+    platforms={['mac', 'windows']}
+    source="live-preview-closing"
+  />
 </FeatureShell>
+
+<style>
+  @media (min-width: 960px) {
+    .preview-options-three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>

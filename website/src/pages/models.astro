@@ -1,0 +1,67 @@
+---
+import ThemedLayout from '../layouts/ThemedLayout.astro';
+import Providers from '../components/home/Providers.astro';
+import { models } from '../data/home/speech-models.js';
+import '../styles/themed-base.css';
+import '../styles/guide.css';
+import { guides } from '../data/guides.js';
+import { getPlatformSchemaRefs } from '../data/platforms.js';
+import { webPage, breadcrumbs } from '../utils/features/structured-data.js';
+import '../styles/home/providers.css';
+
+const longestWait = Math.max(...models.map(model => parseFloat(model.wait)));
+const guide = guides.models;
+const schema = [
+  webPage({ ...guide, about: getPlatformSchemaRefs() }),
+  breadcrumbs(guide.path, guide.name),
+];
+---
+<ThemedLayout title={guide.title} description={guide.description}
+  canonicalPath={guide.path} activePage="models">
+  <Fragment slot="head">
+    {schema.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
+  </Fragment>
+  <article class="guide">
+    <header>
+      <h1>{guide.name}</h1>
+      <p>First, a speech model turns your voice into text on your device. Then you can use AI polish to clean up the wording.</p>
+      <nav aria-label="Model guide"><a href="#engines">Speech models ↓</a><a href="#providers">AI polish ↓</a></nav>
+    </header>
+    <section id="engines" aria-labelledby="speech-heading">
+      <h2 id="speech-heading">Four on-device speech models</h2>
+      <ul class="model-list">
+        {models.map(model => (
+          <li>
+            <div class="model-name">
+              <h3>{model.name}</h3>
+              <span>{model.devices}</span>
+            </div>
+            <strong>{model.badge}</strong>
+            <span>{model.langs.endsWith('languages') ? model.langs : model.langs + ' languages'}</span>
+            <span>{model.size}</span>
+            <div class="model-time">
+              <span class="wait-track" aria-hidden="true">
+                <span style={{width: (100 * parseFloat(model.wait) / longestWait) + '%'}}></span>
+              </span>
+              <span>{model.wait}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p class="study-note">We measured wait times after 30 seconds of speech on an M6 Mac mini with AI polish off. Whisper takes 2.7 seconds on Automatic and downloads 548 MB on Windows. Accuracy reflects our English conversation and multilingual tests.</p>
+      <p>On Windows, open Dictation Settings to pick your speech model. Choose AI Polish to set up local cleanup or connect your own provider.</p>
+      <nav aria-label="Speech model setup">
+        <a href="/help/choosing-a-speech-engine-parakeet-vs-whisperkit/">Choose a Mac speech model →</a>
+        <a href="/help/windows-setup/#walk-through-setup">Windows model setup →</a>
+        <a href="/help/android-model-downloads/">Android model downloads →</a>
+      </nav>
+    </section>
+    <Providers />
+    <nav aria-label="Learn more">
+      <a href="/help/what-is-ai-polish/">Mac AI polish guide →</a>
+      <a href="/help/android-ai-polish/">Android AI polish guide →</a>
+      <a href="/benchmarks/">EG-1 test results →</a>
+      <a href="/#hood">Back to how it works →</a>
+    </nav>
+  </article>
+</ThemedLayout>

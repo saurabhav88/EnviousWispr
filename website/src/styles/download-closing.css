@@ -117,7 +117,7 @@ html[data-theme='dark'] .download-closing {
 .download-closing-choices { justify-content: center; }
 @media (min-width: 601px) and (max-width: 900px) {
   .download-choices.download-closing-choices { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); }
-  .download-closing-choices > a:first-child { grid-column: 1 / -1; justify-self: center; }
+  .download-closing-choices > a:first-of-type:nth-last-of-type(3) { grid-column: 1 / -1; justify-self: center; }
 }
 .download-closing-android {
   display: block;

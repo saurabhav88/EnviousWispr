@@ -1,12 +1,12 @@
 // Dated primary-source facts for the compare hub. Sources are rendered beside
 // the table so qualifications and provenance travel with the comparison.
-export const updated = '2026-12-25';
+export const updated = '2027-01-01';
 export const checked = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
 }).format(new Date(updated + 'T00:00:00Z'));
 
 export const products = [
-  { id: 'ew', name: 'EnviousWispr', note: 'Free, private dictation', mark: '/favicon.svg', own: true, url: '/features/', sources: [['Features', '/features/'], ['Privacy', '/why-offline/'], ['Languages', '/help/multi-language-dictation/'], ['Requirements', '/help/system-requirements/']] },
+  { id: 'ew', name: 'EnviousWispr', note: 'Free, private dictation', mark: '/favicon.svg', own: true, url: '/features/', sources: [['Features', '/features/'], ['Privacy', '/why-offline/'], ['Languages', '/help/multi-language-dictation/'], ['Downloads', '/downloads/']] },
   { id: 'flow', name: 'Wispr Flow', note: 'Cloud dictation', mark: '/home/marks/wisprflow.png', url: '/compare/wisprflow/', sources: [['Plans', 'https://wisprflow.ai/pricing'], ['How it works', 'https://docs.wisprflow.ai/articles/2772472373-what-is-flow']] },
   { id: 'super', name: 'Superwhisper', note: 'Model and mode choice', mark: '/home/marks/superwhisper.png', url: '/compare/superwhisper/', sources: [['Plans & features', 'https://superwhisper.com/'], ['Offline use', 'https://superwhisper.com/offline-transcription']] },
   { id: 'fluid', name: 'FluidVoice', note: 'Free, configurable dictation', mark: '/home/marks/fluidvoice.png', url: '/compare/fluidvoice/', sources: [['Features & requirements', 'https://github.com/altic-dev/FluidVoice'], ['App license', 'https://github.com/altic-dev/FluidVoice/blob/main/LICENSE']] },
@@ -33,7 +33,7 @@ export const groups = [
   ] },
   { title: 'Privacy & processing', rows: [
     { label: 'Where audio goes', cells: {
-      ew: cell('Stays on your Mac', 'Transcription always runs on-device.'),
+      ew: cell('Stays on your device', 'Transcription always runs on-device.'),
       flow: cell('Cloud', 'Audio is sent for cloud transcription.'),
       super: cell('Local or cloud', 'Depends on the voice model you choose.'),
       fluid: cell('On your Mac, with one exception', 'Apple ASR Legacy, an option, may use Apple’s servers. Cloud AI is optional.'),
@@ -56,25 +56,25 @@ export const groups = [
   ] },
   { title: 'Everyday use', rows: [
     { label: 'Workflow', cells: {
-      ew: cell('Dictation, files & meetings', 'Dictation into your apps, recordings you import, and meetings on your Mac (Beta).'),
+      ew: cell('Dictation, files & meetings', 'Dictation across Mac, Windows and Android; file transcription and EnviousMeet (Beta) on Mac and Windows.'),
       flow: cell('Dictation and meetings', 'Mac, Windows, Linux, iOS and Android. Notetaker records meetings, but not on Android.'),
       super: cell('Dictation & meetings', 'Mac, Windows, Linux, iOS and Android. Voice models, custom prompts and modes.'),
       fluid: cell('Dictation, meetings & voice actions', 'Configurable speech models, FluidMeet, Edit Mode (Beta) and Command Mode.'),
       spokenly: cell('Dictation across devices', 'Mac, Windows, Linux, iOS and Android. Per-mode prompts and models. Meetings on Mac.'),
     } },
     { label: 'Languages', cells: {
-      ew: cell('99+ with Whisper', 'Parakeet Ultra covers 25 European languages; Cohere Large and Small cover 14.'),
+      ew: cell('99+ with Whisper', 'Parakeet Ultra (25) and Cohere Small (14) across all three; Cohere Large (14) and Whisper (99+) on Mac and Windows.'),
       flow: cell('100+', 'Language support varies by feature.'),
       super: cell('100+', 'Model-dependent language support.'),
       fluid: cell('99 with Whisper', 'Model-dependent; Parakeet v3 covers 25 languages.'),
       spokenly: cell('100+', 'Model-dependent language support.'),
     } },
-    { label: 'On Apple Silicon', cells: {
-      ew: cell('M1 or later', 'macOS 14+. Intel Macs are not supported.'),
-      flow: cell('Supported', 'Speech processing runs in the cloud.'),
-      super: cell('Supported', 'Recommended for offline models.'),
-      fluid: cell('Supported', 'macOS 15+. Intel support through Whisper models.'),
-      spokenly: cell('Supported', 'macOS 13.3+. Local model support varies on Intel.'),
+    { label: 'Supported devices', cells: {
+      ew: cell('Mac, Windows & Android', 'macOS 14+ (Apple Silicon), Windows 11 (64-bit Intel/AMD), Android 13+ (64-bit ARM, 6 GB+ RAM).'),
+      flow: cell('Mac, Windows, Linux, iOS, Android', 'Speech processing runs in the cloud.'),
+      super: cell('Mac, Windows, Linux, iOS, Android', 'Apple Silicon recommended for offline models.'),
+      fluid: cell('Mac (Apple Silicon & Intel)', 'macOS 15+. Intel via Whisper; Windows, mobile and Linux betas.'),
+      spokenly: cell('Mac, Windows, Linux, iOS, Android', 'macOS 13.3+. Local model support varies on Intel.'),
     } },
     { label: 'App source code', cells: {
       ew: cell('Open source', 'GPLv3. AI models have their own licenses.'),
@@ -87,10 +87,29 @@ export const groups = [
 ];
 
 // Keep the complete directory independent from the shorter at-a-glance set.
+// Optional 3rd entry lists the OS filters each comparison applies to (`mac`, `windows`, `android`).
 export const directory = [
-  ['Apple Dictation', 'apple-dictation'], ['Dragon', 'dragon'], ['FluidVoice', 'fluidvoice'],
-  ['FUTO Voice Input', 'futo-voice-input'], ['Gboard Voice Typing', 'gboard-voice-typing'], ['Google Docs Voice Typing', 'google-docs-voice-typing'], ['Handy', 'handy'], ['Hex', 'hex'], ['Juno', 'juno'],
-  ['MacWhisper', 'macwhisper'], ['Notta', 'notta'], ['OpenWhispr', 'openwhispr'], ['OpenWispr', 'openwispr'], ['Otter.ai', 'otter-ai'], ['Spokenly', 'spokenly'],
-  ['Superwhisper', 'superwhisper'], ['TypeWhisper', 'typewhisper'], ['VoiceInk', 'voiceink'],
-  ['Vox', 'vox'], ['whisper.cpp', 'whisper-cpp'], ['Willow Voice', 'willow-voice'], ['Wispr Flow', 'wisprflow'],
+  ['Apple Dictation', 'apple-dictation', ['mac']],
+  ['Dragon', 'dragon', ['mac', 'windows']],
+  ['FluidVoice', 'fluidvoice', ['mac']],
+  ['FUTO Voice Input', 'futo-voice-input', ['android']],
+  ['Gboard Voice Typing', 'gboard-voice-typing', ['android']],
+  ['Google Docs Voice Typing', 'google-docs-voice-typing', ['mac', 'windows']],
+  ['Handy', 'handy', ['mac', 'windows']],
+  ['Hex', 'hex', ['mac', 'windows', 'android']],
+  ['Juno', 'juno', ['mac']],
+  ['MacWhisper', 'macwhisper', ['mac']],
+  ['Notta', 'notta', ['mac', 'windows', 'android']],
+  ['OpenWhispr', 'openwhispr', ['mac', 'windows', 'android']],
+  ['OpenWispr', 'openwispr', ['android']],
+  ['Otter.ai', 'otter-ai', ['mac', 'windows', 'android']],
+  ['Spokenly', 'spokenly', ['mac', 'windows', 'android']],
+  ['Superwhisper', 'superwhisper', ['mac', 'windows', 'android']],
+  ['TypeWhisper', 'typewhisper', ['mac', 'windows', 'android']],
+  ['VoiceInk', 'voiceink', ['mac']],
+  ['Vox', 'vox', ['mac', 'windows']],
+  ['whisper.cpp', 'whisper-cpp', ['mac', 'windows', 'android']],
+  ['Willow Voice', 'willow-voice', ['mac', 'windows', 'android']],
+  ['Windows Voice Typing', 'windows-voice-typing', ['windows']],
+  ['Wispr Flow', 'wisprflow', ['mac', 'windows', 'android']],
 ];

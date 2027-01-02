@@ -198,4 +198,34 @@ const video = ['MP4', 'MOV'];
       </>
     )
   }
+  {
+    kind === 'screen-awareness' && (
+      <>
+        <div class="mini-screen-window">
+          <small>On your screen</small>
+          <p><code>maxRetryCount</code> · <strong>Kairav</strong></p>
+        </div>
+        <div class="mini-after">
+          <small>Spelled to match your window</small>
+          <p>Hi <mark>Kairav</mark>, check <mark>maxRetryCount</mark>.</p>
+        </div>
+      </>
+    )
+  }
+  {
+    kind === 'customization' && (
+      <>
+        <div class="mini-keys">
+          <kbd>⌥</kbd>
+          <kbd>Ctrl</kbd>
+          <kbd>Win</kbd>
+          <small>Your record key</small>
+        </div>
+        <div class="mini-after">
+          <small>Pill styles, shortcuts &amp; chimes</small>
+          <p>Capsule, Level Rail, or Reading Well.</p>
+        </div>
+      </>
+    )
+  }
 </div>

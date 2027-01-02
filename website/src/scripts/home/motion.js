@@ -23,8 +23,14 @@ export function createMotionController(env = globalThis) {
     last = 0;
   }
   function schedule() {
-    for (const task of tasks) task.node.dataset.animate = runnable(task) ? 'running' : 'paused';
-    if (!Array.from(tasks).some(runnable)) {
+    let running = false;
+    for (const task of tasks) {
+      const active = runnable(task);
+      const state = active ? 'running' : 'paused';
+      if (task.node.dataset.animate !== state) task.node.dataset.animate = state;
+      running ||= active;
+    }
+    if (!running) {
       stop();
       return;
     }

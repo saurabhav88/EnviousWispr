@@ -1,0 +1,70 @@
+---
+// Crisp authentic OS marks for Mac, Windows 11, Android, and iPhone.
+// Supports `mono` (refined architectural monochrome inheriting `currentColor`)
+// and `brand` (theme-aware OS accent colors with >= 4.5:1 AA contrast).
+// Mac uses the Apple silhouette while iPhone uses a clean architectural phone
+// bezel so all four devices read as distinct emblems in the fanned deck.
+interface Props {
+  platform: 'mac' | 'windows' | 'android' | 'ios';
+  tone?: 'brand' | 'mono';
+  size?: number;
+  class?: string;
+}
+
+const { platform, tone = 'mono', size = 22, class: className } = Astro.props;
+---
+
+<svg
+  class:list={['ewm-mark', `is-${platform}`, `is-${tone}`, className]}
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  aria-hidden="true"
+  focusable="false"
+>
+  {
+    platform === 'mac' && (
+      <path
+        fill="currentColor"
+        d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.23 3.39 7.54 8.94 7.26c1.35.07 2.29.76 3.08.82 1.18-.24 2.31-.94 3.57-.85 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.43 4.13l.01-.01ZM12.03 7.2c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25Z"
+      />
+    )
+  }
+  {
+    platform === 'windows' && (
+      <g fill="currentColor">
+        <rect x="3" y="3" width="8.3" height="8.3" rx="1.15" />
+        <rect x="12.7" y="3" width="8.3" height="8.3" rx="1.15" />
+        <rect x="3" y="12.7" width="8.3" height="8.3" rx="1.15" />
+        <rect x="12.7" y="12.7" width="8.3" height="8.3" rx="1.15" />
+      </g>
+    )
+  }
+  {
+    platform === 'android' && (
+      <g>
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.65"
+          stroke-linecap="round"
+          d="M6.8 5.6 8.6 8.7M17.2 5.6 15.4 8.7"
+        />
+        <path
+          fill="currentColor"
+          fill-rule="evenodd"
+          d="M3.5 17.5C3.5 12.7 7.1 9 12 9s8.5 3.7 8.5 8.5c0 .5-.4.9-.9.9H4.4a.9.9 0 0 1-.9-.9ZM8.7 13.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm6.6 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"
+        />
+      </g>
+    )
+  }
+  {
+    platform === 'ios' && (
+      <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6.5" y="2.4" width="11" height="19.2" rx="2.8" />
+        <path d="M10.4 5.3h3.2" stroke-width="1.5" />
+        <path d="M10 18.8h4" stroke-width="1.4" />
+      </g>
+    )
+  }
+</svg>

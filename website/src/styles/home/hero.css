@@ -1,774 +1,326 @@
+/* Panoramic mountain hero + living speech-pulsing atmosphere (dawn fog / night stars) fading smoothly into 4-pillar ribbon. */
+
 .screen-hero {
   background: var(--bg);
   isolation: isolate;
-  margin-top: -98px;
-  overflow: hidden;
+  overflow-x: clip;
   position: relative;
 }
-.screen-hero-art {
-  background-position: 50%;
-  background-repeat: no-repeat;
-  background-size: cover;
-  inset: 0;
-  position: absolute;
-  z-index: -2;
-}
-.screen-hero-shade {
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--bg) 62%, transparent),
-      color-mix(in srgb, var(--bg) 38%, transparent) 22%,
-      color-mix(in srgb, var(--bg) 10%, transparent) 42%,
-      transparent 55%
-    ),
-    linear-gradient(180deg, color-mix(in srgb, var(--bg) 40%, transparent), transparent 18%),
-    linear-gradient(0deg, var(--bg), color-mix(in srgb, var(--bg) 60%, transparent) 8%, transparent 16%);
-  inset: 0;
-  position: absolute;
-  z-index: -1;
-}
-.screen-hero-content.wrap {
-  position: relative;
-  width: min(1500px, calc(100% - 128px));
-}
-.screen-hero-copy {
-  position: relative;
-}
-.screen-hero-copy h1 {
-  font-weight: 700;
-  letter-spacing: -0.055em;
-  line-height: 1.04;
-}
-.screen-hero-category {
-  color: var(--ink);
-  font-size: clamp(20px, 1.55vw, 26px);
-  font-weight: 600;
-  line-height: 1.5;
-  margin-top: 25px;
-}
-.screen-hero-description {
-  font-size: clamp(19px, 1.45vw, 24px);
-  line-height: 1.65;
-  margin-top: 15px;
-  max-width: 500px;
-}
-.screen-hero-download {
-  font-size: 20px;
-  gap: 24px;
-  margin-top: 27px;
-  min-height: 63px;
-  padding: 16px 28px;
-}
-.screen-hero-choices {
-  margin-top: 27px;
-}
-/* The first download has its own row; the other two sit side by side under it. */
-@media (max-width: 600px) {
-  .screen-hero-choices {
-    --choice-bg: var(--bg);
-  }
-}
-@media (min-width: 601px) {
-  .download-choices.screen-hero-choices {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, max-content));
-    justify-content: start;
-  }
-  .screen-hero-choices > .screen-hero-download {
-    font-size: 17px;
-    gap: 12px;
-    min-height: 52px;
-    padding: 12px 18px;
-    width: auto;
-  }
-  .screen-hero-choices > .screen-hero-download:first-child {
-    font-size: 20px;
-    gap: 24px;
-    grid-column: 1 / -1;
-    justify-self: start;
-    min-height: 63px;
-    padding: 16px 28px;
-  }
-}
-@media (min-width: 1000px) and (max-width: 1190px) {
-  .screen-hero-choices > .screen-hero-download:not(:first-child) {
-    font-size: 15px;
-    gap: 8px;
-    padding-inline: 13px;
-  }
-}
-.screen-hero-compatibility a {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.screen-hero-values {
+
+/* ── Panoramic Mountain Stage ───────────────────────────────────────────── */
+.hero-stage {
+  align-items: center;
   display: flex;
   flex-direction: column;
-  font-size: 17px;
-  gap: 3px;
-  margin-top: 24px;
-}
-.screen-hero-values strong {
-  color: var(--ink);
-  font-size: 23px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-}
-.screen-hero-compatibility {
-  font-size: 14px;
-  margin-top: 13px;
-}
-.hero-product-demo {
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  border-radius: 20px;
-  padding-bottom: 9px;
+  justify-content: flex-start;
+  min-height: clamp(560px, calc(100svh - 190px), 720px);
+  padding: clamp(72px, 10vh, 118px) 0 clamp(175px, 22vh, 245px);
   position: relative;
-  scroll-margin-top: 112px;
-  width: 100%;
+  z-index: 4;
 }
-.hero-screen-frame {
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  background: #f7f2fcdd;
-  border: 1px solid #d9c7eb88;
-  border-radius: 20px;
-  box-shadow: 0 18px 65px #2c15481c;
-  padding: 0 10px 10px;
-}
-html[data-theme='dark'] .hero-screen-frame {
-  background: #b99dce19;
-  border-color: #bb9edd66;
-  box-shadow: 0 22px 65px #06030b33;
-}
-.hero-screen-chrome {
-  align-items: center;
-  color: var(--body);
-  display: flex;
-  font:
-    11px -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
-  gap: 13px;
-  height: 33px;
-  padding: 0 5px;
-}
-.hero-screen-chrome > span:first-child {
-  display: flex;
-  gap: 6px;
-}
-.hero-screen-chrome i {
-  background: #ff605b;
-  border-radius: 50%;
-  height: 10px;
-  width: 10px;
-}
-.hero-screen-chrome i:nth-child(2) {
-  background: #ffbd44;
-}
-.hero-screen-chrome i:nth-child(3) {
-  background: #00ca4e;
-}
-.hero-screen-canvas {
-  border-radius: 11px;
-  height: 414px;
-  isolation: isolate;
+
+/* Mountain panorama backdrop + sky zenith + atmosphere canvas */
+.hero-landscape {
+  background: linear-gradient(180deg, #f8f5ff 0%, #ede4fc 28%, #dfd0f6 64%, #f8f5ff 100%);
+  inset: 0;
   overflow: hidden;
-  position: relative;
-}
-.hero-screen-canvas .host-app {
-  border: 0;
-  border-radius: 11px;
-  height: 100%;
-}
-.hero-screen-canvas .gmail-top {
-  gap: 7px;
-  height: 42px;
-  padding-inline: 10px;
-}
-.hero-screen-canvas .gmail-top b {
-  font-size: 17px;
-}
-.hero-screen-canvas .gmail-search {
-  font-size: 9px;
-  margin-left: 3px;
-  padding: 8px;
-}
-.hero-screen-canvas .gmail-inbox aside {
-  font-size: 9px;
-  width: 104px;
-}
-.hero-screen-canvas .gmail-mail-list > div {
-  font-size: 9px;
-  padding: 13px 8px;
-}
-.hero-screen-canvas .gmail-compose {
-  bottom: 0;
-  height: auto;
-  right: 7px;
-  top: 62px;
-  width: 82%;
-}
-.hero-screen-canvas .gmail-compose-title {
-  font-size: 11px;
-  height: 30px;
-}
-.hero-screen-canvas .gmail-subject,
-.hero-screen-canvas .gmail-to {
-  font-size: 11px;
-  min-height: 28px;
-}
-.hero-screen-canvas .gmail-body {
-  padding: 17px 16px;
-  position: relative;
-}
-.hero-screen-canvas .gmail-format {
-  display: none;
-}
-.hero-screen-canvas .gmail-actions {
-  height: 42px;
-}
-.hero-screen-canvas .gmail-send {
-  font-size: 11px;
-}
-.hero-draft {
-  color: #242529;
-  font:
-    16px/1.6 -apple-system,
-    BlinkMacSystemFont,
-    sans-serif;
-  white-space: pre-line;
-}
-.hero-draft p {
-  color: inherit;
-}
-.hero-draft p + p {
-  margin-top: 17px;
-}
-.hero-empty-caret {
-  animation: hero-caret 1s steps(1) 4;
-  background: #29252e;
-  display: block;
-  height: 18px;
-  width: 1px;
-}
-@keyframes hero-caret {
-  50% {
-    opacity: 0;
-  }
-}
-.hero-demo-controls {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  padding: 7px 12px 0;
-}
-.hero-demo-controls ol {
-  color: var(--body);
-  display: flex;
-  font-size: 13px;
-  gap: 25px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.hero-demo-controls li {
-  position: relative;
-}
-.hero-demo-controls li + li:before {
-  color: var(--body);
-  content: '→';
-  left: -19px;
-  opacity: 0.5;
+  pointer-events: none;
   position: absolute;
+  z-index: 0;
 }
-.hero-demo-controls .is-current {
-  color: var(--accent);
-  font-weight: 600;
-}
-.hero-demo-controls button {
-  font-size: 13px;
-  min-height: 44px;
-  padding-inline: 6px;
-}
-.hero-demo-note {
-  color: var(--body);
-  font-size: 11px;
-  margin-top: 2px;
-  padding-inline: 12px;
-}
-.hero-demo-announcement {
-  clip-path: inset(50%);
-  height: 1px;
-  overflow: hidden;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
-}
-@keyframes hero-spectrum-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-/* Desktop: copy on the left, the loop blown up on the right over the painted room. */
-@media (min-width: 1000px) {
-  .screen-hero-content.wrap {
-    align-items: center;
-    display: grid;
-    gap: 56px;
-    grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
-    min-height: clamp(760px, calc(100svh - 56px), 1000px);
-    padding-block: 140px 64px;
-  }
-  .screen-hero-copy {
-    padding: 0;
-    width: auto;
-  }
-  .screen-hero-copy h1 {
-    font-size: clamp(56px, 4.5vw, 84px);
-    text-wrap: balance;
-  }
-  .hero-screen-canvas {
-    height: clamp(440px, 36vw, 580px);
-  }
-  /* The app scenes are drawn small; enlarge the whole scene evenly for every app.
-     A transform behaves the same in every supported browser, unlike CSS zoom. */
-  .hero-screen-canvas .host-app {
-    height: calc(100% / var(--hero-zoom));
-    transform: scale(var(--hero-zoom));
-    transform-origin: 0 0;
-    width: calc(100% / var(--hero-zoom));
-  }
-  .hero-screen-canvas {
-    --hero-zoom: 1.15;
-  }
-}
-@media (min-width: 1300px) {
-  .hero-screen-canvas {
-    --hero-zoom: 1.3;
-  }
-}
-@media (min-width: 1600px) {
-  .hero-screen-canvas {
-    --hero-zoom: 1.45;
-  }
-}
-@media (min-width: 1000px) and (max-width: 1190px) {
-  .screen-hero-content.wrap {
-    gap: 36px;
-    width: calc(100% - 72px);
-  }
-  .screen-hero-copy h1 {
-    font-size: 52px;
-  }
-  .screen-hero-description {
-    font-size: 18px;
-  }
-  .screen-hero-category {
-    font-size: 19px;
-  }
-  .hero-screen-canvas .gmail-inbox aside {
-    width: 72px;
-  }
-  .hero-screen-canvas .gmail-compose {
-    width: 88%;
-  }
-  .hero-screen-canvas .gmail-top > span:last-child {
-    display: none;
-  }
-}
-@media (max-width: 999px) {
-  .screen-hero {
-    margin-top: -84px;
-  }
-  .screen-hero-content.wrap {
-    min-height: 0;
-    padding-bottom: 45px;
-    width: calc(100% - 48px);
-  }
-  .screen-hero-copy {
-    max-width: 650px;
-    padding: 140px 0 0;
-    width: 100%;
-  }
-  .screen-hero-copy h1 {
-    font-size: clamp(44px, 7.6vw, 72px);
-  }
-  .screen-hero-category {
-    font-size: 22px;
-  }
-  .screen-hero-description {
-    font-size: 20px;
-    max-width: 560px;
-  }
-  /* Narrow screens show the painted room (window, wall and desk) at the top of the hero. */
-  .screen-hero-art {
-    background-position: var(--hero-art-x) 0;
-    background-size: auto 100%;
-    bottom: auto;
-    height: clamp(600px, 110vw, 940px);
-    mask-image: linear-gradient(#000 80%, transparent);
-  }
-  .screen-hero-shade {
-    background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--bg) var(--hero-veil-top), transparent),
-        color-mix(in srgb, var(--bg) var(--hero-veil-mid), transparent) 36%,
-        transparent 55%
-      ),
-      linear-gradient(0deg, var(--bg), transparent 10%);
-  }
-  .hero-product-demo {
-    margin: 40px auto 0;
-    max-width: 680px;
-  }
-  .hero-screen-canvas {
-    height: 430px;
-  }
-}
-@media (max-width: 600px) {
-  .screen-hero-content.wrap {
-    padding-bottom: 30px;
-    width: calc(100% - 32px);
-  }
-  .screen-hero-copy {
-    padding-top: 120px;
-  }
-  .screen-hero-copy h1 {
-    font-size: clamp(33px, 10.65vw, 59px);
-  }
-  .screen-hero-category {
-    font-size: 19px;
-    margin-top: 22px;
-  }
-  .screen-hero-description {
-    font-size: 17px;
-    margin-top: 13px;
-  }
-  .screen-hero-download {
-    font-size: 17px;
-    margin-top: 22px;
-    min-height: 58px;
-    padding-inline: 18px;
-    width: 100%;
-  }
-  .screen-hero-values {
-    font-size: 15px;
-    margin-top: 20px;
-  }
-  .screen-hero-values strong {
-    font-size: 21px;
-  }
-  .screen-hero-compatibility {
-    font-size: 13px;
-    margin-top: 10px;
-  }
-  .hero-product-demo {
-    margin-top: 32px;
-  }
-  .hero-screen-frame {
-    border-radius: 17px;
-    padding: 0 7px 7px;
-  }
-  .hero-screen-chrome {
-    font-size: 10px;
-    height: 29px;
-  }
-  .hero-screen-canvas {
-    height: 350px;
-  }
-  .hero-screen-canvas .gmail-top {
-    height: 38px;
-  }
-  .hero-screen-canvas .gmail-inbox aside {
-    font-size: 8px;
-    width: 60px;
-  }
-  .hero-screen-canvas .gmail-compose {
-    right: 5px;
-    top: 53px;
-    width: 94%;
-  }
-  .hero-screen-canvas .gmail-body {
-    padding: 14px;
-  }
-  .hero-screen-canvas .gmail-subject,
-  .hero-screen-canvas .gmail-to {
-    font-size: 11px;
-    min-height: 26px;
-  }
-  .hero-draft {
-    font-size: 15px;
-    line-height: 1.6;
-  }
-  .hero-demo-note {
-    font-size: 12px;
-  }
-}
-@media (max-width: 360px) {
-  .screen-hero-copy h1 {
-    font-size: 33px;
-  }
-  .screen-hero-category {
-    font-size: 18px;
-  }
-  .screen-hero-download {
-    font-size: 15.5px;
-    gap: 12px;
-    padding-inline: 14px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-empty-caret {
-    animation: none;
-  }
-}
-.hero-demo-controls {
-  gap: 8px;
-}
-.hero-demo-controls ol {
-  margin-right: auto;
-}
-.hero-demo-controls button {
-  white-space: nowrap;
-}
-.hero-screen-canvas .hero-draft {
-  font-size: 15px;
-  line-height: 1.45;
-}
-.hero-screen-canvas .hero-draft p + p {
-  margin-top: 10px;
-}
-.hero-screen-canvas .host-slack .host-sidebar {
-  flex-basis: 100px;
-}
-.hero-screen-canvas .host-slack .host-rail {
-  width: 29px;
-}
-.hero-screen-canvas .host-slack .host-composer {
-  max-height: 290px;
-  overflow: auto;
-}
-.hero-screen-canvas .host-slack .host-history {
-  align-items: flex-start;
-}
-.hero-terminal-title {
-  border-bottom: 1px solid #444;
-  color: #a4a19a;
-  display: flex;
-  font-size: 11px;
-  justify-content: space-between;
-  padding-bottom: 12px;
-}
-.hero-terminal-welcome {
-  border: 1px solid #bc8067;
-  border-radius: 5px;
-  margin: 22px 0 25px;
-  padding: 15px;
-}
-.hero-terminal-welcome strong {
-  color: #da977b;
-  font-size: 20px;
-}
-.hero-terminal-welcome p {
-  color: #a4a19a;
-  font-size: 11px;
-  margin-top: 8px;
-}
-.hero-terminal-prompt {
-  border-block: 1px solid #666;
-  display: flex;
-  gap: 9px;
-  max-height: 245px;
-  overflow: auto;
-  padding: 12px 0;
-}
-.hero-custom-slot {
-  flex: 1;
-  min-width: 0;
-}
-.hero-terminal-hint {
-  color: #888;
-  display: block;
-  font-size: 10px;
-  margin-top: 8px;
-}
-.hero-wa-title {
-  align-items: center;
-  background: #f7f9fa;
-  color: #172d31;
-  display: flex;
-  gap: 10px;
-  height: 63px;
-  padding: 13px;
-}
-.hero-wa-title > span:last-child {
-  margin-left: auto;
-}
-.hero-wa-title small {
-  color: #667781;
-  display: block;
-  font-size: 10px;
-}
-.hero-wa-avatar {
-  background: #d1e6df;
-  border-radius: 50%;
-  color: #23765f;
-  display: grid;
-  height: 32px;
-  place-items: center;
-  width: 32px;
-}
-.hero-wa-history {
-  flex: 1;
-  min-height: 30px;
-  padding: 18px;
-}
-.hero-wa-history small {
-  color: #667781;
-  display: block;
-  font-size: 10px;
-  text-align: center;
-}
-.hero-wa-history p {
-  background: #fff;
-  border-radius: 0 9px 9px;
-  font-size: 12px;
-  margin-top: 15px;
-  padding: 10px;
-  width: fit-content;
-}
-.hero-wa-compose {
-  align-items: flex-end;
-  background: #fff;
-  border-radius: 20px;
-  color: #667781;
-  display: flex;
-  gap: 10px;
-  margin: 12px;
-  max-height: 240px;
-  overflow: auto;
-  padding: 12px;
-}
-.hero-wa-compose .hero-custom-slot {
-  min-height: 22px;
-}
-.hero-wa-compose > span:last-child {
-  color: #008069;
-}
-.hero-wa-compose .hero-draft {
-  color: #172d31;
-}
-@media (max-width: 600px) {
-  .hero-screen-canvas .gmail-body {
-    padding-block: 8px;
-  }
-  .hero-screen-canvas .hero-draft {
-    font-size: 13px;
-  }
-  .hero-terminal-welcome {
-    margin: 12px 0;
-    padding: 10px;
-  }
-  .hero-terminal-prompt {
-    max-height: 210px;
-  }
-  .hero-screen-canvas .host-slack .host-composer {
-    max-height: 240px;
-  }
-  .hero-demo-controls {
-    padding-inline: 7px;
-  }
-  .hero-demo-controls ol {
-    font-size: 12px;
-    gap: 19px;
-  }
-  .hero-demo-controls li + li:before {
-    left: -15px;
-  }
-  .hero-demo-controls button {
-    font-size: 12px;
-  }
-}
-.screen-hero-art {
-  background-image: var(--hero-light-1);
-}
-html[data-theme='dark'] .screen-hero-art {
-  background-image: var(--hero-dark-1);
-}
-@media (min-resolution: 1.5dppx), (min-width: 1600px) {
-  .screen-hero-art {
-    background-image: var(--hero-light-2);
-  }
-  html[data-theme='dark'] .screen-hero-art {
-    background-image: var(--hero-dark-2);
-  }
-}
-@media (max-width: 600px) {
-  .screen-hero-art {
-    background-image: var(--hero-light-0);
-  }
-  html[data-theme='dark'] .screen-hero-art {
-    background-image: var(--hero-dark-0);
-  }
+html[data-theme='dark'] .hero-landscape {
+  background: linear-gradient(180deg, #0d0b12 0%, #140b27 24%, #1c0f38 62%, #0d0b12 100%);
 }
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme]) .screen-hero-art {
-    background-image: var(--hero-dark-1);
-  }
-  html:not([data-theme]) .hero-screen-frame {
-    background: #b99dce19;
-    border-color: #bb9edd66;
-    box-shadow: 0 22px 65px #06030b33;
-  }
-  html:not([data-theme]) .screen-hero-art {
-    background-image: var(--hero-dark-1);
-  }
-}
-@media (prefers-color-scheme: dark) {
-  @media (min-resolution: 1.5dppx), (min-width: 1600px) {
-    html:not([data-theme]) .screen-hero-art {
-      background-image: var(--hero-dark-2);
-    }
-  }
-  @media (max-width: 600px) {
-    html:not([data-theme]) .screen-hero-art {
-      background-image: var(--hero-dark-0);
-    }
+  html:not([data-theme]) .hero-landscape {
+    background: linear-gradient(180deg, #0d0b12 0%, #140b27 24%, #1c0f38 62%, #0d0b12 100%);
   }
 }
 
-/* Narrow screens follow the footer closing: the copy sits on the brightest part
-   of the painting under a light veil, with darker copy colors. Light shows the
-   pale wall and window frame behind the copy; dark shows the night window. */
-.screen-hero {
-  --hero-art-x: 30%;
-  --hero-veil-top: 35%;
-  --hero-veil-mid: 20%;
-  --hero-copy-body: #3f3150;
+.hero-landscape-img {
+  bottom: 0;
+  display: block;
+  height: 86%;
+  left: 0;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 80%, transparent 100%);
+  object-fit: cover;
+  object-position: center 62%;
+  position: absolute;
+  width: 100%;
+  z-index: 0;
 }
-html[data-theme='dark'] .screen-hero {
-  --hero-art-x: 88%;
-  --hero-veil-top: 45%;
-  --hero-veil-mid: 25%;
-  --hero-copy-body: #e1d5ed;
+
+/* Soft sky contrast scrim keeping typography razor-sharp while mountain ridges glow cleanly below */
+.hero-landscape-veil {
+  background:
+    radial-gradient(64% 48% at 50% 24%, rgba(248, 245, 255, 0.72) 0%, rgba(248, 245, 255, 0.34) 52%, transparent 82%),
+    linear-gradient(
+      180deg,
+      rgba(248, 245, 255, 0.74) 0%,
+      rgba(248, 245, 255, 0.42) 32%,
+      rgba(248, 245, 255, 0.08) 58%,
+      transparent 78%
+    );
+  inset: 0;
+  position: absolute;
+  z-index: 1;
+}
+html[data-theme='dark'] .hero-landscape-veil {
+  background:
+    radial-gradient(58% 44% at 50% 24%, rgba(13, 11, 18, 0.46) 0%, rgba(18, 10, 36, 0.18) 56%, transparent 84%),
+    linear-gradient(
+      180deg,
+      rgba(13, 11, 18, 0.54) 0%,
+      rgba(15, 9, 30, 0.24) 36%,
+      transparent 66%
+    );
 }
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme]) .screen-hero {
-    --hero-art-x: 88%;
-    --hero-veil-top: 45%;
-    --hero-veil-mid: 25%;
-    --hero-copy-body: #e1d5ed;
+  html:not([data-theme]) .hero-landscape-veil {
+    background:
+      radial-gradient(58% 44% at 50% 24%, rgba(13, 11, 18, 0.46) 0%, rgba(18, 10, 36, 0.18) 56%, transparent 84%),
+      linear-gradient(
+        180deg,
+        rgba(13, 11, 18, 0.54) 0%,
+        rgba(15, 9, 30, 0.24) 36%,
+        transparent 66%
+      );
   }
 }
+
+/* Living atmosphere canvas: speech-pulsing dawn mountain fog (light) & twinkling stars (dark) */
+.hero-atmosphere-canvas {
+  display: block;
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+  z-index: 2;
+}
+
+/* Soft extended bottom dissolve so mountains + fog melt directly into the 4-pillar ribbon */
+.hero-landscape-fade {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(248, 245, 255, 0.42) 44%,
+    rgba(248, 245, 255, 0.86) 78%,
+    var(--bg) 100%
+  );
+  bottom: 0;
+  height: 152px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  z-index: 3;
+}
+html[data-theme='dark'] .hero-landscape-fade {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(13, 11, 18, 0.44) 44%,
+    rgba(13, 11, 18, 0.86) 78%,
+    var(--bg) 100%
+  );
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .hero-landscape-fade {
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      rgba(13, 11, 18, 0.44) 44%,
+      rgba(13, 11, 18, 0.86) 78%,
+      var(--bg) 100%
+    );
+  }
+}
+
+.hero-stage-inner {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  text-align: center;
+  z-index: 4;
+}
+
+/* Monumental 2-line display H1 */
+.hero-headline {
+  display: flex;
+  flex-direction: column;
+  font-size: clamp(44px, 5.8vw, 78px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.04;
+  margin: 0;
+  max-width: 920px;
+  color: var(--ink);
+}
+.hero-headline-secondary {
+  padding-bottom: 0.06em;
+}
+
+.hero-sub {
+  color: #36264d;
+  font-size: clamp(17px, 1.3vw, 19px);
+  line-height: 1.55;
+  margin: 20px auto 0;
+  max-width: 560px;
+  text-wrap: balance;
+}
+html[data-theme='dark'] .hero-sub {
+  color: #ddd4ec;
+  text-shadow: 0 2px 16px rgba(10, 6, 22, 0.55);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .hero-sub {
+    color: #ddd4ec;
+    text-shadow: 0 2px 16px rgba(10, 6, 22, 0.55);
+  }
+}
+
+/* Download link */
+.screen-hero-cta-wrap {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  margin-top: 28px;
+  position: relative;
+}
+
+.hero-dl-trigger {
+  align-items: center;
+  border-radius: 999px;
+  box-shadow:
+    0 12px 32px rgba(124, 58, 237, 0.3),
+    0 1px 0 rgba(255, 255, 255, 0.2) inset;
+  cursor: pointer;
+  display: inline-flex;
+  font-size: 16px;
+  font-weight: 600;
+  gap: 10px;
+  justify-content: center;
+  list-style: none;
+  min-height: 52px;
+  padding: 0 26px 0 24px;
+  user-select: none;
+}
+.hero-dl-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.hero-dl-icon {
+  flex-shrink: 0;
+}
+
+/* ── 4-Column Product Pillars Ribbon (seamless fade out of mountain floor) ─ */
+.hero-proof-ribbon {
+  background:
+    radial-gradient(64% 110% at 50% 45%, rgba(124, 58, 237, 0.08) 0%, transparent 72%),
+    linear-gradient(180deg, var(--bg) 0%, #f3edfc 48%, var(--bg) 100%);
+  border-bottom: 1px solid var(--line);
+  margin-top: -12px;
+  position: relative;
+  z-index: 2;
+}
+html[data-theme='dark'] .hero-proof-ribbon {
+  background:
+    radial-gradient(
+      68% 115% at 50% 45%,
+      rgba(167, 139, 250, 0.14) 0%,
+      rgba(130, 62, 240, 0.05) 46%,
+      transparent 76%
+    ),
+    linear-gradient(180deg, var(--bg) 0%, #130f1f 48%, var(--bg) 100%);
+  border-bottom-color: rgba(167, 139, 250, 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .hero-proof-ribbon {
+    background:
+      radial-gradient(
+        68% 115% at 50% 45%,
+        rgba(167, 139, 250, 0.14) 0%,
+        rgba(130, 62, 240, 0.05) 46%,
+        transparent 76%
+      ),
+      linear-gradient(180deg, var(--bg) 0%, #130f1f 48%, var(--bg) 100%);
+    border-bottom-color: rgba(167, 139, 250, 0.14);
+  }
+}
+
+.hero-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-block: 0;
+  padding-block: 30px 38px;
+}
+.hero-proof-item {
+  border-left: 1px solid var(--line);
+  padding: 6px 24px;
+  text-align: center;
+}
+.hero-proof-item:first-child {
+  border-left: 0;
+}
+.hero-proof-item dt {
+  color: var(--ink);
+  font-size: clamp(26px, 2.5vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.hero-proof-item dd {
+  color: var(--body);
+  font-size: 13.5px;
+  line-height: 1.45;
+  margin: 8px auto 0;
+  max-width: 260px;
+  text-wrap: balance;
+}
+
+/* ── Responsive ─────────────────────────────────────────────────────────── */
 @media (max-width: 999px) {
-  .screen-hero-description,
-  .screen-hero-values span,
-  .screen-hero-compatibility {
-    color: var(--hero-copy-body);
+  .hero-stage {
+    min-height: 540px;
+    padding: 48px 0 185px;
+  }
+  .hero-proof-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 24px 32px;
+    row-gap: 24px;
+  }
+  .hero-proof-item:nth-child(odd) {
+    border-left: 0;
+  }
+}
+@media (max-width: 600px) {
+  .hero-stage {
+    min-height: 510px;
+    padding: 36px 0 170px;
+  }
+  .hero-landscape-img {
+    height: 80%;
+    object-position: 52% 66%;
+  }
+  .hero-headline {
+    font-size: clamp(38px, 11vw, 52px);
+  }
+  .hero-sub {
+    font-size: 16px;
+    margin-top: 16px;
+  }
+  .screen-hero-cta-wrap {
+    margin-top: 24px;
+    width: 100%;
+  }
+  .hero-dl-trigger {
+    width: 100%;
+  }
+  .hero-proof-item {
+    padding: 4px 12px;
+  }
+  .hero-proof-item dd {
+    font-size: 12.5px;
   }
 }

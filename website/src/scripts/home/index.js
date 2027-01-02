@@ -9,8 +9,6 @@ try {
   const sections = [
     ['opening', () => import('./hero.js')],
     ['apps', () => import('./apps.js')],
-    ['engines', () => import('./engines.js')],
-    ['polish', () => import('./cleanup.js')],
     ['people', () => import('./cases.js')],
     ['story', () => import('./founder.js')],
     ['community', () => import('./review.js')],

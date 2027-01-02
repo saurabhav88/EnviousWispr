@@ -1,7 +1,11 @@
 ---
 import { ORG_REF } from '../../data/entities.js';
+import { getLivePlatforms } from '../../data/platforms.js';
 import ThemedLayout from '../../layouts/ThemedLayout.astro';
 import DownloadButton from '../../components/features/DownloadButton.astro';
+import WindowsButton from '../../components/WindowsButton.astro';
+import PlayButton from '../../components/PlayButton.astro';
+import OwnDownloadFirst from '../../components/OwnDownloadFirst.astro';
 import DownloadClosing from '../../components/DownloadClosing.astro';
 import { Image } from 'astro:assets';
 import reviewThumb from '../../assets/compare/mostly-mac-thumbnail.jpg';
@@ -11,7 +15,7 @@ import '../../styles/themed-base.css';
 import '../../styles/compare.css';
 
 const siteUrl = 'https://enviouswispr.com';
-const title = 'Compare Mac Dictation Apps | EnviousWispr';
+const title = 'Compare Dictation Apps | EnviousWispr';
 const description = `Compare EnviousWispr, Wispr Flow, Superwhisper, FluidVoice and Spokenly on price, privacy and AI cleanup. Explore ${directory.length} detailed comparisons.`;
 const breadcrumb = {
   '@context': 'https://schema.org', '@type': 'BreadcrumbList',
@@ -37,6 +41,18 @@ const collection = {
   isPartOf: { '@type': 'WebSite', name: 'EnviousWispr', url: `${siteUrl}/` },
   publisher: ORG_REF,
 };
+
+const livePlatforms = getLivePlatforms();
+const osFilters = [
+  { id: 'all', label: 'All', href: '/compare/#all-comparisons', count: directory.length },
+  ...livePlatforms.map((platform) => ({
+    id: platform.id,
+    label: platform.name,
+    href: `/compare/?os=${platform.id}#all-comparisons`,
+    count: directory.filter(([, , osList = []]) => osList.includes(platform.id)).length,
+  })),
+];
+const platformLabels = Object.fromEntries(livePlatforms.map((platform) => [platform.id, platform.name]));
 ---
 
 <ThemedLayout
@@ -53,13 +69,18 @@ const collection = {
   <div class="compare-page">
   <header class="compare-intro wrap">
     <div>
-      <p class="eyebrow">Compare Mac dictation apps</p>
+      <p class="eyebrow">Compare Dictation Apps</p>
       <h1>Compare the apps.<br /><span>Find your fit.</span></h1>
     </div>
     <div class="compare-intro-copy">
-      <p>Where your voice goes. How your words are cleaned up. What you pay. See the differences before you choose.</p>
-      <DownloadButton source="compare-hero" label="Try EnviousWispr free" />
-      <small>macOS 14+ · Apple Silicon · No account</small>
+      <p>Where your voice goes. How your words are cleaned up. What you pay. See the differences across Mac, Windows and Android before you choose.</p>
+      <div class="download-choices">
+        <DownloadButton source="compare-hero" label="Download for Mac" />
+        <WindowsButton source="compare-hero" />
+        <PlayButton source="compare-hero" label="Get it on Google Play" />
+        <OwnDownloadFirst />
+      </div>
+      <small>Mac (macOS 14+ · Apple Silicon) · Windows 11 · Android 13+ · No account</small>
     </div>
   </header>
 
@@ -71,7 +92,7 @@ const collection = {
     <p class="compare-scroll-hint" id="table-help">Swipe across for apps and scroll down for features. Names stay in view.</p>
     <div class="compare-table-region" tabindex="0" role="region" aria-label="Dictation app comparison" aria-describedby="table-help">
       <table class="compare-matrix">
-        <caption class="compare-sr-only">Five Mac dictation options compared by cost, privacy, setup and everyday use. Details checked {checked}.</caption>
+        <caption class="compare-sr-only">Five dictation apps compared by cost, privacy, setup and everyday use. Details checked {checked}.</caption>
         <colgroup><col class="compare-label-column" />{products.map(() => <col />)}</colgroup>
         <thead>
           <tr>
@@ -107,7 +128,7 @@ const collection = {
       </table>
     </div>
     <div class="compare-table-notes">
-      <p><strong>¹ Local or cloud, your choice.</strong> EnviousWispr keeps audio on your Mac. If you choose cloud polish, selected text and cleanup context go directly to your provider. Providers may charge for usage. Apple Intelligence polish requires macOS 26+ and availability.</p>
+      <p><strong>¹ Local or cloud, your choice.</strong> EnviousWispr keeps audio on your device. If you choose cloud polish, selected text and cleanup context go directly to your provider. Providers may charge for usage. Apple Intelligence polish requires macOS 26+ and availability.</p>
       <p>Checked {checked}. Prices are in the currencies shown; taxes and regional pricing may vary. Features can depend on your plan, model and setup. FluidVoice details checked against v1.6.15. <a href="#comparison-sources">See primary sources ↓</a></p>
     </div>
   </section>
@@ -121,8 +142,8 @@ const collection = {
       <article class="compare-fit-own">
         <img src="/favicon.svg" alt="" width="42" height="42" loading="lazy" />
         <h3>Choose EnviousWispr for free, private dictation.</h3>
-        <p>Dictate into your apps, transcribe a recording, and polish text with EG-1 on your Mac or EG-1 Micro on Android. No account, no word limit, and your audio stays on your device; read <a href="/speech-to-text-mac/">how local speech to text works on a Mac</a>.</p>
-        <p class="compare-fit-limit"><strong>Requirements:</strong> Mac requires Apple Silicon and macOS 14+. Android requires Android 13+, 64-bit ARM, and 6 GB+ RAM.</p>
+        <p>Dictate into your apps across Mac, Windows and Android, transcribe recordings on desktop, and polish text with EG-1 on Mac and Windows or EG-1 Micro on Android. No account, no word limit, and your audio stays on your device; read <a href="/speech-to-text-mac/">how local speech to text works on a Mac</a>.</p>
+        <p class="compare-fit-limit"><strong>Requirements:</strong> Mac requires Apple Silicon and macOS 14+. Windows requires Windows 11 (64-bit Intel or AMD). Android requires Android 13+, 64-bit ARM, and 6 GB+ RAM.</p>
         <a href="/why-offline/" class="text-link">See how offline works <span aria-hidden="true">↗</span></a>
       </article>
       <article class="compare-fit-alternatives">
@@ -154,20 +175,43 @@ const collection = {
 
   <section class="compare-directory wrap" id="all-comparisons" aria-labelledby="directory-title">
     <div class="compare-directory-heading">
-      <div><p class="eyebrow">Take a closer look</p><h2 id="directory-title">Your shortlist.<br /><span>The full picture.</span></h2><p>EnviousWispr alongside {directory.length} dictation, transcription and developer tools.</p></div>
+      <div><p class="eyebrow">Take a closer look</p><h2 id="directory-title">Your shortlist.<br /><span>The full picture.</span></h2><p>EnviousWispr alongside {directory.length} dictation, transcription and developer tools across Mac, Windows and Android.</p></div>
       <form class="compare-search" role="search" hidden>
         <label for="compare-search">Find a comparison</label>
         <div><input id="compare-search" type="search" placeholder="Search by app name" autocomplete="off" /><button type="reset">Clear</button></div>
       </form>
     </div>
+    <nav class="compare-os-filters" aria-label="Filter comparisons by platform">
+      {osFilters.map((filter) => (
+        <a
+          href={filter.href}
+          class:list={['compare-os-pill', { 'is-active': filter.id === 'all' }]}
+          data-os-filter={filter.id}
+          aria-current={filter.id === 'all' ? 'true' : undefined}
+        >
+          <span>{filter.label}</span>
+          <small>{filter.count}</small>
+        </a>
+      ))}
+    </nav>
     <p class="compare-search-status" role="status" aria-live="polite" hidden></p>
     <nav class="compare-directory-links" aria-label="All detailed comparisons">
-      {directory.map(([name, slug]) => <a href={`/compare/${slug}/`} data-comparison-name={name}><span><small>EnviousWispr vs</small><strong>{name}</strong></span><span aria-hidden="true">↗</span></a>)}
+      {directory.map(([name, slug, osList = []]) => (
+        <a href={`/compare/${slug}/`} data-comparison-name={name} data-comparison-os={osList.join(',')}>
+          <span>
+            <small>EnviousWispr vs</small>
+            <strong>{name}</strong>
+            <span class="compare-os-tags">{osList.map((id) => platformLabels[id]).filter(Boolean).join(' · ')}</span>
+          </span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      ))}
     </nav>
     <!-- Signpost to the recommendation page (#2340). The index is a directory; this is the
          visible route to the page that answers "which one should I use". -->
     <div class="compare-guides">
       <a href="/compare/best-dictation-apps-for-mac/"><span>Need help narrowing it down?<strong>Best dictation apps by use case</strong></span><span aria-hidden="true">↗</span></a>
+      <a href="/compare/best-dictation-apps-for-windows/"><span>Looking for Windows dictation?<strong>Best dictation apps for Windows</strong></span><span aria-hidden="true">↗</span></a>
       <a href="/compare/best-offline-voice-to-text-android/"><span>Looking for Android dictation?<strong>Best offline voice to text for Android</strong></span><span aria-hidden="true">↗</span></a>
       <a href="/compare/wisprflow-alternatives/"><span>Considering a switch?<strong>Free Wispr Flow alternatives</strong></span><span aria-hidden="true">↗</span></a>
       <a href="/benchmarks/"><span>Want to see scores?<strong>Our cleanup test results</strong></span><span aria-hidden="true">↗</span></a>
@@ -182,7 +226,11 @@ const collection = {
     </div>
   </section>
 
-  <DownloadClosing title="Make room for your words." source="compare-closing" android="button" />
+  <DownloadClosing
+    title="Make room for your words."
+    source="compare-closing"
+    platforms={['mac', 'windows', 'android']}
+  />
   </div>
 </ThemedLayout>
 
@@ -191,23 +239,69 @@ const collection = {
   const input = document.querySelector<HTMLInputElement>('#compare-search');
   const status = document.querySelector<HTMLElement>('.compare-search-status');
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-comparison-name]')];
-  if (form && input && status) {
-    const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-    const entries = links.map(link => ({ link, name: normalize(link.dataset.comparisonName ?? '') }));
-    const filter = (query: string) => {
-      const search = normalize(query);
-      let count = 0;
-      for (const { link, name } of entries) {
-        link.hidden = !name.includes(search);
-        if (!link.hidden) count++;
-      }
-      status.hidden = !search;
-      status.textContent = count ? `${count} comparison${count === 1 ? '' : 's'} found.` : 'No matching app. Clear your search to see every comparison.';
-    };
-    form.addEventListener('submit', event => event.preventDefault());
-    input.addEventListener('input', () => filter(input.value));
-    form.addEventListener('reset', () => { filter(''); input.focus(); });
+  const filterLinks = [...document.querySelectorAll<HTMLAnchorElement>('[data-os-filter]')];
+  const normalize = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const validOs = new Set(filterLinks.map((pill) => pill.dataset.osFilter ?? 'all'));
+  const initialOs = new URLSearchParams(window.location.search).get('os');
+  let activeOs = initialOs && validOs.has(initialOs) ? initialOs : 'all';
+
+  const entries = links.map((link) => ({
+    link,
+    name: normalize(link.dataset.comparisonName ?? ''),
+    os: new Set((link.dataset.comparisonOs ?? '').split(',').filter(Boolean)),
+  }));
+
+  const applyFilter = (query = input?.value ?? '') => {
+    const search = normalize(query);
+    let count = 0;
+    for (const { link, name, os } of entries) {
+      const matchesName = !search || name.includes(search);
+      const matchesOs = activeOs === 'all' || os.has(activeOs);
+      link.hidden = !(matchesName && matchesOs);
+      if (!link.hidden) count++;
+    }
+    for (const pill of filterLinks) {
+      const isCurrent = pill.dataset.osFilter === activeOs;
+      pill.classList.toggle('is-active', isCurrent);
+      if (isCurrent) pill.setAttribute('aria-current', 'true');
+      else pill.removeAttribute('aria-current');
+    }
+    if (status) {
+      const isFiltered = Boolean(search) || activeOs !== 'all';
+      status.hidden = !isFiltered;
+      status.textContent = count
+        ? `${count} comparison${count === 1 ? '' : 's'} shown.`
+        : 'No matching app. Clear your filters to see every comparison.';
+    }
+  };
+
+  for (const pill of filterLinks) {
+    pill.addEventListener('click', (event) => {
+      event.preventDefault();
+      activeOs = pill.dataset.osFilter ?? 'all';
+      const url = new URL(window.location.href);
+      if (activeOs === 'all') url.searchParams.delete('os');
+      else url.searchParams.set('os', activeOs);
+      url.hash = 'all-comparisons';
+      history.replaceState(null, '', url.toString());
+      applyFilter();
+    });
+  }
+
+  if (form && input) {
+    form.addEventListener('submit', (event) => event.preventDefault());
+    input.addEventListener('input', () => applyFilter(input.value));
+    form.addEventListener('reset', () => {
+      activeOs = 'all';
+      const url = new URL(window.location.href);
+      url.searchParams.delete('os');
+      history.replaceState(null, '', url.toString());
+      applyFilter('');
+      input.focus();
+    });
     input.value = '';
     form.hidden = false;
   }
+
+  applyFilter();
 </script>

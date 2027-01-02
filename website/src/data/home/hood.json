@@ -1,63 +1,171 @@
 {
   "steps": [
     {
-      "name": "Smart audio trimming",
-      "where": "mac",
-      "note": "Prepares the recording, trimming silence when appropriate."
+      "label": "Capture",
+      "note": "Audio capture",
+      "facts": [
+        {
+          "icon": "trim",
+          "title": "Smart audio trimming",
+          "scope": "Mac",
+          "text": "Silero detects speech so we can trim excess silence."
+        },
+        {
+          "icon": "bluetooth",
+          "title": "Fast Bluetooth Mode",
+          "scope": "macOS 26+ · Windows",
+          "text": "Keep a supported headset ready between dictations."
+        },
+        {
+          "icon": "rewind",
+          "title": "500 ms pre-roll",
+          "scope": "Mac · Windows",
+          "text": "A warm mic buffers up to half a second before the keypress."
+        },
+        {
+          "icon": "pause",
+          "title": "Stop on silence",
+          "scope": "Mac · Windows · Android",
+          "text": "Set the pause length that ends hands-free dictation."
+        }
+      ]
     },
     {
-      "name": "Local speech-to-text transcription",
-      "where": "mac",
-      "note": "Your chosen speech engine turns the recording into text on your Mac."
+      "label": "Transcribe",
+      "note": "On-device speech models"
     },
     {
-      "name": "Custom vocabulary & formatting",
-      "where": "mac",
-      "note": "Snippets, custom words, fillers, emoji and number formatting, using your settings."
+      "label": "Personalize",
+      "note": "Your vocabulary",
+      "facts": [
+        {
+          "icon": "book",
+          "title": "Self-Learning Dictionary",
+          "scope": "Mac · Windows · Android",
+          "text": "Fix a word after dictating. The app can learn your spelling."
+        },
+        {
+          "icon": "screen",
+          "title": "Screen awareness",
+          "scope": "Mac · Windows",
+          "text": "Match English names and code to the spelling in your window."
+        },
+        {
+          "icon": "contact",
+          "title": "Contact names",
+          "scope": "Mac · Windows · Android",
+          "text": "Add names from contacts or import a contact file on Windows."
+        },
+        {
+          "icon": "sync",
+          "title": "Import and export",
+          "scope": "Mac · Windows · Android",
+          "text": "Bring your word list from another app or back it up."
+        }
+      ]
     },
     {
-      "name": "Local & cloud AI polishing",
-      "where": "choice",
-      "note": "Your chosen AI model tidies the cleaned text, locally or through your chosen provider."
+      "label": "Polish",
+      "note": "On-device and cloud AI polish",
+      "facts": [
+        {
+          "score": "eg1",
+          "scope": "On device",
+          "text": "We fine-tuned EG-1 to follow corrections and remove false starts."
+        },
+        {
+          "score": "eg1-mini",
+          "scope": "On device",
+          "text": "A lighter model for computers with less memory."
+        },
+        {
+          "score": "eg1-micro",
+          "scope": "On device",
+          "text": "Our smallest model runs offline on Android and desktop."
+        },
+        {
+          "icon": "cloud",
+          "title": "Cloud polish",
+          "scope": "Your account",
+          "text": "Send text directly to OpenAI, Claude, Gemini or hosted Ollama."
+        }
+      ]
     },
     {
-      "name": "Direct text insertion & paste",
-      "where": "mac",
-      "note": "Finished text goes into your app, with clipboard fallback when needed."
+      "label": "Insert",
+      "note": "Text delivery",
+      "facts": [
+        {
+          "icon": "target",
+          "title": "Window targeting",
+          "scope": "Mac · Windows",
+          "text": "Targets the window where you started dictating."
+        },
+        {
+          "icon": "cursor",
+          "title": "Smart insertion",
+          "scope": "Mac",
+          "text": "Adjusts spacing at the cursor and matches capitals in 12 languages."
+        },
+        {
+          "icon": "clipboard",
+          "title": "Clipboard protection",
+          "scope": "Mac",
+          "text": "Direct insertion leaves copied text, files and images intact."
+        },
+        {
+          "icon": "again",
+          "title": "Paste again",
+          "scope": "Mac · Windows · Android",
+          "text": "Paste your last dictation again or retry from History on Android."
+        }
+      ]
     }
   ],
   "lanes": [
     {
       "title": "On-device models",
-      "note": "Local processing. Your audio and text stay on your Mac.",
+      "note": "Local processing. Your audio and text stay on your device.",
       "tone": "local",
       "items": [
         [
-          "Apple Intelligence",
-          "On your Mac. Requires macOS 26+ with Apple Intelligence enabled and available."
+          "EG-1 Family",
+          "EG-1, Mini and Micro run on Mac and Windows. Micro also runs on Android. EG-1 scored 96.8% in our English cleanup test."
         ],
-        ["EG-1", "Our own dictation model (EG-1, EG-1 Mini, EG-1 Micro), scoring up to 96.8% on our public English cleanup benchmark."],
-        ["S1-mini", "Compact English-language polish by Superwhisper. About 484 MB."],
-        ["Local Ollama", "Offline cleanup with a compatible model installed through Ollama."]
+        [
+          "Apple Intelligence",
+          "Built-in on-device polish on Mac. Requires macOS 26+ with Apple Intelligence enabled."
+        ],
+        [
+          "S1-mini",
+          "Compact English-language polish by Superwhisper on Mac, Windows and Android."
+        ],
+        [
+          "Local Ollama",
+          "Offline cleanup on Mac and Windows with a compatible model running through Ollama."
+        ]
       ]
     },
     {
       "title": "Cloud models",
-      "note": "Your ChatGPT plan, provider account or API key. No EnviousWispr markup or subscription. Provider charges may apply.",
+      "note": "Your ChatGPT plan, provider account, or API key. No EnviousWispr markup or subscription. Provider charges may apply.",
       "tone": "cloud",
       "items": [
         [
           "OpenAI",
-          "Use your ChatGPT Plus or Pro plan, or your own API key. Text goes directly to OpenAI."
+          "Connect your OpenAI API key across Mac, Windows, and Android, or use your ChatGPT Plus or Pro plan on Mac or Windows. Text goes directly to OpenAI."
         ],
-        ["Anthropic Claude", "Polish with a Claude model under your own Anthropic API key."],
+        [
+          "Anthropic Claude",
+          "Polish with Claude across Mac, Windows, and Android under your own Anthropic API key."
+        ],
         [
           "Google Gemini",
-          "Connect your Gemini API key for cleanup and formatting. Text goes directly to Google."
+          "Connect your Gemini API key across Mac, Windows, and Android for cleanup and formatting. Text goes directly to Google."
         ],
         [
           "Hosted Ollama",
-          "Use your Ollama account to choose a hosted model. Text is processed on Ollama’s servers."
+          "Use your Ollama account on Mac and Windows for a hosted model. Text is processed on Ollama's servers."
         ]
       ]
     }

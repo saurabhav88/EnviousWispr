@@ -4,6 +4,7 @@ import sitemap from "@astrojs/sitemap";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { guides, homeUpdated } from "./src/data/guides.js";
 import { catalog } from "./src/data/site-navigation.js";
 import { updated as comparisonUpdated } from "./src/data/compare.js";
 import cleanupTest from "./public/benchmarks/cleanup-test-2026-12-21.json" with { type: "json" };
@@ -83,7 +84,8 @@ const isFeatureUrl = (url) =>
   url === `${SITE}/customization/` ||
   url === `${SITE}/android/` ||
   url === `${SITE}/windows/` ||
-  url === `${SITE}/meetings/`;
+  url === `${SITE}/meetings/` ||
+  url === `${SITE}/downloads/`;
 
 export default defineConfig({
   site: SITE,
@@ -139,6 +141,11 @@ export default defineConfig({
           [`${SITE}/compare/`, `${SITE}/compare/macwhisper/`].includes(item.url)
         ) {
           item.lastmod = comparisonUpdated;
+          return item;
+        }
+        const guide = Object.values(guides).find((g) => item.url === SITE + g.path);
+        if (guide || item.url === SITE + "/") {
+          item.lastmod = guide?.updated ?? homeUpdated;
           return item;
         }
         if (item.url === `${SITE}/benchmarks/`) {

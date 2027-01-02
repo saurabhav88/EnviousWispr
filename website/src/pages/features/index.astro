@@ -1,6 +1,7 @@
 ---
-// Features directory (#2816), the mock's landing_page.py: loop hero, seven
-// cards, benefits strip after the cards, then the landscape closing.
+// Features directory (#2816), updated for multi-platform parity: 7 core universal
+// features + 5 desktop (Mac · Windows) features, positive platform pills, and
+// multi-platform closing CTAs.
 import FeatureShell from '../../layouts/FeatureShell.astro';
 import '../../styles/features/lips-mascot.css';
 import '../../styles/features/landing.css';
@@ -9,28 +10,45 @@ import SiteIcon from '../../components/SiteIcon.astro';
 import FeatureLoop from '../../components/features/FeatureLoop.astro';
 import CardPreview from '../../components/features/CardPreview.astro';
 import DownloadClosing from '../../components/DownloadClosing.astro';
-import { menuProducts } from '../../data/site-navigation.js';
+import { menuProducts, byPath } from '../../data/site-navigation.js';
+
+const desktopFeatureSlugs = new Set([
+  'file-transcription',
+  'live-preview',
+  'paste-last-dictation',
+  'screen-awareness',
+  'customization',
+]);
+
+const customizationEntry = {
+  ...byPath('/customization/'),
+  cardBenefit: 'Choose your record key or mouse button, pick a chime, and style the recording pill.',
+};
+
+const directoryCards = [...menuProducts, customizationEntry].filter(Boolean);
+
 const benefits = [
   ['customization', 'Free to use', 'No account. No subscription.'],
-  ['privacy', 'Local transcription', 'Your audio stays on your Mac.'],
+  ['privacy', 'Local transcription', 'Your audio stays on your device.'],
   ['dictation', 'AI polished', 'Clearer writing, in your voice.'],
-  ['live-preview', 'Made for Mac', 'Native to Apple Silicon.'],
+  ['live-preview', 'Built native', 'Native apps for Mac, Windows and Android.'],
 ];
 ---
 
 <FeatureShell
   path="/features/"
-  title="Features of EnviousWispr, the free Mac dictation app"
-  description="Dictation, file transcription, dictionary, snippets, live preview and history. One free Mac app that transcribes on your Mac. See each feature in motion."
+  platforms={['mac', 'windows', 'android']}
+  title="Features of EnviousWispr: Private AI Dictation Tools"
+  description="Dictation, screen awareness, file transcription, dictionary, snippets, live preview and history. Free apps for Mac, Windows and Android on your device."
   ogImage="/images/og/features.jpg"
-  ogImageAlt="EnviousWispr features: everything it does, on your Mac"
+  ogImageAlt="EnviousWispr features: free, private dictation across your devices"
 >
   <div class="products-landing">
     <section class="directory-hero wrap" aria-labelledby="directory-title">
       <div class="directory-intro">
         <span class="directory-label"><SiteIcon name="dictation" /> Feature Directory</span>
         <h1 id="directory-title">Everything <br />EnviousWispr<br /><span>can do.</span></h1>
-        <p>Explore dictation, file transcription, and the tools that make EnviousWispr work your way.</p>
+        <p>Core dictation, cleanup, and vocabulary tools wherever you write, plus deep desktop workflows on Mac and Windows.</p>
         <a class="directory-jump" href="#products">Explore the features <span aria-hidden="true">↓</span></a>
       </div>
       <FeatureLoop />
@@ -38,28 +56,36 @@ const benefits = [
     <section class="landing-products wrap" id="products">
       <div class="landing-section-heading">
         <h2>Find your next<br class="mobile-break" /> <span>favorite feature.</span></h2>
-        <p>One app. Built around the way you work.</p>
+        <p>One free, private standard across Mac, Windows, and Android.</p>
       </div>
       <div class="landing-product-grid">
         {
-          menuProducts.map((entry) => (
-            <a class="landing-product-card" href={entry.path} data-slug={entry.slug}>
-              <div class="feature-card-top">
-                <span class="landing-card-icon">
-                  <SiteIcon name={entry.slug} />
-                </span>
-                <span class="feature-explore">
-                  Explore{' '}
-                  <span>
-                    <SiteIcon name="chevron" />
+          directoryCards.map((entry) => {
+            const isDesktop = desktopFeatureSlugs.has(entry.slug);
+            return (
+              <a class="landing-product-card" href={entry.path} data-slug={entry.slug}>
+                <div class="feature-card-top">
+                  <span class="landing-card-icon">
+                    <SiteIcon name={entry.slug} />
                   </span>
-                </span>
-              </div>
-              <h3>{entry.name}</h3>
-              <p>{entry.cardBenefit}</p>
-              <CardPreview kind={entry.slug} />
-            </a>
-          ))
+                  <div class="feature-card-badges">
+                    <span class:list={['feature-platform-pill', { 'is-desktop': isDesktop }]}>
+                      {isDesktop ? 'Mac · Windows' : 'Universal'}
+                    </span>
+                    <span class="feature-explore">
+                      Explore{' '}
+                      <span>
+                        <SiteIcon name="chevron" />
+                      </span>
+                    </span>
+                  </div>
+                </div>
+                <h3>{entry.name}</h3>
+                <p>{entry.cardBenefit}</p>
+                <CardPreview kind={entry.slug} />
+              </a>
+            );
+          })
         }
       </div>
     </section>
@@ -74,6 +100,10 @@ const benefits = [
         ))
       }
     </section>
-    <DownloadClosing description="Free dictation for Mac. Made for the words you want to write." />
+    <DownloadClosing
+      platforms={['mac', 'windows', 'android']}
+      source="features-closing"
+      description="Free dictation for Mac, Windows and Android. Made for the words you want to write."
+    />
   </div>
 </FeatureShell>

@@ -14,8 +14,9 @@ import DownloadClosing from '../../components/DownloadClosing.astro';
 
 <FeatureShell
   path="/features/self-learning-dictionary/"
-  title="Self-Learning Dictionary: EnviousWispr learns as you edit"
-  description="Fix a misheard word in the text EnviousWispr pasted. When it learns your spelling, you can keep the change or undo it from the pill. Free on Mac."
+  platforms={['mac', 'windows', 'android']}
+  title="Self-Learning Dictionary: EnviousWispr Learns Your Edits"
+  description="Fix a misheard word in the text EnviousWispr pasted. It learns your spelling on your device, with an Undo option and local checks across your apps."
   ogImage="/images/og/self-learning-dictionary.jpg"
   ogImageAlt="EnviousWispr Self-Learning Dictionary: fix it once, it remembers"
 >
@@ -23,7 +24,9 @@ import DownloadClosing from '../../components/DownloadClosing.astro';
     kind="self-learning-dictionary"
     label="Self-Learning Dictionary"
     title={'A personal dictionary<br><span class="accent-ink">that builds itself from your edits.</span>'}
-    copy="Edit a misrecognized word in a dictation EnviousWispr just pasted, and it detects the correction entirely on-device. No manual list maintenance, no cloud sync required. It learns your unique vocabulary seamlessly in the background."
+    copy="Edit a misrecognized word in a dictation EnviousWispr just pasted, and it detects the correction entirely on-device. No manual list maintenance, no cloud sync required. It learns your unique vocabulary in the background wherever you write."
+    platforms={['mac', 'windows', 'android']}
+    source="self-learning-hero"
   >
     <FeatureFilm kind="selflearn" />
   </FeatureHero>
@@ -31,15 +34,15 @@ import DownloadClosing from '../../components/DownloadClosing.astro';
     <div class="benefit-copy">
       <span class="eyebrow">Everyday editing</span>
       <h2>Just edit your text<br /><span class="accent-ink">the way you normally would.</span></h2>
-      <p>When EnviousWispr learns a correction, the pill shows the word above “Added to dictionary” or “Updated in dictionary”. A newly learned word appears in Your Words. If you already had the word, the new mishearing joins its entry.</p>
+      <p>When EnviousWispr learns a correction, it saves your spelling to Your Words and attaches new mishearings to existing entries so your dictionary stays up to date automatically.</p>
     </div>
     <div class="benefit-visual">
       <ImportReassurance
         wrap={false}
         items={[
-          { title: 'Time to undo', copy: 'The pill gives you 12 seconds to undo a change. Hover to pause the countdown, or click × to close the pill and keep what it saved.' },
-          { title: 'Marked in your dictionary', copy: 'You can see what was picked up automatically at any time. Words added this way have a small sparkle icon in Your Words, and the Auto-learned filter lets you view just those.' },
-          { title: 'Supported apps', copy: 'It watches for corrections in Mail, your web browser, terminal windows, and web-based apps like WhatsApp. Password fields are never watched.' },
+          { title: 'Time to undo', copy: 'On Mac, the pill gives you 12 seconds to undo a change (hover to pause, or click × to keep). You can also inspect or remove learned entries anytime.' },
+          { title: 'Marked in your dictionary', copy: 'You can see what was picked up automatically at any time. Words added this way are tagged in Your Words so you can filter and review them.' },
+          { title: 'Supported apps', copy: 'It watches for corrections in email, web browsers, chats and everyday editors across Mac, Windows and Android. Password fields are never watched on desktop.' },
         ]}
       />
     </div>
@@ -68,9 +71,15 @@ import DownloadClosing from '../../components/DownloadClosing.astro';
     </div>
   </section>
   <section class="matching-story plain wrap">
-    <h2>Your corrections stay<br /><span class="accent-ink">on your computer.</span></h2>
-    <p>Detecting corrections and checking context happen entirely on your Mac, regardless of your polish settings. Envious Labs never receives the text being watched, the word you fixed, or the mishearing. If you choose cloud polish, your dictation, with any learned words in it, goes directly to your chosen provider under your own account.</p>
-    <a class="story-link" href="/help/self-learning-dictionary/">Read how it works, which apps it watches and how to turn it off <span aria-hidden="true">→</span></a>
+    <h2>Your corrections stay<br /><span class="accent-ink">on your device.</span></h2>
+    <p>Detecting corrections and checking context happen entirely on your device, regardless of your polish settings. Envious Labs never receives the text being watched, the word you fixed, or the mishearing. If you choose cloud polish, your dictation, with any learned words in it, goes directly to your chosen provider under your own account.</p>
+    <p>On Windows, open Dictionary and choose Learn from... to manage how the app learns from edits.</p>
+    <a class="story-link" href="/help/self-learning-dictionary/">Manage learned words on Mac <span aria-hidden="true">→</span></a>
+    <a class="story-link" href="/help/android-dictionary-and-history/#turn-on-self-learning-dictionary">Turn on learning on Android <span aria-hidden="true">→</span></a>
   </section>
-  <DownloadClosing title="The dictation app that actually gets your names and jargon." />
+  <DownloadClosing
+    title="The dictation app that actually gets your names and jargon."
+    platforms={['mac', 'windows', 'android']}
+    source="self-learning-closing"
+  />
 </FeatureShell>

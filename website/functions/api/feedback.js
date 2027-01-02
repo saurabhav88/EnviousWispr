@@ -5,6 +5,7 @@
 import { readLimited } from "../_lib/read-limited.js";
 
 const ALLOWED_ORIGINS = new Set(["https://enviouswispr.com", "http://localhost:4321"]);
+const ALLOWED_PLATFORMS = new Set(["Mac", "Windows", "Android", "iPhone (TestFlight)"]);
 const MAX_EMAIL = 254;
 const MAX_MESSAGE = 5000;
 // The largest valid form is about 35 KB, with every character JSON-escaped.
@@ -44,6 +45,8 @@ export async function onRequestPost(context) {
 
   const email = typeof body?.email === "string" ? body.email.trim() : "";
   const message = typeof body?.message === "string" ? body.message : "";
+  const rawPlatform = typeof body?.platform === "string" ? body.platform.trim() : "";
+  const platform = ALLOWED_PLATFORMS.has(rawPlatform) ? rawPlatform : "";
   if (!email || !message.trim()) {
     return fail("Email and message are required", 400);
   }
@@ -69,6 +72,10 @@ export async function onRequestPost(context) {
     return fail("The human check did not pass. Please try again.", 403);
   }
 
+  const emailText = platform
+    ? `From: ${email}\nPlatform: ${platform}\n\n${message}`
+    : `From: ${email}\n\n${message}`;
+
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -80,7 +87,7 @@ export async function onRequestPost(context) {
       to: "hello@enviouswispr.com",
       reply_to: email,
       subject: `Feedback from ${email}`,
-      text: `From: ${email}\n\n${message}`,
+      text: emailText,
     }),
   });
 

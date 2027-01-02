@@ -3,13 +3,16 @@
 // apps side by side. Rival facts live in src/data/versus/<slug>.js, ours in src/data/versus/ours.js
 // (or ours-android.js when the page data says platform: 'android').
 import DownloadButton from '../features/DownloadButton.astro';
+import WindowsButton from '../WindowsButton.astro';
 import PlayButton from '../PlayButton.astro';
+import OwnDownloadFirst from '../OwnDownloadFirst.astro';
 import RoundVisual from './RoundVisual.astro';
 import VoiceFilm from './VoiceFilm.astro';
 import TestScores from './TestScores.astro';
 import DownloadClosing from '../DownloadClosing.astro';
 import { ours as oursMac } from '../../data/versus/ours.js';
 import { oursAndroid } from '../../data/versus/ours-android.js';
+import { oursWindows } from '../../data/versus/ours-windows.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
 import { getImage } from 'astro:assets';
 import dawn from '../../assets/features/dawn-landscape.png';
@@ -20,7 +23,8 @@ import '../../styles/versus-scenes.css';
 const [day, night] = await Promise.all([dawn, dusk].map((src) => getImage({ src, width: 1500, format: 'webp' })));
 const { data: d } = Astro.props;
 const phone = d.platform === 'android';
-const ours = phone ? oursAndroid : oursMac;
+const win = d.platform === 'windows';
+const ours = phone ? oursAndroid : win ? oursWindows : oursMac;
 const apps = [['ours', 'EnviousWispr', '/favicon.svg'], ['theirs', d.rival.name, d.rival.mark]];
 const rounds = d.rounds.map((r) => {
   if (!ours[r.id]) throw new Error(`versus: no EnviousWispr side for round "${r.id}"`);
@@ -41,7 +45,37 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name}
     </div>
     <div class="vs-answer">
       <h2>The short answer</h2><p>{d.answer}</p>
-      {phone ? <PlayButton source="compare-hero" /> : <DownloadButton source="compare-hero" label={d.downloadLabel ?? 'Try EnviousWispr free'} />}<small>{phone ? 'Android 13+ · 6 GB of memory · No account' : <>macOS 14+ · Apple Silicon · No account · <a href="/windows/">Also for Windows 11</a></>}</small>
+      {
+        phone ? (
+          <PlayButton source="compare-hero" />
+        ) : win ? (
+          <div class="download-choices">
+            <WindowsButton source="compare-hero" />
+            <DownloadButton source="compare-hero" label="Download for Mac" />
+          </div>
+        ) : (
+          <div class="download-choices">
+            <DownloadButton source="compare-hero" label={d.downloadLabel ?? 'Download for Mac'} />
+            <WindowsButton source="compare-hero" />
+            <OwnDownloadFirst />
+          </div>
+        )
+      }
+      <small>
+        {phone ? (
+          'Android 13+ · 6 GB of memory · No account'
+        ) : win ? (
+          <>
+            Windows 11 (64-bit Intel or AMD) · <a href="/">Mac</a> · <a href="/android/">Android</a> ·{' '}
+            <a href="/downloads/">All downloads</a> · No account
+          </>
+        ) : (
+          <>
+            macOS 14+ (Apple Silicon) · <a href="/windows/">Windows 11</a> · <a href="/android/">Android</a> ·{' '}
+            <a href="/downloads/">All downloads</a> · No account
+          </>
+        )}
+      </small>
     </div>
   </header>
 
@@ -85,7 +119,7 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name}
                     {!r.film && <div class="vs-app"><img src={mark} alt="" width="28" height="28" />{name}</div>}
                     <h3>{x.head}</h3>
                     <p set:html={faqAnswerHtml(x.text)} />
-                    {!r.film && <RoundVisual side={x.visual ? 'theirs' : side} id={r.id} mark={side === 'ours' ? '/favicon.svg' : d.rival.mark} visual={x.visual} phone={phone} />}
+                    {!r.film && <RoundVisual side={x.visual ? 'theirs' : side} id={r.id} mark={side === 'ours' ? '/favicon.svg' : d.rival.mark} visual={x.visual} phone={phone} windows={win} />}
                   </div>
                 );
               })}
@@ -141,4 +175,4 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name}
     <div><h2>Sources</h2><p>Published by Envious Labs, maker of EnviousWispr. {d.sources.note} Visuals are illustrative examples, and AI outputs can vary. See <a href="/help/how-we-test-enviouswispr/">how we test</a> or <a href="/benchmarks/">cleanup benchmarks</a>. By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>.</p><p>{d.sources.links.map(([n, u]) => <><a href={u} target="_blank" rel="noopener">{n} ↗</a>{' '}</>)}</p></div>
   </footer>
 </div>
-<DownloadClosing title="Make room for your words." source="compare-closing" android={phone ? 'primary' : 'button'} description={phone ? 'Free, private dictation for Android. No account. No subscription.' : undefined} />
+<DownloadClosing title="Make room for your words." source="compare-closing" platform={win ? 'windows' : undefined} android={phone ? 'primary' : win ? undefined : 'button'} description={phone ? 'Free, private dictation for Android. No account. No subscription.' : win ? 'Free, private dictation for Windows 11. No account. No subscription.' : undefined} />

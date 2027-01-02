@@ -1,92 +1,608 @@
-.compatible-strip {
-  background: var(--bg);
-  min-width: 0;
-  padding: 8px 0 24px;
+/* Founder-approved tactile App keys keyboard (#apps: "Works where you write").
+ * Supports Light Dawn & Dark Twilight themes, 9-column desktop + 5-column mobile
+ * layout, selected-key illumination, EnviousWispr spacebar readout, and reduced motion. */
+
+/* Pinning the inner stage must not make it a scroll anchor. Otherwise
+   WebKit can follow the newly pinned keyboard all the way to the end. */
+#apps { overflow-anchor: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #apps:not([data-enhancement='unavailable'], [data-toured])::after {
+    content: '';
+    display: block;
+    height: clamp(360px, 75svh, 760px);
+  }
+  #apps[data-enhancement='ready']:not([data-toured]) .voicespace {
+    position: sticky;
+  }
 }
-.compatible-viewport {
-  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  padding-block: 5px;
-  scrollbar-width: none;
-  width: 100%;
+
+@media (scripting: none) {
+  #apps:not([data-enhancement])::after { display: none; }
 }
-.compatible-viewport::-webkit-scrollbar {
-  display: none;
-}
-.compatible-viewport:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.compatible-list,
-.compatible-track {
-  display: flex;
-  width: max-content;
-}
-.compatible-list {
-  gap: 12px;
-  list-style: none;
-  margin: 0;
-  padding: 0 12px 0 0;
-}
-.compatible-app {
-  align-items: center;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 24px;
+.atlas-preload { position: absolute; opacity: 0; pointer-events: none; }
+.voicespace {
+  --plate-hi: #fdfcff;
+  --plate-mid: #dad4e9;
+  --plate-low: #cac2df;
+  --plate-edge: #a9a0bf;
+  --key-top: #ffffff;
+  --key-main: #f9f8ff;
+  --key-lower: #f5f2fb;
+  --key-edge: #c2bdd0;
+  --edge-light: #fffeff;
+  --floor: #9f97b2;
+  --keystroke: #ffffff;
+  --markshade: #1e133115;
+  --lift: 0 20px 26px -19px #24154454, 0 35px 56px -34px #51208440;
+
   color: var(--ink);
-  display: flex;
-  flex: none;
-  font-size: 14px;
+  font-family: Jakarta, -apple-system, BlinkMacSystemFont, sans-serif;
+  isolation: isolate;
+  overflow: clip;
+  padding: clamp(44px, 5.8vh, 72px) 0 clamp(46px, 6.6vh, 72px);
+  position: relative;
+  text-align: center;
+}
+
+html[data-theme='dark'] .voicespace {
+  --plate-hi: #736884;
+  --plate-mid: #40394f;
+  --plate-low: #332c41;
+  --plate-edge: #1e192b;
+  --key-top: #494354;
+  --key-main: #34303e;
+  --key-lower: #302b3b;
+  --key-edge: #211c2a;
+  --edge-light: #ffffff33;
+  --floor: #12101b;
+  --keystroke: #564f68;
+  --markshade: #120a2466;
+  --lift: 0 20px 26px -12px #05020bb3, 0 26px 69px -30px #000c;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .voicespace {
+    --plate-hi: #736884;
+    --plate-mid: #40394f;
+    --plate-low: #332c41;
+    --plate-edge: #1e192b;
+    --key-top: #494354;
+    --key-main: #34303e;
+    --key-lower: #302b3b;
+    --key-edge: #211c2a;
+    --edge-light: #ffffff33;
+    --floor: #12101b;
+    --keystroke: #564f68;
+    --markshade: #120a2466;
+    --lift: 0 20px 26px -12px #05020bb3, 0 26px 69px -30px #000c;
+  }
+}
+
+.voicespace::before {
+  background: radial-gradient(ellipse 48% 44% at 50% 66%, #8752e515, transparent);
+  content: '';
+  inset: 20% 1% 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
+.vc-head {
+  margin: 0 auto;
+  max-width: 900px;
+  position: relative;
+  width: 94%;
+}
+
+main #apps .vc-head h2 {
+  color: var(--ink);
+  font: 700 clamp(35px, 3.5vw, 50px) / 1.09 Jakarta, -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.049em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.vc-sub {
+  color: var(--body);
+  font-size: clamp(16px, 1.27vw, 18px);
   font-weight: 500;
-  gap: 9px;
-  min-height: 42px;
-  padding: 9px 16px;
-  white-space: nowrap;
+  letter-spacing: -0.018em;
+  line-height: 1.5;
+  margin: 12px auto 0;
+  text-wrap: balance;
 }
-.compatible-app .app-logo {
+
+.voicespace button {
+  appearance: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.voicespace button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.voicespace .cap {
+  display: grid;
+  isolation: isolate;
+  place-items: center;
+  position: relative;
+  user-select: none;
+}
+
+.voicespace .facet {
+  display: grid;
+  place-items: center;
+  position: absolute;
+}
+
+.voicespace .facet .keymark {
   display: block;
-  flex: none;
-  height: 18px;
+  filter: drop-shadow(0 0.09em 0.09em var(--markshade));
+  height: 50%;
   object-fit: contain;
-  width: 18px;
+  pointer-events: none;
+  position: relative;
+  user-select: none;
+  width: 50%;
+  z-index: 1;
 }
-/* Logos with a separate dark-background version (ChatGPT, Cursor): one shows per theme. */
-.compatible-app .app-logo-dark,
-html[data-theme='dark'] .compatible-app .app-logo-light {
+
+.voicespace .app-face[data-app='figma'] .keymark {
+  height: 55%;
+}
+
+.voicespace .app-face[data-app='chatgpt'] .keymark {
+  height: 66%;
+  width: 66%;
+}
+
+.voicespace .app-face[data-app='cursor'] .keymark {
+  height: 54%;
+  width: 54%;
+}
+
+/* Light/dark icon swap for ChatGPT and Cursor */
+.voicespace .facet .keymark.reverse,
+html[data-theme='dark'] .voicespace .keymark:has(+ .reverse) {
   display: none;
 }
-html[data-theme='dark'] .compatible-app .app-logo-dark {
+
+html[data-theme='dark'] .voicespace .keymark.reverse {
   display: block;
 }
-@media (max-width: 999px), (pointer: coarse) {
-  .compatible-list {
-    padding-inline: 16px;
-  }
-}
-@media (max-width: 999px), (pointer: coarse), (prefers-reduced-motion: reduce) {
-  .compatible-viewport {
-    scrollbar-color: var(--line) transparent;
-    scrollbar-width: thin;
-  }
-}
-@media (max-width: 600px) {
-  .compatible-strip {
-    padding: 8px 0 18px;
-  }
-  .compatible-list {
-    gap: 9px;
-  }
-  .compatible-app {
-    font-size: 13px;
-    padding: 9px 13px;
-  }
-}
+
 @media (prefers-color-scheme: dark) {
-  html:not([data-theme]) .compatible-app .app-logo-light {
+  html:not([data-theme]) .voicespace .keymark:has(+ .reverse) {
     display: none;
   }
-  html:not([data-theme]) .compatible-app .app-logo-dark {
+  html:not([data-theme]) .voicespace .keymark.reverse {
     display: block;
+  }
+}
+
+.voicespace .app-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: translateZ(0);
+}
+.voicespace .app-face.is-away { display: none; }
+.voicespace .facet .keymark.key-tile {
+  aspect-ratio: 1;
+  height: auto;
+  background-image: var(--app-tiles);
+  background-size: 1000% 1000%;
+}
+html[data-theme='light'] .voicespace [data-app='sketch'] .key-tile { filter: brightness(.24); }
+html[data-theme='dark'] .voicespace .key-tile.mono { filter: brightness(0) invert(1); }
+.voicespace .facet { overflow: hidden; }
+.voicespace .apps-motion {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  vertical-align: middle;
+  margin-left: 6px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--body);
+}
+.voicespace .apps-motion:hover { color: var(--accent); }
+.voicespace .apps-motion[hidden],
+.apps-motion[aria-label^="Pause"] .resume,
+.apps-motion[aria-label^="Play"] .pause { display: none; }
+.voicespace .keybed.manual *, .voicespace .keybed.manual *::before { transition: none; }
+
+/* Tactile keyboard chassis & keybed */
+.hardware-demo {
+  container-type: inline-size;
+  margin: 29px auto 0;
+  perspective: 1050px;
+  position: relative;
+  width: min(81%, 820px);
+}
+
+.hardware-demo::before {
+  background: radial-gradient(ellipse at 50% 100%, #59288d42, transparent 70%);
+  border-radius: 18%;
+  content: '';
+  filter: blur(13px);
+  inset: 20% 3% -6%;
+  pointer-events: none;
+  position: absolute;
+}
+
+.tabletop {
+  background:
+    linear-gradient(135deg, var(--plate-hi) -18%, transparent 24%, transparent 68%, var(--plate-hi) 135%),
+    linear-gradient(160deg, var(--plate-mid), var(--plate-hi) 42%, var(--plate-mid) 87%, var(--plate-low));
+  border-radius: 3.75cqw;
+  box-shadow:
+    inset 0 0.21cqw 0.1cqw var(--edge-light),
+    inset 0.095cqw 0 0.1cqw var(--edge-light),
+    inset -0.12cqw -0.14cqw 0.15cqw #31184b33,
+    0 0 0 0.09cqw var(--plate-edge),
+    0 0.31cqw 0.06cqw var(--plate-mid),
+    0 0.52cqw 0.08cqw var(--plate-edge),
+    0 0.75cqw 0.2cqw #2d174426,
+    var(--lift);
+  padding: 1.95cqw 2cqw 2.12cqw;
+  position: relative;
+  transform-origin: 50% 52%;
+}
+
+.keybed {
+  display: grid;
+  gap: 0.76cqw;
+  grid-auto-rows: 9.64cqw;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  position: relative;
+}
+
+.keybed .cap,
+.keybed .space {
+  background: linear-gradient(180deg, var(--plate-edge), var(--floor) 30%, var(--floor) 80%, var(--plate-edge));
+  border-radius: 1.68cqw;
+  box-shadow:
+    0 0.15cqw 0.1cqw var(--edge-light),
+    inset 0 0.21cqw 0.4cqw #140a2380,
+    0 0 0 0.07cqw #32184f36;
+}
+
+.keybed .facet {
+  background: radial-gradient(ellipse at 50% 85%, var(--key-main) 10%, var(--key-lower) 67%, var(--key-top) 98%);
+  border-radius: 1.43cqw;
+  box-shadow:
+    inset 0 0.17cqw 0.2cqw var(--edge-light),
+    inset 0.14cqw 0 0.22cqw var(--edge-light),
+    inset -0.16cqw -0.12cqw 0.17cqw #0d022111,
+    0 0.14cqw 0.08cqw var(--key-main),
+    0 0.6cqw 0.15cqw var(--key-edge),
+    0 0.73cqw 0.19cqw #20103666,
+    0 0.95cqw 0.55cqw -0.15cqw #16042a37;
+  inset: 0.16cqw 0.19cqw 0.85cqw;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0.82, 0.16, 1.28),
+    box-shadow 0.12s;
+}
+
+.keybed .facet::before {
+  background: linear-gradient(115deg, #ffffff14 0%, transparent 47%, #ffffff12 99%);
+  border: 1px solid var(--keystroke);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  position: absolute;
+}
+
+.keybed .cap .facet i {
+  background: var(--accent);
+  border-radius: 1cqw;
+  bottom: 0.52cqw;
+  box-shadow: 0 0 0.66cqw var(--accent);
+  height: 0.29cqw;
+  left: 50%;
+  margin-left: -0.78cqw;
+  opacity: 0;
+  position: absolute;
+  transition: opacity 0.18s;
+  width: 1.56cqw;
+}
+
+.keybed .cap { transition: box-shadow .16s ease; }
+.keybed .cap.is-current {
+  background: var(--accent);
+  box-shadow:
+    0 0.12cqw 0.1cqw var(--edge-light),
+    inset 0 0.21cqw 0.4cqw #1605326e,
+    0 0 1.65cqw #843cff85;
+}
+
+.keybed .cap.is-current .facet {
+  outline: 0;
+}
+
+.keybed .cap.is-current .facet::before {
+  border-color: var(--accent);
+  border-width: max(1px, 0.2cqw);
+  box-shadow: inset 0 0 1.3cqw #823ef026;
+}
+
+.keybed .cap.is-current .facet i {
+  bottom: 0.69cqw;
+  height: 0.34cqw;
+  opacity: 1;
+  width: 1.53cqw;
+}
+
+.keybed .cap.is-current .keymark {
+  margin-top: -0.4cqw;
+}
+
+/* EnviousWispr illuminated spacebar readout */
+.keybed .space {
+  grid-column: 2 / 9;
+  grid-row: 3;
+  position: relative;
+}
+
+.voicespace .output {
+  align-items: center;
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  line-height: 1.25;
+}
+
+.space .output {
+  background: linear-gradient(120deg, #3b2b5e 0%, #211832 19%, #241939 68%, #3c295d 104%);
+  border-radius: 1.41cqw;
+  box-shadow:
+    inset 0 0.17cqw 0.23cqw #fffeff45,
+    inset 0 0 0 0.1cqw #b699ee4a,
+    0 0.4cqw 0.1cqw #1e142f,
+    0 0.64cqw 0.17cqw #0f0a17c9,
+    0 0.78cqw 0.28cqw #2116324f;
+  color: #f6f2ff;
+  font-size: clamp(14px, 2.12cqw, 19px);
+  gap: 1.5cqw;
+  inset: 0.15cqw 0.19cqw 0.78cqw;
+  justify-content: flex-start;
+  letter-spacing: -0.02em;
+  padding: 0 2.4cqw;
+  position: absolute;
+}
+
+.space .output::after {
+  background: linear-gradient(163deg, #ffffff0d 0%, #ffffff05 40%, transparent 40.2%);
+  border-radius: inherit;
+  content: '';
+  inset: 1px;
+  pointer-events: none;
+  position: absolute;
+}
+
+.output .ewmark {
+  filter: drop-shadow(0 0 7px #926bfd59);
+  flex: none;
+  height: 5.05cqw;
+  width: 5.05cqw;
+}
+
+.output .dest {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.space .dest {
+  border-right: 1px solid #b4a3da6b;
+  color: #d2b8ff;
+  line-height: 1.3;
+  padding-right: 1.55cqw;
+}
+
+.output .example {
+  font-size: 1em;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  position: relative;
+  text-align: left;
+  text-wrap: pretty;
+}
+
+.voicespace .example::after {
+  background: none;
+  border-radius: 3px;
+  border-right: 2px solid #bb98ff;
+  content: '';
+  display: inline;
+  height: 1.1em;
+  margin-left: 3px;
+  vertical-align: -0.16em;
+  width: auto;
+}
+
+/* Desktop refinements */
+@media (min-width: 661px) {
+  .hardware-demo {
+    margin-top: 37px;
+    width: min(86%, 802px);
+  }
+  .tabletop {
+    transform: none;
+  }
+  .keybed {
+    grid-auto-rows: 9.18cqw;
+  }
+  .keybed .facet {
+    inset: 0.14cqw 0.21cqw 0.93cqw;
+  }
+  .keybed .cap .facet {
+    box-shadow:
+      inset 0 0.19cqw 0.21cqw var(--edge-light),
+      inset 0.14cqw 0 0.22cqw var(--edge-light),
+      inset -0.16cqw -0.12cqw 0.17cqw #0d022111,
+      0 0.14cqw 0.08cqw var(--key-main),
+      0 0.65cqw 0.12cqw var(--key-edge),
+      0 0.77cqw 0.16cqw #20103650,
+      0 0.93cqw 0.55cqw -0.15cqw #16042a37;
+  }
+  .keybed .cap .keymark {
+    height: 51%;
+    width: 51%;
+  }
+  .keybed .app-face[data-app='chatgpt'] .keymark {
+    height: 68%;
+    width: 68%;
+  }
+}
+
+@media (max-width: 940px) {
+  .hardware-demo {
+    width: 87%;
+  }
+  .space .output {
+    font-size: 2.05cqw;
+  }
+}
+
+@media (max-width: 720px) {
+  .vc-sub {
+    margin-inline: auto;
+    max-width: 35ch;
+  }
+}
+
+/* Mobile 5-column + full-width bottom spacebar layout */
+@media (max-width: 660px) {
+  .voicespace {
+    padding: 39px 0 40px;
+  }
+  main #apps .vc-head h2 {
+    font-size: clamp(26px, 7.9vw, 37px);
+  }
+  .vc-sub {
+    font-size: 15px;
+    margin-top: 10px;
+  }
+  .hardware-demo {
+    margin-top: 20px;
+    perspective: 1300px;
+    width: min(90%, 414px);
+  }
+  .tabletop {
+    border-radius: 6cqw;
+    padding: 3.5cqw 3.5cqw 4.1cqw;
+    transform: none;
+  }
+  .keybed {
+    gap: 1.49cqw;
+    grid-auto-rows: 15.92cqw;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-rows: repeat(4, 15.92cqw) 22cqw;
+  }
+  .keybed .cap,
+  .keybed .space {
+    border-radius: 3.1cqw;
+  }
+  .keybed .facet {
+    border-radius: 2.55cqw;
+    box-shadow:
+      inset 0 0.21cqw 0.29cqw var(--edge-light),
+      0 0.24cqw 0.08cqw var(--key-main),
+      0 1.04cqw 0.12cqw var(--key-edge),
+      0 1.22cqw 0.3cqw #24193388,
+      0 1.52cqw 0.78cqw -0.15cqw #16042a37;
+    inset: 0.38cqw 0.33cqw 1.43cqw;
+  }
+  .keybed .cap.is-current .facet::before {
+    border-width: 1.7px;
+  }
+  .keybed .cap .facet i {
+    bottom: 0.7cqw;
+    height: 0.5cqw;
+    margin-left: -1.5cqw;
+    width: 3cqw;
+  }
+  .keybed .cap.is-current .facet i {
+    bottom: 0.84cqw;
+    height: 0.56cqw;
+    margin-left: -1.45cqw;
+    width: 2.9cqw;
+  }
+  .keybed .space {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    min-height: 0;
+  }
+  .space .output {
+    align-content: center;
+    border-radius: 2.7cqw;
+    box-shadow:
+      inset 0 0.2cqw 0.3cqw #fff3,
+      0 0.5cqw 0.24cqw #1e142f,
+      0 1.03cqw 0.28cqw #0f0a17c9;
+    display: grid;
+    font-size: clamp(13px, 3.92cqw, 16px);
+    gap: 0.5cqw 2.5cqw;
+    grid-template-columns: 10cqw 1fr;
+    grid-template-rows: auto auto;
+    inset: 0.33cqw 0.33cqw 1.4cqw;
+    padding: 1.8cqw 2.7cqw 1.8cqw 3.7cqw;
+  }
+  .space .ewmark {
+    grid-row: 1 / 3;
+    height: 10.25cqw;
+    width: 10.25cqw;
+  }
+  .space .dest {
+    border: 0;
+    font-size: clamp(12px, 3.56cqw, 14px);
+    line-height: 1.15;
+    padding-right: 0;
+    text-align: left;
+  }
+  .space .example {
+    font-size: clamp(13px, 4cqw, 16px);
+    line-height: 1.22;
+  }
+}
+
+@media (max-width: 365px) {
+  .vc-sub {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .space .output {
+    font-size: 12px;
+  }
+  .space .dest {
+    font-size: 11px;
+  }
+  .keybed {
+    grid-template-rows: repeat(4, 15.92cqw) 24cqw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voicespace *,
+  .voicespace *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

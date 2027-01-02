@@ -178,8 +178,10 @@
     events.forEach((e) => window.removeEventListener(e, trigger));
     loadCrisp();
   }
-  events.forEach((e) => window.addEventListener(e, trigger, { once: true, passive: true }));
-  setTimeout(loadCrisp, 5000);
+  if (window.location.pathname !== '/') {
+    events.forEach((e) => window.addEventListener(e, trigger, { once: true, passive: true }));
+    setTimeout(loadCrisp, 5000);
+  }
 
   // Download click tracking with placement attribution. Every on-site button
   // points at the /download doorway (#2953), which records the same download
@@ -216,6 +218,7 @@
       const link = e.target.closest(cfg.selector);
       if (!link) continue;
       const target = new URL(link.href, window.location.href);
+      if (target.pathname === '/downloads/') continue;
       const existingPlacement = cfg.preserveExistingPlacement
         ? target.searchParams.get('placement')
         : null;

@@ -1,6 +1,7 @@
 ---
-// File Transcription (#2816): drag and drop first, engines, real recordings,
-// three reassurances, closing. Copy from the mock's page_content.py.
+// File Transcription (#2816, Mac · Windows): drag and drop first, engines, real
+// recordings, three reassurances, closing. Mac adds synced
+// video playback; both Mac and Windows support audio/video + SRT/VTT export.
 import FeatureShell from '../../layouts/FeatureShell.astro';
 import '../../styles/features/lips-mascot.css';
 import '../../styles/features/file-demo.css';
@@ -14,28 +15,39 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
 
 <FeatureShell
   path="/features/file-transcription/"
-  title="Transcribe audio and video files on your Mac for free"
-  description="Drop a long recording on EnviousWispr and get readable text back. See supported formats, local or cloud cleanup, and measured results on real interviews."
+  platforms={['mac', 'windows']}
+  title="Transcribe Audio and Video Files Free on Mac & Windows"
+  description="Transcribe audio or video files offline on Mac and Windows. Get speaker labels, polish the transcript with AI and export timed subtitles as SRT or WebVTT."
   ogImage="/images/og/file-transcription.jpg"
   ogImageAlt="EnviousWispr file transcription: drop in a recording, get readable text"
 >
   <FeatureHero
     kind="file-transcription"
-    label="File Transcription"
+    label="File Transcription · Mac & Windows"
     title={'A transcript is<br><span class="accent-ink">only the beginning.</span>'}
-    copy="Plenty of tools turn long recordings into text. The harder part is making that text readable. EnviousWispr brings AI polish to long recordings, fully offline and free."
+    copy="Plenty of tools turn long recordings into text. The harder part is making that text readable. EnviousWispr brings AI polish and SRT or WebVTT subtitles to long recordings on Mac and Windows, fully offline and free."
+    platforms={['mac', 'windows']}
+    source="file-transcription-hero"
   >
     <FileDemo />
   </FeatureHero>
-  <p class="scope-note wrap">Offline cleanup uses an installed local model. Cloud polish is also available with your provider account.</p>
+  <p class="scope-note wrap">Offline cleanup uses an installed local model. Cloud polish is also available with your provider account. Mac also includes synced video playback.</p>
   <RecordingDeck />
   <ImportReassurance
     items={[
-      { title: 'Stay close to the original.', copy: 'Compare the original transcript and cleaned words.' },
-      { title: 'Choose your cleanup.', copy: 'Use local AI or your preferred cloud provider. Provider charges may apply.' },
-      { title: 'Put it to work.', copy: 'Copy the result or save a text file for the work ahead.' },
+      { title: 'Stay close to the original.', copy: 'Label each speaker so you can follow the conversation on Mac or Windows.' },
+      { title: 'Choose your cleanup.', copy: 'Use local AI on your computer or your preferred cloud provider. Provider charges may apply.' },
+      { title: 'Put it to work.', copy: 'Copy the result or export plain text, SRT, or WebVTT subtitles for the work ahead.' },
     ]}
   />
-  <FeatureHelpLink href="/help/transcribe-a-file/" label="How to transcribe a file, and which files work" />
-  <DownloadClosing title="Make more of the recordings you keep." />
+  <FeatureHelpLink
+    href="/help/transcribe-a-file/"
+    label="Transcribe a recording"
+    windows="On Windows, open Transcribe a File and drop in your audio or video. Name the speakers, then save the text or export SRT or WebVTT subtitles."
+  />
+  <DownloadClosing
+    title="Make more of the recordings you keep."
+    platforms={['mac', 'windows']}
+    source="file-transcription-closing"
+  />
 </FeatureShell>
