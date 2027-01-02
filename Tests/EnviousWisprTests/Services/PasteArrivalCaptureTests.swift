@@ -1995,4 +1995,170 @@ struct PasteArrivalCaptureTests {
     #expect(read == .unstable)
     #expect(ax.markerRangeCalls == 2, "read before and after the text")
   }
+
+  // MARK: #5791 Antigravity .textMarkers edit-watch fallback
+
+  @Test(
+    "#5791: readable Antigravity AXValue stays on .value even when marker witness saw a positive",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"))
+  func antigravityReadableValueStaysOnValueEvenWithWitnessPositive() async throws {
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("Hi ")]
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("Hi ")]
+    let session = try prepare(
+      bundle: Self.antigravity, patience: PasteRevealPatience(), landingCheckExpected: true)
+    ax.markerReads = [.text("Hi Sarah ")]
+    ax.reads = [.text("Hi Sarah ")]
+    session.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    guard case .captured(let target) = await startEditRequest(session).result() else {
+      Issue.record("expected captured")
+      return
+    }
+    #expect(target.reader == .value)
+    #expect(try await settledVerdict(session) == .found(.sameField))
+  }
+
+  @Test(
+    "#5791: collapsed Antigravity AXValue falls back to .textMarkers in edit-watch, disambiguates duplicates via marker selection, and leaves PASTE_LANDING unchanged",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"))
+  func antigravityCollapsedTextMarkersCaptureAndDuplicates() async throws {
+    // Case A: collapsed "\n" pre- and post-paste with duplicate phrase; AXSelectedTextRange is 0..0 while marker selection is at 7..0.
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("\n")]
+    ax.selectedRange = .range(location: 0, length: 0)
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("thanks ")]
+    ax.markerSelectedRange = .range(location: 7, length: 0)
+    let duplicateSession = try prepare(
+      "thanks ", bundle: Self.antigravity, patience: PasteRevealPatience(),
+      landingCheckExpected: true)
+    let baselineMarkerStringCalls = ax.markerStringCalls
+    #expect(baselineMarkerStringCalls == 1, "marker baseline reuses witness initial read")
+    ax.markerReads = [.text("thanks thanks ")]
+    duplicateSession.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    guard case .captured(let duplicateTarget) = await startEditRequest(duplicateSession).result()
+    else {
+      Issue.record("expected disambiguated .textMarkers capture")
+      return
+    }
+    #expect(duplicateTarget.reader == .textMarkers)
+    #expect(duplicateTarget.anchors == PastedRegionAnchors(before: "thanks ", after: ""))
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(reports.list.map(\.landing) == [.absent])
+    #expect(try await settledVerdict(duplicateSession) == .found(.sameField))
+
+    // Case B: empty "" before paste collapses to "\n" after paste without patience witness.
+    ax.reads = [.text("")]
+    ax.markerReads = [.text("")]
+    ax.markerSelectedRange = .unavailable
+    let emptySession = try prepare(bundle: Self.antigravity)
+    ax.reads = [.text("\n")]
+    ax.markerReads = [.text("Sarah ")]
+    emptySession.commit()
+    guard case .captured(let emptyTarget) = await startEditRequest(emptySession).result() else {
+      Issue.record("expected .textMarkers capture after empty -> newline collapse")
+      return
+    }
+    #expect(emptyTarget.reader == .textMarkers)
+    #expect(emptyTarget.renderedText == "Sarah ")
+    emptySession.cancel()
+  }
+
+  @Test(
+    "#5791: non-markerWitnessApps never invoke .textMarkers reads on collapsed AXTextArea",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"),
+    arguments: [
+      "com.google.Chrome", "com.tinyspeck.slackmacgap", "com.microsoft.VSCode", "notion.id",
+    ])
+  func unlistedAppsStayOffTextMarkersOnNewlineTextArea(bundle: String) async throws {
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("\n")]
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("Sarah ")]
+    let session = try prepare(bundle: bundle, patience: PasteRevealPatience(), landingCheckExpected: true)
+    session.commit()
+    let probe = await startEditRequest(session)
+    scheduler.advance(ms: PastedRegionTiming.arrivalShadowMs)
+    #expect(await probe.result() == .ended(.dictatedTextNotFound))
+    #expect(ax.markerRangeCalls == 0)
+    #expect(ax.markerStringCalls == 0)
+  }
+
+  @Test(
+    "#5791: #5311 superseding prepare preserves marker witness isolation and captures via .textMarkers",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"))
+  func supersedingPreparePreservesMarkerWitnessAndEditWatch() async throws {
+    let patience = PasteRevealPatience()
+    let firstLines = Lines()
+    let secondLines = Lines()
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("\n")]
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("")]
+    let original = try prepare(
+      bundle: Self.antigravity, patience: patience, landingCheckExpected: true,
+      log: { firstLines.list.append($0) })
+    let refreshed = try prepare(
+      bundle: Self.antigravity, patience: patience, landingCheckExpected: true,
+      superseding: original, log: { secondLines.list.append($0) })
+    #expect(original.phase == .finished)
+    ax.markerReads = [.text("Sarah ")]
+    refreshed.commit()
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    guard case .captured(let target) = await startEditRequest(refreshed).result() else {
+      Issue.record("expected .textMarkers capture on refreshed session")
+      return
+    }
+    #expect(target.reader == .textMarkers)
+    scheduler.advance(ms: PasteRevealPatience.capMs)
+    #expect(try await settledVerdict(refreshed) == .found(.sameField))
+    #expect(try witnessRow(secondLines).contains("marker=supplied_verdict"))
+  }
+
+  @Test(
+    "#5791: transient .cannotComplete or exhausted budget in .textMarkers editAttempt retries inside arrivalShadowMs",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"))
+  func transientCannotCompleteAndBudgetExhaustionRetryInTextMarkersFallback() async throws {
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("\n")]
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("")]
+    let session = try prepare(bundle: Self.antigravity)
+    session.commit()
+
+    // 1. Spend remaining budget between readFocusedField's check and budget.admit(field.element).
+    ax.onValueRead = { [scheduler] _ in
+      scheduler.jump(ms: PasteLandingPrepareBudget.defaultMs - 3)
+      scheduler.tickPerNowRead = 1
+    }
+    let probe = await startEditRequest(session)
+    scheduler.tickPerNowRead = 0
+    #expect(probe.outcome == nil)
+
+    // 2. Transient roleRead(.cannotComplete) on next poll retries instead of failing.
+    ax.onValueRead = nil
+    ax.roleError = .cannotComplete
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    #expect(probe.outcome == nil)
+
+    // 3. Transient .textMarkers .failed(.cannotComplete) on next poll retries instead of failing.
+    ax.roleError = nil
+    ax.markerRanges = [.failed(.cannotComplete)]
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    #expect(probe.outcome == nil)
+
+    // 4. Recovery succeeds on the following poll within arrivalShadowMs.
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("Sarah ")]
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    guard case .captured(let target) = await probe.result() else {
+      Issue.record("expected .textMarkers capture after transient failures recovered")
+      return
+    }
+    #expect(target.reader == .textMarkers)
+    session.cancel()
+  }
 }
