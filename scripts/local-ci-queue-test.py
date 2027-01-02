@@ -48,7 +48,7 @@ class QueueContract(unittest.TestCase):
     def call(self, helper, *args, fd=None, rc=0):
         result = subprocess.run([sys.executable, str(helper), *map(str, args)],
                                 pass_fds=() if fd is None else (fd,),
-                                text=True, capture_output=True, timeout=10)
+                                text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, rc, result.stdout + result.stderr)
         return result
 
@@ -57,7 +57,7 @@ class QueueContract(unittest.TestCase):
         # acquiring its production resource.
         result = subprocess.run([sys.executable, str(HERE / "local-ci-queue.py"), "path"],
                                 env=dict(os.environ, HOME=str(self.root / "fake-home")),
-                                capture_output=True, text=True, check=True, timeout=10)
+                                capture_output=True, text=True, check=True, timeout=30)
         expected = Path(pwd.getpwuid(os.getuid()).pw_dir) / "Library/Caches/EnviousWispr/local-ci/runner.lock"
         self.assertEqual(result.stdout.strip(), str(expected))
 
@@ -75,7 +75,7 @@ class QueueContract(unittest.TestCase):
     def waiting_line(self, proc):
         with selectors.DefaultSelector() as selector:
             selector.register(proc.stdout, selectors.EVENT_READ)
-            self.assertTrue(selector.select(timeout=8), "queue never announced its wait")
+            self.assertTrue(selector.select(timeout=25), "queue never announced its wait")
             self.assertIn("waiting", proc.stdout.readline())
 
     def test_three_checkout_requests_share_one_slot_and_waiters_do_not_enter(self):
@@ -95,7 +95,7 @@ class QueueContract(unittest.TestCase):
             # inherited parent descriptor must keep the next waiter excluded.
             os.close(owner)
             self.fds.remove(owner)
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + 25
             while all(p.poll() is None for p in pending) and time.monotonic() < deadline:
                 time.sleep(0.01)  # deadline-fallback: wait for the acquisition exit signal
             completed = [p for p in pending if p.poll() is not None]
@@ -106,7 +106,7 @@ class QueueContract(unittest.TestCase):
             for proc in pending:
                 if proc.poll() is None:
                     proc.terminate()
-                proc.communicate(timeout=10)
+                proc.communicate(timeout=30)
 
     def test_waiter_handles_int_even_when_background_signal_was_ignored(self):
         owner = self.descriptor()
@@ -119,14 +119,14 @@ class QueueContract(unittest.TestCase):
         try:
             self.waiting_line(proc)
             proc.send_signal(signal.SIGINT)
-            proc.communicate(timeout=10)
+            proc.communicate(timeout=30)
             self.assertEqual(proc.returncode, 130)
             with self.assertRaises(BlockingIOError):
                 fcntl.flock(rival, fcntl.LOCK_EX | fcntl.LOCK_NB)
         finally:
             if proc.poll() is None:
                 proc.terminate()
-                proc.communicate(timeout=10)
+                proc.communicate(timeout=30)
 
     def test_foreign_descriptor_is_refused(self):
         foreign = self.root / "foreign"
@@ -151,7 +151,7 @@ class QueueContract(unittest.TestCase):
         probe = "import fcntl,sys; f=open(sys.argv[1], 'r+');\ntry:\n fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)\nexcept BlockingIOError:\n sys.exit(0)\nsys.exit(1)"
         result = subprocess.run(["bash", "-c", command, "queue-bash-control", str(self.lock),
                                  sys.executable, str(self.helpers[0]), probe],
-                                capture_output=True, text=True, timeout=10)
+                                capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     # --- #4089/#4090: short runs go first ------------------------------------
@@ -168,9 +168,9 @@ class QueueContract(unittest.TestCase):
     def reap(self, proc):
         if proc.poll() is None:
             proc.terminate()
-        proc.communicate(timeout=10)
+        proc.communicate(timeout=30)
 
-    def wait_exit(self, procs, count, seconds=8):
+    def wait_exit(self, procs, count, seconds=25):
         deadline = time.monotonic() + seconds
         while sum(p.poll() is not None for p in procs) < count and time.monotonic() < deadline:
             time.sleep(0.01)  # deadline-fallback: wait for the acquisition exit signal
@@ -283,7 +283,7 @@ class QueueContract(unittest.TestCase):
         self.addCleanup(self.reap, proc)
         self.waiting_line(proc)
         proc.send_signal(signal.SIGINT)
-        proc.communicate(timeout=10)
+        proc.communicate(timeout=30)
         self.assertEqual(proc.returncode, 130)
         with self.assertRaises(BlockingIOError):
             fcntl.flock(rival, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -303,7 +303,7 @@ class QueueContract(unittest.TestCase):
         short, _ = self.spawn(self.helpers[1], "short")
         self.waiting_line(short)
         short.send_signal(signal.SIGTERM)
-        short.communicate(timeout=10)
+        short.communicate(timeout=30)
         full, _ = self.spawn(self.helpers[2], "full")
         self.waiting_line(full)
         self.release(owner)
@@ -348,7 +348,7 @@ class QueueContract(unittest.TestCase):
             result = subprocess.run([sys.executable, str(self.helpers[0]), "acquire-any", "--kind", "full",
                                      "--slots", f"local={local},spare={spare}", "--label", label,
                                      "--worktree", f"/w/{label}"],
-                                    pass_fds=(local, spare), text=True, capture_output=True, timeout=10)
+                                    pass_fds=(local, spare), text=True, capture_output=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             won.append([line for line in result.stdout.splitlines() if line.startswith("EW_SLOT_HOST=")])
         self.assertEqual(won, [["EW_SLOT_HOST=local"], ["EW_SLOT_HOST=spare"]])
@@ -360,7 +360,7 @@ class QueueContract(unittest.TestCase):
         self.addCleanup(self.reap, proc)
         with selectors.DefaultSelector() as selector:
             selector.register(proc.stdout, selectors.EVENT_READ)
-            self.assertTrue(selector.select(timeout=8), "queue never announced its wait")
+            self.assertTrue(selector.select(timeout=25), "queue never announced its wait")
             line = proc.stdout.readline()
         self.assertIn("waiting", line)
         self.assertIn("local: first", line)

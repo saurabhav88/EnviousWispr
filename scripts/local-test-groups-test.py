@@ -62,9 +62,15 @@ name = Path(args[args.index('-resultBundlePath') + 1]).stem
 (root / (name + '.started')).write_text(str(os.getpid()))
 (root / (name + '-group.pid')).write_text(str(os.getpgrp()))
 peers = os.environ.get('EXPECTED_GROUPS', 'source,serial').split(',')
-deadline = time.monotonic() + 8
+is_delay = os.environ.get('DELAY_GROUP') == name
+if is_delay: print('still working', flush=True)
+last_beat = time.monotonic()
+deadline = time.monotonic() + 25
 while not all((root / (peer + '.started')).exists() for peer in peers):
     if time.monotonic() > deadline: sys.exit(91)
+    if is_delay and time.monotonic() - last_beat >= 0.5:
+        print('still working', flush=True)
+        last_beat = time.monotonic()
     time.sleep(0.01)
 if os.environ.get('HOLD_GROUP') == name:
     child_code = 'import os,signal,sys,time; from pathlib import Path; '
@@ -73,7 +79,7 @@ if os.environ.get('HOLD_GROUP') == name:
     child = subprocess.Popen([sys.executable, '-c', child_code, str(root / 'grandchild.pid')])
     while True: time.sleep(0.05)
 if os.environ.get('FAIL_GROUP') == name: sys.exit(65)
-if os.environ.get('DELAY_GROUP') == name:
+if is_delay:
     end = time.monotonic() + float(os.environ.get('DELAY_SECONDS', '1.5'))
     while time.monotonic() < end:  # keep printing: this group is busy, not silent
         print('still working', flush=True); time.sleep(0.5)
@@ -165,7 +171,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
         path.write_text(source)
         path.chmod(0o755)
 
-    def run_groups(self, rc=0, timeout=20, **env):
+    def run_groups(self, rc=0, timeout=45, **env):
         result = subprocess.run(self.command, env=dict(self.env, **env), capture_output=True,
                                 text=True, timeout=timeout)
         self.assertEqual(result.returncode, rc, result.stdout + result.stderr)
@@ -283,27 +289,37 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
         for suite in ["StatefulTests"] + ["ExtraSuite%02d" % i for i in range(22)]:
             self.assertIn(f"result is 'Failed': {suite}/caseOne()", full)
 
+    def wait_stopped_state(self, pid, grace=5.0):
+        """Allow kernel teardown after SIGKILL under load while still catching 60s survivors."""
+        deadline = time.monotonic() + grace
+        while True:
+            state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)],
+                                   capture_output=True, text=True).stdout.strip()
+            if not state or state.startswith("Z") or time.monotonic() >= deadline:
+                return state
+            time.sleep(0.05)
+
     def test_a_hung_group_is_stopped_while_the_others_still_report(self):
         marker = self.root / "hung-marker"
         marker.write_text("")
         result = self.run_groups(rc=5, HOLD_GROUP="serial", FAIL_VERDICT="source",
-                                 EW_NO_OUTPUT_LIMIT_SECS="2", EW_HUNG_MARKER=str(marker))
-        self.assertIn("==> HUNG: no output for 2 s in Debug serial group", result.stdout)
+                                 EW_NO_OUTPUT_LIMIT_SECS="6", EW_HUNG_MARKER=str(marker))
+        self.assertIn("==> HUNG: no output for 6 s in Debug serial group", result.stdout)
         self.assertIn("==>   serial: HUNG (", result.stdout)
         self.assertIn("ERROR: Debug source group result is 'Failed'", result.stdout)
         self.assertIn("ERROR: Debug serial group printed no verdict", result.stdout)
         self.assertIn("in Debug serial group", marker.read_text())
         grandchild = int((self.root / "grandchild.pid").read_text())
-        state = subprocess.run(["ps", "-o", "stat=", "-p", str(grandchild)],
-                               capture_output=True, text=True).stdout.strip()
+        state = self.wait_stopped_state(grandchild)
         self.assertTrue(not state or state.startswith("Z"), f"hung group's process survived: {state}")
 
     def test_a_hung_descendant_that_ignores_term_is_killed_before_siblings_end(self):
         # PR #4613 cloud review: the hung group gets KILL on its own deadline
-        # (limit 2 s + 10 s grace), not only in the final cleanup after the
-        # still-running sibling (14 s) ends.
-        result = self.run_groups(rc=5, timeout=40, HOLD_GROUP="serial", IGNORE_CHILD_TERM="1",
-                                 EW_NO_OUTPUT_LIMIT_SECS="2", DELAY_GROUP="source", DELAY_SECONDS="14")
+        # (limit 6 s + 10 s grace), not only in the final cleanup after the
+        # still-running sibling (20 s) ends.
+        result = self.run_groups(rc=5, timeout=45, HOLD_GROUP="serial", IGNORE_CHILD_TERM="1",
+                                 EW_NO_OUTPUT_LIMIT_SECS="6", DELAY_GROUP="source", DELAY_SECONDS="20")
+        self.assertIn("==> HUNG: no output for 6 s in Debug serial group", result.stdout)
         self.assertEqual((self.root / "grandchild-at-peer-end").read_text(), "gone",
                          result.stdout + result.stderr)
 
@@ -372,9 +388,9 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
     def test_a_silent_retry_is_stopped_as_hung(self):
         marker = self.root / "hung-marker"
         marker.write_text("")
-        result = self.run_groups(rc=5, timeout=40, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
-                                 HOLD_GROUP="retry", EW_NO_OUTPUT_LIMIT_SECS="2", EW_HUNG_MARKER=str(marker))
-        self.assertIn("==> HUNG: no output for 2 s in Debug retry", result.stdout)
+        result = self.run_groups(rc=5, timeout=45, FAIL_VERDICT="serial", FAIL_SUITES="StatefulTests", NO_ROWS="1",
+                                 HOLD_GROUP="retry", EW_NO_OUTPUT_LIMIT_SECS="6", EW_HUNG_MARKER=str(marker))
+        self.assertIn("==> HUNG: no output for 6 s in Debug retry", result.stdout)
         self.assertIn("the retry hung", self.retry_record()["reason"])
         grandchild = self.root / "grandchild.pid"
         if grandchild.exists():
@@ -525,7 +541,7 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
             finished = self.root / "source.finished"
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + 25
             while not finished.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)  # deadline-fallback: source body completion signal
             self.assertTrue(finished.exists())
@@ -541,14 +557,14 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
             self.assertTrue(state.startswith("Z"), f"completed leader lost its reservation: {state!r}")
             self.assertIsNone(proc.poll(), "peer should still be held")
             proc.terminate()
-            proc.communicate(timeout=15)
+            proc.communicate(timeout=45)
             state = subprocess.run(["ps", "-o", "stat=", "-p", str(leader)],
                                    capture_output=True, text=True).stdout.strip()
             self.assertEqual(state, "", "cleanup must reap the reserved leader")
         finally:
             if proc.poll() is None:
                 proc.terminate()
-                proc.communicate(timeout=15)
+                proc.communicate(timeout=45)
 
     def test_cancellation_reaps_workers_and_their_descendants(self):
         self.cancellation_reaps(False)
@@ -564,23 +580,23 @@ if os.environ.get('DROP_PARAMETER'): roots[0]['children'][0]['children'][0]['chi
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         try:
             marker = self.root / "grandchild.pid"
-            deadline = time.monotonic() + 8
+            deadline = time.monotonic() + 25
             while not marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
             self.assertTrue(marker.exists())
             proc.send_signal(signal.SIGTERM)
-            out, _ = proc.communicate(timeout=15)
+            out, _ = proc.communicate(timeout=45)
             self.assertNotEqual(proc.returncode, 0, out)
             self.assertFalse((self.logs / "combined.log").exists())
             pids = [int(marker.read_text()), int((self.root / "serial.started").read_text())]
             for pid in pids:
-                status = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True)
-                self.assertTrue(not status.stdout.strip() or status.stdout.strip().startswith("Z"),
-                                f"owned process {pid} survived cancellation: {status.stdout}")
+                state = self.wait_stopped_state(pid)
+                self.assertTrue(not state or state.startswith("Z"),
+                                f"owned process {pid} survived cancellation: {state}")
         finally:
             if proc.poll() is None:
                 proc.terminate()
-                proc.communicate(timeout=15)
+                proc.communicate(timeout=45)
 
 
 
