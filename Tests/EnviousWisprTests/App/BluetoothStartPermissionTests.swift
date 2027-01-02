@@ -240,7 +240,15 @@ struct BluetoothStartPermissionTests {
       #expect(permission.isRevoked == (route != .legacy))
     }
     defer { capture.onStartEnginePhase = nil }
+    let provisional = permission.speakerID.uuidString
     kernel.start(config: .testDefault(), microphoneStartBudget: budget)
+    let take = kernel.currentSessionID.raw.uuidString
+    if route == .prewarm {
+      #expect(
+        capture.speakers == [
+          "register \(provisional)", "prewarm", "register \(take)", "end \(provisional)",
+        ])
+    }
     budget.revokeUnacceptedStart()
     #expect(permission.isRevoked == false)
     try #require(await terminal.wait())
@@ -249,8 +257,6 @@ struct BluetoothStartPermissionTests {
     try #require(capture.offers.count == attempts)
     #expect(capture.offers[0] === (route == .legacy ? nil : permission))
     #expect(capture.offers.dropFirst().allSatisfy { $0 == nil })
-    let take = kernel.currentSessionID.raw.uuidString
-    let provisional = permission.speakerID.uuidString
     let owner = ObjectIdentifier(permission)
     if route == .prewarm {
       #expect(capture.owners == [owner, owner])

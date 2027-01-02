@@ -457,6 +457,7 @@ import os
     let wiring = makeWiring(context: context, deliverPaste: { _ in Self.deliveredResult })
     let outcome = await wiring.deliver("hello", .ordinary)
     #expect(outcome == .pasted)
+    #expect(outcome.wroteNowhere == false, "#5582: a pasted dictation reached the person")
   }
 
   /// #2087. The kept take is HELD, not delivered, and the report must say so.
@@ -487,6 +488,7 @@ import os
     let wiring = makeWiring(context: context, deliverPaste: { _ in Self.clipboardResult })
     let outcome = await wiring.deliver("hello", .ordinary)
     #expect(outcome == .clipboardOnly)
+    #expect(outcome.wroteNowhere == false, "#5582: a clipboard fallback still delivered the words")
   }
 
   @Test("deliver reports clipboardOnly for a copy-to-clipboard-only session")
@@ -3119,11 +3121,13 @@ import os
     let steps = makeSteps()
     steps.casualEnding.casualModeEnabled = true
     var field = ""
+    var fallbackNext = false
     var requests: [PasteDeliveryRequest] = []
     let wiring = makeWiring(
       context: context, steps: steps,
       deliverPaste: { request in
         requests.append(request)
+        if fallbackNext { return Self.clipboardResult }
         var result = Self.deliveredResult
         result.submittedPayload = request.fullStopJoin == nil ? .legacy : .fullStopJoin
         return result
@@ -3165,6 +3169,15 @@ import os
     field += "Thanks "
     steps.casualEnding.casualModeEnabled = false
     #expect(try await dictate("See you.").fullStopJoin == nil)
+
+    // A failed paste ends the previous claim so a later dictation cannot inherit it.
+    steps.casualEnding.casualModeEnabled = true
+    field = ""
+    field = try await dictate("I am running late.").legacyText
+    fallbackNext = true
+    _ = try await dictate("Hold on.")
+    fallbackNext = false
+    #expect(try await dictate("Are you ready?").fullStopJoin == nil)
   }
 
   @Test("A file name at the end is written as shown in Casual mode, and the next dictation does not type it again")
