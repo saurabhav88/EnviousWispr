@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import os
 
 /// The Share extension and the containing app compile this same transfer contract.
 /// An offered file can be claimed once. The importer holds the claim until it finishes reading.
@@ -25,6 +26,8 @@ package struct SharedMediaTransfer: Sendable {
 
     private let directory: URL
     private let descriptor: Int32
+    private let onReleaseForTesting = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(
+      initialState: nil)
 
     fileprivate init(url: URL, displayName: String, directory: URL, descriptor: Int32) {
       self.url = url
@@ -33,9 +36,19 @@ package struct SharedMediaTransfer: Sendable {
       self.descriptor = descriptor
     }
 
+    /// Test-only completion signal invoked after staged directory removal and `descriptor` close.
+    package func observeReleaseForTesting(_ observer: @escaping @Sendable () -> Void) {
+      onReleaseForTesting.withLock { $0 = observer }
+    }
+
     deinit {
       try? FileManager.default.removeItem(at: directory)
       close(descriptor)
+      let observer = onReleaseForTesting.withLock { state -> (@Sendable () -> Void)? in
+        defer { state = nil }
+        return state
+      }
+      observer?()
     }
   }
 
