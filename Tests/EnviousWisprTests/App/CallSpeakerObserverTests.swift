@@ -362,7 +362,7 @@ import os
       deps.muteFollowingEnabled = muteFollowing
       deps.callSources = sources
       // Changes of call settle after one check, so a test need not wait seconds.
-      deps.speakerSessionTiming = (.milliseconds(100), .zero, .milliseconds(500))
+      deps.speakerSessionTiming = (.milliseconds(100), .zero, .milliseconds(50))
       deps.talkerRules = {
         if let rulesGate { for await _ in rulesGate { break } }
         return (rules, rules.rules)
@@ -608,8 +608,8 @@ import os
       await eventually("ready") {
         coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
       }
-      // settle: absence check; the capture loop ticks every 500 ms, so 1.2 s covers two ticks
-      try await Task.sleep(for: .milliseconds(1_200))
+      // settle: absence check; the capture loop ticks every 50 ms, so 200 ms covers four ticks
+      try await Task.sleep(for: .milliseconds(200))
       #expect(capture.calls.withLock { $0 } == copiesAtStop, "no copy after Stop")
       #expect(recorder.events.last == "stop", "nothing sent after the recorder stopped")
       #expect(coordinator.muteState == nil)
@@ -638,8 +638,8 @@ import os
       #expect(!log.observations.isEmpty)
       #expect(log.observations.allSatisfy { $0.speaking == ["Alex Rivera"] })
       let taken = capture.calls.withLock { $0 }
-      // settle: absence check; the capture loop ticks every 500 ms, so 1.2 s covers two ticks
-      try await Task.sleep(for: .milliseconds(1_200))
+      // settle: absence check; the capture loop ticks every 50 ms, so 200 ms covers four ticks
+      try await Task.sleep(for: .milliseconds(200))
       #expect(capture.calls.withLock { $0 } == taken, "no copy after Stop")
     }
 
@@ -702,8 +702,8 @@ import os
       await eventually("copies taken") { capture.calls.withLock { $0 } >= 1 }
       #expect(await coordinator.delete(meetingID: meetingID))
       let taken = capture.calls.withLock { $0 }
-      // settle: absence check; the capture loop ticks every 500 ms, so 1.2 s covers two ticks
-      try await Task.sleep(for: .milliseconds(1_200))
+      // settle: absence check; the capture loop ticks every 50 ms, so 200 ms covers four ticks
+      try await Task.sleep(for: .milliseconds(200))
       #expect(capture.calls.withLock { $0 } == taken)
       #expect(
         !FileManager.default.fileExists(atPath: harness.store.callSpeakersURL(for: meetingID).path))
@@ -725,8 +725,8 @@ import os
       await eventually("ready") {
         coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
       }
-      // settle: absence check; the capture loop ticks every 500 ms, so 1.2 s covers two ticks
-      try await Task.sleep(for: .milliseconds(1_200))
+      // settle: absence check; the capture loop ticks every 50 ms, so 200 ms covers four ticks
+      try await Task.sleep(for: .milliseconds(200))
       #expect(capture.calls.withLock { $0 } == 0)
       #expect(coordinator.phase == .idle)
     }
