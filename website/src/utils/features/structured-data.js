@@ -7,8 +7,18 @@ import { APP_REF, ORG_REF } from '../../data/entities.js';
 
 const SITE = 'https://enviouswispr.com';
 
-export function webPage({ path, name, description, updated }) {
-  return {
+const NON_FEATURE_PATHS = new Set([
+  '/features/',
+  '/windows/',
+  '/android/',
+  '/downloads/',
+  '/meetings/',
+  '/iphone/',
+]);
+
+export function webPage({ path, name, description, updated, about = APP_REF }) {
+  const ref = Array.isArray(about) ? (about.length === 1 ? about[0] : about) : about;
+  const doc = {
     '@context': 'https://schema.org',
     '@type': path === '/features/' ? 'CollectionPage' : 'WebPage',
     name,
@@ -16,9 +26,10 @@ export function webPage({ path, name, description, updated }) {
     url: `${SITE}${path}`,
     dateModified: updated,
     isPartOf: { '@type': 'WebSite', name: 'EnviousWispr', url: `${SITE}/` },
-    about: APP_REF,
     publisher: ORG_REF,
   };
+  if (ref && (!Array.isArray(ref) || ref.length > 0)) doc.about = ref;
+  return doc;
 }
 
 export function breadcrumbs(path, name) {
@@ -31,11 +42,22 @@ export function breadcrumbs(path, name) {
 }
 
 export function featureItemList() {
+  const features = catalog.filter(
+    (entry) =>
+      !NON_FEATURE_PATHS.has(entry.path) &&
+      !entry.nonFeature &&
+      (entry.kind === undefined || entry.kind === 'feature'),
+  );
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: 'EnviousWispr features',
-    itemListElement: catalog.map((entry, i) => ({ '@type': 'ListItem', position: i + 1, name: entry.name, url: `${SITE}${entry.path}` })),
+    itemListElement: features.map((entry, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: entry.name,
+      url: `${SITE}${entry.path}`,
+    })),
   };
 }
 

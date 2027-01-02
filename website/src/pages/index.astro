@@ -3,33 +3,45 @@ import ThemedLayout from '../layouts/ThemedLayout.astro';
 import '../styles/home/index.css';
 import Hero from '../components/home/Hero.astro';
 import CompatibleApps from '../components/home/CompatibleApps.astro';
-import Workflow from '../components/home/Workflow.astro';
-import SpeechEngines from '../components/home/SpeechEngines.astro';
-import Providers from '../components/home/Providers.astro';
+import DevicesShowcase from '../components/home/DevicesShowcase.astro';
 import Cleanup from '../components/home/Cleanup.astro';
+import Workflow from '../components/home/Workflow.astro';
 import UseCases from '../components/home/UseCases.astro';
 import Evidence from '../components/home/Evidence.astro';
 import Comparisons from '../components/home/Comparisons.astro';
 import Founder from '../components/home/Founder.astro';
 import Download from '../components/home/Download.astro';
 import StructuredData from '../components/home/StructuredData.astro';
-import HeroArtPreload from '../components/home/HeroArtPreload.astro';
+
+const title = 'EnviousWispr: Free Dictation App for Mac, Windows and Android';
+const description =
+  'Free, open-source AI dictation for Mac, Windows, and Android. Your audio stays on your device. Polish with EG-1 locally or use your own cloud key.';
 ---
 
 <ThemedLayout
   motionControl
-  title="EnviousWispr: Free Dictation App for Mac, Windows and Android"
-  description="Free, open source dictation app for Mac, Windows and Android. Speech becomes text on your device, even offline. Polish it there too, or use your own cloud provider."
+  title={title}
+  description={description}
   canonicalPath="/"
 >
-  <StructuredData slot="head" />
-  <HeroArtPreload slot="head" />
+  <script slot="head" is:inline>
+    function followModelLink() {
+      if (['#providers', '#engines', '#hood-lanes'].includes(location.hash)) {
+        location.replace('/models/' + location.search + location.hash);
+      }
+    }
+    window.addEventListener('hashchange', followModelLink);
+    followModelLink();
+  </script>
+  <StructuredData slot="head" title={title} description={description} />
   <Hero />
-  <CompatibleApps />
   <Workflow />
-  <SpeechEngines />
-  <Providers />
+  <div class="voice-library">
+    <a href="/models/">Compare speech models and AI polish <span aria-hidden="true">→</span></a>
+  </div>
   <Cleanup />
+  <CompatibleApps />
+  <DevicesShowcase />
   <UseCases />
   <Evidence />
   <Comparisons />
@@ -38,5 +50,85 @@ import HeroArtPreload from '../components/home/HeroArtPreload.astro';
 </ThemedLayout>
 
 <script>
-  import '../scripts/home/index.js';
+  import { createMotionController } from '../scripts/home/motion.js';
+  import { enhance } from '../scripts/home/enhance.js';
+  import { initShell } from '../scripts/home/shell.js';
+  import { initAtmosphere } from '../scripts/home/atmosphere.js';
+
+  function initReveal(motion) {
+    const targets = [...document.querySelectorAll('main > .chapter, [data-reveal]')].filter(
+      // These stories use their scroll position. A timed slide on the outer
+      // section would also move its measurement while the reader is still.
+      (el) => el.id !== 'opening' && el.id !== 'hood' && el.id !== 'polish',
+    );
+    if (!targets.length || motion.reduced.matches || motion.paused || !('IntersectionObserver' in window)) {
+      return;
+    }
+    const vh = window.innerHeight || 900;
+    const pending = targets.filter((el) => el.getBoundingClientRect().top > vh * 0.95);
+    if (!pending.length) return;
+    for (const el of pending) el.classList.add('ew-reveal');
+    document.documentElement.dataset.revealReady = 'true';
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('is-revealed');
+          io.unobserve(entry.target);
+        }
+      },
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.04 },
+    );
+    for (const el of pending) io.observe(el);
+  }
+
+  initShell();
+  try {
+    const motion = createMotionController();
+    for (const canvas of document.querySelectorAll('.hero-atmosphere-canvas')) {
+      initAtmosphere(canvas, motion);
+    }
+    initReveal(motion);
+    const sections = [
+      ['hood', () => import('../scripts/home/voice-story.js')],
+      ['apps', () => import('../scripts/home/apps.js')],
+      ['devices', () => import('../scripts/home/devices.js')],
+      ['polish', () => import('../scripts/home/email-demo.js')],
+      ['people', () => import('../scripts/home/cases.js')],
+      ['story', () => import('../scripts/home/founder.js')],
+    ];
+    // Initialize below-fold demos as the reader approaches. Include everything
+    // above a restored scroll position so a skipped tour can settle once.
+    const loaders = new Map(sections);
+    function activate(root) {
+      const id = root.id;
+      const load = loaders.get(id);
+      if (!load) return;
+      loaders.delete(id);
+      for (const image of root.querySelectorAll('image[data-href]')) {
+        image.setAttribute('href', image.dataset.href);
+      }
+      load()
+        .then((module) => enhance(root, motion, module.init))
+        .catch((error) => {
+          root.setAttribute('data-enhancement', 'unavailable');
+          console.error('Homepage enhancement could not load: ' + id, error);
+        });
+    }
+    const nearby = 'IntersectionObserver' in window && new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        nearby.unobserve(target);
+        activate(target);
+      }
+    }, { rootMargin: '100000px 0px 1000px' });
+    for (const [id] of sections) {
+      const root = document.getElementById(id);
+      if (!root) continue;
+      if (nearby) nearby.observe(root);
+      else activate(root);
+    }
+  } catch (error) {
+    console.error('Homepage motion unavailable; static content remains.', error);
+  }
 </script>

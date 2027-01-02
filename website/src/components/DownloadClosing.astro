@@ -8,8 +8,11 @@ import DownloadButton from './features/DownloadButton.astro';
 import PlayButton from './PlayButton.astro';
 import WindowsButton from './WindowsButton.astro';
 import OwnDownloadFirst from './OwnDownloadFirst.astro';
+import { getPlatform } from '../data/platforms.js';
 import { downloadUrl } from '../data/site-navigation.js';
 import '../styles/download-closing.css';
+
+type PlatformId = 'mac' | 'windows' | 'android' | 'ios';
 
 interface Props {
   title?: string;
@@ -25,6 +28,8 @@ interface Props {
   android?: 'button' | 'link' | 'primary';
   /** The /windows/ page: leads with the Windows download and keeps a quiet Mac link. */
   platform?: 'windows';
+  /** Optional platform list filtered through platforms.js isLive. */
+  platforms?: PlatformId[];
   /** #4432: the small line above the title. */
   kicker?: string;
 }
@@ -35,9 +40,45 @@ const {
   id,
   android = 'link',
   platform,
+  platforms,
   kicker = 'A little more room for your ideas.',
-  description = `Free, private dictation for ${android === 'button' ? 'Mac, Windows and Android' : 'Mac'}. No account. No subscription.`,
+  description,
 } = Astro.props;
+
+const livePlatforms = platforms
+  ? platforms.map((id) => getPlatform(id)).filter((p) => p && p.isLive)
+  : null;
+const liveNames = livePlatforms ? livePlatforms.map((p) => p.name) : [];
+const defaultDescription =
+  liveNames.length > 0
+    ? `Free, private dictation for ${liveNames.length > 1 ? `${liveNames.slice(0, -1).join(', ')} and ${liveNames.at(-1)}` : liveNames[0]}. No account. No subscription.`
+    : `Free, private dictation for ${android === 'button' ? 'Mac, Windows and Android' : 'Mac'}. No account. No subscription.`;
+const resolvedDescription = description ?? defaultDescription;
+
+const allThreeLive =
+  livePlatforms &&
+  livePlatforms.length === 3 &&
+  ['mac', 'windows', 'android'].every((id) => livePlatforms.some((p) => p.id === id));
+
+const macLive = Boolean(getPlatform('mac')?.isLive);
+const windowsLive = Boolean(getPlatform('windows')?.isLive);
+const androidLive = Boolean(getPlatform('android')?.isLive);
+const singlePlatformId = livePlatforms?.length === 1 ? livePlatforms[0].id : platform === 'windows' ? 'windows' : android === 'primary' ? 'android' : null;
+const showWindowsLinks = singlePlatformId === 'windows';
+const showAndroidLinks = singlePlatformId === 'android';
+
+const compatibilityText = livePlatforms
+  ? allThreeLive
+    ? 'macOS 14+ · Apple Silicon · Windows 11 (64-bit Intel or AMD) · Android 13+'
+    : livePlatforms.map((p) => p.requirement).filter(Boolean).join(' · ')
+  : platform === 'windows'
+    ? 'Windows 11 · 64-bit Intel or AMD'
+    : android === 'primary'
+      ? 'Android 13+ · 64-bit · 6 GB memory or more'
+      : android === 'button'
+        ? 'macOS 14+ · Apple Silicon · Windows 11 (64-bit Intel or AMD) · Android 13+'
+        : 'macOS 14+ · Apple Silicon';
+
 const widths = [1086, 2172];
 async function sources(src) {
   const variants = await Promise.all(widths.map((width) => getImage({ src, width, format: 'webp', quality: 82 })));
@@ -53,28 +94,92 @@ const dark = await sources(twilight);
   <div class="download-closing-content">
     <span class="download-closing-kicker">{kicker}</span>
     <h2 id="download-closing-title">{title}{titleAccent && <Fragment><br /><span class="accent-ink">{titleAccent}</span></Fragment>}</h2>
-    <p class="download-closing-description">{description}</p>
+    <p class="download-closing-description">{resolvedDescription}</p>
     {
-      platform === 'windows' ? (
+      livePlatforms ? (
+        livePlatforms.length === 1 ? (
+          livePlatforms[0].id === 'mac' ? (
+            <DownloadButton source={source} class="download-closing-button" />
+          ) : livePlatforms[0].id === 'windows' ? (
+            <WindowsButton source={source} class="download-closing-button" />
+          ) : livePlatforms[0].id === 'android' ? (
+            <PlayButton source={source} class="download-closing-button" label="Get it on Google Play" />
+          ) : null
+        ) : livePlatforms.length > 1 ? (
+          <div class="download-choices download-closing-choices">
+            {livePlatforms.map((item) =>
+              item.id === 'mac' ? (
+                <DownloadButton source={source} class="download-closing-button" />
+              ) : item.id === 'windows' ? (
+                <WindowsButton source={source} class="download-closing-button" />
+              ) : item.id === 'android' ? (
+                <PlayButton source={source} class="download-closing-button" />
+              ) : null,
+            )}
+            <OwnDownloadFirst />
+          </div>
+        ) : null
+      ) : platform === 'windows' ? (
         <WindowsButton source={source} class="download-closing-button" />
       ) : android === 'primary' ? (
         <PlayButton source={source} class="download-closing-button" label="Get it on Google Play" />
       ) : android === 'button' ? (
         <div class="download-choices download-closing-choices">
-          <DownloadButton source={source} class="download-closing-button" />
-          <WindowsButton source={source} class="download-closing-button" />
-          <PlayButton source={source} class="download-closing-button" />
+          {getPlatform('mac')?.isLive && <DownloadButton source={source} class="download-closing-button" />}
+          {getPlatform('windows')?.isLive && <WindowsButton source={source} class="download-closing-button" />}
+          {getPlatform('android')?.isLive && <PlayButton source={source} class="download-closing-button" />}
           <OwnDownloadFirst />
         </div>
       ) : (
         <DownloadButton source={source} class="download-closing-button" />
       )
     }
-    <small class="download-closing-compatibility">
-      {platform === 'windows' ? 'Windows 11 · 64-bit Intel or AMD' : android === 'primary' ? 'Android 13+ · 64-bit · 6 GB memory or more' : android === 'button' ? 'macOS 14+ · Apple Silicon · Windows 11 (64-bit Intel or AMD) · Android 13+' : 'macOS 14+ · Apple Silicon'}
-    </small>
-    {android === 'link' && !platform && <a class="download-closing-android" href="/android/">Also on Android <span aria-hidden="true">→</span></a>}
-    {(android === 'primary' || platform === 'windows') && <a class="download-closing-android" href={downloadUrl} data-download-source={source}>On a Mac? Download for Mac</a>}
+    {compatibilityText && <small class="download-closing-compatibility">{compatibilityText}</small>}
+    {
+      showWindowsLinks ? (
+        <p class="download-closing-platforms">
+          Also on {macLive && <a href={downloadUrl} data-download-source={source}>Mac</a>}
+          {macLive && androidLive && ' and '}
+          {androidLive && <a href="/android/">Android</a>}
+          {(macLive || androidLive) && ' · '}
+          <a href="/downloads/">All downloads <span aria-hidden="true">→</span></a>
+        </p>
+      ) : showAndroidLinks ? (
+        <p class="download-closing-platforms">
+          Also on {windowsLive && <a href="/windows/">Windows</a>}
+          {windowsLive && macLive && ' and '}
+          {macLive && <a href={downloadUrl} data-download-source={source}>Mac</a>}
+          {(windowsLive || macLive) && ' · '}
+          <a href="/downloads/">All downloads <span aria-hidden="true">→</span></a>
+        </p>
+      ) : livePlatforms ? (
+        !livePlatforms.some((item) => item.id === 'android') && (
+          <a class="download-closing-android" href="/downloads/">All downloads <span aria-hidden="true">→</span></a>
+        )
+      ) : (
+        android === 'link' && !platform && <a class="download-closing-android" href="/android/">Also on Android <span aria-hidden="true">→</span></a>
+      )
+    }
     <slot />
   </div>
 </section>
+
+<style>
+  .download-closing-platforms {
+    margin: 14px auto 0;
+    color: var(--closing-body);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.6;
+  }
+  .download-closing-platforms a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 2px;
+    color: var(--closing-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

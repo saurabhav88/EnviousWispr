@@ -1,11 +1,47 @@
 ---
 import { ORG_REF } from '../../data/entities.js';
+import { PLATFORMS } from '../../data/platforms.js';
 import HelpLayout from '../../layouts/HelpLayout.astro';
 import HelpSearch from '../../components/HelpSearch.astro';
 import { HELP_CATEGORIES } from '../../data/help-categories';
 import { getHelpArticles, validateSeeAlso, articlesInCategory, helpIndexUrl, helpUrl } from '../../utils/help';
 
 const SITE = 'https://enviouswispr.com';
+
+const QUICK_START_PLATFORMS = [
+  {
+    id: 'mac',
+    name: 'Mac',
+    status: 'macOS 14+ · Apple Silicon',
+    href: '/help/getting-started/',
+    desc: 'Install the Mac app, allow permissions, and try your first dictation.',
+    isPrerelease: false,
+  },
+  {
+    id: 'windows',
+    name: 'Windows',
+    status: 'Windows 11 · 64-bit',
+    href: '/help/windows/',
+    desc: 'Install on your PC, pick speech and cleanup models, and start dictating.',
+    isPrerelease: false,
+  },
+  {
+    id: 'android',
+    name: 'Android',
+    status: 'Android 13+ · Google Play',
+    href: '/help/android/',
+    desc: 'Set up the floating bubble beside your own keyboard and manage models.',
+    isPrerelease: false,
+  },
+  {
+    id: 'ios',
+    name: 'iPhone',
+    status: PLATFORMS.ios.isLive ? 'iPhone · App Store' : 'Pre-release · TestFlight',
+    href: PLATFORMS.ios.isLive ? PLATFORMS.ios.pageHref : '/help/ios/',
+    desc: 'Set up the dictation keyboard, Allow Full Access, Action button, and privacy.',
+    isPrerelease: !PLATFORMS.ios.isLive,
+  },
+];
 
 const articles = await getHelpArticles();
 await validateSeeAlso(articles);
@@ -57,8 +93,23 @@ const jsonLd = [
       <span>Try</span>
       {EXAMPLES.map((q) => <button type="button" class="help-example" data-help-search-open data-query={q}>{q}</button>)}
     </div>
-    <p class="help-privacy">Search runs in your browser. What you type never leaves your Mac.</p>
+    <p class="help-privacy">Your search query never leaves your device.</p>
   </header>
+
+  <section class="help-quickstart" aria-labelledby="help-quickstart-heading">
+    <h2 class="help-h2 help-h2-top" id="help-quickstart-heading">Start by device</h2>
+    <div class="help-platforms">
+      {QUICK_START_PLATFORMS.map((p) => (
+        <a class="help-platform" href={p.href}>
+          <span class="help-platform-head">
+            <span class="help-platform-name">{p.name}</span>
+            <span class:list={['help-platform-status', { 'is-prerelease': p.isPrerelease }]}>{p.status}</span>
+          </span>
+          <span class="help-platform-desc">{p.desc}</span>
+        </a>
+      ))}
+    </div>
+  </section>
 
   <div class="help-tasks">
     <a class="help-task" href="/help/getting-started/">
@@ -124,6 +175,25 @@ const jsonLd = [
   }
   .help-example:hover { border-color: var(--accent); color: var(--accent); }
   .help-privacy { font-size: 12.5px; color: var(--text-3); margin: 12px 0 0; }
+
+  .help-quickstart { margin-bottom: 18px; }
+  .help-h2-top { margin-top: 0; }
+  .help-platforms { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (max-width: 560px) { .help-platforms { grid-template-columns: 1fr; } }
+  .help-platform {
+    display: grid; gap: 5px; padding: 15px 17px; text-decoration: none;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  }
+  .help-platform:hover { border-color: var(--accent); }
+  .help-platform-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .help-platform-name { font-size: 16px; font-weight: 700; color: var(--text); letter-spacing: -0.01em; }
+  .help-platform-status {
+    font-family: var(--font-mono); font-size: 11px; color: var(--text-3);
+  }
+  .help-platform-status.is-prerelease {
+    color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: var(--radius-pill);
+  }
+  .help-platform-desc { font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
 
   .help-tasks { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   @media (max-width: 720px) { .help-tasks { grid-template-columns: 1fr; } }

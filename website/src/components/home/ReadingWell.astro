@@ -1,0 +1,67 @@
+---
+import Logo from './Logo.astro';
+// Match RainbowLevelMeter's positional spectrum, including the violet endpoint.
+const spectrum = [0xff2a40, 0xff8c00, 0xffd700, 0xadff2f, 0x00fa9a, 0x00ffff, 0x1e90ff, 0x4169e1, 0x8a2be2];
+const bars = Array.from({ length: 24 }, (_, i) => {
+  const t = (i / 23) * (spectrum.length - 1);
+  const a = Math.floor(t);
+  const rgb = [16, 8, 0].map(shift => {
+    const start = (spectrum[a] >> shift) & 255;
+    const end = (spectrum[Math.ceil(t)] >> shift) & 255;
+    return Math.round(start + (end - start) * (t - a));
+  });
+  return 'rgb(' + rgb.join(',') + ')';
+});
+---
+<span class="ew-pill" aria-hidden="true">
+  <span class="recording">
+    <svg class="ew-pill-rail" viewBox="0 0 400 34" fill="currentColor">
+      <text class="clockRead" x="16" y="22" font-family="Menlo, monospace" font-size="13">0:00</text>
+      {bars.map((color, i) => (
+        <rect x={60 + i * 3.5} y="15.88" width="2" height="2.24" rx="1" fill={color} />
+      ))}
+      <text x="384" y="21" font-size="11" text-anchor="end" opacity=".65">LISTENING</text>
+    </svg>
+    <span class="ew-pill-words"></span>
+  </span>
+  <span class="processing"><Logo /> Polishing…</span>
+</span>
+<style>
+  /* 400 points on a 1440-point desktop. Use the screen as the reference
+     even when the hardware stage changes size or zooms to a device. */
+  .ew-pill {
+    position: absolute;
+    width: calc(100% * 400 / 1440);
+    container-type: inline-size;
+    bottom: 14%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+    letter-spacing: 0;
+    font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+    color: #100c19;
+    --well: linear-gradient(110deg, #faf7ff, #fff4ee);
+  }
+  :global(html[data-theme='dark']) .ew-pill { color: #f8f6fc; --well: #111016; }
+  .recording, .processing {
+    display: block;
+    width: 100%;
+    background: var(--well);
+    border-radius: 4cqw;
+    box-shadow: inset 0 0 0 .25cqw color-mix(in srgb, currentColor 21%, transparent), 0 1cqw 4cqw #0b051532;
+  }
+  .ew-pill-rail { display: block; width: 100%; height: auto; font-weight: 600; }
+  .ew-pill-words:not(:empty) {
+    display: block;
+    box-shadow: inset 0 .25cqw color-mix(in srgb, currentColor 10%, transparent);
+    text-align: left;
+    font-size: 3.5cqw;
+    font-weight: 400;
+    line-height: 1.5;
+    padding: 2.75cqw 4cqw 3cqw;
+  }
+  :global(#devices) .ew-pill .processing { display: none; width: fit-content; padding: 1.6cqw 4cqw; margin: auto; align-items: center; gap: 2cqw; border-radius: 99px; font-size: 3.5cqw; }
+  .processing :global(svg) { width: 6cqw; }
+  :global(#devices [data-state='work']) .ew-pill .processing { display: flex; }
+  :global(#devices [data-state='work']) .ew-pill .recording { display: none; }
+</style>

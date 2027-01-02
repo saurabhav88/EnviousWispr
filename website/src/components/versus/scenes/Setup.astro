@@ -2,13 +2,17 @@
 // "How long until your first dictation?" Ours: the installer and the setup list (help/download-and-install).
 // A rival's: v.key when it is already on the Mac, v.steps for a list, v.terminal for a command line.
 import Win from '../Win.astro';
-const { us, v, mark, alt } = Astro.props;
-const list = us ? ['Speech model downloads', 'Microphone and Accessibility allowed', 'Ready to Wispr!'] : v.steps;
+const { us, v, mark, alt, windows = false } = Astro.props;
+const list = us
+  ? windows
+    ? ['Speech and EG-1 models download', 'Microphone allowed', 'Ready to dictate']
+    : ['Speech model downloads', 'Microphone and Accessibility allowed', 'Ready to Wispr!']
+  : v.steps;
 ---
 
 <div class="sc-stage" role="img" aria-label={alt}>
-  {us && <Win title="EnviousWispr" class="is-dmg"><div class="sc-drag"><img class="sc-app" src="/favicon.svg" alt="" width="66" height="66" /><i>→</i><span class="sc-folder"><b>Applications</b></span></div></Win>}
-  {list && <Win title={us ? 'Setup' : v.app}><ul class="sc-layers sc-todo">{list.map((t, n) => <li class="is-step" data-at={n + 1}><i /><b>{t}</b></li>)}</ul></Win>}
+  {us && !windows && <Win title="EnviousWispr" class="is-dmg"><div class="sc-drag"><img class="sc-app" src="/favicon.svg" alt="" width="66" height="66" /><i>→</i><span class="sc-folder"><b>Applications</b></span></div></Win>}
+  {list && <Win title={us ? (windows ? 'EnviousWispr Setup' : 'Setup') : v.app}><ul class="sc-layers sc-todo">{list.map((t, n) => <li class="is-step" data-at={n + 1}><i /><b>{t}</b></li>)}</ul></Win>}
   {v.key && <>
     <Win title="Notes"><p class="sc-text"><span data-at="0" data-until="2">&nbsp;</span><q data-at="2">{v.text}</q><i class="sc-caret" /></p></Win>
     <div class="sc-row">{['F3', 'F4', v.key, 'F6', 'F7'].map((k) => <kbd class:list={{ 'is-mic': k === v.key }}>{k === v.key ? <svg viewBox="0 0 24 24" width="24" height="24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg> : k}</kbd>)}</div>

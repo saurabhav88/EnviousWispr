@@ -1,0 +1,103 @@
+---
+// Screen Awareness (Mac v2.6.5+ & Windows v1.0.1+): "Use what's on screen" matches
+// people, companies, products, file names and code names from the active window,
+// and lays out email greetings and sign-offs. Grounded in content-brand.md §6,
+// help/how-text-gets-pasted-into-your-app.md, and help/what-data-is-collected.md.
+import FeatureShell from '../../layouts/FeatureShell.astro';
+import '../../styles/features/everyday.css';
+import FeatureHero from '../../components/features/FeatureHero.astro';
+import FeatureFilm from '../../components/features/FeatureFilm.astro';
+import ImportReassurance from '../../components/features/ImportReassurance.astro';
+import FeatureFaq from '../../components/features/FeatureFaq.astro';
+import DownloadClosing from '../../components/DownloadClosing.astro';
+import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
+
+const examples = [
+  ['hi kerov', 'Hi Kairav'],
+  ['settings dot json', 'settings.json'],
+  ['max retry count', 'maxRetryCount'],
+  ['hi maya ... best sam', 'Hi Maya,\\n...\\nBest,\\nSam'],
+];
+
+const faq = [
+  {
+    q: 'Does Screen Awareness take screenshots or send my screen to Envious Labs?',
+    a: 'No. EnviousWispr takes no pictures of your screen, reads on your device, and discards what it read after each dictation. Envious Labs never receives text from your screen. If you choose Cloud AI polish, fixed names inside your finished dictated text go to your chosen cloud provider as part of that text.',
+  },
+  {
+    q: 'Which languages and apps work with Screen Awareness?',
+    a: 'Names, file names and code names work in English. Email greeting and sign-off layout works in supported mail apps and webmail such as Gmail in English, German, French and Spanish. On Mac, code names require macOS 15 or later in code editors, Terminal, iTerm2, Claude, Codex or Antigravity (VS Code may need editor.accessibilitySupport set to on).',
+  },
+  {
+    q: 'What does Use what’s on screen require and skip?',
+    a: 'It requires AI Polish to be on, and spelling fixes require automatic paste (plus Accessibility permission on Mac). Password fields, recognized password managers, remote desktop apps, virtual machines and EnviousWispr itself are always skipped, and you can add more Apps to skip under Dictation Settings, Clipboard.',
+  },
+  {
+    q: 'Can a name from my screen be saved to my Dictionary?',
+    a: 'Yes, on Mac when Learn new words is on, at most one fixed name per dictation can be saved to your Dictionary, with an Undo option in the pill. Words already saved in your Dictionary always take priority over what is on screen.',
+  },
+];
+---
+
+<FeatureShell
+  path="/features/screen-awareness/"
+  platforms={['mac', 'windows']}
+  title="Screen Awareness: spell names and code from your window"
+  description="Match names, file names, and code from your active window on Mac and Windows, and lay out emails. Takes no screenshots and drops screen text after."
+  ogImage="/images/og/screen-awareness.jpg"
+  ogImageAlt="EnviousWispr Screen Awareness: spell names, file names and code from your window"
+>
+  <FeatureHero
+    kind="screen-awareness"
+    label="Screen Awareness · Mac & Windows"
+    title={'Spell what is<br><span class="accent-ink">already on your screen.</span>'}
+    copy="Available on Mac and Windows. Use what’s on screen matches people, companies, file names and code symbols from the window you are dictating into, and lays out email greetings and sign-offs automatically."
+    platforms={['mac', 'windows']}
+    source="screen-awareness-hero"
+  >
+    <FeatureFilm kind="screen" />
+  </FeatureHero>
+
+  <section class="benefit wrap reverse">
+    <div class="benefit-copy">
+      <span class="eyebrow">Four kinds of context</span>
+      <h2>Names, files, code<br /><span class="accent-ink">and email layout.</span></h2>
+      <p>Speech models rarely guess unusual spellings on their own. When AI Polish and automatic paste are on, EnviousWispr reads the active window locally so dictated names, file extensions and multi-word identifiers match what you are looking at.</p>
+      <p>In supported mail apps and webmail such as Gmail, opening greetings and closing sign-offs also land on their own lines.</p>
+    </div>
+    <div class="benefit-visual">
+      <div class="say-get" aria-label="Examples matched from the active window">
+        {
+          examples.map(([said, got]) => (
+            <div class="say-get-row">
+              <span class="said">“{said}”</span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span class="got">{got.replace(/\\n/g, ' / ')}</span>
+            </div>
+          ))
+        }
+        <span class="say-get-note">Names, file names and code names apply in English; email layout works in English, German, French and Spanish.</span>
+      </div>
+    </div>
+  </section>
+
+  <ImportReassurance
+    items={[
+      { title: 'No screenshots, dropped after', copy: 'Two small on-device models check your text locally (about 10 ms on an M1 Mac with 8 GB), take no pictures of your screen, and discard the window text as soon as your dictation ends.' },
+      { title: 'Passwords and apps you skip', copy: 'Recognized password boxes, password managers, remote desktops and virtual machines are skipped automatically. Add any app to Apps to skip under Dictation Settings, Clipboard.' },
+      { title: 'Honest limits and cloud polish', copy: 'Code names on Mac need macOS 15+ in supported coding apps. When unsure, your words stay as spoken. If you choose Cloud AI polish, any fixed name inside your finished text goes to your chosen cloud provider.' },
+    ]}
+  />
+
+  <FeatureHelpLink
+    href="/help/how-text-gets-pasted-into-your-app/#use-whats-on-screen-emails-names-file-names-and-code-names"
+    label="Use screen awareness"
+    windows="On Windows, open Dictation Settings, then Clipboard. Turn on Use what’s on screen, automatic paste and AI Polish to match spellings in English."
+  />
+  <FeatureFaq items={faq} />
+  <DownloadClosing
+    title="Write with the context in front of you."
+    platforms={['mac', 'windows']}
+    source="screen-awareness-closing"
+  />
+</FeatureShell>

@@ -301,7 +301,7 @@ dialog {
   padding: 28px;
 }
 dialog::backdrop {
-  background: #0d0818b0;
+  background: rgba(13, 11, 18, 0.74);
 }
 dialog h2 {
   font-size: 30px;
@@ -478,68 +478,65 @@ html[data-motion='paused'] :before {
     margin-top: 12px;
   }
 }
-main > section:not(#opening):where(:not(.download-closing)) h2 {
-  font-size: clamp(42px, 3.65vw, 62px);
+main > section:not(#opening):where(:not(.download-closing)):where(:not(.closing-finale)) h2 {
+  font-size: clamp(34px, 3.8vw, 52px);
   font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
 }
 main > section:not(#opening) .section-heading {
-  align-items: start;
-  gap: 65px;
-  margin-bottom: 42px;
+  align-items: end;
+  gap: 56px;
+  margin-bottom: 44px;
 }
 main > section:not(#opening) .section-heading p:not(.eyebrow) {
-  font-size: 20px;
-  line-height: 1.65;
-  max-width: 600px;
+  font-size: 17px;
+  line-height: 1.6;
+  max-width: 560px;
 }
 .chapter {
-  padding-block: 82px;
+  padding-block: 108px;
 }
 .section-surface {
-  padding-block: 76px;
+  padding-block: 92px;
 }
 .section-heading .text-link {
-  font-size: 16px;
+  font-size: 15px;
 }
 .fine-print,
 .site-footer {
   font-size: 13px;
 }
 @media (max-width: 1190px) {
-  main > section:not(#opening):where(:not(.download-closing)) h2 {
-    font-size: 46px;
+  main > section:not(#opening):where(:not(.download-closing)):where(:not(.closing-finale)) h2 {
+    font-size: 42px;
   }
 }
 @media (max-width: 999px) {
   .chapter,
   .section-surface {
-    padding-block: 55px;
+    padding-block: 76px;
   }
   main > section:not(#opening) .section-heading {
     gap: 18px;
-    margin-bottom: 30px;
+    margin-bottom: 32px;
   }
   main > section:not(#opening) .section-heading p:not(.eyebrow) {
-    font-size: 18px;
+    font-size: 16.5px;
   }
 }
 @media (max-width: 600px) {
   .chapter,
   .section-surface {
-    padding-block: 44px;
+    padding-block: 56px;
   }
-  main > section:not(#opening):where(:not(.download-closing)) h2 {
-    font-size: 37px;
-    line-height: 1.14;
+  main > section:not(#opening):where(:not(.download-closing)):where(:not(.closing-finale)) h2 {
+    font-size: 32px;
+    line-height: 1.1;
   }
   main > section:not(#opening) .section-heading p:not(.eyebrow) {
-    font-size: 17px;
+    font-size: 16px;
   }
-}
-main > section:not(#opening):where(:not(.download-closing)) h2 {
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 1.12;
 }
 .section-heading h2 .accent-ink {
   font-weight: 700;
@@ -655,9 +652,9 @@ main > section:not(#opening):where(:not(.download-closing)) h2 {
 }
 .carousel-side {
   background: var(--card);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border: 1px solid var(--line);
   border-radius: 50%;
-  box-shadow: 0 8px 24px #1a0f2a2e;
+  box-shadow: var(--shadow);
   color: var(--accent);
   cursor: pointer;
   display: grid;
@@ -719,4 +716,25 @@ main > section:not(#opening):where(:not(.download-closing)) h2 {
 #polish:not([data-enhancement='ready']) .polish-count,
 #people:not([data-enhancement='ready']) #case-count {
   visibility: hidden;
+}
+
+/* Scroll-choreographed glide-in: visible by default without JS, under reduced motion, or when paused. */
+html[data-reveal-ready] .ew-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-reveal-ready] .ew-reveal.is-revealed,
+html[data-motion='paused'] .ew-reveal {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-reveal-ready] .ew-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }

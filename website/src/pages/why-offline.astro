@@ -1,8 +1,8 @@
 ---
-// Why Offline (#2816): the cloud scene, works offline, open source, free,
-// local or cloud polishing, what Envious Labs receives. The privacy sentences
-// are the approved copy and match the CLAUDE.md boundary: audio stays on the
-// Mac in either mode; only selected text goes to a chosen cloud provider.
+// Why Offline (#2816): works offline, open-source apps (GPLv3), free, local or
+// cloud polishing, what Envious Labs receives. Matches the CLAUDE.md privacy
+// boundary: audio stays on your device in either mode; only selected text goes
+// to a chosen cloud provider under your own key.
 import FeatureShell from '../layouts/FeatureShell.astro';
 import '../styles/features/lips-mascot.css';
 import '../styles/features/privacy-demo.css';
@@ -14,45 +14,52 @@ import DownloadClosing from '../components/DownloadClosing.astro';
 <FeatureShell
   path="/why-offline/"
   activePage="privacy"
-  title="Why offline dictation: your audio stays on your Mac"
-  description="Your voice never leaves your Mac. See what cloud dictation sends away, what EnviousWispr keeps local, and what goes out only if you pick cloud text polish."
+  platforms={['mac', 'windows', 'android']}
+  title="Why Offline Dictation: Your Audio Stays on Your Device"
+  description="Your audio stays on your device. See what cloud dictation sends away, what EnviousWispr keeps local, and what goes out only if you pick cloud polish."
   ogImage="/images/og/why-offline.jpg"
-  ogImageAlt="EnviousWispr: your voice never leaves your Mac"
+  ogImageAlt="EnviousWispr: your audio stays on your device"
 >
   <FeatureHero
     kind="privacy"
     label="Why Offline?"
-    title={'Dictate on your Mac.<br><span class="accent-ink">Keep your audio there.</span>'}
-    copy="EnviousWispr transcribes on your device and polishes with EG-1 on Mac or EG-1 Micro on Android, with zero audio upload, no account, and no subscription."
+    title={'Dictate anywhere.<br><span class="accent-ink">Keep your audio on your device.</span>'}
+    copy="EnviousWispr transcribes on your device and polishes with EG-1 on Mac and Windows or EG-1 Micro on Android, with zero audio upload, no account, and no subscription."
+    platforms={['mac', 'windows', 'android']}
+    source="why-offline-hero"
   >
     <PrivacyFilm />
   </FeatureHero>
   <section class="offline-simple wrap">
     <div>
       <h2>Works offline.</h2>
-      <p>Download your models once. Then transcribe and polish without an internet connection.</p>
+      <p>Download your models once. Then transcribe and polish without an internet connection on Mac, Windows or Android.</p>
       <a href="/speech-to-text-mac/">How local speech to text works on a Mac →</a>
     </div>
     <div>
-      <h2>Open-source app.</h2>
-      <p>The app’s code is public under GPLv3. You can inspect it or contribute. AI models have their own licenses.</p>
-      <a href="https://github.com/saurabhav88/EnviousWispr">View the code ↗</a>
+      <h2>Open-source apps.</h2>
+      <p>The Mac, Windows and Android apps are open source under GPLv3. You can inspect or build them. EG-1 models have their own free Community Model License.</p>
+      <a href="/downloads/">See source links and downloads →</a>
     </div>
-    <div><h2>Free to use.</h2><p>Dictation, file transcription, meeting notes, and EG-1 AI polishing are all free. No account. No subscription.</p></div>
+    <div><h2>Free to use.</h2><p>Dictation, on-device AI polishing, and desktop meeting notes and file transcription are all free. No account. No subscription.</p></div>
   </section>
   <section class="offline-choice wrap">
     <h2>Local or cloud polishing.<br />You choose.</h2>
-    <p>Your audio stays on your Mac in either mode. The difference is where the text is polished.</p>
+    <p>Your audio stays on your device in either mode. The difference is where the text is polished.</p>
     <div class="provider-options">
-      <div><h3>Local models</h3><p>Your Mac transcribes and polishes the text. After model setup, this works offline.</p></div>
-      <div><h3>Cloud models</h3><p>Your Mac transcribes the audio. Selected text and cleanup context go directly to the provider you choose, using your own account with that provider.</p></div>
+      <div><h3>Local models</h3><p>Your device transcribes and polishes the text. After model setup, this works offline.</p></div>
+      <div><h3>Cloud models</h3><p>Your device transcribes the audio. Selected text and cleanup context go directly to the provider you choose, using your own account with that provider.</p></div>
     </div>
     <small>Cloud providers may charge for usage. Apple Intelligence polishing requires macOS 26+ and availability.</small>
   </section>
   <section class="offline-choice wrap">
     <h2>What does Envious Labs receive?</h2>
-    <p>Basic usage information and error reports. We do not receive your audio, transcripts, polished text or prompts. Your History stays on your Mac.</p>
+    <p>Basic usage information and error reports on desktop (both optional) and limited automatic reports on Android. We do not receive your audio, transcripts, polished text or prompts. Each device keeps its own History locally with no cross-device sync.</p>
     <a class="text-link" href="/privacy-policy/">Read the privacy policy ↗</a>
   </section>
-  <DownloadClosing title="Start using EnviousWispr." />
+  <DownloadClosing
+    title="Start using EnviousWispr."
+    platforms={['mac', 'windows', 'android']}
+    source="why-offline-closing"
+  />
 </FeatureShell>

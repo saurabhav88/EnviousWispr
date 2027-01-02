@@ -1,19 +1,68 @@
 ---
-import DownloadClosing from '../DownloadClosing.astro';
+import Landscape from './Landscape.astro';
+import Logo from './Logo.astro';
+import DownloadButton from '../features/DownloadButton.astro';
+import PlayButton from '../PlayButton.astro';
+import WindowsButton from '../WindowsButton.astro';
+import OwnDownloadFirst from '../OwnDownloadFirst.astro';
+import { getPlatform } from '../../data/platforms.js';
 ---
 
-<DownloadClosing
-  id="download"
-  source="bottom-cta"
-  android="button"
-  description="Free dictation and AI polish, on your Mac, your Windows PC or your Android phone. No account. No subscription."
->
-  <div class="brew-install" id="install">
-    <span>On a Mac? Install with Homebrew.</span>
-    <div>
-      <code>brew install --cask enviouswispr</code>
-      <button class="text-button" id="brew-copy" hidden>Copy</button>
+<section class="closing-finale chapter" id="download" aria-labelledby="download-closing-title">
+  <Landscape id="closing-atmosphere-canvas" closing />
+  <div class="closing-finale-inner wrap">
+    <div class="closing-emblem" aria-hidden="true">
+      <div class="closing-emblem-tile">
+        <Logo animate />
+      </div>
     </div>
-    <small role="status" id="brew-status"></small>
+
+    <h2 id="download-closing-title">Try EnviousWispr for free</h2>
+    <p class="closing-lead">
+      Private dictation and EG-1 AI polish on Mac, Windows, and Android. Free, open source, and
+      yours to keep.
+    </p>
+
+    <div class="download-choices closing-choices">
+      {
+        getPlatform('mac')?.isLive && (
+          <DownloadButton source="bottom-cta" class="button closing-cta-button" />
+        )
+      }
+      {
+        getPlatform('windows')?.isLive && (
+          <WindowsButton source="bottom-cta" class="button closing-cta-button" />
+        )
+      }
+      {
+        getPlatform('android')?.isLive && (
+          <PlayButton source="bottom-cta" class="button closing-cta-button" />
+        )
+      }
+      <OwnDownloadFirst />
+    </div>
+
+    <p class="closing-compatibility">
+      macOS 14+ · Apple Silicon · Windows 11 (64-bit) · Android 13+
+    </p>
+
+    <nav class="closing-platform-strip" aria-label="Platform pages">
+      <a href="/downloads/#mac">Mac</a>
+      <span aria-hidden="true">·</span>
+      <a href="/windows/">Windows</a>
+      <span aria-hidden="true">·</span>
+      <a href="/android/">Android</a>
+      <span aria-hidden="true">·</span>
+      <a href="/downloads/">All downloads</a>
+    </nav>
+
+    <div class="brew-install" id="install">
+      <span>On a Mac? Install with Homebrew.</span>
+      <div>
+        <code>brew install --cask enviouswispr</code>
+        <button class="text-button" id="brew-copy" hidden>Copy</button>
+      </div>
+      <small role="status" id="brew-status"></small>
+    </div>
   </div>
-</DownloadClosing>
+</section>

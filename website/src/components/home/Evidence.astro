@@ -2,137 +2,82 @@
 import { Image } from 'astro:assets';
 import thumbnail from '../../assets/compare/mostly-mac-thumbnail.jpg';
 import proof from '../../data/home/proof.json';
-const evidence = [
+
+const sources = Object.fromEntries(proof.map((item) => [item.key, item]));
+const featured = sources.youtube;
+const arthur = sources['arthur-brs'];
+const comments = [
   {
-    index: 6,
-    name: 'Arthur Brs',
-    kind: 'YouTube video',
-    mark: '▶',
-    video: true,
-    title: '“15 Mac Apps I Can’t Live Without”',
-    note: 'Opens with EnviousWispr · November 21, 2026',
-  },
-  {
-    index: 5,
-    name: 'SlashGear',
-    kind: 'Mac app review',
-    mark: 'S',
-    title: '“The best dictation app, period”',
-    note: 'Jordan Wirth · November 6, 2026',
-  },
-  {
-    index: 1,
+    source: sources['reddit-speed'],
     name: 'u/rbredow',
-    kind: 'r/macapps',
-    mark: 'r/',
-    quote: '“Working very well and consistently for me. Pretty quick too. Nice work.”',
+    quote: 'Working very well and consistently for me. Pretty quick too. Nice work.',
   },
   {
-    index: 2,
+    source: sources['reddit-cleanup'],
     name: 'u/No-Object1384',
-    kind: 'r/macapps',
-    mark: 'r/',
-    quote:
-      '“I’m really genuinely impressed so far in using it (I wrote most of this comment with it), and the fact that this is free is surprising.”',
+    quote: 'I’m really genuinely impressed so far in using it (I wrote most of this comment with it), and the fact that this is free is surprising.',
   },
-  {
-    index: 3,
-    name: 'ifun.de',
-    kind: 'German press',
-    mark: 'if',
-    title: 'Local dictation with AI cleanup.',
-    note: 'A walkthrough of the free Mac app and its local workflow.',
-  },
-  {
-    index: 4,
-    name: 'Apfeltalk',
-    kind: 'German press',
-    mark: 'a',
-    title: 'A closer look at EnviousWispr.',
-    note: 'Features, polishing options and the local dictation experience.',
-  },
+];
+const coverage = [
+  { source: sources.slashgear, title: '“' + sources.slashgear.headline + '”', note: 'Jordan Wirth · November 6, 2026' },
+  { source: arthur, title: '“' + arthur.headline + '”', note: 'EnviousWispr opens the video · November 21, 2026' },
+  { source: sources.ifun, title: 'Local dictation with AI cleanup', note: 'A walkthrough of the free Mac app in German.' },
+  { source: sources.apfeltalk, title: 'A closer look at EnviousWispr', note: 'Mac features and local AI polish options in German.' },
 ];
 ---
 
-<section class="proof section-surface" id="community" aria-labelledby="proof-title">
+<section class="proof" id="community" aria-labelledby="proof-title">
   <div class="wrap">
-    <div class="section-heading">
-      <p class="eyebrow">Real results</p><h2 id="proof-title">
-        Real people. <span class="accent-ink">Real results.</span>
-      </h2><p>
-        Independent reviews, public conversations and press coverage. Read or watch the originals
-        and make up your own mind.
-      </p>
-    </div><p class="proof-hint"><span aria-hidden="true">⇄</span>Swipe for more</p><div
-      class="proof-grid swipe-row"
-      tabindex="0"
-      role="region"
-      aria-label="Independent reviews"
-    >
-      <article class="proof-card proof-feature">
-        <div class="source-line">
-          <span class="source-mark youtube" aria-hidden="true">▶</span><div>
-            Mostly Mac<small>Independent video review</small>
-          </div>
-        </div><h3>Joint #1 in a seven-app comparison.</h3><a
-          class="review-poster"
-          href={proof[0].url}
-          target="_blank"
-          rel="noopener"
-          ><Image
+    <header>
+      <h2 id="proof-title">What people say</h2>
+      <p>Hear from reviewers and people who use EnviousWispr.</p>
+    </header>
+
+    <div class="proof-voices">
+      <article class="proof-feature" data-reveal>
+        <a class="review-poster" href={featured.url} aria-label="Watch the Mostly Mac review on YouTube starting at 6:25">
+          <Image
             src={thumbnail}
-            alt="YouTube thumbnail: 7 Mac dictation apps tested, price meant nothing. EnviousWispr is one of the seven app icons."
+            alt=""
             widths={[480, 800, 1280]}
-            sizes="(max-width:600px) 90vw, 40vw"
+            sizes="(max-width:760px) 92vw, (max-width:1190px) 43vw, 470px"
             width={800}
             format="webp"
             loading="lazy"
-          /><span aria-hidden="true">▶</span><small>Watch the EnviousWispr segment · 6:25</small
-          ></a
-        ><p>
-          Seven Mac dictation apps tested with the same passages. See the app in use and how the
-          reviewer reached the result.
-        </p><div class="review-score">
-          <span><strong>8.5/10</strong> overall</span><span><strong>10/10</strong> for value</span>
-        </div><a class="text-link" href={proof[0].url} target="_blank" rel="noopener"
-          >Open the review on YouTube ↗</a
-        >
-      </article>{
-        evidence.map((item) => (
-          <article class="proof-card">
-            <div class="source-line">
-              <>
-                <span
-                  class:list={['source-mark', { reddit: item.quote, youtube: item.video }]}
-                  aria-hidden="true"
-                >
-                  {item.mark}
-                </span>
-                <div>
-                  {item.name}
-                  <small>{item.kind}</small>
-                </div>
-              </>
-            </div>
-            {item.quote ? (
-              <blockquote>{item.quote}</blockquote>
-            ) : (
-              <Fragment>
-                <h3>{item.title}</h3>
-                <p>{item.note}</p>
-              </Fragment>
-            )}
-            <a class="text-link" href={proof[item.index].url} target="_blank" rel="noopener">
-              {item.video
-                ? 'Watch the EnviousWispr segment'
-                : item.quote
-                  ? 'Read the conversation'
-                  : 'Read the original article'}{' '}
-              ↗
-            </a>
-          </article>
-        ))
-      }
+          />
+          <span><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1.5 14 8 3 14.5Z" /></svg>
+            <b>Watch Mostly Mac on YouTube</b> <small>6:25</small>
+          </span>
+        </a>
+        <h3>{featured.headline}</h3>
+        <p>Mostly Mac tested each app with the same passages.</p>
+        <div class="review-score">
+          <span><strong>8.5/10</strong> overall</span>
+          <span><strong>10/10</strong> for value</span>
+        </div>
+      </article>
+      <div class="proof-comments">
+        {comments.map(({source, name, quote}) => (
+          <figure data-reveal>
+            <blockquote><span>“</span>{quote}<span>”</span></blockquote>
+            <figcaption>
+              <a href={source.url}>
+                <strong>{name}</strong> {source.name} <span aria-hidden="true">↗</span>
+              </a>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
     </div>
+
+    <nav class="proof-coverage" aria-label="More reviews and press coverage">
+      {coverage.map(({source, title, note}) => (
+        <a href={source.url} data-reveal>
+          <strong>{source.name} <span aria-hidden="true">↗</span></strong>
+          <span>{title}</span>
+          <small>{note}</small>
+        </a>
+      ))}
+    </nav>
   </div>
 </section>

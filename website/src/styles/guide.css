@@ -1,0 +1,74 @@
+/* The comparison pages share the site's type, theme tokens and header. */
+.guide {
+  width: min(1056px, 92%);
+  margin: auto;
+  padding-block: clamp(36px, 5vw, 72px) 80px;
+  text-align: center;
+}
+.guide header, .guide section { margin-bottom: clamp(32px, 4vw, 60px); }
+.guide h1 { font-size: clamp(36px, 5vw, 62px); letter-spacing: -.06em; text-wrap: balance; }
+.guide h2 { font-size: clamp(25px, 3vw, 36px); margin-bottom: 22px; text-wrap: balance; }
+.guide h3 { font-size: 17px; letter-spacing: -.025em; font-weight: 700; color: var(--ink); }
+.guide header p, .guide .pv-intro, .guide .study-note {
+  max-width: 62ch;
+  margin: 15px auto 0;
+  text-wrap: pretty;
+}
+.guide a { color: var(--accent); font-size: 15px; font-weight: 600; }
+.guide a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.guide nav { display: flex; flex-wrap: wrap; gap: 10px 28px; justify-content: center; margin-top: 20px; }
+.guide .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(100%); }
+.guide .model-list, .guide .platform-grid {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.guide .model-list li {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1.25fr .6fr 1.1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 17px 24px;
+  text-align: left;
+  color: var(--body);
+}
+.guide .model-list li + li, .guide .platform-grid tbody :is(td, th) { border-top: 1px solid var(--line); }
+.guide .model-list strong { font-size: 14px; color: var(--accent); }
+.guide .model-name span { display: block; font-size: 13px; margin-top: 4px; }
+.guide .model-time { display: flex; align-items: center; justify-content: flex-end; gap: 12px; color: var(--ink); font-weight: 600; }
+.guide .model-time > span:last-child { min-width: 4ch; text-align: right; white-space: nowrap; }
+.guide .wait-track { flex: 1; background: var(--soft); height: 6px; border-radius: 6px; }
+.guide .wait-track span { display: block; background: var(--accent); height: 100%; border-radius: inherit; }
+.guide .study-note { max-width: 90ch; font-size: 13px; margin-bottom: 10px; }
+.guide .platform-grid { border-spacing: 0; max-width: 860px; width: 100%; }
+.guide .platform-grid :is(th,td) { padding: 10px 12px; }
+.guide .platform-grid th:first-child { padding-left: 24px; text-align: left; width: 42%; }
+.guide .platform-grid th { font-weight: 600; }
+.guide .platform-grid thead { background: var(--soft); }
+.guide .feature-mark { color: var(--body); }
+.guide .feature-mark.included { font-weight: 700; color: var(--accent); }
+.guide .platform-story { margin-top: 56px; }
+.guide .platform-story > div { display: grid; text-align: left; gap: 28px; grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; }
+.guide .platform-story p { font-size: 15px; margin-top: 8px; }
+@media (max-width: 850px) {
+  .guide .model-list li { grid-template-columns: 1fr .8fr .8fr; padding: 15px 18px; gap: 8px; font-size: 14px; }
+  .guide .model-name { grid-column: span 2; }
+  .guide .model-list strong { text-align: right; }
+  .guide .platform-story > div { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (max-width: 560px) {
+  .guide { font-size: 15px; }
+  .guide nav { gap: 8px 16px; }
+  .guide .model-list li { font-size: 13px; padding: 14px 12px; grid-template-columns: 1fr .7fr 1fr; }
+  .guide .model-name span, .guide .model-list strong { font-size: 12px; }
+  .guide .model-time { gap: 6px; }
+  .guide .platform-grid, .guide .platform-grid a { font-size: clamp(11px, 3.3vw, 14px); }
+  .guide .platform-grid :is(th,td), .guide .platform-grid th:first-child { padding: 9px 4px; }
+  .guide .platform-grid th:first-child { padding-left: 10px; width: auto; }
+}

@@ -1,200 +1,148 @@
-import cases from '../../data/home/cases.json';
-import { hydrateDemo } from './demo.js';
 import { arrowActive, createCarousel, markArrow } from './carousel.js';
+import { createIntro, introLength } from './portrait-intro.js';
 
 export function init(root, motion, scope) {
-  const viewport = root.querySelector('.case-carousel'),
-    screens = [...root.querySelectorAll('.case-screen')],
-    previews = screens.map((screen) => screen.querySelector('.host-app[tabindex]')),
-    choices = root.querySelector('.audience-choices'),
-    buttons = [...choices.querySelectorAll('button')],
-    tour = root.querySelector('#case-tour'),
-    prev = root.querySelector('#case-prev'),
-    next = root.querySelector('#case-next');
-  // Each lazy image stays paired with its own text; playback never waits for decoding (#2765).
-  const demos = screens.map((screen, i) =>
-    hydrateDemo(screen, cases[i].final, { lang: cases[i].lang || 'en' }),
-  );
-  const phoneSizer = new ResizeObserver((entries) => {
-    for (const { target } of entries)
-      target
-        .closest('.case-screen')
-        .style.setProperty('--phone-well', Math.max(120, target.clientWidth - 22) + 'px');
-  });
-  root.querySelectorAll('.host-keep').forEach((phone) => phoneSizer.observe(phone));
-  scope.defer(() => phoneSizer.disconnect());
-  const announcement = document.createElement('span');
-  announcement.className = 'visually-hidden';
-  announcement.setAttribute('role', 'status');
-  root.append(announcement);
-  let elapsed = 0,
-    auto = true,
-    direction = 1,
-    prepared,
-    clock,
-    hovered = false;
-  function finishExamples() {
-    demos.forEach((demo, i) => demo.set('finished', '', cases[i].final));
-    prepared = undefined;
+  const get = selector => root.querySelector(selector);
+  const viewport = get('.case-carousel');
+  const choices = get('.audience-choices');
+  const buttons = [...choices.querySelectorAll('button')];
+  const scenes = [...viewport.children];
+  const prev = get('#case-prev'), next = get('#case-next'), tour = get('#case-tour');
+  const film = get('.case-intro');
+  const canvas = film.querySelector('canvas');
+  const skip = get('#case-skip');
+  const images = [...choices.querySelectorAll('img')];
+  let intro;
+  const options = { signal: scope.signal };
+  let clock, seen = false, pending = true;
+  let running = false, paused = false, elapsed = 0;
+
+  function controls() {
+    tour.disabled = !intro || motion.paused || motion.reduced.matches;
+    tour.dataset.state = !running ? 'replay' : paused ? 'resume' : 'pause';
+    tour.querySelector('span').textContent = !running ? 'Replay intro' : paused ? 'Resume intro' : 'Pause intro';
   }
-  // Chromium also gives every overflowing scroller a tab stop, and which parts of a preview scroll
-  // depends on the width (Gmail, Docs and clinical notes at 320px), so read them from computed style
-  // and again on resize; offscreen copies opt out, the card in view keeps the browser's default.
-  let innerScrollers = [];
-  function findScrollers() {
-    innerScrollers = previews.map((preview) =>
-      [...preview.querySelectorAll('*')].filter((el) => {
-        const style = getComputedStyle(el);
-        return /auto|scroll/.test(style.overflowX + ' ' + style.overflowY);
-      }),
-    );
+
+  function finish() {
+    pending = running = paused = false;
+    film.hidden = true;
+    choices.inert = viewport.inert = false;
+    if (document.activeElement === skip) tour.focus({preventScroll: true});
+    root.classList.remove('showing-intro');
+    controls();
   }
+
+  function start() {
+    if (!intro || motion.paused || motion.reduced.matches) return;
+    pending = false;
+    running = true;
+    paused = false;
+    elapsed = 0;
+    film.hidden = false;
+    intro.resize();
+    intro.draw(0);
+    choices.inert = viewport.inert = true;
+    root.classList.add('showing-intro');
+    controls();
+    clock.wake({allowFocused: true});
+  }
+
+  function maybeAutoplay() {
+    if (!pending || !seen || !intro) return;
+    // Never hide a control that someone has already reached by keyboard.
+    if (root.contains(document.activeElement)) finish();
+    else start();
+  }
+
   function sync(index) {
-    buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
-    // Each preview is focusable so a keyboard can scroll its text; only the card in view keeps a
-    // tab stop, or Tab walks through nine offscreen cards and drags the rail with it.
-    previews.forEach((preview, i) => (preview.tabIndex = i === index ? 0 : -1));
-    innerScrollers.forEach((list, i) =>
-      list.forEach((el) => (i === index ? el.removeAttribute('tabindex') : (el.tabIndex = -1))),
-    );
+    buttons.forEach((button, i) => {
+      button.setAttribute('aria-pressed', String(i === index));
+      scenes[i].inert = i !== index;
+      scenes[i].classList.toggle('in-view', i === index);
+    });
     const selected = buttons[index];
-    if (choices.scrollWidth > choices.clientWidth) {
-      const left = selected.offsetLeft,
-        right = left + selected.offsetWidth;
-      if (left < choices.scrollLeft) choices.scrollLeft = left;
-      else if (right > choices.scrollLeft + choices.clientWidth)
-        choices.scrollLeft = right - choices.clientWidth;
-    }
-    root.querySelector('#case-count').textContent = `${index + 1} / ${cases.length}`;
+    const left = selected.offsetLeft;
+    if (left < choices.scrollLeft) choices.scrollLeft = left;
+    else if (left + selected.offsetWidth > choices.scrollLeft + choices.clientWidth)
+      choices.scrollLeft = left + selected.offsetWidth - choices.clientWidth;
+    get('#case-count').textContent = (index + 1) + ' / ' + scenes.length;
     markArrow(prev, index === 0);
-    markArrow(next, index === cases.length - 1);
-    tour.textContent = auto ? 'Pause tour' : 'Play tour';
-    tour.disabled = motion.paused || motion.reduced.matches;
-    tour.title = motion.reduced.matches
-      ? 'Reduced motion is enabled'
-      : motion.paused
-        ? 'Page animations are paused'
-        : '';
+    markArrow(next, index === scenes.length - 1);
   }
+
   const carousel = createCarousel(viewport, scope, motion, {
-    onManual() {
-      if (!auto) return;
-      auto = false;
-      elapsed = 5400;
-      finishExamples();
-      tour.textContent = 'Play tour';
-    },
+    onManual: finish,
     onPreview: sync,
-    onSettle(index, { manual, changed }) {
-      if (!changed && !manual && prepared === undefined) {
-        sync(index);
-        return;
-      }
-      const play = auto && prepared === index && !motion.paused && !motion.reduced.matches;
-      finishExamples();
-      elapsed = play ? 0 : 5400;
+    onSettle(index, { manual }) {
       sync(index);
-      render();
-      if (manual) announcement.textContent = cases[index].name + '. ' + cases[index].title;
-      clock?.wake({ allowFocused: auto });
+      if (manual) {
+        const feature = scenes[index].querySelector('.case-feature').textContent.trim();
+        const need = scenes[index].querySelector('.case-need').textContent;
+        get('[role=status]').textContent = [buttons[index].textContent.trim(), feature, need].join('. ');
+      }
     },
   });
-  findScrollers();
-  sync(carousel.index);
-  window.addEventListener(
-    'resize',
-    () => {
-      findScrollers();
-      sync(carousel.index);
-    },
-    { passive: true, signal: scope.signal },
-  );
-  function render() {
-    const index = carousel.index,
-      item = cases[index],
-      speech = index === 1 ? 4800 : 2200;
-    const phase =
-      motion.reduced.matches || motion.paused || elapsed >= speech + 500
-        ? 'finished'
-        : elapsed < speech
-          ? 'listening'
-          : 'processing';
-    const count = Math.min(
-      item.raw.length,
-      Math.max(2, Math.floor((elapsed / (speech * 0.96)) * item.raw.length)),
-    );
-    demos[index].set(phase, item.raw.slice(0, count), item.final, elapsed);
-  }
   buttons.forEach((button, i) => {
     button.disabled = false;
-    button.addEventListener('click', () => carousel.goTo(i, { user: true }), {
-      signal: scope.signal,
-    });
+    button.addEventListener('click', () => carousel.goTo(i, { user: true, instant: true }), options);
   });
-  prev.addEventListener('click', () => arrowActive(prev) && carousel.step(-1, { user: true }), {
-    signal: scope.signal,
+  prev.addEventListener('click', () => arrowActive(prev) && carousel.step(-1, { user: true }), options);
+  next.addEventListener('click', () => arrowActive(next) && carousel.step(1, { user: true }), options);
+  choices.addEventListener('focusin', finish, options);
+  choices.addEventListener('pointerdown', finish, options);
+  skip.addEventListener('click', finish, options);
+  tour.addEventListener('click', () => {
+    if (!running) return start();
+    paused = !paused;
+    controls();
+    if (!paused) clock.wake({allowFocused: true});
+  }, options);
+
+  sync(carousel.index);
+  clock = scope.timeline(film.parentElement, delta => {
+    if (!running || paused) return false;
+    elapsed += delta;
+    if (elapsed >= introLength) {
+      finish();
+      return false;
+    }
+    intro.draw(elapsed);
+    return true;
+  }, reduced => {
+    if (reduced || motion.paused) finish();
+    else controls();
   });
-  next.addEventListener('click', () => arrowActive(next) && carousel.step(1, { user: true }), {
-    signal: scope.signal,
+
+  // Do not start the sequence while only the edge of the section is visible.
+  // A slow or unavailable image leaves the normal selector fully usable.
+  const prepare = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    prepare.disconnect();
+    for (const img of images) img.loading = 'eager';
+    Promise.all(images.map(img => img.decode())).then(() => {
+      if (scope.signal.aborted) return;
+      intro = createIntro(canvas, images);
+      controls();
+      maybeAutoplay();
+    }).catch(() => finish());
+  }, {rootMargin: '600px 0px'});
+  const visible = new IntersectionObserver(([entry]) => {
+    seen = entry.intersectionRatio >= .6;
+    if (!entry.isIntersecting && running) finish();
+    else maybeAutoplay();
+  }, {threshold: [0, .6]});
+  const resize = new ResizeObserver(() => {
+    if (running) {
+      intro.resize();
+      intro.draw(elapsed);
+    }
   });
-  tour.addEventListener(
-    'click',
-    () => {
-      auto = !auto;
-      if (!auto) {
-        elapsed = 5400;
-        finishExamples();
-        if (carousel.moving) carousel.stop();
-      } else elapsed = 0;
-      sync(carousel.index);
-      if (!carousel.moving) render();
-      clock.wake({ allowFocused: auto });
-    },
-    { signal: scope.signal },
-  );
-  viewport.addEventListener(
-    'pointerenter',
-    (event) => {
-      if (event.pointerType === 'mouse') hovered = true;
-    },
-    { signal: scope.signal },
-  );
-  viewport.addEventListener(
-    'pointerleave',
-    (event) => {
-      if (event.pointerType !== 'mouse') return;
-      hovered = false;
-      clock.wake();
-    },
-    { signal: scope.signal },
-  );
-  finishExamples();
-  clock = scope.timeline(
-    root,
-    (delta) => {
-      if (carousel.moving || carousel.interacting) return true;
-      elapsed += delta;
-      render();
-      if (auto && !hovered && elapsed > (carousel.index === 1 ? 8800 : 6200)) {
-        if (carousel.index === cases.length - 1) direction = -1;
-        else if (carousel.index === 0) direction = 1;
-        prepared = carousel.index + direction;
-        demos[prepared].set(
-          'listening',
-          cases[prepared].raw.slice(0, 2),
-          cases[prepared].final,
-        );
-        carousel.goTo(prepared);
-      }
-      return (auto && !hovered) || elapsed < (carousel.index === 1 ? 5300 : 2700);
-    },
-    () => {
-      if (motion.paused || motion.reduced.matches) {
-        elapsed = 5400;
-        finishExamples();
-      }
-      sync(carousel.index);
-      if (!carousel.moving) render();
-    },
-  );
+  prepare.observe(choices);
+  visible.observe(film.parentElement);
+  resize.observe(film.parentElement);
+  scope.defer(() => {
+    prepare.disconnect();
+    visible.disconnect();
+    resize.disconnect();
+  });
 }

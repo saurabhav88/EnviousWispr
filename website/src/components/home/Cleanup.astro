@@ -1,118 +1,114 @@
 ---
-import polish from '../../data/home/polish.json';
-import Icon from './Icon.astro';
-import { renderTokens } from '../../utils/home/text.js';
-const icons = [
-  'person',
-  'wave',
-  'undo',
-  'calendar',
-  'undo',
-  'text',
-  'mail',
-  'list',
-  'document',
-  'text',
-  'smile',
-  'list',
+import Logo from './Logo.astro';
+import icons from '../../data/home/icons.json';
+
+// Static compose controls. Nothing in this illustration can send a message.
+const tools = [
+  ['attach', 'M8 16V6a4 4 0 1 1 8 0v11a6 6 0 1 1-12 0V7m4 9a2 2 0 1 0 4 0V6'],
+  ['link', 'M9 7H7a5 5 0 0 0 0 10h2m6 0h2a5 5 0 0 0 0-10h-2M8 12h8'],
+  ['smile', icons.smile],
+  ['drive', 'M9 3h6l7 12-3 6H5l-3-6zM2 15h20M5 21 15 3M9 3l10 18'],
+  ['image', 'M3 3h18v18H3zM3 18l5-6 3 3 4-5 6 8M8 8h.1'],
+  ['lock', icons.lock],
+  ['pen', 'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4'],
+  ['more', 'M12 5v.5M12 12v.5M12 19v.5'],
+  ['trash', 'M4 6h16M9 3h6M6 6v15h12V6m-8 4v7m4-7v7'],
 ];
+
+// Pair the margin notes with the line they explain. On a phone they sit below it.
+const notes = [
+  { id: 'words', label: 'Custom words', from: 'Seersha', to: 'Saoirse', hint: 'On your device, EnviousWispr checks names against your dictionary.' },
+  { id: 'fill', label: 'Filler words', from: 'um', remove: true, hint: 'EnviousWispr removes the hesitation after the greeting.' },
+  { id: 'fix', label: 'Self-corrections', from: 'Thursday', to: 'Friday', hint: 'You changed your mind. AI polish keeps the day you settled on.' },
+  { id: 'time', label: 'Numbers, dates & times', from: 'nine thirty AM', to: '9:30 AM', hint: 'You say the time in words. EnviousWispr writes it in digits.' },
+  { id: 'start', label: 'False starts', from: 'I was going to…', remove: true, hint: 'AI polish drops the unfinished thought before your question.' },
+  { id: 'punct', label: 'Punctuation & capitals', from: 'can you…', to: 'Can you…?', hint: 'Your question starts with a capital and ends with a question mark.' },
+  { id: 'list', label: 'Spoken lists', from: 'first, then, finally', to: 'bullets', hint: 'The three things you asked for become a bulleted list.' },
+  { id: 'sound', label: 'Sound-alikes', from: 'pear', to: 'pair', hint: 'The words “of headphones” help AI polish choose “pair” over “pear.”' },
+  { id: 'para', label: 'Paragraphs', from: 'new thought', to: 'new line', hint: 'The request for a shot list gets its own paragraph.' },
+  { id: 'mail', label: 'Emails, links & phone numbers', from: 'jo at example dot com', hint: 'Say the address out loud and EnviousWispr formats it for you.' },
+  { id: 'emoji', label: 'Spoken emoji', from: 'thumbs up emoji', to: '👍', hint: 'With spoken emoji enabled, saying “thumbs up emoji” adds 👍.' },
+  { id: 'snippet', label: 'Snippets', from: 'backslash my signature', hint: 'Alex saved a sign-off as a snippet. Three words insert it in full.' },
+];
+const spoken = 'hi Seersha um Thursday actually Friday works for the shoot let’s meet at nine thirty AM I was going to can you bring three things first your camera then a pear of headphones and finally a tripod please send the shot list to jo at example dot com thanks for helping out thumbs up emoji backslash my signature';
 ---
 
 <section class="polish chapter" id="polish" aria-labelledby="polish-title">
   <div id="features" aria-hidden="true"></div>
-  <div class="wrap">
-    <div class="polish-panel">
-      <div class="polish-head">
-        <div class="polish-head-copy">
-          <p class="eyebrow">The cleanup engine</p>
-          <h2 id="polish-title">
-            Built to handle nuances, stumbles, <span class="accent-ink"
-              >and everyday formatting.</span
-            >
-          </h2>
-        </div>
-        <div class="polish-head-aside">
-          <p class="polish-lead">
-            Real speech is full of pauses, false starts, and spoken lists. Local rules and our
-            custom EG-1 AI polish models turn spoken thoughts into clear writing, scoring up to
-            96.8% on our public English benchmark.
-          </p>
-          <a class="text-link" href="/benchmarks/"
-            >See public EG-1 benchmark results ↗</a
-          >
+  <div class="email-stage">
+    <div class="email-intro">
+      <h2 id="polish-title">How EnviousWispr polishes your words</h2>
+      <p>Watch 12 edits turn a spoken draft into an email you can send.</p>
+    </div>
+    <figure class="email-sheet" aria-label="Gmail draft to Saoirse about Friday’s photo shoot with 12 cleanup edits">
+      <div class="paper" aria-hidden="true">
+        <div class="compose-tools">
+          <span class="compose-send">Send<span></span></span>
+          <span class="compose-format">Aa</span>
+          {tools.map(([name, d]) => (
+            <svg class={'tool-' + name} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d={d} />
+            </svg>
+          ))}
         </div>
       </div>
-      <div class="polish-explorer">
-        <div class="polish-dots" id="polish-dots" role="group" aria-label="Pick a kind of cleanup">
-          {
-            polish.chips.map((chip, i) => (
-              <button
-                type="button"
-                class:list={['polish-dot', { 'is-current': i === 0 }]}
-                data-index={i}
-                aria-label={chip.name}
-                aria-current={i === 0 ? 'true' : 'false'}
-                disabled
-              >
-                <>
-                  <Icon name={icons[i]} />
-                  <span>{chip.name}</span>
-                </>
-              </button>
-            ))
-          }
+      <div class="paperhead" aria-hidden="true">
+        <div class="compose-title">
+          <img width="20" height="16" alt="" src="/app-logos/gmail.svg" />
+          <span class="medium">New Message</span>
+          <svg viewBox="0 0 80 16" width="80" height="16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M2 13h10M34 13 45 2M39 2h6v6M34 7v6h6M68 3l10 10M68 13 78 3" />
+          </svg>
         </div>
-        <div class="carousel-frame">
-          <button type="button" class="carousel-side is-prev" id="polish-prev" disabled aria-label="Previous kind of cleanup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
-          <div class="home-carousel polish-carousel" tabindex="0" role="region" aria-label="Cleanup examples">
-            {polish.chips.map((chip, i) => (
-              <article class="polish-card" aria-labelledby={`polish-name-${i}`}>
-                <div class="polish-card-head">
-                  <div class="polish-card-title-row">
-                    <Icon name={icons[i]} />
-                    <h3 class="polish-card-title" id={`polish-name-${i}`}>{chip.name}</h3>
-                    <span class:list={['polish-where', `is-${chip.where}`]}>{chip.where === 'mac' ? 'On your Mac' : 'With AI polish'}</span>
-                  </div>
-                  <p class="polish-card-note">{chip.note}</p>
-                </div>
-                <div class="polish-compare">
-                  <div class="polish-side">
-                    <span class="polish-side-label">You say</span>
-                    <p class="polish-raw is-live" lang={chip.lang || 'en'} set:html={renderTokens(chip.raw)} />
-                  </div>
-                  <div class="polish-arrow" aria-hidden="true"><span>→</span></div>
-                  <div class="polish-side polish-side-out">
-                    <span class="polish-side-label">Your finished text</span>
-                    <p class="polish-out" lang={chip.lang || 'en'} set:html={renderTokens(chip.out)} />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-          <button type="button" class="carousel-side is-next" id="polish-next" disabled aria-label="Next kind of cleanup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+        <div class="compose-to">
+          To
+          <span class="compose-chip"><span>S</span>Saoirse<svg width="13" height="13" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6"><path d="M2 2l10 10M12 2 2 12" /></svg></span>
+          <span class="compose-cc">Cc &nbsp;Bcc</span>
         </div>
-        <div class="polish-nav">
-          <p class="polish-count" id="polish-count">1 of {polish.chips.length}</p>
-          <p class="polish-hint"><span aria-hidden="true">⇄</span>Swipe for more examples</p>
-        </div>
-      </div><div class="polish-guards" id="polish-guards">
-        <p class="polish-guards-heading">What each one means</p>
-        <div class="polish-guard-row" id="polish-guard-notes">
-          {
-            polish.guards.map((guard) => (
-              <details class="polish-guard">
-                <>
-                  <summary class="polish-guard-name">
-                    <span>{guard.name}</span>
-                    <i class="polish-guard-mark" aria-hidden="true" />
-                  </summary>
-                  <p class="polish-guard-note">{guard.note}</p>
-                </>
-              </details>
-            ))
-          }
+        <div class="compose-subject">
+          Friday’s photo shoot
+          <span class="readout">
+            <Logo />
+            <span class="meter">{Array.from({ length: 21 }, () => <i />)}</span>
+            <span class="count">12 edits</span>
+          </span>
         </div>
       </div>
+      <div class="original" aria-hidden="true">{spoken}</div>
+      <div class="block greeting">Hi <span data-edit="words">Saoirse</span>, <del data-edit="fill" aria-hidden="true">um</del></div>
+      <div class="block when">
+        <del data-edit="fix" aria-hidden="true">Thursday, actually</del> <span data-edit="fix">Friday</span> works for the shoot. <span class="sentence">Let’s meet at <span data-edit="time">9:30 AM</span>.</span>
+      </div>
+      <div class="block ask">
+        <del data-edit="start" aria-hidden="true">I was going to…</del> <span data-edit="punct">C</span>an you bring three things<span data-edit="punct">?</span>
+      </div>
+      <ul class="block packing" role="list">
+        <li><span class="bullet" data-edit="list" aria-hidden="true">•</span>Your camera</li>
+        <li><span class="bullet" data-edit="list" aria-hidden="true">•</span>A <span data-edit="sound">pair</span> of headphones</li>
+        <li><span class="bullet" data-edit="list" aria-hidden="true">•</span>A tripod</li>
+      </ul>
+      <div class="block contact">
+        <span class="break" aria-hidden="true" data-edit="para">¶</span>Please send the shot list to <span data-edit="mail">jo@example.com</span>.
+      </div>
+      <div class="block thanks">Thanks for helping out! <span data-edit="emoji">👍</span></div>
+      <div class="block sign"><span data-edit="snippet">See you soon,<br />Alex</span></div>
+      {notes.map(({ id, label, from, to, remove, hint }, i) => (
+        <button type="button" class:list={['margin-note', (i < 10 ? i % 2 : id === 'emoji') ? 'right' : 'left']}
+          data-id={id} data-hint={hint} aria-pressed="false" disabled
+          style={`--row:${id === 'snippet' ? 8 : 2 + Math.floor(i / 2)}`}>
+          <span class="kind">{label}</span>
+          <span class="example">
+            {remove ? <s>{from}</s> : <span>{from}</span>}
+            {to && <><span class="arrow" aria-hidden="true">→</span><strong>{to}</strong></>}
+          </span>
+        </button>
+      ))}
+      <svg class="guides" fill="none" aria-hidden="true"></svg>
+    </figure>
+    <div class="email-hint" role="status"></div>
+    <div class="email-links">
+      <a href="/models/#providers">How cleanup works</a>
+      <a href="/benchmarks/">EG-1 test results</a>
     </div>
   </div>
 </section>

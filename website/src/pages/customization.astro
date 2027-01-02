@@ -1,6 +1,6 @@
 ---
-// Make it yours (#2816): the recording pill in its three designs, the full
-// start and stop sound library, and any key as the record key.
+// Make it yours (#2816, Mac · Windows): the recording pill in its three designs,
+// the twelve start and stop chimes, and choosing your record key or mouse button.
 import FeatureShell from '../layouts/FeatureShell.astro';
 import FeatureHero from '../components/features/FeatureHero.astro';
 import PillShowcase from '../components/features/PillShowcase.astro';
@@ -13,21 +13,43 @@ import '../styles/features/customization.css';
 <FeatureShell
   path="/customization/"
   activePage="customization"
-  title="Make it yours: keybinds, sounds and the recording pill"
-  description="Pick your record key, choose from twelve start and stop sounds, and decide how the recording pill looks and where it sits. Small settings, big comfort."
+  platforms={['mac', 'windows']}
+  title="Make It Yours: Shortcuts, Sounds & Pill on Mac & Windows"
+  description="Pick your record key or mouse button, choose from twelve start and stop chimes, and customize the recording pill on Mac and Windows. Free, private."
   ogImage="/images/og/customization.jpg"
-  ogImageAlt="EnviousWispr customization: make dictation feel like yours"
+  ogImageAlt="EnviousWispr customization: make dictation feel like yours on Mac and Windows"
 >
   <FeatureHero
     kind="customization"
-    label="Make it yours"
+    label="Make it yours · Mac & Windows"
     title={'Make dictation<br><span class="accent-ink">feel like yours.</span>'}
-    copy="Choose how dictation looks, sounds and fits into your habits. A small recording view. Familiar shortcuts. A chime that tells you it’s time to speak."
+    copy="Choose how dictation looks, sounds and triggers on Mac and Windows. A small recording view. Familiar shortcuts or a mouse side button. A chime that tells you it’s time to speak."
+    platforms={['mac', 'windows']}
+    source="customization-hero"
   >
     <PillShowcase />
   </FeatureHero>
 
-  <section class="sound-story wrap">
+  <section class="access-story wrap" id="accessibility" aria-labelledby="access-heading">
+    <h2 id="access-heading">Dictation with a screen reader</h2>
+    <dl>
+      <div>
+        <dt>Mac</dt>
+        <dd>VoiceOver announces when recording starts and ends. If a notice stays on screen, you can reach its buttons from the EnviousWispr menu in the menu bar.</dd>
+      </div>
+      <div>
+        <dt>Windows</dt>
+        <dd>When you set dictation to stop after a pause, your screen reader can read the number of seconds you’ve chosen. Adjust it to suit your speaking pace.</dd>
+      </div>
+      <div>
+        <dt>Android</dt>
+        <dd>With TalkBack, move to “EnviousWispr dictation” and double-tap to start. The expanded controls let you check the timer, stop or cancel.</dd>
+      </div>
+    </dl>
+    <p>On Mac and Windows, you can also <a href="#chimes">choose recording sounds</a> or <a href="#record-key">change your shortcut</a>.</p>
+  </section>
+
+  <section class="sound-story wrap" id="chimes">
     <div class="sound-copy">
       <span class="eyebrow">A little reassurance</span>
       <h2>Hear when it starts.<br />Know when it’s done.</h2>
@@ -37,15 +59,19 @@ import '../styles/features/customization.css';
     <SoundSamples />
   </section>
 
-  <section class="shortcuts-story wrap">
+  <section class="shortcuts-story wrap" id="record-key">
     <KeyPicker />
     <div class="shortcuts-copy">
       <span class="eyebrow">Your key, your call</span>
       <h2>Any key can be<br />your record key.</h2>
-      <p>A key on its own, a key with modifiers, or the Globe key. Pick the one your hand already rests on, hold it, and talk. Tap a key to see it take the job.</p>
-      <small>The right Option key is the default. Change it in Settings, Keybinds. Cancel (Escape) and Add a word (Control Shift W) have keybinds of their own on the same page.</small>
+      <p>Pick the key your hand already rests on, hold it, and talk. On Mac, use any modifier key or the Globe key (tap a key here to see it take the job). On Windows 11, hold Ctrl + Win, pick your own shortcut, or assign a mouse side button in Keybinds.</p>
+      <small>Right Option is the default on Mac, and Ctrl + Win is the default on Windows. Change them anytime in Settings, Keybinds.</small>
     </div>
   </section>
 
-  <DownloadClosing title="Make dictation feel like yours." />
+  <DownloadClosing
+    title="Make dictation feel like yours."
+    platforms={['mac', 'windows']}
+    source="customization-closing"
+  />
 </FeatureShell>

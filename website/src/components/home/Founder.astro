@@ -1,8 +1,7 @@
 ---
-import { Image } from 'astro:assets';
 import poster from '../../assets/home/founder.png';
 import { getImage } from 'astro:assets';
-const image = await getImage({ src: poster, width: 420, format: 'webp' });
+const image = await getImage({ src: poster, width: 356, format: 'webp' });
 ---
 
 <section class="founder wrap chapter" id="story">
@@ -12,6 +11,7 @@ const image = await getImage({ src: poster, width: 420, format: 'webp' });
       muted
       loop
       playsinline
+      loading="lazy"
       preload="none"
       poster={image.src}
       width="210"
@@ -19,15 +19,11 @@ const image = await getImage({ src: poster, width: 420, format: 'webp' });
       aria-label="Chibi Saurabh bowing in namaste"
       ><source data-src="/home/founder.webm" type="video/webm" /></video
     >
-  </div><div>
-    <p class="eyebrow">A personal thank-you</p><h2>More than a<br />personal project.</h2><p>
-      This started with my own typing bottleneck and a small project I wanted to use myself. It has
-      now grown to thousands of downloads, and that means more to me than I expected.
-    </p><p>
-      Thank you to everyone who has tried EnviousWispr, reported a problem, suggested an improvement
-      or shared it with a friend. Your feedback and continued support keep shaping the app.
-    </p><p>
-      I use it every day. I hope it gives you more room to think, create and get on with your day.
-    </p><p class="signature">Saurabh <span>Founder, Envious Labs</span></p>
   </div>
+  <h2>More than a personal project</h2>
+  <div class="founder-note">
+    <p>I built EnviousWispr because I could think faster than I could type. I still use it every day.</p>
+    <p>Thank you for trying it, telling me what went wrong and sharing it with friends. Your feedback keeps shaping the app. I hope it gives you a little more room to think and create.</p>
+  </div>
+  <p class="signature">Saurabh <span>Founder, Envious Labs</span></p>
 </section>

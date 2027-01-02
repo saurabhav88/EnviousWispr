@@ -1,77 +1,48 @@
 ---
-import examples from '../../data/home/hero.json';
-import { downloadUrl } from '../../data/home/site.js';
-import { heroArt } from '../../utils/home/hero-art.js';
-import AppDemo from './AppDemo.astro';
-import PlayButton from '../PlayButton.astro';
-import WindowsButton from '../WindowsButton.astro';
-import OwnDownloadFirst from '../OwnDownloadFirst.astro';
-const art = await heroArt();
-const sources = [art.light, art.dark];
+import Landscape from './Landscape.astro';
+const pillars = [
+  { value: 'Free', label: 'No account, no subscription' },
+  { value: 'Open source', label: 'GPLv3 licensed, open on GitHub' },
+  { value: 'Private', label: 'Your voice stays on your device' },
+  { value: 'Fast', label: '0.2\u00A0s transcription in our Mac test' },
+];
 ---
 
-<section class="screen-hero" id="opening" data-phase="finished" aria-labelledby="hero-title">
-  <div
-    class="screen-hero-art"
-    aria-hidden="true"
-    style={sources
-      .map((group, i) =>
-        group
-          .map(
-            (image, k) =>
-              '--hero-' + (i === 0 ? 'light' : 'dark') + '-' + k + ':url(' + image.src + ')',
-          )
-          .join(';'),
-      )
-      .join(';')}
-  >
-  </div><div class="screen-hero-shade" aria-hidden="true"></div>
-  <div class="screen-hero-content wrap">
-    <div class="screen-hero-copy">
-      <h1 id="hero-title">Talk naturally.<br />Capture perfectly.</h1><p
-        class="screen-hero-category"
-      >
-        Free, private AI dictation for Mac, Windows and Android.
-      </p><p class="screen-hero-description">
-        Turn spoken thoughts into polished text in the apps you already use. Your voice stays on your device, powered by our own EG-1 and EG-1 Micro AI polish models.
-      </p><div class="download-choices screen-hero-choices">
-        <a class="button screen-hero-download" href={downloadUrl} data-download-source="hero"
-          >Download free for Mac <span aria-hidden="true">↓</span></a
-        ><WindowsButton source="hero" class="button screen-hero-download" /><PlayButton source="hero" class="button screen-hero-download" /><OwnDownloadFirst />
-      </div><p class="screen-hero-values">
-        <strong>Free and open source.</strong><span>No account. No subscription.</span>
-      </p><p class="screen-hero-compatibility">
-        Mac: macOS 14+ · Apple Silicon (M1 or later)<br /><a href="/windows/">Windows</a>: Windows 11 · 64-bit Intel or AMD<br /><a href="/android/">Android</a>: Android 13+ · 6 GB+ RAM · keep your keyboard<br />EnviousMeet: bot-free meeting notes on <a href="/meetings/">Mac</a> and <a href="/windows/">Windows (Beta)</a>
+<section class="screen-hero" id="opening" aria-labelledby="hero-title">
+  <div class="hero-stage">
+    <Landscape id="hero-atmosphere-canvas" />
+    <div class="hero-stage-inner wrap">
+      <h1 id="hero-title" class="hero-headline">
+        <span class="hero-headline-primary">Talk naturally.</span>
+        <span class="hero-headline-secondary">Capture perfectly.</span>
+      </h1>
+
+      <p class="hero-sub">
+        Free, private AI dictation for Mac, Windows and Android. Get offline meeting summaries on Mac and Windows.
       </p>
-    </div>
-    <div class="hero-product-demo" id="how" aria-label="EnviousWispr app demonstration">
-      <div class="hero-screen-frame">
-        <div class="hero-screen-chrome" aria-hidden="true">
-          <span><i></i><i></i><i></i></span><span>EnviousWispr in Gmail</span>
-        </div><div class="hero-screen-canvas" id="opening-app" data-phase="finished">
-          <AppDemo
-            app={examples[0].app}
-            context={examples[0].context}
-            text={examples[0].text}
-            hero
-          />
-        </div>
+
+      <div class="screen-hero-cta-wrap">
+        <a class="button hero-dl-trigger" href="/downloads/?from=hero">
+          <svg class="hero-dl-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M5 20h14"></path>
+          </svg>
+          <span>Download free</span>
+        </a>
       </div>
-      <div class="hero-demo-controls">
-        <ol aria-label="Demonstration stages">
-          <li data-hero-step="listening">Speak</li><li data-hero-step="processing">Polish</li><li
-            data-hero-step="finished"
-          >
-            Paste
-          </li>
-        </ol><button class="text-button" id="hero-replay" disabled>↻ Replay</button><button
-          class="text-button"
-          id="hero-next"
-          aria-label="Show next app example"
-          disabled>Next →</button
-        >
-      </div>
-      <span class="hero-demo-announcement" role="status" aria-live="polite"></span>
     </div>
+  </div>
+
+  <div class="hero-proof-ribbon" aria-label="Key product pillars">
+    <dl class="hero-proof-grid wrap">
+      {
+        pillars.map((item) => (
+          <div class="hero-proof-item">
+            <dt>{item.value}</dt>
+            <dd>{item.label}</dd>
+          </div>
+        ))
+      }
+    </dl>
   </div>
 </section>

@@ -1,4 +1,4 @@
-/* Shared header and footer (#2816), ported from the approved features mock.
+/* Shared header and footer (#2816), elevated to flush glass flagship chrome.
  *
  * One owner for the site chrome on every page. It is imported by both
  * layouts, so it must not lean on either global stylesheet: every rule is
@@ -8,42 +8,46 @@
  * stamp data-theme, so they render the light chrome. */
 
 .site-chrome {
-  --nav-bg: #fffefbea;
-  --nav-ink: #181122;
-  --nav-body: #60566d;
-  --nav-muted: #80758b;
-  --nav-accent: #793bd4;
-  --nav-soft: #eee5fc;
-  --nav-line: #e3d8ed;
-  --nav-card: #fff;
-  --nav-surface: #f3eef9;
-  --nav-shadow: 0 18px 55px #27143809;
-  --nav-menu-shadow: 0 18px 55px #27143812;
-  --nav-button-bg: #793bd4;
-  --nav-button-ink: #fff;
-  --nav-button-shadow: 0 4px 18px #6f26b914;
-  --nav-button-shadow-hover: 0 7px 28px #8c48cb28;
+  --nav-bg: rgba(248, 245, 255, 0.86);
+  --nav-ink: #0f0a1a;
+  --nav-body: #4a3d60;
+  --nav-muted: #6e5f87;
+  --nav-accent: #6c22eb;
+  --nav-soft: rgba(124, 58, 237, 0.09);
+  --nav-line: rgba(124, 58, 237, 0.13);
+  --nav-card: #ffffff;
+  --nav-surface: #f1ecfb;
+  --nav-shadow: 0 18px 50px rgba(34, 16, 66, 0.08);
+  --nav-menu-shadow: 0 24px 64px rgba(34, 16, 66, 0.12);
+  --nav-button-bg: #7c3aed;
+  --nav-button-hover: #6d28d9;
+  --nav-button-ink: #ffffff;
+  --nav-button-shadow: 0 4px 16px rgba(124, 58, 237, 0.24);
+  --nav-button-shadow-hover: 0 8px 24px rgba(124, 58, 237, 0.34);
   box-sizing: border-box;
   color: var(--nav-ink);
-  font-family: 'Plus Jakarta Sans', Jakarta, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: Jakarta, -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 html[data-theme='dark'] .site-chrome {
-  --nav-bg: #211a2bef;
-  --nav-ink: #f4eff9;
-  --nav-body: #c4bad3;
-  --nav-muted: #ac9fbb;
-  --nav-accent: #bd91ff;
-  --nav-soft: #30203f;
-  --nav-line: #41324f;
-  --nav-card: #241c31;
-  --nav-surface: #1b1525;
-  --nav-shadow: 0 18px 55px #05030722;
-  --nav-menu-shadow: 0 18px 55px #05030722;
-  --nav-button-bg: #bf93fa;
-  --nav-button-ink: #24132f;
+  --nav-bg: rgba(13, 11, 18, 0.82);
+  --nav-ink: #f5f2fa;
+  --nav-body: #aca3be;
+  --nav-muted: #8b80a3;
+  --nav-accent: #a78bfa;
+  --nav-soft: rgba(167, 139, 250, 0.14);
+  --nav-line: rgba(167, 139, 250, 0.14);
+  --nav-card: #181323;
+  --nav-surface: #14101d;
+  --nav-shadow: 0 20px 60px rgba(5, 2, 12, 0.56);
+  --nav-menu-shadow: 0 28px 72px rgba(5, 2, 12, 0.68);
+  --nav-button-bg: #823ef0;
+  --nav-button-hover: #7330e6;
+  --nav-button-ink: #ffffff;
+  --nav-button-shadow: 0 0 0 1px rgba(196, 160, 255, 0.18), 0 4px 18px rgba(130, 62, 240, 0.26);
+  --nav-button-shadow-hover: 0 0 0 1px rgba(196, 160, 255, 0.26), 0 8px 26px rgba(130, 62, 240, 0.36);
 }
 .site-chrome *,
 .site-chrome *::before,
@@ -58,52 +62,56 @@ html[data-theme='dark'] .site-chrome {
   margin: 0;
 }
 .site-chrome .icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
 }
 
 /* Sticky offset for anything else that pins below the header
- * (the compare tables read it). Header top + header height + a little air. */
+ * (the compare tables read it). Header height (64px) + breathing room. */
 :root {
-  --site-header-offset: 96px;
+  --site-header-offset: 76px;
 }
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
 .chrome-header {
   position: sticky;
-  top: 14px;
+  top: 0;
   z-index: 60;
-  width: min(1320px, calc(100% - 96px));
-  margin: 18px auto 0;
-  border: 1px solid var(--nav-line);
-  border-radius: 20px;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--nav-line);
+  border-radius: 0;
   background: var(--nav-bg);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 .chrome-header .chrome-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  height: 80px;
-  padding: 0 22px;
+  gap: 20px;
+  width: 100%;
+  max-width: 1368px;
+  margin: 0 auto;
+  height: 64px;
+  padding: 0 32px;
 }
 .site-chrome .chrome-brand {
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 24px;
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: -1px;
+  letter-spacing: -0.04em;
   white-space: nowrap;
   color: var(--nav-ink);
 }
 .site-chrome .chrome-brand svg {
   display: block;
-  width: 38px;
-  height: 38px;
+  width: 30px;
+  height: 30px;
   overflow: visible;
   flex-shrink: 0;
 }
@@ -150,58 +158,58 @@ html[data-theme='dark'] .site-chrome {
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 10px 0;
+  padding: 8px 0;
   border: 0;
   background: none;
   color: var(--nav-body);
   font: inherit;
   font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
+  transition: color 0.16s ease;
 }
 .chrome-header .nav-trigger .icon {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
+  opacity: 0.72;
 }
 .chrome-header .nav-trigger[aria-expanded='true'],
 .chrome-header .nav-trigger.active,
 .chrome-header .nav-link.active,
 .chrome-header .nav-link:hover,
 .chrome-header .nav-trigger:hover {
-  color: var(--nav-accent);
+  color: var(--nav-ink);
 }
 .chrome-header .menu-parent,
+.chrome-header .platform-parent,
 .chrome-header .resource-parent {
   position: relative;
 }
 .chrome-header .mega-menu {
   position: absolute;
-  top: calc(100% + 22px);
+  top: calc(100% + 14px);
   left: -130px;
   z-index: 5;
   width: 650px;
-  /* Ten features make the menu five rows tall; on a short desktop window it
-     scrolls inside itself so every entry stays reachable. The menu's top edge
-     sits 105px below the viewport top (header inset, header and the 22px gap,
-     measured at 1280 and 1440 wide); 16px more keeps a margin under it. */
-  max-height: calc(100dvh - 121px);
+  max-height: calc(100dvh - 96px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--nav-line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--nav-card);
   box-shadow: var(--nav-menu-shadow);
 }
 .chrome-header .menu-heading {
-  padding: 20px 24px 15px;
+  padding: 18px 22px 14px;
   border-bottom: 1px solid var(--nav-line);
   color: var(--nav-muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .chrome-header .menu-products {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3px;
+  gap: 4px;
   padding: 12px;
 }
 /* An odd feature count leaves the last entry alone; let it span. */
@@ -212,98 +220,165 @@ html[data-theme='dark'] .site-chrome {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 12px;
+  padding: 12px;
   border: 1px solid transparent;
   border-radius: 11px;
-  transition: background 0.18s, border-color 0.18s;
+  transition: background 0.16s ease, border-color 0.16s ease;
 }
 .chrome-header .menu-product:hover {
   background: var(--nav-soft);
   border-color: var(--nav-line);
 }
+.chrome-header .menu-product-body {
+  min-width: 0;
+}
+.chrome-header .menu-product-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
 .chrome-header .menu-product strong {
   display: block;
   font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.015em;
+  color: var(--nav-ink);
+}
+.chrome-header .menu-product-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--nav-line);
+  border-radius: 999px;
+  background: var(--nav-surface);
+  color: var(--nav-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
 }
 .chrome-header .menu-product small {
   display: block;
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--nav-muted);
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.48;
 }
 .site-chrome .product-icon {
   display: grid;
   place-items: center;
-  width: 43px;
-  height: 43px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
-  border: 1px solid color-mix(in srgb, var(--nav-accent) 12%, transparent);
-  border-radius: 12px;
+  border: 1px solid var(--nav-line);
+  border-radius: 10px;
   background: var(--nav-soft);
   color: var(--nav-accent);
 }
 .chrome-header .menu-foot {
   display: flex;
   justify-content: space-between;
-  padding: 16px 25px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--nav-line);
   background: var(--nav-surface);
-  color: var(--nav-accent);
+  color: var(--nav-ink);
   font-size: 13px;
+  font-weight: 500;
+}
+.chrome-header .menu-foot a:hover {
+  color: var(--nav-accent);
+}
+.chrome-header .platforms-menu {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 0;
+  z-index: 5;
+  width: 245px;
+  padding: 8px;
+  border: 1px solid var(--nav-line);
+  border-radius: 14px;
+  background: var(--nav-card);
+  box-shadow: var(--nav-menu-shadow);
+}
+.chrome-header .platforms-menu a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+}
+.chrome-header .platforms-menu strong {
+  color: var(--nav-ink);
+  font-size: 14px;
   font-weight: 600;
+}
+.chrome-header .platforms-menu small {
+  color: var(--nav-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.chrome-header .platforms-menu a:hover,
+.chrome-header .platforms-menu a.active {
+  background: var(--nav-surface);
 }
 .chrome-header .resources-menu {
   position: absolute;
   top: calc(100% + 14px);
   right: 0;
   z-index: 5;
-  width: 170px;
-  padding: 9px;
+  width: 174px;
+  padding: 8px;
   border: 1px solid var(--nav-line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--nav-card);
-  box-shadow: var(--nav-shadow);
+  box-shadow: var(--nav-menu-shadow);
 }
 .chrome-header .resources-menu a {
   display: block;
-  padding: 10px;
-  border-radius: 7px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  color: var(--nav-body);
 }
 .chrome-header .resources-menu a:hover,
 .chrome-header .resources-menu a.active {
   background: var(--nav-surface);
+  color: var(--nav-ink);
 }
 .chrome-header .chrome-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 .site-chrome .chrome-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  min-height: 46px;
-  padding: 10px 18px;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 999px;
   background: var(--nav-button-bg);
   color: var(--nav-button-ink);
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1;
   box-shadow: var(--nav-button-shadow);
-  transition: background 0.18s, box-shadow 0.18s;
+  transition:
+    background 0.16s ease,
+    box-shadow 0.16s ease,
+    opacity 0.16s ease;
 }
 .site-chrome .chrome-button:hover {
+  background: var(--nav-button-hover);
   box-shadow: var(--nav-button-shadow-hover);
 }
 .site-chrome .chrome-button .download-apple {
   display: block;
-  width: 23px;
-  height: 23px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
 }
 /* #4161: the header Download is a small Mac / Android menu. A <details>
@@ -325,31 +400,31 @@ html[data-theme='dark'] .site-chrome {
 }
 .site-chrome .chrome-button .download-glyph {
   display: block;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 .chrome-header .chrome-download > svg:last-child {
-  width: 16px;
-  height: 16px;
-  margin-left: -6px;
+  width: 14px;
+  height: 14px;
+  margin-left: -3px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
-  transition: transform 0.18s;
+  transition: transform 0.18s ease;
 }
 .chrome-header .chrome-download-menu[open] .chrome-download > svg:last-child {
   transform: rotate(180deg);
 }
 .chrome-header .download-menu-panel {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 12px);
   right: 0;
   z-index: 70;
-  width: 250px;
-  padding: 9px;
+  width: 256px;
+  padding: 8px;
   border: 1px solid var(--nav-line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--nav-card);
   box-shadow: var(--nav-menu-shadow);
 }
@@ -358,16 +433,16 @@ html[data-theme='dark'] .site-chrome {
   flex-direction: column;
   gap: 2px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 9px;
   color: var(--nav-ink);
 }
 .chrome-header .download-menu-item strong {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
 }
 .chrome-header .download-menu-item small {
   color: var(--nav-muted);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .chrome-header .download-menu-item:hover,
 .chrome-header .download-menu-item:focus-visible,
@@ -379,30 +454,44 @@ html[data-theme='dark'] .site-chrome {
   margin-top: 5px;
   padding: 10px 12px 6px;
   border-top: 1px solid var(--nav-line);
-  border-radius: 0 0 8px 8px;
-  color: var(--nav-accent);
-  font-size: 13.5px;
-  font-weight: 600;
+  border-radius: 8px;
+  color: var(--nav-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+.chrome-header .download-menu-foot + .download-menu-foot {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 6px;
 }
 .site-chrome .chrome-icon-button {
   display: grid;
   place-items: center;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
   padding: 0;
   border: 1px solid var(--nav-line);
-  border-radius: 50%;
+  border-radius: 999px;
   background: transparent;
-  color: var(--nav-accent);
+  color: var(--nav-body);
   font: inherit;
-  font-size: 21px;
+  font-size: 16px;
   line-height: 1;
   cursor: pointer;
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background 0.16s ease;
+}
+.site-chrome .chrome-icon-button:hover {
+  color: var(--nav-ink);
+  border-color: color-mix(in srgb, var(--nav-ink) 24%, transparent);
+  background: var(--nav-soft);
 }
 .chrome-header .chrome-theme-toggle {
   color: var(--nav-body);
-  font-size: 21px;
+  font-size: 16px;
 }
 
 /* GitHub link with the live star count (#2849). The pill sits beside the
@@ -412,26 +501,30 @@ html[data-theme='dark'] .site-chrome {
 .site-chrome .chrome-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 13px;
   border: 1px solid var(--nav-line);
   border-radius: 999px;
-  color: var(--nav-ink);
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--nav-body);
+  font-size: 13px;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
-  transition: border-color 0.18s, color 0.18s;
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease,
+    background 0.16s ease;
 }
 .site-chrome .chrome-pill:hover {
-  border-color: var(--nav-accent);
-  color: var(--nav-accent);
+  border-color: color-mix(in srgb, var(--nav-ink) 24%, transparent);
+  color: var(--nav-ink);
+  background: var(--nav-soft);
 }
 .site-chrome .github-mark {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 .site-chrome .chrome-stars {
@@ -445,8 +538,8 @@ html[data-theme='dark'] .site-chrome {
 }
 .site-chrome .chrome-star {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   flex-shrink: 0;
   color: #e8a53a;
 }
@@ -468,23 +561,13 @@ html[data-theme='dark'] .site-chrome {
   display: none;
 }
 .chrome-header .chrome-mobile-trigger .icon {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 /* Scripts off (or the nav module failed): the panels are plain visible lists
- * and the triggers are links. Nothing here floats.
- *
- * `html[data-nav-js]` is stamped by an inline script in the document head
- * BEFORE first paint (SiteHead.astro), so a browser that will run site-nav.js
- * lays the header out in its collapsed shape from the first frame instead of
- * painting the open lists and jumping ~1000px when the module collapses them.
- * site-nav.js removes the flag if it cannot install, which restores this
- * layout. */
+ * and the triggers are links. Nothing here floats. */
 html:not([data-nav-js]) {
-  /* The open lists run taller than a phone screen (1123px at 390px wide), so the header scrolls
-     away with the page instead of pinning over it (#3196). Nothing pins beneath it, and anchor
-     jumps need no room for it. */
   --site-header-offset: 0px;
   scroll-padding-top: 16px;
 }
@@ -503,6 +586,7 @@ html:not([data-nav-js]) .chrome-header .main-nav {
   padding-bottom: 8px;
 }
 html:not([data-nav-js]) .chrome-header .mega-menu,
+html:not([data-nav-js]) .chrome-header .platforms-menu,
 html:not([data-nav-js]) .chrome-header .resources-menu {
   position: static;
   width: 100%;
@@ -517,9 +601,9 @@ html:not([data-nav-js]) .chrome-header .nav-link {
 }
 html:not([data-nav-js]) .chrome-header .chrome-inner {
   height: auto;
-  min-height: 80px;
+  min-height: 64px;
   flex-wrap: wrap;
-  padding-block: 14px;
+  padding-block: 12px;
 }
 html:not([data-nav-js]) .chrome-header .chrome-mobile-trigger {
   display: none;
@@ -532,40 +616,59 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
 .chrome-footer {
   width: min(1320px, calc(100% - 96px));
   margin: 0 auto;
-  padding: 32px 0 26px;
+  padding: 48px 0 32px;
   border-top: 1px solid var(--nav-line);
 }
 .chrome-footer .chrome-footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 22px;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 32px 48px;
 }
 .chrome-footer .chrome-brand {
-  font-size: 20px;
+  font-size: 18px;
 }
 .chrome-footer .chrome-footer-brand p {
-  margin-top: 8px;
+  margin-top: 10px;
+  max-width: 260px;
   color: var(--nav-muted);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.6;
 }
-.chrome-footer .chrome-footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 23px;
-  font-size: 14px;
+.chrome-footer .chrome-footer-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(120px, 1fr));
+  gap: 24px 32px;
 }
-.chrome-footer .chrome-footer-links a {
+.chrome-footer .chrome-footer-heading {
+  margin: 0 0 10px;
+  color: var(--nav-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.chrome-footer .chrome-footer-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.chrome-footer .chrome-footer-col a {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 32px;
+  color: var(--nav-body);
+  font-size: 13.5px;
+  transition: color 0.15s ease;
 }
 .chrome-footer a:hover {
-  color: var(--nav-accent);
+  color: var(--nav-ink);
 }
 .chrome-footer .chrome-footer-legal {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
+  padding-top: 18px;
+  border-top: 1px solid var(--nav-line);
   color: var(--nav-muted);
   font-size: 12px;
 }
@@ -577,30 +680,32 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--nav-accent);
+  color: var(--nav-body);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.chrome-footer .chrome-text-button:hover {
+  color: var(--nav-ink);
 }
 
 /* ── Responsive ─────────────────────────────────────────────────────────── */
 @media (min-width: 1000px) {
-  .chrome-header {
-    background: var(--nav-card);
-    box-shadow: 0 8px 28px #2714380a;
-  }
   html[data-nav-js] .chrome-header .main-nav {
     flex: 1;
+    min-width: 0;
     justify-content: center;
-    gap: 36px;
+    gap: 26px;
     margin-left: 0;
-    font-size: 16px;
+    font-size: 14px;
   }
   html[data-nav-js] .chrome-header .nav-trigger,
   html[data-nav-js] .chrome-header .nav-link {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--nav-ink);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--nav-body);
     white-space: nowrap;
     position: relative;
   }
@@ -609,7 +714,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   html[data-nav-js] .chrome-header .nav-trigger.active,
   html[data-nav-js] .chrome-header .nav-trigger:hover,
   html[data-nav-js] .chrome-header .nav-trigger[aria-expanded='true'] {
-    color: var(--nav-accent);
+    color: var(--nav-ink);
   }
   html[data-nav-js] .chrome-header .nav-link.active::after,
   html[data-nav-js] .chrome-header .nav-trigger.active::after {
@@ -617,93 +722,83 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 2px;
-    height: 3px;
+    bottom: 0;
+    height: 1.5px;
     border-radius: 2px;
     background: var(--nav-accent);
+    opacity: 0.85;
   }
   .chrome-header .chrome-download {
-    font-size: 16px;
-    min-height: 48px;
+    font-size: 13.5px;
+    min-height: 38px;
+    padding: 0 16px;
   }
   .chrome-header .chrome-brand {
-    font-size: 26px;
-  }
-}
-/* The compact desktop band. The pill and the button need 1123px of header
- * in the 1340px-up layout, so that layout starts there; here the brand, nav
- * gaps and actions tighten so everything fits from 1000px with room to spare
- * (#2849: measured 921px needed inside a 934px header at 1000px). */
-@media (min-width: 1000px) and (max-width: 1339px) {
-  html[data-nav-js] .chrome-header .main-nav {
-    gap: 18px;
-  }
-  html[data-nav-js] .chrome-header .nav-trigger,
-  html[data-nav-js] .chrome-header .nav-link {
-    font-size: 16px;
+    font-size: 18px;
   }
 }
 @media (max-width: 1190px) {
-  /* The page content's .wrap narrows here too; the chrome stays aligned. */
-  .chrome-header,
   .chrome-footer {
     width: calc(100% - 64px);
   }
-}
-@media (max-width: 1339px) {
   .chrome-header .chrome-inner {
-    gap: 14px;
-    padding: 0 18px;
+    padding: 0 24px;
   }
-  .site-chrome .chrome-brand {
-    font-size: 21px;
+}
+@media (min-width: 1000px) and (max-width: 1299px) {
+  .chrome-header .chrome-inner {
+    gap: 12px;
+    padding: 0 20px;
   }
-  .site-chrome .chrome-brand svg {
-    width: 32px;
-    height: 32px;
-  }
-  .chrome-header .main-nav {
+  html[data-nav-js] .chrome-header .main-nav {
     gap: 16px;
   }
-  .chrome-header .chrome-actions {
-    gap: 7px;
+  html[data-nav-js] .chrome-header .nav-trigger,
+  html[data-nav-js] .chrome-header .nav-link {
+    font-size: 13.5px;
   }
   .chrome-header .chrome-actions .chrome-button {
-    padding: 10px 13px;
-    font-size: 13px;
-  }
-  .chrome-header .chrome-actions .chrome-pill {
-    padding: 0 11px;
+    padding: 0 13px;
+    min-height: 36px;
+    gap: 6px;
     font-size: 13px;
   }
 }
 @media (max-width: 999px) {
   .chrome-header .chrome-inner {
     position: relative;
+    padding: 0 20px;
+  }
+  .site-chrome .chrome-icon-button,
+  .chrome-header .chrome-mobile-trigger {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
   }
   html[data-nav-js] .chrome-header .main-nav {
     display: none;
     position: absolute;
-    top: 88px;
-    left: 0;
-    right: 0;
+    top: calc(100% + 10px);
+    left: 16px;
+    right: 16px;
     z-index: 65;
     flex-direction: column;
     align-items: stretch;
-    gap: 8px;
-    max-height: calc(100dvh - 112px);
+    gap: 6px;
+    max-height: calc(100dvh - 88px);
     margin-left: 0;
-    padding: 18px;
+    padding: 16px;
     overflow: auto;
     border: 1px solid var(--nav-line);
-    border-radius: 18px;
+    border-radius: 16px;
     background: var(--nav-card);
-    box-shadow: var(--nav-shadow);
+    box-shadow: var(--nav-menu-shadow);
   }
   html[data-nav-js] .chrome-header .main-nav.open {
     display: flex;
   }
   .chrome-header .menu-parent,
+  .chrome-header .platform-parent,
   .chrome-header .resource-parent {
     position: static;
   }
@@ -713,7 +808,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     max-height: none;
     overflow: hidden;
     margin: 7px 0;
-    border-radius: 13px;
+    border-radius: 12px;
     box-shadow: none;
   }
   .chrome-header .menu-products {
@@ -722,17 +817,24 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   .chrome-header .nav-trigger {
     width: 100%;
     justify-content: space-between;
-    padding: 11px 5px;
+    padding: 11px 6px;
     font-size: 16px;
+    color: var(--nav-ink);
   }
   .chrome-header .nav-link {
-    padding: 10px 5px;
+    padding: 10px 6px;
     font-size: 16px;
+    color: var(--nav-ink);
   }
+  .chrome-header .platforms-menu,
   .chrome-header .resources-menu {
     position: static;
     width: 100%;
     box-shadow: none;
+  }
+  .chrome-footer .chrome-footer-inner {
+    grid-template-columns: 1fr;
+    gap: 24px;
   }
   html[data-nav-js] .chrome-header .chrome-actions .chrome-button,
   html[data-nav-js] .chrome-header .chrome-download-menu {
@@ -751,42 +853,30 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
 }
 @media (max-width: 600px) {
   :root {
-    --site-header-offset: 80px;
+    --site-header-offset: 68px;
   }
-  .chrome-header,
   .chrome-footer {
     width: calc(100% - 32px);
   }
-  .chrome-header {
-    top: 10px;
-    margin-top: 10px;
-    border-radius: 17px;
-  }
   .chrome-header .chrome-inner {
     gap: 8px;
-    height: 68px;
-    padding: 0 13px;
+    height: 60px;
+    padding: 0 16px;
   }
   .site-chrome .chrome-brand {
     gap: 7px;
-    font-size: 21px;
-    letter-spacing: -0.8px;
+    font-size: 17px;
+    letter-spacing: -0.025em;
   }
   .site-chrome .chrome-brand svg {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
   }
   .chrome-header .chrome-actions {
-    gap: 7px;
-  }
-  .site-chrome .chrome-icon-button,
-  .chrome-header .chrome-mobile-trigger {
-    width: 40px;
-    min-width: 40px;
-    height: 44px;
+    gap: 6px;
   }
   .chrome-header .chrome-theme-toggle {
-    font-size: 20px;
+    font-size: 17px;
   }
   .chrome-header .chrome-mobile-trigger .icon {
     width: 18px;
@@ -799,9 +889,11 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     display: flex;
   }
   html[data-nav-js] .chrome-header .main-nav {
-    top: 78px;
+    top: calc(100% + 8px);
+    left: 12px;
+    right: 12px;
     gap: 3px;
-    max-height: calc(100dvh - 105px);
+    max-height: calc(100dvh - 82px);
     padding: 14px;
   }
   .chrome-header .menu-products {
@@ -815,75 +907,85 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     font-size: 13px;
   }
   .chrome-footer {
-    padding: 28px 0 22px;
+    padding: 36px 0 24px;
   }
   .chrome-footer .chrome-footer-inner {
     gap: 20px;
   }
-  .chrome-footer .chrome-footer-links {
-    gap: 8px 18px;
-    font-size: 13px;
+  .chrome-footer .chrome-footer-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 18px;
   }
-  .chrome-footer .chrome-footer-links a {
+  .chrome-footer .chrome-footer-col a {
     min-height: 36px;
+    font-size: 13px;
   }
 }
 @media (max-width: 360px) {
   .chrome-header .chrome-inner {
-    gap: 7px;
-    padding-inline: 11px;
-  }
-  .site-chrome .chrome-brand {
     gap: 6px;
-    font-size: 20px;
+    padding-inline: 12px;
   }
   .site-chrome .chrome-brand svg {
-    width: 27px;
-    height: 27px;
+    width: 24px;
+    height: 24px;
+  }
+  .chrome-header .product-switch a {
+    padding: 4px 9px;
+    font-size: 12px;
   }
 }
-/* #4432: Dictation | Meetings switch beside the logo */
+
+/* #4432: Dictation | Meetings switch beside the logo (quiet hairline pill) */
 .chrome-header .chrome-left {
   display: flex;
   align-items: center;
-  gap: 16px;
-  min-width: 0;
+  gap: 14px;
+  flex-shrink: 0;
 }
 .chrome-header .product-switch {
   display: inline-flex;
   gap: 2px;
-  padding: 4px;
+  padding: 3px;
+  border: 1px solid var(--nav-line);
   border-radius: 999px;
-  background: var(--nav-soft);
+  background: transparent;
+  flex-shrink: 0;
 }
 .chrome-header .product-switch a {
-  padding: 6px 15px;
+  padding: 4px 12px;
   border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   white-space: nowrap;
   color: var(--nav-muted);
+  transition:
+    color 0.16s ease,
+    background 0.16s ease;
 }
 .chrome-header .product-switch a:hover {
   color: var(--nav-ink);
 }
 .chrome-header .product-switch a.on {
-  background: var(--nav-card);
+  background: var(--nav-soft);
   color: var(--nav-ink);
-  box-shadow: 0 1px 6px #0000002a;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1299px) {
   .chrome-header .chrome-left {
     gap: 10px;
   }
   .chrome-header .chrome-left .chrome-brand span {
     display: none;
   }
+  .chrome-header .product-switch a {
+    padding: 4px 10px;
+    font-size: 12.5px;
+  }
 }
 @media (max-width: 600px) {
   .chrome-header .product-switch a {
-    padding: 6px 11px;
-    font-size: 13.5px;
+    padding: 5px 10px;
+    font-size: 12.5px;
   }
 }
 
@@ -896,6 +998,10 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   .site-chrome .chrome-button,
   .chrome-header .chrome-download > svg:last-child,
   .site-chrome .chrome-pill,
+  .site-chrome .chrome-icon-button,
+  .chrome-header .nav-trigger,
+  .chrome-header .nav-link,
+  .chrome-header .product-switch a,
   .chrome-header .menu-product {
     transition: none;
   }

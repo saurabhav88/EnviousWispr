@@ -11,7 +11,7 @@ import AndroidDemo from '../components/AndroidDemo.astro';
 import FeatureFaq from '../components/features/FeatureFaq.astro';
 import DownloadClosing from '../components/DownloadClosing.astro';
 import { downloadUrl } from '../data/site-navigation.js';
-import { ANDROID_APP } from '../data/entities.js';
+import { ANDROID_APP, ANDROID_APP_REF } from '../data/entities.js';
 import { androidPaired } from '../data/cleanup-test.js';
 import '../styles/android.css';
 import cleanup from '../assets/android/transcription-3.png';
@@ -64,8 +64,8 @@ const faqs = [
     a: 'Accessibility access is what lets EnviousWispr work alongside Gboard, Samsung Keyboard, or whichever keyboard you already use. It lets the app detect the active text box, show the floating bubble, and insert finished text directly at your cursor (plus pick up spelling fixes on-device when Self-Learning Dictionary is on). It never operates your phone autonomously or sends field contents to Envious Labs, and you can turn it off in Android Settings any time.',
   },
   {
-    q: 'Does it sync with EnviousWispr for Mac?',
-    a: 'No. There is no account, and nothing you dictate passes through Envious Labs, so each app keeps its own History and Dictionary on its own device.',
+    q: 'Does it sync across my devices?',
+    a: 'No. There is no account, and nothing you dictate passes through Envious Labs, so each device, whether Android, Mac, or Windows, keeps its own History and Dictionary locally.',
   },
   {
     q: 'How does EnviousWispr compare to other Android dictation apps?',
@@ -81,6 +81,7 @@ const androidApp = { '@context': 'https://schema.org', ...ANDROID_APP };
   activePage="android"
   title="EnviousWispr for Android: Free Offline AI Dictation"
   description={description}
+  about={ANDROID_APP_REF}
   extraLd={[androidApp]}
 >
   <section class="product-hero android-hero wrap">
@@ -93,7 +94,9 @@ const androidApp = { '@context': 'https://schema.org', ...ANDROID_APP };
       <div class="hero-actions">
         <PlayButton source="android-hero" label="Get it on Google Play" />
         <small>Free · Android 13+ · 64-bit · 6 GB memory or more</small>
-        <a class="android-mac-link" href={downloadUrl} data-download-source="android-hero">On a Mac? Download for Mac</a>
+        <p class="android-platform-links">
+          Also on <a href="/windows/">Windows</a> and <a href={downloadUrl} data-download-source="android-hero">Mac</a> · <a href="/downloads/">All downloads <span aria-hidden="true">→</span></a>
+        </p>
       </div>
     </div>
     <div class="hero-visual">
@@ -250,3 +253,23 @@ const androidApp = { '@context': 'https://schema.org', ...ANDROID_APP };
     android="primary"
   />
 </FeatureShell>
+
+<style>
+  .android-platform-links {
+    margin-top: 14px;
+    color: var(--body);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+  }
+  .android-platform-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 2px;
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

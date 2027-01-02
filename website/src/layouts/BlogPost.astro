@@ -1,4 +1,5 @@
 ---
+import { shareImage, shareImageAlt } from "../data/share-image.js";
 import { ORG_REF } from "../data/entities.js";
 import type { CollectionEntry } from "astro:content";
 import { getImage } from "astro:assets";
@@ -49,7 +50,7 @@ const canonical = `https://enviouswispr.com${card.url}`;
 // The brand suffix is added only when the whole title still fits a search result
 // (60 characters); a long headline is not truncated to make room for it.
 const pageTitle = `${title} | EnviousWispr`.length <= 60 ? `${title} | EnviousWispr` : title;
-const ogImage = image || card.artwork?.social || "/og-image.png";
+const ogImage = image || card.artwork?.social || shareImage;
 const authorSchema = {
   "@type": author === "Envious Labs" ? "Organization" : "Person",
   name: author,
@@ -68,6 +69,8 @@ const authorSchema = {
           "speech-to-text",
           "on-device AI",
           "macOS development",
+          "Windows development",
+          "Android development",
           "Apple Silicon",
           "accessibility",
           "privacy-first software",
@@ -136,7 +139,7 @@ const structured = JSON.stringify([
   canonicalPath={card.url}
   ogType="article"
   ogImage={ogImage}
-  ogImageAlt={`${title} | EnviousWispr`}
+  ogImageAlt={ogImage === shareImage ? shareImageAlt : `${title} | EnviousWispr`}
 >
   <Fragment slot="head">
     <meta property="article:published_time" content={pubDate.toISOString()} />
@@ -232,7 +235,7 @@ const structured = JSON.stringify([
             <strong>{author}</strong>
             <p>
               {isFounder
-                ? "Building EnviousWispr, a free dictation app for Mac. Sharing what we learn along the way."
+                ? "Building EnviousWispr, a free dictation app for Mac, Windows, and Android. Sharing what we learn along the way."
                 : `Articles from ${author}.`}
             </p>
           </div>

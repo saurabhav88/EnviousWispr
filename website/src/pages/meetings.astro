@@ -4,6 +4,7 @@
 import ThemedLayout from '../layouts/ThemedLayout.astro';
 import '../styles/meetings/index.css';
 import DownloadClosing from '../components/DownloadClosing.astro';
+import { APP_REF, WINDOWS_APP_REF } from '../data/entities.js';
 import { entryFor, webPage, breadcrumbs } from '../utils/features/structured-data.js';
 import { meetingsFaq } from '../data/meetings-faq.js';
 import MeetHero from '../components/meetings/MeetHero.astro';
@@ -14,10 +15,10 @@ import MeetDetails from '../components/meetings/MeetDetails.astro';
 import MeetCompare from '../components/meetings/MeetCompare.astro';
 import MeetFaq from '../components/meetings/MeetFaq.astro';
 const path = '/meetings/';
-const title = 'EnviousMeet: Free Mac Meeting Notes, No Bot in the Call';
-const description = 'Free, open source meeting notes for Mac. No bot joins the call. EnviousMeet records and transcribes your meetings on your Mac. Summaries can run offline.';
+const title = 'EnviousMeet: Free Meeting Notes for Mac and Windows';
+const description = 'Get free meeting transcripts and offline AI summaries on Mac and Windows. Send decisions and action items to Obsidian, Notion, Apple Notes or OneNote.';
 const entry = entryFor(path);
-const ld = [webPage({ path, name: entry.name, description, updated: entry.updated }), breadcrumbs(path, entry.name)];
+const ld = [webPage({ path, name: entry.name, description, updated: entry.updated, about: [APP_REF, WINDOWS_APP_REF] }), breadcrumbs(path, entry.name)];
 // The FAQ answers shown on the page, as FAQPage JSON-LD (same source as MeetFaq.astro).
 ld.push({
   '@context': 'https://schema.org',
@@ -30,7 +31,7 @@ ld.push({
 });
 ---
 
-<ThemedLayout title={title} description={description} canonicalPath={path} activePage="meetings" ogImage="/images/og/meetings.jpg" ogImageAlt="EnviousMeet: premium meeting notes, free on your Mac">
+<ThemedLayout title={title} description={description} canonicalPath={path} activePage="meetings" ogImage="/images/og/meetings.jpg" ogImageAlt="EnviousMeet meeting notes for Mac and Windows">
   <Fragment slot="head">
     {ld.map((block) => <script type="application/ld+json" set:html={JSON.stringify(block)} />)}
   </Fragment>
@@ -46,13 +47,13 @@ ld.push({
   <DownloadClosing
     id="download"
     source="meetings-closing"
-    android="link"
+    platforms={['mac', 'windows']}
     kicker="A little more room for your meetings."
     title="Let your next meeting write itself down."
-    description="EnviousMeet comes with EnviousWispr for Mac. No account. No subscription."
+    description="EnviousMeet comes with EnviousWispr for Mac and Windows. No account. No subscription."
   >
     <div class="brew-install">
-      <span>Prefer Homebrew?</span>
+      <span>Prefer Homebrew on Mac?</span>
       <div><code>brew install --cask enviouswispr</code></div>
     </div>
   </DownloadClosing>

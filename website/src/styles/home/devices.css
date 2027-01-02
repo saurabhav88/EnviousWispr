@@ -1,0 +1,1526 @@
+/* Founder-approved Devices showcase (#devices).
+ * Preserves panoramic mountain wallpaper across idle device screens in both
+ * Light Dawn and Dark Twilight themes, plus live silent dictation playback. */
+
+#devices {
+  --dev-purple: #6c22eb;
+  --dev-soft: #eee5fc;
+  --dev-line: #e3d8ed;
+  --dev-paper: #ffffff;
+  --dev-muted: #60566d;
+  --dev-glass: rgba(255, 255, 255, 0.85);
+  --dev-inset: rgba(255, 255, 255, 0.94);
+  --dev-glow: rgba(124, 58, 237, 0.2);
+
+  background: radial-gradient(
+    ellipse 66% 42% at 50% 41%,
+    color-mix(in srgb, var(--dev-purple) 9%, transparent),
+    transparent 80%
+  );
+  isolation: isolate;
+  overflow-anchor: none;
+  overflow: clip;
+  padding: clamp(46px, 4vw, 70px) 0 clamp(44px, 4vw, 68px);
+  position: relative;
+  text-align: center;
+}
+
+html[data-theme='dark'] #devices {
+  --dev-purple: #bd91ff;
+  --dev-soft: #30203f;
+  --dev-line: #41324f;
+  --dev-paper: #241c31;
+  --dev-muted: #c4bad3;
+  --dev-glass: rgba(48, 37, 63, 0.85);
+  --dev-inset: rgba(255, 255, 255, 0.14);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices {
+    --dev-purple: #bd91ff;
+    --dev-soft: #30203f;
+    --dev-line: #41324f;
+    --dev-paper: #241c31;
+    --dev-muted: #c4bad3;
+    --dev-glass: rgba(48, 37, 63, 0.85);
+    --dev-inset: rgba(255, 255, 255, 0.14);
+  }
+}
+
+#devices .sr {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+#devices .ico {
+  display: inline-block;
+  flex: none;
+  height: 1.25em;
+  vertical-align: middle;
+  width: 1.25em;
+}
+
+#devices .i-android {
+  transform: translateY(1px);
+}
+
+#devices .round {
+  align-items: center;
+  background: none;
+  border-radius: 50%;
+  display: flex;
+  height: 40px;
+  justify-content: center;
+  padding: 0;
+  width: 40px;
+}
+
+#devices .round:hover {
+  background: var(--dev-soft);
+}
+
+#devices small {
+  background: var(--dev-soft);
+  border-radius: 7px;
+  color: var(--dev-purple);
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  padding: 5px 7px;
+  vertical-align: middle;
+}
+
+#devices > .wrap {
+  max-width: none;
+  width: min(93%, 1230px);
+}
+
+main > section#devices h2,
+#devices h2 {
+  color: var(--ink);
+  font-size: clamp(40px, 4.35vw, 64px);
+  font-weight: 700;
+  letter-spacing: -0.048em;
+  line-height: 1.07;
+  margin: 0;
+  text-wrap: balance;
+}
+
+#devices .invitation {
+  color: var(--body);
+  font-size: clamp(16px, 1.32vw, 19px);
+  letter-spacing: -0.022em;
+  line-height: 1.5;
+  margin: 11px auto 0;
+}
+
+#devices .horizon-art {
+  container-type: inline-size;
+  isolation: isolate;
+  margin: 14px auto 0;
+  position: relative;
+  width: min(100%, 1090px, 119vh);
+}
+
+#devices .hardware {
+  --ew-rainbow-1: #ff2a40;
+  --ew-rainbow-2: #ff8c00;
+  --ew-rainbow-3: #ffd700;
+  --ew-rainbow-4: #adff2f;
+  --ew-rainbow-5: #00fa9a;
+  --ew-rainbow-6: #00ffff;
+  --ew-rainbow-7: #1e90ff;
+  --ew-rainbow-8: #4169e1;
+  --ew-rainbow-9: #8a2be2;
+  --si: #18181b;
+  --sheet: #ffffff;
+  --sidebar: #f4f3f8;
+  --faint: #65646e;
+  --sl: #dddde2;
+  --ibg: #e9e9ee;
+  --chatbg: #f5eee6;
+  --chatline: #d8c8b77d;
+  --outgoing: #d7fcd5;
+  --keybase: #dfe3ed;
+  --key: #ffffff;
+  --ikey: #e6e3e8;
+  --ipurple: #7129eb;
+  --ion: #ffffff;
+
+  height: 42.6cqw;
+  position: relative;
+  width: 100%;
+}
+
+html[data-theme='dark'] #devices .hardware {
+  --si: #f8f8fa;
+  --sheet: #202025;
+  --sidebar: #2b2b30;
+  --faint: #c3c1ce;
+  --sl: #585861;
+  --ibg: #34343a;
+  --chatbg: #0b141b;
+  --chatline: #43596166;
+  --outgoing: #07594d;
+  --keybase: #262832;
+  --key: #44464e;
+  --ikey: #212125;
+  --ipurple: #a78bfa;
+  --ion: #110a1a;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices .hardware {
+    --si: #f8f8fa;
+    --sheet: #202025;
+    --sidebar: #2b2b30;
+    --faint: #c3c1ce;
+    --sl: #585861;
+    --ibg: #34343a;
+    --chatbg: #0b141b;
+    --chatline: #43596166;
+    --outgoing: #07594d;
+    --keybase: #262832;
+    --key: #44464e;
+    --ikey: #212125;
+    --ipurple: #a78bfa;
+    --ion: #110a1a;
+  }
+}
+
+#devices .hardware * {
+  box-sizing: border-box;
+}
+
+#devices .hardware span {
+  display: block;
+}
+
+#devices .horizon-art::before,
+#devices .horizon-art::after,
+#devices .pool {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
+#devices .horizon-art::before {
+  background: radial-gradient(ellipse at 52% 78%, #f5a5c944 0%, #c4a4fd3b 33%, transparent 69%);
+  filter: blur(2cqw);
+  height: 24cqw;
+  inset: auto -17cqw -1.7cqw;
+}
+
+html[data-theme='dark'] #devices .horizon-art::before {
+  background: radial-gradient(ellipse at 49% 80%, #b597ef55, #9f68eb19 40%, transparent 70%);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices .horizon-art::before {
+    background: radial-gradient(ellipse at 49% 80%, #b597ef55, #9f68eb19 40%, transparent 70%);
+  }
+}
+
+#devices .horizon-art::after {
+  background: radial-gradient(ellipse 48% 37% at 50% 50%, #2f124c45, transparent);
+  height: 4.9cqw;
+  inset: auto -7% -0.4cqw;
+  opacity: 0.74;
+}
+
+html[data-theme='dark'] #devices .horizon-art::after {
+  background: radial-gradient(ellipse 48% 37% at 50% 50%, #060209aa, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices .horizon-art::after {
+    background: radial-gradient(ellipse 48% 37% at 50% 50%, #060209aa, transparent);
+  }
+}
+
+#devices .pool {
+  background: radial-gradient(ellipse at center, var(--dev-glow), transparent 70%);
+  bottom: 0.2cqw;
+  height: 22cqw;
+  left: var(--left);
+  transform: translateX(-50%);
+  transition:
+    left 0.54s cubic-bezier(0.23, 0.83, 0.25, 1),
+    width 0.5s;
+  width: var(--width);
+}
+
+#devices .horizon-art[data-focus='mac'] {
+  --left: 35%;
+  --width: 63cqw;
+}
+
+#devices .horizon-art[data-focus='windows'] {
+  --left: 52%;
+  --width: 65cqw;
+}
+
+#devices .horizon-art[data-focus='android'] {
+  --left: 70%;
+  --width: 30cqw;
+}
+
+#devices .horizon-art[data-focus='ios'] {
+  --left: 81%;
+  --width: 32cqw;
+}
+
+#devices .machine {
+  background: none;
+  border: 0;
+  color: #171124;
+  cursor: pointer;
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  line-height: 1;
+  padding: 0;
+  position: absolute;
+  text-align: left;
+  transform: translate(var(--x, 0), var(--y, 0)) scale(var(--scale, 1));
+  transform-origin: center bottom;
+  transition:
+    transform 0.46s cubic-bezier(.32,.13,.38,1),
+    opacity 0.35s,
+    filter 0.4s;
+}
+
+#devices .machine:focus {
+  outline: none;
+}
+
+#devices .machine:hover {
+  color: #171124;
+}
+
+#devices .machine::after {
+  background: radial-gradient(ellipse, #170d27b8 2%, #190d294f 55%, transparent 72%);
+  border-radius: 50%;
+  bottom: -0.6cqw;
+  content: '';
+  filter: blur(0.33cqw);
+  height: 1.1cqw;
+  left: -6%;
+  position: absolute;
+  right: -6%;
+  z-index: -1;
+}
+
+#devices .machine .glass {
+  background: #130b20;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  position: absolute;
+}
+
+@media (scripting: enabled) {
+  /* The full scenery is decorative. Load it with the interactive preview. */
+  #devices:not([data-enhancement]) .machine .scenery { background-image: none; }
+}
+#devices .machine .scenery {
+  background-image: var(--devices-scenery-light);
+  background-position: var(--offset);
+  background-repeat: no-repeat;
+  background-size: 107cqw 40.3cqw;
+  inset: 0;
+  position: absolute;
+}
+
+html[data-theme='dark'] #devices .machine .scenery {
+  background-image: var(--devices-scenery-dark);
+  filter: brightness(1.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices .machine .scenery {
+    background-image: var(--devices-scenery-dark);
+    filter: brightness(1.35);
+  }
+}
+
+#devices .machine .glass::after {
+  background: linear-gradient(116deg, #fffeff20, transparent 39%, #b399da0c 60%, transparent 80%);
+  box-shadow: inset 0 0 0.4cqw #0f022e38;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+#devices .hardware .machine:not(.featured) .glass::after {
+  background: linear-gradient(125deg, #efe4ff30, transparent);
+}
+
+#devices .machine .laptop-case,
+#devices .pc-case,
+#devices .phone-case {
+  background: #0b0910;
+  border: 0.14cqw solid #29272f;
+  box-shadow:
+    0 0 0 0.087cqw #afaeb7,
+    0 0 0 0.16cqw #514a5a,
+    0.3cqw 0.6cqw 1.3cqw #1c0a311d;
+}
+
+/* MacBook */
+#devices .laptop {
+  --offset: -3.92cqw -16.37cqw;
+  bottom: 1.5cqw;
+  height: 24.2cqw;
+  left: 0;
+  width: 44cqw;
+  z-index: 3;
+}
+
+#devices .laptop-case {
+  border-radius: 1.12cqw 1.12cqw 0.4cqw 0.4cqw;
+  inset: 0 3.36cqw 0.54cqw;
+  position: absolute;
+}
+
+#devices .laptop-case .glass {
+  border-radius: 0.63cqw 0.63cqw 0.06cqw 0.06cqw;
+  inset: 0.43cqw 0.42cqw 0.73cqw;
+}
+
+#devices .laptop-case::after {
+  background: #232129;
+  border-radius: 100px;
+  bottom: 0.08cqw;
+  content: '';
+  height: 0.17cqw;
+  left: 0.26cqw;
+  position: absolute;
+  right: 0.26cqw;
+}
+
+#devices .laptop .deck {
+  background: linear-gradient(
+    90deg,
+    #4b4651,
+    #aaa6b4 1%,
+    #eeeef1 2.5%,
+    #bebdc6 6%,
+    #c9cad4 23%,
+    #ceced6 50%,
+    #b8b7c2 85%,
+    #b8b7bc 95%,
+    #f4f1f9 97%,
+    #91929e 99%,
+    #484954
+  );
+  border-radius: 0 0 2.2cqw 2.2cqw / 0 0 0.88cqw 0.88cqw;
+  box-shadow:
+    inset 0 0.1cqw 0.11cqw #fff9,
+    inset 0 -0.18cqw 0.25cqw #3b3846b5,
+    0 0.15cqw 0.13cqw #1d112973;
+  height: 1.09cqw;
+  inset: auto 0 0;
+  position: absolute;
+  z-index: 2;
+}
+
+#devices .laptop .deck::before {
+  background: linear-gradient(90deg, #777381, #b6b5c3 12%, #adabb4 81%, #777380);
+  border-radius: 0 0 0.45cqw 0.45cqw;
+  box-shadow: 0 0.07cqw 0.09cqw #f8f5ffbc;
+  content: '';
+  height: 0.5cqw;
+  left: 41.5%;
+  position: absolute;
+  top: 0;
+  width: 17%;
+}
+
+#devices .hardware .mac-top {
+  align-items: center;
+  background: #fbf9ff85;
+  color: #191423;
+  display: flex;
+  font-size: 0.49cqw;
+  font-weight: 500;
+  gap: 0.48cqw;
+  height: 1.25cqw;
+  inset: 0 0 auto;
+  letter-spacing: 0.002em;
+  padding: 0 0.55cqw;
+  position: absolute;
+}
+
+#devices .mac-top .ico {
+  height: 0.74cqw;
+  width: 0.74cqw;
+}
+
+#devices .mac-status {
+  margin-left: auto;
+}
+
+#devices .mac-camera {
+  background: #0b0910;
+  border-radius: 0 0 0.27cqw 0.27cqw;
+  height: 1.04cqw;
+  left: 45.8%;
+  position: absolute;
+  top: 0;
+  width: 8.4%;
+}
+
+#devices .mac-camera::after,
+#devices .pinhole::after,
+#devices .island::after {
+  background: radial-gradient(#565378, #1c1d35 60%, #090912);
+  border-radius: 100%;
+  content: '';
+  height: 0.26cqw;
+  left: 49%;
+  position: absolute;
+  top: 33%;
+  width: 0.26cqw;
+}
+
+#devices .hardware .dock {
+  backdrop-filter: blur(0.4cqw);
+  -webkit-backdrop-filter: blur(0.4cqw);
+  background: #eee1ff55;
+  border: 0.07cqw solid #ffffff61;
+  border-radius: 0.57cqw;
+  bottom: 0.38cqw;
+  display: flex;
+  gap: 0.23cqw;
+  left: 50%;
+  padding: 0.26cqw 0.38cqw;
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+#devices .dock img,
+#devices .pc-bar img {
+  display: block;
+  filter: drop-shadow(0.02cqw 0.08cqw 0.1cqw #130d2a3b);
+  height: 1.27cqw;
+  object-fit: contain;
+  width: 1.27cqw;
+}
+
+#devices .dock .brand-tile {
+  height: 1.44cqw;
+  margin: -0.085cqw;
+  width: 1.44cqw;
+}
+
+/* Windows Desktop Monitor */
+#devices .pc {
+  --offset: -36.26cqw -10.58cqw;
+  bottom: 2.27cqw;
+  height: 29.2cqw;
+  left: 35.7cqw;
+  width: 44.3cqw;
+  z-index: 1;
+}
+
+#devices .pc .pc-case {
+  background: linear-gradient(123deg, #15131e, #06060a 60%, #1d1c20);
+  border-radius: 0.78cqw;
+  inset: 0 0 4.35cqw;
+  position: absolute;
+}
+
+#devices .pc .glass {
+  border-radius: 0.26cqw;
+  inset: 0.41cqw 0.42cqw 0.53cqw;
+}
+
+#devices .pc-case::before {
+  background: #ffffff;
+  border-radius: 100px;
+  bottom: 0.18cqw;
+  content: '';
+  height: 0.11cqw;
+  opacity: 0.75;
+  position: absolute;
+  right: 1.3cqw;
+  width: 0.28cqw;
+}
+
+#devices .pc .neck {
+  background: linear-gradient(#58545d 14%, #9798a1 43%, #c8c9d1 86%, #a7a6ae 93%, #55525b);
+  bottom: 0;
+  box-shadow:
+    inset 0.23cqw 0 0.2cqw #f7f7fc,
+    inset -0.28cqw 0 0.22cqw #787882;
+  clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+  height: 5.55cqw;
+  left: 44%;
+  position: absolute;
+  width: 12%;
+}
+
+#devices .pc .foot {
+  background: linear-gradient(#eeeff2 15%, #babac2 47%, #898891 91%, #4e4d54);
+  border-radius: 1cqw 1cqw 0.22cqw 0.22cqw / 0.39cqw 0.39cqw 0.17cqw 0.17cqw;
+  bottom: 0;
+  box-shadow: 0 0.095cqw 0.1cqw #35294791;
+  height: 0.69cqw;
+  left: 34%;
+  position: absolute;
+  width: 32%;
+}
+
+#devices .pc::after {
+  left: 22%;
+  right: 22%;
+}
+
+#devices .hardware .pc-bar {
+  align-items: center;
+  backdrop-filter: blur(0.56cqw);
+  -webkit-backdrop-filter: blur(0.56cqw);
+  background: #f6efffc2;
+  display: flex;
+  gap: 0.54cqw;
+  height: 1.56cqw;
+  inset: auto 0 0;
+  justify-content: center;
+  position: absolute;
+}
+
+#devices .pc-bar img {
+  height: 0.91cqw;
+  width: 0.91cqw;
+}
+
+#devices .pc-bar .brand-tile {
+  height: 1.17cqw;
+  width: 1.17cqw;
+}
+
+#devices .xp {
+  background: linear-gradient(135deg, #42b0ff, #0070e4);
+  clip-path: polygon(
+    0 0,
+    47% 0,
+    47% 47%,
+    0 47%,
+    0 53%,
+    47% 53%,
+    47% 100%,
+    53% 100%,
+    53% 53%,
+    100% 53%,
+    100% 100%,
+    0 100%,
+    0 0,
+    100% 0,
+    100% 47%,
+    53% 47%,
+    53% 0
+  );
+  height: 0.88cqw;
+  width: 0.88cqw;
+}
+
+#devices .win-status {
+  font-size: 0.46cqw;
+  letter-spacing: 0;
+  position: absolute;
+  right: 0.61cqw;
+}
+
+#devices .system-svg {
+  display: inline-block;
+  fill: currentColor;
+  height: 0.61cqw;
+  vertical-align: middle;
+  width: 2.1cqw;
+}
+
+/* Phones (Android + iPhone) */
+#devices .handset {
+  background: linear-gradient(
+    110deg,
+    #353040 0%,
+    #a3a4b7 3%,
+    #fdfbff 6%,
+    #696270 19%,
+    #b2abb5 56%,
+    #94919d 82%,
+    #ebe7eb 97%,
+    #726d79
+  );
+  border-radius: var(--rim);
+  bottom: 1.1cqw;
+  box-shadow:
+    0 0 0 0.075cqw #211729,
+    0.1cqw 0.6cqw 1cqw #1b102533,
+    -0.32cqw 0.19cqw 0.86cqw #180d271c;
+  height: 21.32cqw;
+  width: 10.32cqw;
+  z-index: 4;
+}
+
+#devices .handset .phone-case {
+  border-color: #090810;
+  border-radius: calc(var(--rim) - 0.15cqw);
+  box-shadow: 0 0 0 0.053cqw #000000;
+  inset: 0.18cqw;
+  position: absolute;
+}
+
+#devices .handset .glass {
+  border-radius: calc(var(--rim) - 0.55cqw);
+  inset: 0.24cqw;
+}
+
+#devices .handset .glass::before {
+  background: linear-gradient(#e9dbfd9e, transparent 43%);
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+
+html[data-theme='dark'] #devices .handset .glass::before {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices .handset .glass::before {
+    display: none;
+  }
+}
+
+#devices .robot {
+  --offset: -78.06cqw -19.64cqw;
+  --rim: 1.13cqw;
+  left: 77.5cqw;
+}
+
+#devices .iphone {
+  --offset: -89.98cqw -20.29cqw;
+  --rim: 1.75cqw;
+  bottom: 1.22cqw;
+  height: 20.55cqw;
+  left: 89.42cqw;
+  width: 10.01cqw;
+}
+
+#devices .handset::before,
+#devices .handset .phone-case::after {
+  background: linear-gradient(90deg, #322939, #a79fae);
+  border-radius: 1cqw;
+  content: '';
+  height: 2.83cqw;
+  position: absolute;
+  right: -0.16cqw;
+  top: 22%;
+  width: 0.17cqw;
+}
+
+#devices .handset .phone-case::after {
+  height: 1.36cqw;
+  right: -0.45cqw;
+  top: 42%;
+}
+
+#devices .iphone::before {
+  height: 2.56cqw;
+  top: 35%;
+}
+
+#devices .iphone .phone-case::after {
+  box-shadow: 0 1.9cqw #746f79;
+  left: -0.48cqw;
+  top: 30%;
+}
+
+#devices .signals,
+#devices .pinhole,
+#devices .island,
+#devices .clock-face {
+  z-index: 2;
+}
+
+#devices .handset .signals {
+  line-height: 0;
+  position: absolute;
+  right: 0.48cqw;
+  top: 0.45cqw;
+}
+
+#devices .handset .signals svg {
+  height: 0.52cqw;
+  width: 1.46cqw;
+}
+
+#devices .handset .pinhole {
+  background: #070712;
+  border-radius: 100%;
+  height: 0.55cqw;
+  left: calc(50% - 0.275cqw);
+  position: absolute;
+  top: 0.37cqw;
+  width: 0.55cqw;
+}
+
+#devices .pinhole::after {
+  left: 25%;
+  top: 25%;
+}
+
+#devices .handset .island {
+  background: #060509;
+  border-radius: 1cqw;
+  height: 0.81cqw;
+  left: 34%;
+  position: absolute;
+  top: 0.28cqw;
+  width: 32%;
+}
+
+#devices .island::after {
+  left: 81%;
+}
+
+#devices .handset .homebar {
+  background: #ffffffe6;
+  border-radius: 1cqw;
+  bottom: 0.32cqw;
+  height: 0.18cqw;
+  left: 36%;
+  position: absolute;
+  width: 28%;
+}
+
+#devices .handset .clock-face {
+  color: #38234a;
+  font-size: 2.25cqw;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: -0.062em;
+  position: absolute;
+  text-align: center;
+  top: 15%;
+  width: 100%;
+}
+
+#devices .iphone .clock-face {
+  font-size: 2.45cqw;
+  font-weight: 600;
+  top: 16%;
+}
+
+html[data-theme='dark'] #devices .mac-top,
+html[data-theme='dark'] #devices .pc-bar {
+  background: #151128b3;
+  color: #eeeaff;
+}
+
+html[data-theme='dark'] #devices .handset .clock-face,
+html[data-theme='dark'] #devices .handset .signals {
+  color: #f7f1ff;
+}
+
+html[data-theme='dark'] #devices .machine {
+  filter: drop-shadow(0 0 0.9cqw #b998fe22);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices .mac-top,
+  html:not([data-theme]) #devices .pc-bar {
+    background: #151128b3;
+    color: #eeeaff;
+  }
+  html:not([data-theme]) #devices .handset .clock-face,
+  html:not([data-theme]) #devices .handset .signals {
+    color: #f7f1ff;
+  }
+  html:not([data-theme]) #devices .machine {
+    filter: drop-shadow(0 0 0.9cqw #b998fe22);
+  }
+}
+
+/* Focus staging choreography */
+#devices .horizon-art .machine:not(.featured) {
+  opacity: 1;
+}
+
+#devices .horizon-art .machine.featured {
+  opacity: 1;
+  z-index: 5;
+}
+
+#devices .horizon-art[data-focus='mac'] .laptop {
+  --scale: 1.61;
+  --x: 13.7cqw;
+}
+
+#devices .horizon-art[data-focus='mac'] .pc {
+  --x: 6cqw;
+  --y: -2.6cqw;
+}
+
+#devices .horizon-art[data-focus='mac'] .robot {
+  --scale: 0.93;
+  --x: 0.8cqw;
+}
+
+#devices .horizon-art[data-focus='windows'] .pc {
+  --scale: 1.365;
+  --x: -6.56cqw;
+  --y: 1cqw;
+}
+
+#devices .horizon-art[data-focus='windows'] .laptop {
+  --scale: 0.9;
+  --x: -2.2cqw;
+  --y: -2.3cqw;
+}
+
+#devices .horizon-art[data-focus='windows'] .robot {
+  --scale: 0.81;
+  --x: 2.7cqw;
+  --y: -0.85cqw;
+}
+
+#devices .horizon-art[data-focus='windows'] .iphone {
+  --scale: 0.83;
+  --x: 0.8cqw;
+  --y: -0.85cqw;
+}
+
+#devices .horizon-art[data-focus='android'] .robot {
+  --scale: 1.925;
+  --x: -12.5cqw;
+}
+
+#devices .horizon-art[data-focus='android'] .iphone {
+  --scale: 1.25;
+  --x: -4.1cqw;
+  --y: -1.6cqw;
+}
+
+#devices .horizon-art[data-focus='ios'] .iphone {
+  --scale: 1.995;
+  --x: -13.2cqw;
+}
+
+#devices .horizon-art[data-focus='ios'] .robot {
+  --scale: 1.22;
+  --x: -19.6cqw;
+  --y: -2cqw;
+}
+
+#devices .horizon-art:is([data-focus='ios'], [data-focus='android']) .pc {
+  --scale: 1.08;
+  --x: -7.2cqw;
+  --y: -2cqw;
+}
+
+#devices .horizon-art:is([data-focus='ios'], [data-focus='android']) .laptop {
+  --scale: 0.94;
+  --x: -0.65cqw;
+}
+
+#devices .horizon-art .machine:not(.featured):hover {
+  filter: brightness(1.06);
+  opacity: 1;
+}
+
+/* Playback screens & live dictation overlays */
+#devices .machine .playback,
+#devices .machine .ew-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#devices .machine.featured .playback,
+#devices .machine.featured:is([data-state='rec'], [data-state='work']) .ew-pill {
+  opacity: 1;
+  visibility: visible;
+}
+
+#devices .playback {
+  display: block;
+  font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  font-weight: 400;
+  height: 100%;
+  inset: 0;
+  letter-spacing: 0;
+  overflow: hidden;
+  position: absolute;
+  transition: opacity .28s linear;
+  width: 100%;
+  z-index: 1;
+}
+
+/* The idle clock returns only after the outgoing app fades away. */
+@media (prefers-reduced-motion: no-preference) {
+  #devices .handset:not(.featured) .clock-face { transition: opacity .14s linear .2s; }
+}
+#devices .featured .clock-face { opacity: 0; }
+
+#devices .featured.handset .glass::before,
+#devices .featured .homebar,
+#devices .featured .glass::after {
+  display: none;
+}
+
+#devices .featured.handset .signals {
+  color: var(--si);
+}
+
+#devices .featured .appscene {
+  filter: drop-shadow(0 5px 8px #1a142339);
+}
+
+#devices .hardware .machine:not([data-state='done']) .pasted,
+#devices .hardware .machine[data-state='done'] .pending {
+  display: none;
+}
+
+#devices .hardware .laptop:not(.featured) .apple-note,
+#devices .hardware .laptop.featured .finder {
+  display: none;
+}
+
+#devices .hardware .handset.featured .playback {
+  height: 100.6%;
+  left: -0.55%;
+  top: -0.3%;
+  width: 101.1%;
+}
+
+#devices .hardware .handset.featured .signals {
+  right: 0.72cqw;
+  top: 0.52cqw;
+}
+
+#devices .hardware .handset.featured .signals .system-svg {
+  height: 0.43cqw;
+  width: 1.36cqw;
+}
+
+#devices .hardware .handset.featured .glass {
+  background: var(--sheet);
+}
+
+#devices .hardware .float-live,
+#devices .hardware .iphoneListen {
+  opacity: 0;
+}
+
+#devices .hardware [data-state='rec'] .float-live,
+#devices .hardware :is([data-state='rec'], [data-state='work']) .iphoneListen {
+  opacity: 1;
+}
+
+#devices .hardware :is([data-state='rec'], [data-state='work']) .float-idle {
+  opacity: 0;
+}
+
+#devices .hardware .float-live,
+#devices .hardware .float-idle {
+  transform-origin: 90% 47%;
+  transition:
+    opacity 0.16s,
+    transform 0.25s;
+}
+
+#devices .hardware .machine:not([data-state='rec']) .float-live {
+  transform: scale(0.33, 0.68);
+}
+
+/* Light/dark cropped iPhone keyboard swap */
+#devices .keys-dark {
+  display: none;
+}
+
+html[data-theme='dark'] #devices .keys-light {
+  display: none;
+}
+
+html[data-theme='dark'] #devices .keys-dark {
+  display: inline;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) #devices .keys-light {
+    display: none;
+  }
+  html:not([data-theme]) #devices .keys-dark {
+    display: inline;
+  }
+}
+
+/* Scene motion pause/play toggle */
+#devices .sceneMotion {
+  background: var(--dev-glass);
+  border: 1px solid var(--dev-line);
+  color: var(--body);
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 7;
+}
+
+#devices .sceneMotion:hover {
+  color: var(--dev-purple);
+}
+
+#devices .sceneMotion .ico {
+  height: 19px;
+  width: 19px;
+}
+
+#devices .sceneMotion .i-play,
+#devices .sceneMotion.off .i-pause {
+  display: none;
+}
+
+#devices .sceneMotion.off .i-play {
+  display: block;
+}
+
+/* Platform tab bar */
+#devices .platform-index {
+  align-items: stretch;
+  border-bottom: 1px solid var(--dev-line);
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  margin: 10px auto 0;
+  position: relative;
+  width: fit-content;
+}
+
+#devices .platform-index button {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: var(--body);
+  display: flex;
+  font-size: 17px;
+  font-weight: 600;
+  gap: 8px;
+  height: 59px;
+  justify-content: center;
+  letter-spacing: -0.025em;
+  padding: 0 19px;
+  position: relative;
+}
+
+#devices .platform-index button::after {
+  background: var(--dev-purple);
+  border-radius: 5px;
+  bottom: -1.5px;
+  content: '';
+  height: 3px;
+  left: 4px;
+  position: absolute;
+  right: 4px;
+  transform: scaleX(0);
+  transition: transform 0.25s;
+}
+
+#devices .platform-index button:hover,
+#devices .platform-index button[aria-selected='true'] {
+  color: var(--dev-purple);
+}
+
+#devices .platform-index button[aria-selected='true']::after {
+  transform: scaleX(1);
+}
+
+#devices .platform-index .ico {
+  height: 22px;
+  width: 22px;
+}
+
+#devices .platform-index button small {
+  font-size: 11px;
+  padding: 5px 7px;
+}
+
+/* Minimal links row below tabs: Explore [platform] | Compare features */
+#devices .device-narrative {
+  margin: 15px auto 0;
+  max-width: 850px;
+  outline-offset: 7px;
+}
+
+#devices .lesson-links {
+  align-items: center;
+  display: flex;
+  gap: 23px;
+  justify-content: center;
+  margin: 0;
+}
+
+#devices .lesson-links .link {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--dev-purple);
+  display: inline-flex;
+  font-size: 16px;
+  font-weight: 700;
+  gap: 7px;
+  justify-content: center;
+  letter-spacing: -0.026em;
+  line-height: 1.25;
+  margin: 0;
+  min-height: 43px;
+  padding: 0;
+  white-space: nowrap;
+}
+
+#devices .lesson-links .link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+#devices .lesson-links i {
+  background: var(--dev-line);
+  height: 18px;
+  width: 1px;
+}
+
+#devices .lesson-links .compare-devices {
+  color: var(--body);
+  font-weight: 600;
+}
+
+#devices .lesson-links .compare-devices:hover {
+  color: var(--dev-purple);
+}
+
+/* Desktop viewport height polish */
+@media (min-width: 801px) {
+  #devices .horizon-art:is([data-focus='android'], [data-focus='ios']) .laptop {
+    --y: -0.8cqw;
+  }
+  #devices .horizon-art[data-focus='android'] .robot {
+    --x: -17cqw;
+  }
+  #devices .horizon-art[data-focus='android'] .iphone {
+    --x: -6cqw;
+  }
+  #devices .horizon-art[data-focus='ios'] .iphone {
+    --x: -16cqw;
+  }
+  #devices .horizon-art[data-focus='ios'] .robot {
+    --x: -22cqw;
+  }
+}
+
+@media (min-width: 800px) and (max-height: 940px) {
+  #devices {
+    padding: 32px 0 29px;
+  }
+  #devices .horizon-art {
+    margin-top: 18px;
+    width: min(100%, 112vh, 1080px);
+  }
+  main > section#devices h2,
+  #devices h2 {
+    font-size: clamp(42px, 6.35vh, 58px);
+  }
+}
+
+@media (min-width: 800px) and (max-height: 805px) {
+  #devices {
+    padding: 20px 0;
+  }
+  #devices .horizon-art {
+    margin-top: 10px;
+    width: min(100%, 108vh, 875px);
+  }
+  #devices .platform-index button {
+    height: 49px;
+  }
+  #devices .device-narrative {
+    margin-top: 9px;
+  }
+}
+
+/* Tablet & Mobile breakpoints */
+@media (max-width: 800px) {
+  #devices {
+    padding: 27px 0;
+  }
+  #devices > .wrap {
+    display: flex;
+    flex-direction: column;
+  }
+  #devices h2 {
+    order: -3;
+  }
+  #devices .invitation {
+    font-size: 14px;
+    order: -2;
+  }
+  #devices .platform-index {
+    gap: 7px;
+    margin-top: 12px;
+    order: -1;
+  }
+  #devices .platform-index button {
+    padding: 0 15px;
+  }
+  #devices .horizon-art {
+    margin: 16px auto 0;
+    max-width: 480px;
+    width: 98%;
+  }
+  #devices .hardware {
+    height: clamp(324px, 116cqw, 460px);
+  }
+  #devices .horizon-art .machine:not(.featured) {
+    --scale: 1;
+    --x: 0;
+    --y: -8cqw;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #devices .horizon-art[data-focus='mac'] .laptop {
+    --scale: 2.26;
+    --x: 28cqw;
+    --y: calc(28.846cqw - min(53cqw, 203px));
+  }
+  #devices .horizon-art[data-focus='windows'] .pc {
+    --scale: 2.16;
+    --x: -7.84cqw;
+    --y: calc(33.806cqw - min(53cqw, 203px));
+  }
+  #devices .horizon-art[data-focus='android'] .robot {
+    --scale: 5.31;
+    --x: -32.64cqw;
+  }
+  #devices .horizon-art[data-focus='ios'] .iphone {
+    --scale: 5.5;
+    --x: -44.43cqw;
+  }
+  #devices .horizon-art:is([data-focus='ios'], [data-focus='android']) .machine:not(.featured) {
+    filter: saturate(0.7);
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #devices .horizon-art:is([data-focus='ios'], [data-focus='android']) .machine:not(.featured) .glass::after {
+    background: color-mix(in srgb, var(--bg) 35%, transparent);
+  }
+  #devices .horizon-art:is([data-focus='ios'], [data-focus='android']) .pc {
+    --scale: 1.24 !important;
+    --x: 9cqw !important;
+  }
+  #devices .horizon-art[data-focus='android'] .iphone {
+    --scale: 1.34 !important;
+    --x: -4cqw !important;
+  }
+  #devices .horizon-art[data-focus='ios'] .robot {
+    --scale: 1.34 !important;
+    --x: 4cqw !important;
+  }
+  #devices .horizon-art:is([data-focus='mac'], [data-focus='windows']) .hardware {
+    height: clamp(243px, 76cqw, 370px);
+  }
+  #devices .horizon-art:is([data-focus='mac'], [data-focus='windows'])::before {
+    bottom: 13cqw;
+  }
+  #devices .horizon-art:is([data-focus='mac'], [data-focus='windows'])::after,
+  #devices .horizon-art:is([data-focus='mac'], [data-focus='windows']) .pool {
+    opacity: 0;
+  }
+  #devices .horizon-art:is([data-focus='mac'], [data-focus='windows']) .machine.featured {
+    filter: drop-shadow(0 1.4cqw 2.2cqw #25124233);
+  }
+  #devices .sceneMotion {
+    right: -0.5cqw;
+    top: 0;
+  }
+  #devices .device-narrative {
+    margin: 10px auto 0;
+  }
+}
+
+@media (min-width: 631px) and (max-width: 800px) {
+  #devices .platform-index {
+    max-width: 100%;
+  }
+  #devices .platform-index button {
+    padding: 0 10px;
+  }
+}
+
+@media (min-width: 450px) and (max-width: 800px) {
+  #devices .horizon-art[data-focus='android'] .robot {
+    --scale: 4.43;
+  }
+  #devices .horizon-art[data-focus='ios'] .iphone {
+    --scale: 4.57;
+  }
+}
+
+@media (max-width: 630px) {
+  main > section#devices h2,
+  #devices h2 {
+    font-size: clamp(33px, 7.7vw, 44px);
+    padding: 0 7px;
+  }
+  #devices h2 span {
+    display: block;
+  }
+  #devices .invitation {
+    font-size: 16px;
+    margin-top: 14px;
+    max-width: 30ch;
+    text-wrap: balance;
+  }
+  #devices .platform-index {
+    gap: 0;
+    margin-top: 14px;
+    width: 100%;
+  }
+  #devices .platform-index button {
+    flex: 1;
+    flex-direction: column;
+    font-size: 14px;
+    gap: 6px;
+    height: 68px;
+    padding: 0 1px 10px;
+  }
+  #devices .platform-index button small {
+    font-size: 9px;
+    left: 60%;
+    padding: 3px 5px;
+    position: absolute;
+    top: -3px;
+  }
+  #devices .platform-index .ico {
+    height: 24px;
+    width: 24px;
+  }
+  #devices .device-narrative {
+    margin-top: 16px;
+    padding: 0 8px;
+  }
+  #devices .lesson-links {
+    gap: 15px;
+  }
+  #devices .lesson-links .link {
+    font-size: 14px;
+    gap: 4px;
+  }
+
+}
+
+@media (max-width: 410px) {
+  #devices .invitation {
+    margin: 10px auto 0;
+  }
+  #devices .horizon-art:is([data-focus='mac'], [data-focus='windows']) .hardware {
+    height: 83cqw;
+  }
+  #devices .horizon-art {
+    margin-top: 12px;
+  }
+  #devices .platform-index {
+    margin-top: 10px;
+  }
+}
+
+@media (max-width: 375px) {
+  #devices .platform-index button {
+    font-size: 13px;
+  }
+  #devices .platform-index button small {
+    font-size: 8px;
+  }
+  #devices .lesson-links {
+    gap: 9px;
+  }
+  #devices .lesson-links .link {
+    font-size: 13px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #devices .machine,
+  #devices .pool,
+  #devices .playback,
+  #devices .float-live,
+  #devices .float-idle,
+  #devices .platform-index button::after {
+    transition: none !important;
+  }
+}
+
+/* Keep the footprint fixed so switching from a laptop to a phone cannot
+   change the scroll position that selected it. */
+@media (prefers-reduced-motion: no-preference) {
+  #devices:not([data-enhancement='unavailable'], [data-toured])::after {
+    content: '';
+    display: block;
+    height: clamp(1080px, 175svh, 1740px);
+  }
+  #devices[data-enhancement='ready']:not([data-toured]) > .wrap { position: sticky; }
+}
+@media (scripting: none) {
+  #devices:not([data-enhancement])::after { display: none; }
+}
+#devices .horizon-art[data-focus='overview'] {
+  --width: 85cqw;
+  --left: 50%;
+}
+#devices .horizon-art[data-focus='overview'] .sceneMotion { visibility: hidden; }
+#devices .horizon-art[data-focus='overview'] .machine { --y: -4cqw; }
+#devices .horizon-art[data-focus='overview'] .laptop { z-index: 6; }
+#devices .horizon-art[data-focus='overview'] .handset { z-index: 7; }
+#devices .horizon-art[data-focus='overview'] .machine:hover { filter: brightness(1.09); }
+
+@media (max-width: 800px) {
+  #devices .horizon-art[data-focus] .hardware { height: min(106cqw, 406px); }
+  #devices .horizon-art[data-focus='android'] .robot,
+  #devices .horizon-art[data-focus='ios'] .iphone { --scale: 4.85; }
+  #devices .horizon-art[data-focus='overview'] .laptop { --scale: 1.53; --x: 11cqw; --y: -26cqw; }
+  #devices .horizon-art[data-focus='overview'] .pc { --scale: 1.46; --x: 8cqw; --y: -48cqw; }
+  #devices .horizon-art[data-focus='overview'] .robot { --scale: 2.1; --x: -23cqw; --y: -11cqw; }
+  #devices .horizon-art[data-focus='overview'] .iphone { --scale: 2.14; --x: -11cqw; --y: -7cqw; }
+}
+@media (min-width: 414px) and (max-width: 800px) {
+  #devices .horizon-art[data-focus='android'] .robot,
+  #devices .horizon-art[data-focus='ios'] .iphone { --scale: 3.85; }
+  #devices .horizon-art[data-focus='overview'] .pc { --y: -41cqw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #devices .sceneMotion { display: none; }
+}
+
+/* The scroll clock owns movement through the lineup. A manual selection
+   hands positioning back to the normal, interruptible CSS transitions. */
+#devices .horizon-art.touring :is(.machine, .pool) {
+  transition: none;
+}
+#devices .horizon-art.touring .machine {
+  will-change: transform, opacity;
+  filter: none;
+}
+#devices .horizon-art.touring .pool { opacity: 0; }
+#devices .horizon-art.touring .machine .playback { transition: opacity .22s linear; }
+#devices .horizon-art.touring .machine .appscene { filter: none; }
+#devices .horizon-art.touring .machine .glass::after { display: none; }

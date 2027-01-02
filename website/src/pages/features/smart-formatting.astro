@@ -28,8 +28,8 @@ const technical = [
 ];
 const faq = [
   {
-    q: 'Can I dictate version numbers and IP addresses on a Mac?',
-    a: 'Yes. In EnviousWispr, a free dictation app for Mac, saying "version two point five point zero" gives version 2.5.0, and "one nine two dot one six eight dot one dot one" gives 192.168.1.1. Hosts and ports work too: "localhost colon three thousand" becomes localhost:3000.',
+    q: 'Can I dictate version numbers and IP addresses?',
+    a: 'Yes. In EnviousWispr, saying "version two point five point zero" gives version 2.5.0, and "one nine two dot one six eight dot one dot one" gives 192.168.1.1. Hosts and ports work too: "localhost colon three thousand" becomes localhost:3000.',
   },
   {
     q: 'How do I dictate a slash command like /clear?',
@@ -37,7 +37,7 @@ const faq = [
   },
   {
     q: 'Do I need AI polish for spoken formatting?',
-    a: 'No. Formatting runs on your Mac before any AI polish, automatically, and there is nothing to set up. Spoken number words are converted in English; in other languages the speech engine usually writes digits itself. If polish is off or hits an error, the formatted text is what gets pasted. A polish model that runs may still reword it.',
+    a: 'No. Formatting runs on your device before any AI polish, automatically, and there is nothing to set up. Spoken number words are converted in English; in other languages the speech engine usually writes digits itself. If polish is off or hits an error, the formatted text is what gets pasted. A polish model that runs may still reword it.',
   },
   {
     q: 'What happens with a phrase that could mean two things?',
@@ -48,8 +48,9 @@ const faq = [
 
 <FeatureShell
   path="/features/smart-formatting/"
-  title="Smart Formatting: dictate numbers, dates and code on Mac"
-  description="Say localhost colon three thousand and get localhost:3000. EnviousWispr writes numbers, dates, versions, links and slash commands the way you type them."
+  platforms={['mac', 'windows', 'android']}
+  title="Smart Formatting: Dictate Numbers, Dates and Code Fast"
+  description="Say localhost colon three thousand and get localhost:3000. EnviousWispr formats numbers, dates, versions, links and slash commands on your device."
   ogImage="/images/og/smart-formatting.jpg"
   ogImageAlt="EnviousWispr Smart Formatting: say it the way you talk, get it the way you type"
 >
@@ -57,7 +58,9 @@ const faq = [
     kind="smart-formatting"
     label="Smart Formatting"
     title={'Say it the way you talk.<br><span class="accent-ink">Get it the way you type.</span>'}
-    copy="EnviousWispr is a free dictation app for Mac. When you say a price, a date, a phone number, a version or a web address, it writes it the way you would have typed it. This happens on your Mac, before any AI step, whenever you dictate in English, and addresses, links and codes are formatted in eight more languages."
+    copy="EnviousWispr is a free dictation app for Mac, Windows and Android. When you say a price, a date, a phone number, a version or a web address, it writes it the way you would have typed it on your device before any AI step, whenever you dictate in English, with addresses, links and codes formatted in eight more languages."
+    platforms={['mac', 'windows', 'android']}
+    source="smart-formatting-hero"
   >
     <FeatureFilm kind="formatting" />
   </FeatureHero>
@@ -115,7 +118,7 @@ const faq = [
       <ImportReassurance
         wrap={false}
         items={[
-          { title: 'On your Mac', copy: 'Formatting is a local step. It sends nothing anywhere.' },
+          { title: 'On your device', copy: 'Formatting is a local step. It sends nothing anywhere.' },
           { title: 'Nothing to set up', copy: 'It is switched on when you install the app.' },
           { title: 'In more languages', copy: 'Addresses, links and codes said in French, Spanish, Polish, Dutch, German, Russian, Portuguese or Italian come out written too.' },
         ]}
@@ -125,8 +128,12 @@ const faq = [
   <section class="matching-story plain wrap">
     <h2>Every rule,<br /><span class="accent-ink">with examples.</span></h2>
     <p>Street addresses, web addresses, small numbers, other languages and the phrases EnviousWispr leaves alone are all covered in the help centre. Spoken punctuation such as "comma" and "new line" is a separate setting. Spoken punctuation is off by default. When it is on, English commands work without a start word by default. German, French, Spanish, Italian, Polish, Russian and Portuguese use one by default, as in "Diktiere Punkt". You can set, change or clear the start word for each of these languages and English.</p>
-    <a class="story-link" href="/help/numbers-dates-and-times/">Read the full list of what gets formatted <span aria-hidden="true">→</span></a>
+    <a class="story-link" href="/help/numbers-dates-and-times/">Formatting examples on Mac <span aria-hidden="true">→</span></a>
   </section>
   <FeatureFaq items={faq} />
-  <DownloadClosing title="Dictation that writes the way you type." />
+  <DownloadClosing
+    title="Dictation that writes the way you type."
+    platforms={['mac', 'windows', 'android']}
+    source="smart-formatting-closing"
+  />
 </FeatureShell>

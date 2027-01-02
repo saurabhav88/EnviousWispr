@@ -41,7 +41,8 @@ html[data-theme=dark] .gd-needs button[aria-pressed=true] { color:#24132f; }
 .gd-catch strong { display:block; font-weight:600; color:var(--ink); }
 
 .gd-pick .button { gap:12px; white-space:nowrap; }
-.gd-pick .download-apple { width:23px; height:23px; }
+.gd-pick .download-apple,
+.gd-pick .download-pc { width:23px; height:23px; flex-shrink:0; }
 .gd-pick .text-link { font-size:17px; }
 .guide .vs-foot p+p a { margin-right:0; }
 

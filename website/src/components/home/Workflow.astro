@@ -1,45 +1,124 @@
 ---
 import hood from '../../data/home/hood.json';
+import { models } from '../../data/home/speech-models.js';
+import { cleanupTest, model, pct } from '../../data/cleanup-test.js';
 import Icon from './Icon.astro';
+import PlatformMark from '../craft/PlatformMark.astro';
+import Logo from './Logo.astro';
+
+const icons = [
+  'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6',
+  'M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4',
+  'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14M6 9h3m-3 4h3m6-4h3m-3 4h3',
+  'm10 4 2.2 6.8L19 13l-6.8 2.2L10 22l-2.2-6.8L1 13l6.8-2.2zM19 2v6m-3-3h6',
+  'M8 3c2 0 4 1 4 3v12c0 2-2 3-4 3m8-18c-2 0-4 1-4 3m0 12c0 2 2 3 4 3M5 8l4 4-4 4m-3-4h7',
+];
+
+const symbols = {
+  trim: 'M4 5v14M20 5v14M8 10v4m4-8v12m4-10v8M2 5h4M2 19h4M18 5h4m-4 14h4',
+  bluetooth: 'M6 6l12 12-6 4V2l6 4L6 18M3 11v2m18-2v2',
+  rewind: 'M4 4v6h6M4 10a8 8 0 1 1 1 7m7-10v5l3 2',
+  pause: 'M2 10v4m4-8v12m4-15v18m4-13v8m4-6v4m4-6v8',
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9h4m-4 4h3m7-4h4m-4 4h2',
+  screen: 'M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M8 16l4-9 4 9m-6-3h4',
+  contact: 'M7 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 7h3m-3 5h3m-3 5h3m9-8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM9 17q.5-3 3.5-3t3.5 3',
+  sync: 'M4 7h16m-4-4 4 4-4 4m4 6H4m4-4-4 4 4 4',
+  cloud: 'M7 19h11a4.5 4.5 0 1 0-.6-9A6.5 6.5 0 0 0 5 9.3 5 5 0 0 0 7 19Z',
+  target: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM8 21h8m-4-4v4M3 8h18m-14 3v3',
+  cursor: icons[4],
+  clipboard: 'M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 2h6v5H9zM8 14l3 3 5-6',
+  again: 'M4 4v6h6M4 10a8 8 0 1 1 1 7m5-8 5 3-5 3z',
+};
+
+const speechFacts = models.map((m) => {
+  const facts = {
+    parakeet: { metric: m.wait, text: `Fastest in our Mac test. Covers ${m.orbNum} European languages.` },
+    small: { metric: m.size, text: `Smallest Mac download. Same ${m.orbNum} languages as Cohere Large.` },
+    large: { metric: m.orbNum, unit: 'languages', text: 'Most accurate in our English conversation test.' },
+    whisper: { metric: m.orbNum, unit: 'languages', text: 'Widest coverage, including Hindi, Turkish and Thai.' },
+  };
+  return {
+    title: m.key === 'whisper' ? m.shortName : m.name,
+    scope: m.devices,
+    ...facts[m.key],
+  };
+});
+
+const platforms = { Mac: 'mac', Windows: 'windows', Android: 'android' } as const;
+const steps = hood.steps.map((step) => {
+  const facts = step.facts ? step.facts.map((fact) => {
+    if (!fact.score) return fact;
+    const result = model(fact.score);
+    return { ...fact, title: result.name, metric: pct(result.good_pct) };
+  }) : speechFacts;
+  return { ...step, facts };
+});
 ---
 
-<section class="hood wrap chapter" id="hood" aria-labelledby="hood-title">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">How it works</p><h2 id="hood-title">
-        How EnviousWispr turns speech into <br /><span class="accent-ink"
-          >polished text in your Mac apps.</span
-        >
-      </h2>
-    </div><p>
-      A look behind the scenes at our native macOS speech-to-text pipeline. Five stages prepare your
-      audio, clean up verbal clutter, and deliver polished writing at your cursor, with on-device
-      transcription and your choice of local or cloud AI polish.
-    </p>
-  </div>
-  <ol class="hood-steps" id="hood-steps" aria-label="Five workflow steps">
-    {
-      hood.steps.map((step, i) => (
-        <li class:list={['hood-step', 'is-' + step.where]}>
-          <>
-            <span class="hood-step-n">{i + 1}</span>
-            <Icon name={['wave', 'document', 'sparkles', 'wand', 'clipboard'][i]} />
-            <h3 class="hood-step-name">{step.name}</h3>
-            <span class="hood-step-where">
-              {step.where === 'mac' ? 'On your Mac' : 'Your choice'}
-            </span>
-            <p class="hood-step-note">{step.note}</p>
-          </>
-        </li>
-      ))
-    }
-  </ol>
-  <div class="hood-privacy">
-    <span class="workflow-lock" aria-hidden="true"><Icon name="lock" /></span><div>
-      <strong>Your dictation audio never leaves your Mac.</strong><p>
-        Choose local polish to keep the text there too. With a cloud provider, text goes directly to
-        that provider under your own account. Envious Labs does not receive your dictation.
-      </p>
-    </div><span class="workflow-promise">Your Mac.<br />Your choice.</span>
+<section id="hood" class="hood" aria-labelledby="hood-title">
+  <div class="voice-stage">
+    <div class="voice-heading">
+      <h2 id="hood-title">How your voice <span>becomes text</span></h2>
+      <a href="/why-offline/" class="voice-privacy">
+        <Icon name="lock" /> Your audio stays on your device.
+      </a>
+    </div>
+
+    <div class="voice-scene" aria-hidden="true">
+      <canvas class="voice-field"></canvas>
+      <div class="voice-lens"><Logo animate /></div>
+    </div>
+
+    <div class="voice-controls">
+      <ol id="hood-steps" aria-label="Five steps from speech to text">
+        {steps.map((step, i) => (
+          <li>
+            <button type="button" disabled aria-controls={`voice-step-${i}`}>
+              <span class="voice-node">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icons[i]} /></svg>
+              </span>
+              {step.label}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
+    <div class="voice-facts">
+      {steps.map((step, i) => (
+        <div class="voice-panel" role="group" aria-label={step.note} id={`voice-step-${i}`}>
+          <h3>{step.label}</h3>
+          <ul class="voice-grid">
+            {step.facts.map((fact) => (
+              <li class="voice-card">
+                <div class="voice-meta">
+                  {'metric' in fact ? (
+                    <strong class="voice-stat">{fact.metric}{'unit' in fact && <small>{fact.unit}</small>}</strong>
+                  ) : (
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d={symbols[fact.icon]} />
+                    </svg>
+                  )}
+                  {fact.scope.startsWith('Mac') ? (
+                    <span class="voice-platforms" role="img" title={fact.scope} aria-label={fact.scope}>
+                      {fact.scope.split(' · ').map((name) => (
+                        <PlatformMark platform={platforms[name]} tone="mono" size={15} />
+                      ))}
+                    </span>
+                  ) : <span>{fact.scope}</span>}
+                </div>
+                <h4>{fact.title}</h4>
+                <p>{fact.text}</p>
+              </li>
+            ))}
+          </ul>
+          {i === 1 && <p class="voice-source">Wait time measured after 30 seconds of speech on an M6 Mac mini with AI polish off.</p>}
+          {i === 2 && <p class="voice-source">Screen awareness for names requires AI polish and automatic paste in a supported app.</p>}
+          {i === 3 && <a class="voice-source" href="/benchmarks/">
+            EG-1 cleanup scores on {cleanupTest.cases.toLocaleString('en-US')} English dictations <span aria-hidden="true">↗</span>
+          </a>}
+        </div>
+      ))}
+    </div>
   </div>
 </section>

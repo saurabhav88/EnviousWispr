@@ -1,0 +1,44 @@
+---
+import { getImage } from 'astro:assets';
+import dawn from '../../assets/features/dawn-landscape.png';
+import twilight from '../../assets/features/twilight-landscape.png';
+
+const landscapeWidths = [1086, 1600, 2172];
+async function buildLandscape(src) {
+  const variants = await Promise.all(
+    landscapeWidths.map((width) => getImage({ src, width, format: 'webp', quality: 86 })),
+  );
+  return {
+    src: variants[1].src,
+    srcset: variants.map((v, i) => `${v.src} ${landscapeWidths[i]}w`).join(', '),
+  };
+}
+
+const [lightLandscape, darkLandscape] = await Promise.all([
+  buildLandscape(dawn),
+  buildLandscape(twilight),
+]);
+
+const { id, closing = false } = Astro.props;
+---
+
+<div class="hero-landscape" aria-hidden="true">
+  <picture>
+    <source data-twilight media="(prefers-color-scheme: dark)" srcset={darkLandscape.srcset} sizes="100vw" />
+    <img
+      class="hero-landscape-img"
+      src={lightLandscape.src}
+      srcset={lightLandscape.srcset}
+      sizes="100vw"
+      width="2172"
+      height="724"
+      alt=""
+      loading={closing ? 'lazy' : 'eager'}
+      decoding="async"
+      fetchpriority={closing ? 'low' : 'high'}
+    />
+  </picture>
+  <div class="hero-landscape-veil"></div>
+  <canvas class="hero-atmosphere-canvas" id={id}></canvas>
+  <div class="hero-landscape-fade"></div>
+</div>

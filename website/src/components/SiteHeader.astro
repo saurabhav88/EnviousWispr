@@ -13,7 +13,18 @@
 import Logo from './home/Logo.astro';
 import SiteIcon from './SiteIcon.astro';
 import StarCount from './StarCount.astro';
-import { menuProducts, menuFoot, headerLinks, resources, downloadUrl, githubUrl, playUrl, windowsDownloadUrl } from '../data/site-navigation.js';
+import { getLivePlatforms } from '../data/platforms.js';
+import {
+  menuProducts,
+  menuFoot,
+  headerLinks,
+  platformLinks,
+  resources,
+  downloadUrl,
+  githubUrl,
+  playUrl,
+  windowsDownloadUrl,
+} from '../data/site-navigation.js';
 
 interface Props {
   activePage?: string;
@@ -21,6 +32,21 @@ interface Props {
   themed?: boolean;
 }
 const { activePage = 'home', themed = false } = Astro.props;
+
+const desktopOnlySlugs = new Set([
+  'file-transcription',
+  'live-preview',
+  'paste-last-dictation',
+  'screen-awareness',
+]);
+const livePlatforms = getLivePlatforms();
+const livePlatformNames = livePlatforms.map((platform) => platform.name);
+const downloadSummaryLabel =
+  livePlatformNames.length > 1
+    ? `Download for ${livePlatformNames.slice(0, -1).join(', ')} or ${livePlatformNames.at(-1)}`
+    : `Download for ${livePlatformNames[0] ?? 'your device'}`;
+const resourceLinks = [['Benchmarks', '/benchmarks/', 'benchmarks'], ...resources];
+const platformActive = ['downloads', 'windows', 'android'].includes(activePage);
 ---
 
 <header class="site-chrome chrome-header" data-active={activePage}>
@@ -42,6 +68,34 @@ const { activePage = 'home', themed = false } = Astro.props;
       data-nav-mobile-trigger><SiteIcon name="menu" /></a
     >
     <nav class="main-nav" id="site-navigation" aria-label="Main navigation">
+      <div class="platform-parent" data-nav-parent>
+        <a
+          href="/downloads/"
+          id="platforms-trigger"
+          aria-controls="platforms-menu"
+          data-nav-trigger
+          class:list={['nav-trigger', { active: platformActive }]}
+          >Platforms <SiteIcon name="chevron" /></a
+        >
+        <div class="platforms-menu" id="platforms-menu" data-nav-panel>
+          {
+            platformLinks.map((platform) => (
+              <a
+                href={platform.href}
+                class:list={{
+                  active:
+                    (platform.id === 'downloads' && activePage === 'downloads') ||
+                    (platform.id === 'windows' && activePage === 'windows') ||
+                    (platform.id === 'android' && activePage === 'android'),
+                }}
+              >
+                <strong>{platform.name}</strong>
+                {platform.requirement && <small>{platform.requirement}</small>}
+              </a>
+            ))
+          }
+        </div>
+      </div>
       <div class="menu-parent" data-nav-parent>
         <a
           href="/features/"
@@ -52,7 +106,7 @@ const { activePage = 'home', themed = false } = Astro.props;
           >Features <SiteIcon name="chevron" /></a
         >
         <div class="mega-menu" id="products-menu" data-nav-panel>
-          <div class="menu-heading">Everything starts with one free Mac app.</div>
+          <div class="menu-heading">Free, private dictation across your devices.</div>
           <div class="menu-products">
             {
               menuProducts.map((entry) => (
@@ -60,8 +114,11 @@ const { activePage = 'home', themed = false } = Astro.props;
                   <span class:list={['product-icon', entry.slug]}>
                     <SiteIcon name={entry.slug} />
                   </span>
-                  <span>
-                    <strong>{entry.name}</strong>
+                  <span class="menu-product-body">
+                    <span class="menu-product-title">
+                      <strong>{entry.name}</strong>
+                      {desktopOnlySlugs.has(entry.slug) && <span class="menu-product-pill">Desktop</span>}
+                    </span>
                     <small>{entry.menuTagline}</small>
                   </span>
                 </a>
@@ -89,7 +146,7 @@ const { activePage = 'home', themed = false } = Astro.props;
       <a class:list={['nav-link', { active: activePage === 'compare' }]} href="/compare/">Compare</a>
       <div class="resource-parent" data-nav-parent>
         <a
-          class:list={['nav-trigger', { active: resources.some(([, , slug]) => activePage === slug) }]}
+          class:list={['nav-trigger', { active: resourceLinks.some(([, , slug]) => activePage === slug) }]}
           href="/blog/"
           id="resources-trigger"
           aria-controls="resources-menu"
@@ -98,7 +155,7 @@ const { activePage = 'home', themed = false } = Astro.props;
         >
         <div class="resources-menu" id="resources-menu" data-nav-panel>
           {
-            resources.map(([label, href, slug]) => (
+            resourceLinks.map(([label, href, slug]) => (
               <a href={href} class:list={{ active: activePage === slug }}>
                 {label}
               </a>
@@ -106,12 +163,12 @@ const { activePage = 'home', themed = false } = Astro.props;
           }
         </div>
       </div>
-      <a class="nav-link nav-github" href={githubUrl} target="_blank" rel="noopener" aria-label="EnviousWispr on GitHub">
+      <a class="nav-link nav-github" href={githubUrl} target={Astro.url.pathname === '/' ? undefined : '_blank'} rel="noopener" aria-label="EnviousWispr on GitHub">
         <StarCount />
       </a>
     </nav>
     <div class="chrome-actions">
-      <a class="chrome-github chrome-pill" href={githubUrl} target="_blank" rel="noopener" aria-label="EnviousWispr on GitHub">
+      <a class="chrome-github chrome-pill" href={githubUrl} target={Astro.url.pathname === '/' ? undefined : '_blank'} rel="noopener" aria-label="EnviousWispr on GitHub">
         <svg class="github-mark" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"
           ><path
             d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"
@@ -126,23 +183,52 @@ const { activePage = 'home', themed = false } = Astro.props;
           </button>
         )
       }
+      {Astro.url.pathname === '/' ? (
+        <a class="chrome-button chrome-download" href="/downloads/?from=nav">
+          <svg class="download-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"></path>
+          </svg>
+          <span>Download</span>
+        </a>
+      ) : (
       <details class="chrome-download-menu" data-download-menu>
-        <summary class="chrome-button chrome-download" aria-label="Download for Mac, Windows or Android"
+        <summary class="chrome-button chrome-download" aria-label={downloadSummaryLabel}
           ><svg class="download-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"
             ><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"></path></svg
           >Download <SiteIcon name="chevron" /></summary
         >
         <div class="download-menu-panel">
-          <a class="download-menu-item" href={downloadUrl} data-download-source="nav"
-            ><strong>Mac</strong><small>macOS 14+ · Apple Silicon</small></a
-          ><a class="download-menu-item" href={windowsDownloadUrl('nav')}
-            ><strong>Windows</strong><small>Windows 11 · Intel or AMD</small></a
-          ><a class="download-menu-item" href={playUrl('nav')} data-play-source="nav" rel="noopener"
-            ><strong>Android</strong><small>Google Play · Android 13+</small></a
-          ><a class="download-menu-foot" href="/windows/">About the Windows app <span aria-hidden="true">→</span></a
-          ><a class="download-menu-foot" href="/android/">About the Android app <span aria-hidden="true">→</span></a>
+          {
+            livePlatforms.map((platform) =>
+              platform.id === 'mac' ? (
+                <a class="download-menu-item" href={downloadUrl} data-download-source="nav">
+                  <strong>{platform.name}</strong>
+                  <small>{platform.requirement}</small>
+                </a>
+              ) : platform.id === 'windows' ? (
+                <a class="download-menu-item" href={windowsDownloadUrl('nav')}>
+                  <strong>{platform.name}</strong>
+                  <small>{platform.requirement}</small>
+                </a>
+              ) : platform.id === 'android' ? (
+                <a class="download-menu-item" href={playUrl('nav')} data-play-source="nav" rel="noopener">
+                  <strong>{platform.name}</strong>
+                  <small>Google Play · {platform.shortRequirement}</small>
+                </a>
+              ) : platform.downloadHref ? (
+                <a class="download-menu-item" href={platform.downloadHref} rel="noopener">
+                  <strong>{platform.name}</strong>
+                  {platform.requirement && <small>{platform.requirement}</small>}
+                </a>
+              ) : null,
+            )
+          }
+          <a class="download-menu-foot" href="/downloads/">All downloads &amp; requirements <span aria-hidden="true">→</span></a>
+          <a class="download-menu-foot" href="/windows/">About the Windows app <span aria-hidden="true">→</span></a>
+          <a class="download-menu-foot" href="/android/">About the Android app <span aria-hidden="true">→</span></a>
         </div>
       </details>
+      )}
     </div>
   </div>
 </header>

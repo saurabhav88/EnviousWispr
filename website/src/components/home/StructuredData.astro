@@ -1,5 +1,28 @@
 ---
+import { shareImage } from '../../data/share-image.js';
 import { ORG_REF, ORG_ID, APP_ID, ORG_SAME_AS, ANDROID_APP, WINDOWS_APP } from '../../data/entities.js';
+import { getPlatformSchemaRefs } from '../../data/platforms.js';
+import { webPage } from '../../utils/features/structured-data.js';
+
+import { homeUpdated } from '../../data/guides.js';
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+
+const jsonLdWebPage = JSON.stringify(
+  webPage({
+    path: '/',
+    name: title,
+    description,
+    updated: homeUpdated,
+    about: getPlatformSchemaRefs(['mac', 'windows', 'android']),
+  }),
+);
+
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
@@ -12,7 +35,7 @@ const jsonLd = JSON.stringify({
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   downloadUrl:
     'https://github.com/saurabhav88/EnviousWispr/releases/latest/download/EnviousWispr.dmg',
-  image: 'https://enviouswispr.com/og-image.png',
+  image: shareImage,
   author: ORG_REF,
   publisher: ORG_REF,
   url: 'https://enviouswispr.com/',
@@ -75,6 +98,7 @@ const jsonLdWebSite = JSON.stringify({
 });
 ---
 
+<script type="application/ld+json" set:html={jsonLdWebPage} />
 <script type="application/ld+json" set:html={jsonLd} />
 <script type="application/ld+json" set:html={jsonLdAndroid} />
 <script type="application/ld+json" set:html={jsonLdWindows} />

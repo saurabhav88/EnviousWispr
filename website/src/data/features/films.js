@@ -4,9 +4,9 @@
 // (FeatureFilm.astro) and drives the animation (scripts/features/film-director.js).
 export const SCENES = {
   dictionary: [
-    { label: 'People', title: 'Names you know.', where: 'On your Mac', raw: 'send the notes to a mirror', out: 'Send the notes to Amira.', raw_marks: ['a mirror'], out_marks: ['Amira'], saved: 'Amira', explain: 'Your spelling, ready to use.' },
-    { label: 'Tools', title: 'Tools you use.', where: 'On your Mac', raw: 'open the post gres sequel dashboard', out: 'Open the PostgreSQL dashboard.', raw_marks: ['post gres sequel'], out_marks: ['PostgreSQL'], saved: 'PostgreSQL', explain: 'Your vocabulary, in place.' },
-    { label: 'Business', title: 'Your product name.', where: 'On your Mac', raw: 'envious whisper keeps up with my ideas', out: 'EnviousWispr keeps up with my ideas.', raw_marks: ['envious whisper'], out_marks: ['EnviousWispr'], saved: 'EnviousWispr', explain: 'Your product, spelled your way.' },
+    { label: 'People', title: 'Names you know.', where: 'On your device', raw: 'send the notes to a mirror', out: 'Send the notes to Amira.', raw_marks: ['a mirror'], out_marks: ['Amira'], saved: 'Amira', explain: 'Your spelling, ready to use.' },
+    { label: 'Tools', title: 'Tools you use.', where: 'On your device', raw: 'open the post gres sequel dashboard', out: 'Open the PostgreSQL dashboard.', raw_marks: ['post gres sequel'], out_marks: ['PostgreSQL'], saved: 'PostgreSQL', explain: 'Your vocabulary, in place.' },
+    { label: 'Business', title: 'Your product name.', where: 'On your device', raw: 'envious whisper keeps up with my ideas', out: 'EnviousWispr keeps up with my ideas.', raw_marks: ['envious whisper'], out_marks: ['EnviousWispr'], saved: 'EnviousWispr', explain: 'Your product, spelled your way.' },
   ],
   snippets: [
     { label: 'Email', title: 'Your email address.', where: 'Saved text', raw: 'backslash my email', out: 'john.doe@example.com', raw_marks: ['my email'], out_marks: [], saved: 'my email', explain: 'Your email address, ready to use.' },
@@ -23,18 +23,18 @@ export const SCENES = {
   // pill, then the next dictation. Pill wording is the app's own
   // (help/self-learning-dictionary.md, "Read the pill").
   selflearn: [
-    { label: 'Names', title: 'Correcting a name', where: 'On your Mac', pasted: 'Send the draft to ', wrong: 'Sasha', fixed: 'Saoirse', tail: ' tonight.', subtitle: 'Added to dictionary', out: 'Saoirse signed off on the draft.', out_marks: ['Saoirse'], explain: 'Checked locally each time before changing your text.' },
-    { label: 'Tools', title: 'Working in your daily apps', where: 'On your Mac', pasted: 'The build runs on ', wrong: 'Twist', fixed: 'Tuist', tail: ' now.', subtitle: 'Added to dictionary', out: 'Run Tuist before you open the project.', out_marks: ['Tuist'], explain: 'Checked locally against context before it is applied.' },
-    { label: 'Updates', title: 'Updating an existing word', where: 'On your Mac', pasted: 'Put the notes in ', wrong: 'Motion', fixed: 'Notion', tail: ' for now.', subtitle: 'Updated in dictionary', out: 'The roadmap lives in Notion.', out_marks: ['Notion'], explain: 'The new mishearing is attached to your existing word.' },
+    { label: 'Names', title: 'Correcting a name', where: 'On your device', pasted: 'Send the draft to ', wrong: 'Sasha', fixed: 'Saoirse', tail: ' tonight.', subtitle: 'Added to dictionary', out: 'Saoirse signed off on the draft.', out_marks: ['Saoirse'], explain: 'Checked locally each time before changing your text.' },
+    { label: 'Tools', title: 'Working in your daily apps', where: 'On your device', pasted: 'The build runs on ', wrong: 'Twist', fixed: 'Tuist', tail: ' now.', subtitle: 'Added to dictionary', out: 'Run Tuist before you open the project.', out_marks: ['Tuist'], explain: 'Checked locally against context before it is applied.' },
+    { label: 'Updates', title: 'Updating an existing word', where: 'On your device', pasted: 'Put the notes in ', wrong: 'Motion', fixed: 'Notion', tail: ' for now.', subtitle: 'Updated in dictionary', out: 'The roadmap lives in Notion.', out_marks: ['Notion'], explain: 'The new mishearing is attached to your existing word.' },
   ],
   // Smart Formatting (2.5.0/2.5.1 What's New): spoken technical text written the
   // way you would type it. Every example is a row in help/numbers-dates-and-times.md
   // or help/spoken-punctuation-and-emoji.md, which own the behavior.
   formatting: [
-    { label: 'Versions', title: 'Version numbers, whole.', where: 'On your Mac', raw: 'ship version two point five point zero tonight', out: 'Ship version 2.5.0 tonight.', raw_marks: ['version two point five point zero'], out_marks: ['version 2.5.0'], saved: 'Version number', explain: 'Formatted on your Mac, before any AI polish.' },
-    { label: 'Hosts', title: 'Hosts and ports.', where: 'On your Mac', raw: 'the app runs on localhost colon three thousand', out: 'The app runs on localhost:3000.', raw_marks: ['localhost colon three thousand'], out_marks: ['localhost:3000'], saved: 'Host and port', explain: 'Formatted on your Mac, before any AI polish.' },
-    { label: 'Commands', title: 'Slash commands.', where: 'On your Mac', raw: 'type slash clear and start again', out: 'Type /clear and start again.', raw_marks: ['slash clear'], out_marks: ['/clear'], saved: 'Slash command', explain: 'Works with Spoken punctuation on or off.' },
-    { label: 'Dates', title: 'Dates in the format you asked for.', where: 'On your Mac', raw: 'the release is twenty twenty six dash nine dash twenty six', out: 'The release is 2026-09-26.', raw_marks: ['twenty twenty six dash nine dash twenty six'], out_marks: ['2026-09-26'], saved: 'Dashed date', explain: 'Formatted on your Mac, before any AI polish.' },
+    { label: 'Versions', title: 'Version numbers, whole.', where: 'On your device', raw: 'ship version two point five point zero tonight', out: 'Ship version 2.5.0 tonight.', raw_marks: ['version two point five point zero'], out_marks: ['version 2.5.0'], saved: 'Version number', explain: 'Formatted on your device, before any AI polish.' },
+    { label: 'Hosts', title: 'Hosts and ports.', where: 'On your device', raw: 'the app runs on localhost colon three thousand', out: 'The app runs on localhost:3000.', raw_marks: ['localhost colon three thousand'], out_marks: ['localhost:3000'], saved: 'Host and port', explain: 'Formatted on your device, before any AI polish.' },
+    { label: 'Commands', title: 'Slash commands.', where: 'On your device', raw: 'type slash clear and start again', out: 'Type /clear and start again.', raw_marks: ['slash clear'], out_marks: ['/clear'], saved: 'Slash command', explain: 'Works with Spoken punctuation on or off.' },
+    { label: 'Dates', title: 'Dates in the format you asked for.', where: 'On your device', raw: 'the release is twenty twenty six dash nine dash twenty six', out: 'The release is 2026-09-26.', raw_marks: ['twenty twenty six dash nine dash twenty six'], out_marks: ['2026-09-26'], saved: 'Dashed date', explain: 'Formatted on your device, before any AI polish.' },
   ],
   // Languages (2.5.1 What's New): British spelling and addresses said with each
   // language's own words. Examples from help/multi-language-dictation.md and
@@ -44,6 +44,12 @@ export const SCENES = {
     { label: 'Español', title: 'Email addresses in Spanish.', where: 'Español', raw: 'maría punto lópez arroba gmail punto com', out: 'maría.lópez@gmail.com', raw_marks: ['punto', 'arroba'], out_marks: ['maría.lópez@gmail.com'], saved: 'Email address', lang: 'es', explain: 'The local words for at and dot, understood.' },
     { label: 'Deutsch', title: 'Web addresses in German.', where: 'Deutsch', raw: 'beispiel Punkt de Schrägstrich hilfe', out: 'beispiel.de/hilfe', raw_marks: ['Punkt', 'Schrägstrich'], out_marks: ['beispiel.de/hilfe'], saved: 'Web address', lang: 'de', explain: 'The local words for dot and slash, understood.' },
     { label: 'Italiano', title: 'Links in Italian.', where: 'Italiano', raw: 'https due punti barra barra esempio punto it', out: 'https://esempio.it', raw_marks: ['due punti', 'barra barra', 'punto'], out_marks: ['https://esempio.it'], saved: 'Web address', lang: 'it', explain: 'Set your dictation language so the app knows it.' },
+  ],
+  screen: [
+    { label: 'Names', title: 'Names from your window.', where: 'On your screen', raw: 'hi kerov please send the notes to meredith', out: 'Hi Kairav, please send the notes to Meredith.', raw_marks: ['kerov'], out_marks: ['Kairav'], saved: 'Kairav on screen', explain: 'Matched from your active window, then discarded.' },
+    { label: 'Code', title: 'Code symbols as written.', where: 'On your screen', raw: 'increase max retry count after a failure', out: 'Increase maxRetryCount after a failure.', raw_marks: ['max retry count'], out_marks: ['maxRetryCount'], saved: 'maxRetryCount in editor', explain: 'Code names match in English on macOS 15+ and Windows 11.' },
+    { label: 'Files', title: 'File names with endings.', where: 'On your screen', raw: 'open settings dot json and check the port', out: 'Open settings.json and check the port.', raw_marks: ['settings dot json'], out_marks: ['settings.json'], saved: 'settings.json open', explain: 'File names match what appears in your window.' },
+    { label: 'Email', title: 'Email greeting and sign-off.', where: 'Email layout', raw: 'hi maya thanks for sending the slides best sam', out: 'Hi Maya,\n\nThanks for sending the slides.\n\nBest,\nSam', raw_marks: ['hi maya', 'best sam'], out_marks: ['Hi Maya,', 'Best,\nSam'], saved: 'Email layout', explain: 'Lays out greetings and sign-offs in supported mail apps and webmail.' },
   ],
   preview: [
     { label: 'English', title: 'Your words, as you speak.', where: 'Live draft', raw: 'Hi Maya um for Friday please bring the design notes the launch checklist and the revised budget of six thousand two hundred thirty nine dollars thanks Amira', lang: 'en', explain: 'Your thought, in view.' },
@@ -60,16 +66,18 @@ export const DURATIONS = {
   correction: [1800, 850, 650, 3200],
   formatting: [1800, 850, 700, 3200],
   languages: [1900, 850, 700, 3200],
+  screen: [1800, 850, 700, 3200],
   selflearn: [1500, 2800, 12000, 3200],
   preview: [4800, 450, 450, 3000],
 };
 
 export const STATUS_WORDS = {
   quickadd: ['Select the misheard words.', 'Pick the word you meant.', 'Press Return to add the spelling.', ''],
-  selflearn: ['Pasting the dictation', 'Editing the misheard word', 'The spelling is saved. The Mac app gives you 12 seconds to undo it.', ''],
+  selflearn: ['Pasting the dictation', 'Editing the misheard word', 'The spelling is saved locally with an Undo option.', ''],
   snippets: ['A short spoken phrase…', 'Finding your saved text…', 'Your words, ready to use…', ''],
-  formatting: ['Listening to the example…', 'Formatting on your Mac…', 'Written the way you would type it…', ''],
+  formatting: ['Listening to the example…', 'Formatting on your device…', 'Written the way you would type it…', ''],
   languages: ['Listening to the example…', 'Reading it in your language…', 'Written the way you would type it…', ''],
+  screen: ['Listening to the example…', 'Checking the active window…', 'Written to match your screen…', ''],
   preview: ['A thought takes shape…', 'The draft updates…', 'Keep it in view…', ''],
   default: ['Listening to the example…', 'Matching your words…', 'Your finished text…', ''],
 };

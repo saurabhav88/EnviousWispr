@@ -1,4 +1,6 @@
 ---
+import { shareImage, shareImageAlt } from '../data/share-image.js';
+
 interface Props {
   title: string;
   description: string;
@@ -14,8 +16,8 @@ const {
   title,
   description,
   activePage = 'home',
-  ogImage = '/og-image.png',
-  ogImageAlt = 'EnviousWispr: Private AI dictation for macOS',
+  ogImage = shareImage,
+  ogImageAlt = shareImageAlt,
   ogType = 'website',
   canonicalPath,
   noindex = false,
@@ -40,9 +42,19 @@ const ogImageUrl = ogImage.startsWith('http') ? ogImage : `${siteUrl}${ogImage}`
   addEventListener('load', function () {
     if (!document.querySelector('.chrome-header[data-nav-ready]')) delete document.documentElement.dataset.navJs;
   });
-  // #4161: an Android phone sees the Google Play button first, a Windows PC the Windows button.
-  if (/Android/i.test(navigator.userAgent)) document.documentElement.dataset.device = 'android';
-  else if (/Windows NT/i.test(navigator.userAgent)) document.documentElement.dataset.device = 'windows';
+  // #4161: detect visitor OS so download UI can surface the right desktop/phone target.
+  // iOS/iPadOS detection (including desktop-mode iPad UA) stays strictly gated from /iphone/
+  // until platforms.ios.isLive is true.
+  (function () {
+    var ua = navigator.userAgent;
+    var device = 'mac';
+    if (/Android/i.test(ua)) device = 'android';
+    else if (/Windows NT/i.test(ua)) device = 'windows';
+    else if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      device = 'ios';
+    }
+    document.documentElement.dataset.device = device;
+  })();
 </script>
 <title>{title}</title>
 <meta name="description" content={description} />
@@ -63,6 +75,7 @@ const ogImageUrl = ogImage.startsWith('http') ? ogImage : `${siteUrl}${ogImage}`
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={ogImageUrl} />
+<meta name="twitter:image:alt" content={ogImageAlt} />
 <link rel="dns-prefetch" href="https://us.i.posthog.com" />
 <!-- PNG icons at their own URLs: Slack link previews kept showing a stale
      icon for the domain while only the SVG was advertised; a raster logo

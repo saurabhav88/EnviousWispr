@@ -1,33 +1,48 @@
+/* Founder note and closing landscape. */
+
 .founder {
+  text-align: center;
   border-top: 1px solid var(--line);
-  display: grid;
-  gap: 60px;
-  grid-template-columns: 210px minmax(0, 700px);
-  justify-content: center;
 }
 .founder-art {
-  align-self: center;
+  position: relative;
+  width: 146px;
+  height: 146px;
+  margin: 0 auto 30px;
+  isolation: isolate;
 }
-.founder-art img,
+.founder-art::before {
+  content: '';
+  position: absolute;
+  inset: 14px 0 -14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at bottom, #b495ff80, var(--soft));
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 38px var(--soft);
+  z-index: -1;
+}
 .founder-art video {
-  height: 270px;
-  object-fit: contain;
-  width: 210px;
+  position: absolute;
+  width: 126px;
+  height: auto;
+  left: 10px;
+  top: 0;
+  clip-path: circle(73px at 50% 87px);
+  pointer-events: none;
 }
-.founder h2 {
-  font-size: 43px;
-  margin-bottom: 25px;
+.founder h2 { font-size: clamp(30px, 4vw, 52px); text-wrap: balance; }
+.founder-note {
+  max-width: 64ch;
+  margin: 20px auto 0;
+  line-height: 1.65;
+  font-size: clamp(16px, 1.3vw, 18px);
+  text-wrap: pretty;
 }
-.founder p:not(.eyebrow) {
-  font-size: 17px;
-  margin-top: 17px;
-}
+.founder-note p + p { margin-top: 12px; }
 .founder .signature {
   color: var(--ink);
-  font:
-    italic 30px Georgia,
-    serif;
-  margin-top: 25px;
+  font: italic 28px Georgia, serif;
+  margin-top: 22px;
 }
 .signature span {
   color: var(--body);
@@ -35,119 +50,258 @@
   font:
     13px Jakarta,
     sans-serif;
-  margin-top: 5px;
+  margin-top: 6px;
 }
+
+/* ── Closing Finale ─────────────────────────────────────────────────────── */
+.closing-finale {
+  border-top: 1px solid var(--line);
+  isolation: isolate;
+  overflow: hidden;
+  padding-block: 66px clamp(185px, 21vw, 280px);
+  position: relative;
+  scroll-margin-top: 84px;
+  text-align: center;
+}
+.closing-finale .hero-landscape {
+  mask-image: linear-gradient(transparent, black 20%);
+}
+.closing-finale .hero-landscape-img { height: 70%; }
+.closing-finale .brew-install { margin-top: 18px; }
+.closing-finale .brew-install > div { background: var(--card); }
+.closing-finale .closing-compatibility { color: var(--ink); opacity: 1; }
+
+.closing-finale-inner {
+  z-index: 4;
+  position: relative;
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+}
+
+.closing-emblem {
+  margin-bottom: 30px;
+  position: relative;
+}
+.closing-emblem::before {
+  background: radial-gradient(
+    circle,
+    rgba(139, 70, 240, 0.34) 0%,
+    rgba(124, 58, 237, 0.14) 48%,
+    transparent 74%
+  );
+  content: '';
+  height: 170px;
+  left: 50%;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 170px;
+  z-index: -1;
+}
+.closing-emblem-tile {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid rgba(124, 58, 237, 0.18);
+  border-radius: 22px;
+  box-shadow:
+    0 18px 46px rgba(34, 16, 66, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  display: grid;
+  height: 76px;
+  place-items: center;
+  width: 76px;
+}
+html[data-theme='dark'] .closing-emblem-tile {
+  background: linear-gradient(180deg, #211932 0%, #140f21 100%);
+  border-color: rgba(167, 139, 250, 0.26);
+  box-shadow:
+    0 24px 60px rgba(5, 2, 12, 0.72),
+    0 1px 0 rgba(196, 160, 255, 0.22) inset;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) .closing-emblem-tile {
+    background: linear-gradient(180deg, #211932 0%, #140f21 100%);
+    border-color: rgba(167, 139, 250, 0.26);
+    box-shadow:
+      0 24px 60px rgba(5, 2, 12, 0.72),
+      0 1px 0 rgba(196, 160, 255, 0.22) inset;
+  }
+}
+.closing-emblem-tile svg {
+  display: block;
+  height: 46px;
+  overflow: visible;
+  width: 46px;
+}
+
+.closing-finale h2 {
+  color: var(--ink);
+  font-size: clamp(36px, 4.4vw, 56px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  margin: 0;
+}
+.closing-lead {
+  color: var(--body);
+  font-size: clamp(16.5px, 1.3vw, 18.5px);
+  line-height: 1.6;
+  margin: 18px auto 32px;
+  max-width: 540px;
+  text-wrap: balance;
+}
+
+.closing-finale .closing-choices {
+  --choice-bg: transparent;
+  --choice-line: var(--line);
+  --choice-ink: var(--ink);
+  justify-content: center;
+}
+.closing-finale .closing-cta-button {
+  border-radius: 999px;
+  font-size: 15.5px;
+  font-weight: 600;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 24px;
+}
+.closing-finale .closing-cta-button .download-apple,
+.closing-finale .closing-cta-button .download-pc,
+.closing-finale .closing-cta-button .download-phone {
+  display: block;
+  flex-shrink: 0;
+  height: 19px;
+  width: 19px;
+}
+.closing-finale .download-choices > a[href]:not(:first-child) {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  color: var(--ink);
+}
+.closing-finale .download-choices > a[href]:not(:first-child):hover {
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: none;
+}
+
+.closing-compatibility {
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 20px auto 0;
+  opacity: 0.85;
+}
+
+.closing-platform-strip {
+  align-items: center;
+  color: var(--body);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 14px;
+  gap: 6px 10px;
+  justify-content: center;
+  margin: 14px auto 0;
+}
+.closing-platform-strip a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.16s ease;
+}
+.closing-platform-strip a:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
 .brew-install {
   font-size: 14px;
-  margin: 28px auto 0;
-  max-width: 660px;
+  margin: 34px auto 0;
+  max-width: 560px;
+  width: 100%;
 }
 .brew-install > span {
   color: var(--body);
   display: block;
+  font-size: 13px;
   margin-bottom: 10px;
 }
 .brew-install > div {
   align-items: center;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   display: flex;
   gap: 16px;
-  padding: 7px 12px 7px 17px;
+  padding: 6px 14px 6px 18px;
 }
 .brew-install code {
+  color: var(--ink);
   flex: 1;
   font:
-    13px/1.55 ui-monospace,
+    13.5px/1.55 ui-monospace,
     SFMono-Regular,
     monospace;
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: left;
 }
+.brew-install #brew-copy {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
 .brew-install small {
   color: var(--accent);
   display: block;
   font-size: 13px;
-  margin-top: 7px;
+  margin-top: 8px;
   min-height: 20px;
 }
+
 @media (max-width: 999px) {
-  .founder {
-    gap: 35px;
-    grid-template-columns: 150px 1fr;
-  }
-  .founder-art img,
-  .founder-art video {
-    height: 210px;
-    width: 150px;
-  }
-  .founder h2 {
-    font-size: 37px;
-  }
-  .founder p:not(.eyebrow) {
-    font-size: 16px;
+  .closing-finale {
+    padding-block: 54px 198px;
   }
 }
 @media (max-width: 600px) {
-  .founder {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+  .closing-finale {
+    padding-block: 48px 168px;
   }
-  .founder-art {
-    align-self: center;
+  .closing-emblem-tile {
+    border-radius: 18px;
+    height: 64px;
+    width: 64px;
   }
-  .founder-art img,
-  .founder-art video {
-    height: 170px;
-    width: 140px;
+  .closing-emblem-tile svg {
+    height: 38px;
+    width: 38px;
   }
-  .founder h2 {
+  .closing-finale h2 {
+    text-wrap: balance;
     font-size: 34px;
   }
-  .founder p:not(.eyebrow) {
-    font-size: 16px;
+  .closing-finale .closing-choices {
+    width: 100%;
+  }
+  .closing-finale .closing-cta-button {
+    width: 100%;
+  }
+  .closing-compatibility { text-wrap: balance; }
+  .closing-platform-strip {
+    font-size: 13px;
+    gap: 4px 8px;
   }
   .brew-install {
-    margin-top: 25px;
+    margin-top: 26px;
   }
   .brew-install > div {
     gap: 10px;
-    padding: 8px 10px;
-  }
-  .brew-install code {
-    font-size: 11px;
-  }
-}
-.founder p:not(.eyebrow) {
-  font-size: 19px;
-  line-height: 1.7;
-}
-.founder .signature {
-  font-size: 30px;
-}
-.brew-install {
-  font-size: 16px;
-}
-.brew-install {
-  max-width: 680px;
-}
-.brew-install code {
-  font-size: 14px;
-}
-@media (max-width: 999px) {
-  .founder p:not(.eyebrow) {
-    font-size: 18px;
-  }
-}
-@media (max-width: 600px) {
-  .founder p:not(.eyebrow) {
-    font-size: 17px;
-  }
-  .brew-install {
-    font-size: 14px;
+    padding: 6px 12px;
   }
   .brew-install code {
     font-size: 12px;

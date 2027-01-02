@@ -1,0 +1,158 @@
+---
+import ThemedLayout from '../layouts/ThemedLayout.astro';
+import '../styles/themed-base.css';
+import '../styles/guide.css';
+import { guides } from '../data/guides.js';
+import { getPlatformSchemaRefs } from '../data/platforms.js';
+import { webPage, breadcrumbs } from '../utils/features/structured-data.js';
+
+const compareRows = [
+  ['Offline dictation', 3],
+  ['On-device AI polish', 3],
+  ['Self-Learning Dictionary', 3],
+  ['Spoken Snippets', 3],
+  ['Searchable History', 3],
+  ['Live Preview', 2],
+  ['Meeting notes (Beta)', 2],
+  ['File transcription', 2],
+  ['Speaker labels in files', 2],
+  ['Subtitle export', 2],
+] as const;
+
+const LESSONS = {
+  mac: {
+    heading: 'EnviousWispr on Mac',
+    chapters: [
+      [
+        'Names from your window',
+        'Reply to Kairav in Slack and EnviousWispr can match the spelling in the conversation. This works in English with screen awareness, automatic paste and AI polish on.',
+      ],
+      [
+        'Meeting notes where you want them',
+        'Connect Apple Notes, Notion or Obsidian. Choose whether to send your own notes, the transcript or an AI summary you\u2019ve set up. Notion stores pages online.',
+      ],
+      [
+        'Take your dictionary to Android',
+        'Export a complete copy of your words on Mac. Move that file to your phone and import it in Dictionary. Your devices keep separate copies.',
+      ],
+    ],
+    url: '/help/enviousmeet-record-a-meeting/#send-notes-to-obsidian-notion-or-apple-notes',
+    label: 'How to send meeting notes',
+  },
+  windows: {
+    heading: 'EnviousWispr on Windows',
+    chapters: [
+      [
+        'Recordings you can search',
+        'Open an audio or video file to get a transcript on your PC. Export subtitles in SRT or WebVTT format for a video editor.',
+      ],
+      [
+        'Decisions and action items',
+        'EnviousMeet (Beta) can summarize calls offline with Ollama or use your cloud provider. Send the notes to Obsidian, Notion or OneNote.',
+      ],
+      [
+        'A familiar vocabulary',
+        'Turn on Vocabulary Packs or import your own word list. With learning enabled, the dictionary can remember spelling corrections you make after dictating.',
+      ],
+    ],
+    url: '/windows/',
+    label: 'More about Windows',
+  },
+  android: {
+    heading: 'EnviousWispr on Android',
+    chapters: [
+      [
+        'Bring over your words',
+        'On Mac, open Dictionary, then Your Words. Choose Export and save a complete copy (.json). Move the file to your phone. In Dictionary, choose Import, then Open a file. Android accepts files up to 2 MB. This copies your words once.',
+      ],
+      [
+        'Keep your keyboard',
+        'Write by voice in compatible text fields alongside Gboard, Samsung Keyboard or your usual keyboard. Use a spoken Snippet for a reply you send often.',
+      ],
+      [
+        'Write on the go',
+        'Once you\u2019ve set up offline models, your phone can turn speech into text and polish it without a connection. Your voice stays on your phone.',
+      ],
+    ],
+    url: '/help/android-dictionary-and-history/#import-or-export-your-words',
+    label: 'Read the dictionary guide',
+  },
+  ios: {
+    heading: 'Coming soon to iPhone',
+    url: '',
+    label: '',
+    chapters: [
+      [
+        'Voice beside the keys',
+        'The EnviousWispr keyboard is being designed for switching between typing and dictation in the app you\u2019re using.',
+      ],
+      [
+        'Names you use both ways',
+        'A name saved in the iPhone dictionary will be available to the keyboard for both typing and dictation.',
+      ],
+      [
+        'A place for quick thoughts',
+        'The Home Screen widget in development puts voice notes within reach, with your recent notes available to read and copy.',
+      ],
+    ],
+  },
+};
+
+const guide = guides.platforms;
+const schema = [
+  webPage({ ...guide, about: getPlatformSchemaRefs() }),
+  breadcrumbs(guide.path, guide.name),
+];
+---
+<ThemedLayout title={guide.title} description={guide.description}
+  canonicalPath={guide.path} activePage="platforms">
+  <Fragment slot="head">
+    {schema.map((item) => <script type="application/ld+json" set:html={JSON.stringify(item)} />)}
+  </Fragment>
+  <article class="guide">
+    <header>
+      <h1>{guide.name}</h1>
+      <p>Dictate offline and clean up your words on Mac, Windows and Android.</p>
+    </header>
+    <table class="platform-grid" aria-label="Features included in the free apps">
+      <thead><tr>
+        <th scope="col">Feature</th>
+        {['Mac', 'Windows', 'Android'].map(name => <th scope="col"><a href={'#' + name.toLowerCase()}>{name}</a></th>)}
+      </tr></thead>
+      <tbody>
+        {compareRows.map(([label, count]) => (
+          <tr>
+            <th scope="row">{label}</th>
+            {[0, 1, 2].map(i => (
+              <td>
+                <span class="sr-only">{i < count ? 'Included' : 'Unavailable'}</span>
+                <span class:list={['feature-mark', { included: i < count }]} aria-hidden="true">{i < count ? '✓' : '−'}</span>
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <nav aria-label="Platform details">
+      <a href="#ios">Coming soon to iPhone ↓</a>
+      <a href="/models/">Compare speech models →</a>
+    </nav>
+    {Object.entries(LESSONS).map(([id, lesson]) => (
+      <section id={id} class="platform-story">
+        <h2>{lesson.heading}</h2>
+        <div>
+          {lesson.chapters.map(([title, copy]) => (
+            <div><h3>{title}</h3><p>{copy}</p></div>
+          ))}
+        </div>
+        {lesson.url && <a href={lesson.url}>{lesson.label} →</a>}
+      </section>
+    ))}
+    <nav aria-label="More comparisons">
+      <a href="/compare/">Compare dictation apps</a>
+      <a href="/compare/best-dictation-apps-for-windows/">Windows alternatives</a>
+      <a href="/compare/best-offline-voice-to-text-android/">Android alternatives</a>
+      <a href="/#devices">Back to the previews →</a>
+    </nav>
+  </article>
+</ThemedLayout>

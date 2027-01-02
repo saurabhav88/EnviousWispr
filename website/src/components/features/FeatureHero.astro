@@ -3,6 +3,13 @@
 // download, visual) or its centred hero() when no visual is passed.
 import SiteIcon from '../SiteIcon.astro';
 import DownloadButton from './DownloadButton.astro';
+import WindowsButton from '../WindowsButton.astro';
+import PlayButton from '../PlayButton.astro';
+import OwnDownloadFirst from '../OwnDownloadFirst.astro';
+import { getPlatform } from '../../data/platforms.js';
+
+type PlatformId = 'mac' | 'windows' | 'android' | 'ios';
+
 interface Props {
   /** Catalog slug for the icon and label: dictation, dictionary, privacy, customization… */
   kind: string;
@@ -12,8 +19,21 @@ interface Props {
   copy: string;
   /** product hero (with a visual slot) or the centred hero used by the dictation page */
   variant?: 'product' | 'centred';
+  /** Optional platform list filtered through platforms.js isLive. */
+  platforms?: PlatformId[];
+  /** Optional single platform override filtered through platforms.js isLive. */
+  platform?: PlatformId;
+  /** Optional placement source for download tracking. */
+  source?: string;
 }
-const { kind, label, title, copy, variant = 'product' } = Astro.props;
+const { kind, label, title, copy, variant = 'product', platforms, platform, source = 'features-hero' } = Astro.props;
+
+const requestedPlatforms = platforms ?? (platform ? [platform] : null);
+const livePlatforms = requestedPlatforms
+  ? requestedPlatforms.map((id) => getPlatform(id)).filter((p) => p && p.isLive)
+  : null;
+const showMultiChoices = Boolean(livePlatforms && livePlatforms.length > 1);
+const singlePlatform = livePlatforms && livePlatforms.length === 1 ? livePlatforms[0] : null;
 ---
 
 {
@@ -24,9 +44,57 @@ const { kind, label, title, copy, variant = 'product' } = Astro.props;
         <h1 set:html={title} />
         <p>{copy}</p>
         <div class="hero-actions">
-          <DownloadButton source="features-hero" />
-          <small>Free for Mac · macOS 14+ · Apple Silicon</small>
-          <a class="hero-android-link" href="/android/">Also on Android <span aria-hidden="true">→</span></a>
+          {showMultiChoices && livePlatforms ? (
+            <>
+              <div class="download-choices">
+                {livePlatforms.map((item) =>
+                  item.id === 'mac' ? (
+                    <DownloadButton source={source} />
+                  ) : item.id === 'windows' ? (
+                    <WindowsButton source={source} />
+                  ) : item.id === 'android' ? (
+                    <PlayButton source={source} label="Get it on Google Play" />
+                  ) : null,
+                )}
+                <OwnDownloadFirst />
+              </div>
+              <small>Free · {livePlatforms.map((item) => item.requirement).filter(Boolean).join(' · ')}</small>
+              {!livePlatforms.some((item) => item.id === 'android') && (
+                <a class="hero-android-link" href="/downloads/">
+                  All downloads <span aria-hidden="true">→</span>
+                </a>
+              )}
+            </>
+          ) : singlePlatform ? (
+            <>
+              {singlePlatform.id === 'mac' ? (
+                <DownloadButton source={source} />
+              ) : singlePlatform.id === 'windows' ? (
+                <WindowsButton source={source} />
+              ) : singlePlatform.id === 'android' ? (
+                <PlayButton source={source} label="Get it on Google Play" />
+              ) : null}
+              <small>
+                Free for {singlePlatform.name}
+                {singlePlatform.requirement ? ` · ${singlePlatform.requirement}` : ''}
+              </small>
+              <a class="hero-android-link" href={singlePlatform.id === 'mac' ? '/android/' : '/downloads/'}>
+                {singlePlatform.id === 'mac' ? 'Also on Android' : 'All downloads'} <span aria-hidden="true">→</span>
+              </a>
+            </>
+          ) : requestedPlatforms ? (
+            <a class="hero-android-link" href="/downloads/">
+              All downloads <span aria-hidden="true">→</span>
+            </a>
+          ) : (
+            <>
+              <DownloadButton source={source} />
+              <small>Free for Mac · macOS 14+ · Apple Silicon</small>
+              <a class="hero-android-link" href="/android/">
+                Also on Android <span aria-hidden="true">→</span>
+              </a>
+            </>
+          )}
         </div>
       </div>
       <div class="hero-visual">

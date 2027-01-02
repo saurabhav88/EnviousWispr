@@ -1,26 +1,22 @@
-// The nine "See yourself using EnviousWispr" illustrations, one named import
-// each, keyed by the file name cases.json uses, so a typo in the JSON fails
-// the build instead of silently matching nothing. UseCases.astro derives the
-// resized webp variants from these; the masters themselves must never be
-// read as properties (see the note there) or they are emitted into dist.
-import accessibility from '../../assets/home/accessibility.webp';
-import business from '../../assets/home/business.webp';
-import developer from '../../assets/home/developer.webp';
-import medical from '../../assets/home/medical.png';
-import parent from '../../assets/home/parent.webp';
-import podcaster from '../../assets/home/podcaster.webp';
-import remote from '../../assets/home/remote.webp';
-import student from '../../assets/home/student.webp';
-import writer from '../../assets/home/writer.webp';
+// Original photographer credits and source URLs are in assets/home/voices/credits.md.
+import developer from '../../assets/home/voices/developer.jpg';
+import medical from '../../assets/home/voices/medical.jpg';
+import writer from '../../assets/home/voices/writer.jpg';
+import business from '../../assets/home/voices/business.jpg';
+import student from '../../assets/home/voices/student.jpg';
+import remote from '../../assets/home/voices/remote.jpg';
+import podcaster from '../../assets/home/voices/podcaster.jpg';
+import parent from '../../assets/home/voices/parent.jpg';
+import accessibility from '../../assets/home/voices/accessibility.jpg';
 
 export const useCaseArt = {
-  'accessibility.webp': accessibility,
-  'business.webp': business,
-  'developer.webp': developer,
-  'medical.png': medical,
-  'parent.webp': parent,
-  'podcaster.webp': podcaster,
-  'remote.webp': remote,
-  'student.webp': student,
-  'writer.webp': writer,
+  developer,
+  medical,
+  writer,
+  business,
+  student,
+  remote,
+  podcaster,
+  parent,
+  accessibility,
 };

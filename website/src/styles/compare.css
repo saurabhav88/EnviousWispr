@@ -5,7 +5,7 @@
 .compare-intro-copy { max-width:430px; justify-self:end; }
 .compare-intro-copy>p { font-size:18px; line-height:1.7; margin-bottom:22px; }
 .compare-intro-copy .button { gap:12px; font-size:15px; min-height:50px; }
-.compare-intro-copy .download-apple { height:23px; width:23px; flex-shrink:0; }
+.compare-intro-copy .download-apple,.compare-intro-copy .download-pc,.compare-intro-copy .download-phone { height:23px; width:23px; flex-shrink:0; }
 .compare-intro-copy small { display:block; color:var(--body); font-size:12px; margin-top:12px; }
 .compare-section-top { display:flex; align-items:baseline; justify-content:space-between; gap:24px; margin-bottom:22px; }
 .compare-section-top h2 { font-size:25px; letter-spacing:-.035em; }
@@ -88,9 +88,16 @@
 .compare-search button { font-size:12px; background:transparent; color:var(--accent); padding:10px 14px; }
 .compare-search-status { font-size:14px; margin-bottom:18px; }
 .compare-directory-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:32px; }
+.compare-os-filters { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:24px; }
+.compare-os-pill { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:8px 16px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--body); font-size:14px; font-weight:600; transition:border-color .18s,background .18s,color .18s; }
+.compare-os-pill small { font-size:12px; font-weight:500; color:var(--body); }
+.compare-os-pill:hover { border-color:var(--accent); color:var(--accent); }
+.compare-os-pill.is-active { background:var(--soft); border-color:var(--accent); color:var(--accent); }
+.compare-os-pill.is-active small { color:var(--accent); }
 .compare-directory-links>a { min-height:88px; display:flex; align-items:center; justify-content:space-between; gap:14px; border-bottom:1px solid var(--line); padding:18px 4px; }
 .compare-directory-links small { display:block; font-size:11px; color:var(--body); margin-bottom:3px; }
 .compare-directory-links strong { display:block; font-size:16px; font-weight:500; letter-spacing:-.025em; }
+.compare-os-tags { display:block; margin-top:4px; font-size:11px; color:var(--body); }
 .compare-directory-links>a>span:last-child { color:var(--accent); }
 .compare-directory-links>a:hover strong { color:var(--accent); }
 .compare-directory-links>a[hidden],.compare-search[hidden],.compare-search-status[hidden] { display:none; }

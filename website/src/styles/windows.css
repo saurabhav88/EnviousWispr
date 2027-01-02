@@ -42,9 +42,26 @@ html[data-theme='dark'] .windows-room-art {
       linear-gradient(0deg, var(--bg), transparent 12%);
   }
 }
-/* The headline keeps its three lines on a very wide screen. */
-@media (min-width: 1573px) {
+/* Keep the three-line hero headline balanced across desktop widths. */
+@media (min-width: 1000px) {
   .windows-hero .hero-message h1 {
-    font-size: 70px;
+    font-size: clamp(44px, 3.8vw, 60px);
   }
+}
+.windows-platform-links {
+  margin-top: 14px;
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.windows-platform-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 2px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

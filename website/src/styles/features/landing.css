@@ -31,6 +31,9 @@ html[data-theme=dark] .products-landing{--landing-tint:#22192f;--landing-card:#1
 .landing-product-grid{gap:20px}
 :is(.landing-product-card,.loop-feature-card){padding:23px;min-height:385px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(145deg,var(--landing-tint),var(--landing-card) 65%)}
 .feature-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;gap:12px}
+.feature-card-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.feature-platform-pill{display:inline-flex;align-items:center;padding:4px 10px;border:1px solid var(--landing-border);border-radius:999px;background:var(--landing-card);color:var(--landing-muted);font-size:11px;font-weight:600;line-height:1.3;white-space:nowrap}
+.feature-platform-pill.is-desktop{background:var(--landing-tint);border-color:color-mix(in srgb,var(--accent) 26%,var(--landing-border));color:var(--accent)}
 .landing-card-icon{position:static;margin:0;flex:none;width:42px;height:42px}
 .feature-explore{display:flex;align-items:center;gap:12px;font-size:12px;font-weight:500;color:var(--body);border:1px solid var(--landing-border);border-radius:30px;padding:4px 4px 4px 13px}
 .feature-explore>span{display:grid;place-items:center;background:var(--landing-tint);color:var(--accent);border:1px solid var(--landing-border);border-radius:50%;width:29px;height:29px}
@@ -102,14 +105,13 @@ html[data-motion=paused] :is(.landing-product-card,.loop-feature-card) *{animati
 .mini-pill svg{width:14px;height:14px;color:#9be3c5;flex:none}
 html[data-theme=dark] .mini-pill{background:#f3eefa;color:#211a2c}
 html[data-theme=dark] .mini-pill svg{color:#287a63}
-/* Ten cards (2.5 added Paste Last Dictation, Smart Formatting and Languages): two wide
-   cards fill four rows of three; at two columns both wide cards span the row, so the
-   other eight pair up. */
-@media(min-width:1101px){.landing-product-grid>[data-slug=dictation],.landing-product-grid>[data-slug=self-learning-dictionary]{grid-column:span 2}}
-@media(min-width:601px) and (max-width:1100px){.landing-product-grid>[data-slug=dictation],.landing-product-grid>[data-slug=self-learning-dictionary]{grid-column:1/-1}}
-/* Paste Last Dictation, Smart Formatting and Languages directory cards (2.5). */
+/* Twelve cards (7 universal + 5 desktop): 4 full rows of 3 on desktop and 6 rows of 2 on tablet. */
+/* Paste Last Dictation, Smart Formatting, Languages and Screen Awareness directory cards. */
 .mini-keys{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .mini-keys kbd{display:grid;place-items:center;min-width:38px;height:38px;padding:0 9px;border:1px solid var(--landing-border);border-bottom-width:3px;border-radius:9px;background:var(--landing-card);font:600 16px/1 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink)}
 .mini-keys small{margin:0 0 0 6px;font-size:12px;color:var(--accent);font-weight:600}
 .mini-langs{display:flex;flex-wrap:wrap;gap:6px}
 .mini-langs span{padding:5px 10px;border-radius:999px;border:1px solid var(--landing-border);background:var(--landing-tint);color:var(--accent);font-size:12px;font-weight:600}
+.mini-screen-window{border:1px solid var(--landing-border);border-radius:12px;padding:12px 14px;background:var(--landing-card)}
+.mini-screen-window code{font:600 13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent)}
+.mini-screen-window strong{font-size:14px;font-weight:600;color:var(--ink)}

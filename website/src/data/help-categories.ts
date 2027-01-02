@@ -39,6 +39,11 @@ export const HELP_CATEGORIES: readonly HelpCategory[] = [
     blurb: 'Install the PC app, keep it up to date, and see what stays on your PC.',
   },
   {
+    slug: 'ios',
+    label: 'EnviousWispr for iPhone',
+    blurb: 'Pre-release TestFlight guide: keyboard setup, Allow Full Access, Action button, and privacy.',
+  },
+  {
     slug: 'recording-and-keybinds',
     label: 'Recording and Keybinds',
     blurb: 'Hold, tap, or go hands-free. Pick how you start and stop, and change the key.',

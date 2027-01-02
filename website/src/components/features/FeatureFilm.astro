@@ -6,7 +6,7 @@ import { SCENES, NATIVE_PREVIEW_SNAPSHOT_BARS } from '../../data/features/films.
 import DemoIcon from './DemoIcon.astro';
 import LearnedWordPreview from './LearnedWordPreview.astro';
 interface Props {
-  kind: 'dictionary' | 'snippets' | 'quickadd' | 'correction' | 'preview' | 'selflearn' | 'formatting' | 'languages';
+  kind: 'dictionary' | 'snippets' | 'quickadd' | 'correction' | 'preview' | 'selflearn' | 'formatting' | 'languages' | 'screen';
 }
 const { kind } = Astro.props;
 const scenes = SCENES[kind];
@@ -48,7 +48,7 @@ const encoded = JSON.stringify(scenes);
     </div>
     <div class="film-stage">
       {
-        (kind === 'dictionary' || kind === 'correction' || kind === 'formatting' || kind === 'languages') && (
+        (kind === 'dictionary' || kind === 'correction' || kind === 'formatting' || kind === 'languages' || kind === 'screen') && (
           <>
             <div class="heard-well">
               <div class="well-label">

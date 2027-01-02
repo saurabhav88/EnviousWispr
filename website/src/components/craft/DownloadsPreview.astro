@@ -1,0 +1,472 @@
+---
+// Flagship Precision /downloads/ Hub.
+// Minimalist hairline install console with OS switcher pill bar, dark-glass
+// animated Rainbow Lips hero emblem, preserved #mac/#windows/#android anchors,
+// real DownloadButton/WindowsButton/PlayButton tracking, copyable Homebrew row,
+// 3-column "Every platform at a glance" hairline strip, and serene privacy/license notes.
+import Logo from '../home/Logo.astro';
+import PlatformMark from './PlatformMark.astro';
+import DownloadButton from '../features/DownloadButton.astro';
+import WindowsButton from '../WindowsButton.astro';
+import PlayButton from '../PlayButton.astro';
+import { PLATFORMS } from '../../data/platforms.js';
+import '../../styles/craft/platform-craft.css';
+
+interface Props {
+  id?: string;
+  headingLevel?: 'h1' | 'h2';
+  anchorPrefix?: string;
+  class?: string;
+}
+
+const { id = 'downloads-hub', headingLevel = 'h1', anchorPrefix = '', class: className } = Astro.props;
+const HeadingTag = headingLevel;
+
+const macId = `${anchorPrefix}mac`;
+const windowsId = `${anchorPrefix}windows`;
+const androidId = `${anchorPrefix}android`;
+
+const macRepo = 'https://github.com/saurabhav88/EnviousWispr';
+const windowsRepo = 'https://github.com/Envious-Labs-LLC/enviouswispr-windows';
+const androidRepo = 'https://github.com/Envious-Labs-LLC/EnviousWispr-Android';
+
+const tabs = [
+  { id: 'mac' as const, name: 'Mac', anchor: macId },
+  { id: 'windows' as const, name: 'Windows', anchor: windowsId },
+  { id: 'android' as const, name: 'Android', anchor: androidId },
+];
+
+const glanceItems = [
+  {
+    id: 'mac' as const,
+    name: 'Mac',
+    requirement: PLATFORMS.mac.requirement,
+    overviewHref: '/features/',
+    overviewLabel: 'Features',
+  },
+  {
+    id: 'windows' as const,
+    name: 'Windows',
+    requirement: PLATFORMS.windows.requirement,
+    overviewHref: '/windows/',
+    overviewLabel: 'Overview',
+  },
+  {
+    id: 'android' as const,
+    name: 'Android',
+    requirement: PLATFORMS.android.requirement,
+    overviewHref: '/android/',
+    overviewLabel: 'Overview',
+  },
+];
+---
+
+<section
+  class:list={['ewp-scope', 'ewd-section', className]}
+  id={id}
+  aria-labelledby={`${id}-title`}
+  data-ewd-hub
+  data-active-os="mac"
+  data-anchor-prefix={anchorPrefix}
+>
+  <div class="ewp-wrap ewd-wrap">
+    {/* Centered Flagship Header Stage */}
+    <header class="ewd-hero-stage">
+      <div class="ewd-emblem-wrap" aria-hidden="true">
+        <div class="ewd-emblem-aura"></div>
+        <div class="ewd-emblem-tile">
+          <Logo animate class="ewd-hero-logo" />
+        </div>
+      </div>
+
+      <HeadingTag class="ewd-hero-title" id={`${id}-title`}>Download EnviousWispr</HeadingTag>
+      <p class="ewd-hero-sub">
+        Free, private dictation for Mac, Windows 11 and Android.{!PLATFORMS.ios.isLive && ' iOS is coming soon.'}
+      </p>
+
+      {/* Hash anchor targets directly above switcher + install console */}
+      <div class="ewd-anchor-rail" aria-hidden="true">
+        <span id={macId} class="ewd-anchor"></span>
+        <span id={windowsId} class="ewd-anchor"></span>
+        <span id={androidId} class="ewd-anchor"></span>
+      </div>
+
+      {/* Interactive OS Switcher Pill Bar */}
+      <div class="ewd-switcher" role="tablist" aria-label="Choose your platform">
+        {
+          tabs.map((tab) => (
+            <button
+              type="button"
+              role="tab"
+              class="ewd-tab"
+              id={`${id}-tab-${tab.id}`}
+              data-dl-tab={tab.id}
+              aria-selected={tab.id === 'mac' ? 'true' : 'false'}
+              aria-controls={`${id}-panel-${tab.id}`}
+            >
+              <PlatformMark platform={tab.id} tone="mono" size={15} />
+              <span>{tab.name}</span>
+            </button>
+          ))
+        }
+      </div>
+    </header>
+
+    {/* Primary Hairline Install Console */}
+    <div class="ewd-console" data-dl-console>
+      {/* Mac Panel */}
+      <div
+        class="ewd-panel"
+        id={`${id}-panel-mac`}
+        role="tabpanel"
+        aria-labelledby={`${id}-tab-mac`}
+        data-dl-panel="mac"
+        data-active="true"
+      >
+        <div class="ewd-panel-nojs-head">
+          <PlatformMark platform="mac" tone="mono" size={15} />
+          <span>Mac</span>
+        </div>
+
+        <div class="ewd-row is-primary">
+          <div class="ewd-row-label">Direct download</div>
+          <div class="ewd-row-detail">{PLATFORMS.mac.requirement} · Free</div>
+          <div class="ewd-row-action">
+            <DownloadButton source="downloads" class="button ewd-primary-pill" />
+          </div>
+        </div>
+
+        <div class="ewd-row" data-ewd-brew>
+          <div class="ewd-row-label">Homebrew</div>
+          <div class="ewd-row-detail ewd-brew-detail">
+            <code class="ewd-brew-code" data-ewd-brew-code>brew install --cask enviouswispr</code>
+            <small class="ewd-brew-status" role="status" data-ewd-brew-status></small>
+          </div>
+          <div class="ewd-row-action">
+            <button type="button" class="ewd-ghost-pill" data-ewd-brew-copy hidden>Copy</button>
+          </div>
+        </div>
+
+        <div class="ewd-row">
+          <div class="ewd-row-label">Included</div>
+          <div class="ewd-row-detail">
+            Parakeet Ultra, Cohere &amp; Whisper · EG-1, S1-mini, Apple Intelligence (macOS 26+), Ollama &amp; Cloud · EnviousMeet Beta &amp; File Transcription
+          </div>
+          <div class="ewd-row-action">
+            <a class="ewd-ghost-pill" href="/features/">
+              <span>Features</span>
+              <span class="ewp-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="ewd-row">
+          <div class="ewd-row-label">Source &amp; meetings</div>
+          <div class="ewd-row-detail">Open source under GPLv3</div>
+          <div class="ewd-row-action ewd-action-group">
+            <a class="ewd-ghost-pill" href="/meetings/">
+              <span>EnviousMeet</span>
+              <span class="ewp-arrow" aria-hidden="true">→</span>
+            </a>
+            <a class="ewd-ghost-pill" href={macRepo} target="_blank" rel="noopener">
+              <span>GitHub</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Windows Panel */}
+      <div
+        class="ewd-panel"
+        id={`${id}-panel-windows`}
+        role="tabpanel"
+        aria-labelledby={`${id}-tab-windows`}
+        data-dl-panel="windows"
+      >
+        <div class="ewd-panel-nojs-head">
+          <PlatformMark platform="windows" tone="mono" size={15} />
+          <span>Windows</span>
+        </div>
+
+        <div class="ewd-row is-primary">
+          <div class="ewd-row-label">Windows installer</div>
+          <div class="ewd-row-detail">
+            {PLATFORMS.windows.requirement} · Signed <code>EnviousWispr-Setup.exe</code>
+          </div>
+          <div class="ewd-row-action">
+            <WindowsButton source="downloads" class="button ewd-primary-pill" />
+          </div>
+        </div>
+
+        <div class="ewd-row">
+          <div class="ewd-row-label">Included</div>
+          <div class="ewd-row-detail">
+            Parakeet Ultra, Cohere &amp; Whisper · EG-1, S1-mini, Ollama &amp; Cloud · Mouse side button, Fast Bluetooth Mode &amp; EnviousMeet Beta
+          </div>
+          <div class="ewd-row-action">
+            <a class="ewd-ghost-pill" href="/windows/">
+              <span>Windows overview</span>
+              <span class="ewp-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="ewd-row">
+          <div class="ewd-row-label">Source</div>
+          <div class="ewd-row-detail">Open source under GPLv3</div>
+          <div class="ewd-row-action">
+            <a class="ewd-ghost-pill" href={windowsRepo} target="_blank" rel="noopener">
+              <span>GitHub</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Android Panel */}
+      <div
+        class="ewd-panel"
+        id={`${id}-panel-android`}
+        role="tabpanel"
+        aria-labelledby={`${id}-tab-android`}
+        data-dl-panel="android"
+      >
+        <div class="ewd-panel-nojs-head">
+          <PlatformMark platform="android" tone="mono" size={15} />
+          <span>Android</span>
+        </div>
+
+        <div class="ewd-row is-primary">
+          <div class="ewd-row-label">Google Play</div>
+          <div class="ewd-row-detail">{PLATFORMS.android.requirement} · Free, no account</div>
+          <div class="ewd-row-action">
+            <PlayButton
+              source="downloads"
+              label="Get it on Google Play"
+              class="button ewd-primary-pill"
+            />
+          </div>
+        </div>
+
+        <div class="ewd-row">
+          <div class="ewd-row-label">Included</div>
+          <div class="ewd-row-detail">
+            Floating voice bubble beside your keyboard · Parakeet Ultra &amp; Cohere Small · EG-1 Micro, S1-mini &amp; Cloud · Dictionary &amp; Snippets
+          </div>
+          <div class="ewd-row-action">
+            <a class="ewd-ghost-pill" href="/android/">
+              <span>Android overview</span>
+              <span class="ewp-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="ewd-row">
+          <div class="ewd-row-label">Source</div>
+          <div class="ewd-row-detail">Open source under GPLv3</div>
+          <div class="ewd-row-action">
+            <a class="ewd-ghost-pill" href={androidRepo} target="_blank" rel="noopener">
+              <span>GitHub</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {/* Compact 3-column "Every platform at a glance" hairline strip */}
+    <div class="ewd-glance-block" aria-labelledby={`${id}-glance-title`}>
+      <h2 class="ewd-subhead" id={`${id}-glance-title`}>Every platform at a glance</h2>
+      <div class="ewd-glance-grid">
+        {
+          glanceItems.map((item) => (
+            <div
+              class:list={['ewd-glance-item', `is-${item.id}`]}
+              data-dl-glance={item.id}
+              data-active={item.id === 'mac' ? 'true' : undefined}
+            >
+              <div class="ewd-glance-top">
+                <PlatformMark platform={item.id} tone="mono" size={16} />
+                <h3>{item.name}</h3>
+              </div>
+              <p class="ewd-glance-req">{item.requirement}</p>
+              <div class="ewd-glance-links">
+                <button
+                  type="button"
+                  class="ewd-glance-select"
+                  data-dl-select={item.id}
+                  aria-pressed={item.id === 'mac' ? 'true' : 'false'}
+                >
+                  Select
+                </button>
+                <a class="ewd-glance-overview" href={item.overviewHref}>
+                  <span>{item.overviewLabel}</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+
+    {/* Serene 3-column bottom note row */}
+    <div class="ewd-notes" aria-label="iPhone status, privacy, and licensing">
+      <div class="ewd-note">
+        <div class="ewd-note-head">
+          <PlatformMark platform="ios" tone="mono" size={15} />
+          <h3>iPhone</h3>
+        </div>
+        <p>Already testing the iOS app? <a href="/help/ios-getting-started/">Set up the iPhone keyboard</a>.</p>
+      </div>
+
+      <div class="ewd-note">
+        <div class="ewd-note-head">
+          <h3>Private and local</h3>
+        </div>
+        <p>
+          Your audio stays on your device. There is no account and no cross-device sync, so History and Dictionary stay local. Read our <a href="/why-offline/">privacy guide</a> and <a href="/privacy-policy/">privacy policy</a>.
+        </p>
+      </div>
+
+      <div class="ewd-note">
+        <div class="ewd-note-head">
+          <h3>App and model licenses</h3>
+        </div>
+        <p>
+          The Mac, Windows, and Android apps are open source under GPLv3. EG-1, EG-1 Mini, and EG-1 Micro are Envious Labs' own free on-device models under the EG-1 Community Model License.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  // Run before SiteServices prepares the store referrer. Only the
+  // actual installer or store click counts as a download.
+  (() => {
+    const from = new URLSearchParams(location.search).get('from');
+    const device = document.documentElement.dataset.device;
+    const tabOrder = ['mac', 'windows', 'android'];
+
+    for (const hub of document.querySelectorAll('[data-ewd-hub]')) {
+      const prefix = hub.dataset.anchorPrefix ?? '';
+      const consoleEl = hub.querySelector('[data-dl-console]');
+      const tabs = [...hub.querySelectorAll('[data-dl-tab]')];
+      const panels = [...hub.querySelectorAll('[data-dl-panel]')];
+      const glanceCards = [...hub.querySelectorAll('[data-dl-glance]')];
+      const selectButtons = [...hub.querySelectorAll('[data-dl-select]')];
+
+      if (from === 'nav' || from === 'hero') {
+        hub.querySelector('[data-download-source]').dataset.downloadSource = from;
+        hub.querySelector('[data-play-source]').dataset.playSource = from;
+        const windows = hub.querySelector('.windows-button');
+        const installer = new URL(windows.href);
+        installer.searchParams.set('placement', from);
+        windows.href = installer.pathname + installer.search;
+      }
+
+      function setActive(os, updateHash = false) {
+        if (!tabOrder.includes(os)) return;
+        hub.dataset.activeOs = os;
+        consoleEl?.setAttribute('data-tabs-ready', 'true');
+
+        for (const tab of tabs) {
+          tab.setAttribute('aria-selected', String(tab.dataset.dlTab === os));
+          tab.tabIndex = tab.dataset.dlTab === os ? 0 : -1;
+        }
+        for (const panel of panels) {
+          if (panel.dataset.dlPanel === os) {
+            panel.setAttribute('data-active', 'true');
+          } else {
+            panel.removeAttribute('data-active');
+          }
+        }
+        for (const card of glanceCards) {
+          if (card.dataset.dlGlance === os) {
+            card.setAttribute('data-active', 'true');
+          } else {
+            card.removeAttribute('data-active');
+          }
+        }
+        for (const btn of selectButtons) {
+          btn.setAttribute('aria-pressed', String(btn.dataset.dlSelect === os));
+        }
+
+        if (updateHash && history.replaceState) {
+          const nextHash = `#${prefix}${os}`;
+          if (location.hash !== nextHash) {
+            history.replaceState(null, '', nextHash);
+          }
+        }
+      }
+
+      for (const tab of tabs) {
+        const os = tab.dataset.dlTab ?? 'mac';
+        tab.addEventListener('click', () => setActive(os, true));
+        tab.addEventListener('keydown', (event) => {
+          const current = tabOrder.indexOf(os);
+          if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            const nextIdx = (current + 1) % tabOrder.length;
+            setActive(tabOrder[nextIdx], true);
+            tabs[nextIdx]?.focus();
+          } else if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            const prevIdx = (current - 1 + tabOrder.length) % tabOrder.length;
+            setActive(tabOrder[prevIdx], true);
+            tabs[prevIdx]?.focus();
+          }
+        });
+      }
+
+      for (const btn of selectButtons) {
+        const os = btn.dataset.dlSelect ?? 'mac';
+        btn.addEventListener('click', () => {
+          setActive(os, true);
+          const target = document.getElementById(`${prefix}${os}`);
+          if (target) {
+            const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+          }
+        });
+      }
+
+      function syncFromHash() {
+        const rawHash = location.hash.replace(/^#/, '');
+        const os = prefix && rawHash.startsWith(prefix) ? rawHash.slice(prefix.length) : rawHash;
+        setActive(tabOrder.includes(os) ? os : tabOrder.includes(device) ? device : 'mac');
+      }
+
+      syncFromHash();
+      window.addEventListener('hashchange', syncFromHash);
+    }
+
+    for (const host of document.querySelectorAll('[data-ewd-brew]')) {
+      const btn = host.querySelector('[data-ewd-brew-copy]');
+      const code = host.querySelector('[data-ewd-brew-code]');
+      const status = host.querySelector('[data-ewd-brew-status]');
+      if (!(btn instanceof HTMLButtonElement) || !code || !status) continue;
+      btn.hidden = false;
+      btn.addEventListener('click', async () => {
+        const cmd = code.textContent ?? '';
+        try {
+          await navigator.clipboard.writeText(cmd);
+          status.textContent = 'Copied to clipboard.';
+          btn.textContent = 'Copied';
+          setTimeout(() => {
+            btn.textContent = 'Copy';
+          }, 2000);
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          const sel = getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+          status.textContent = 'Command selected. Press copy on your keyboard.';
+        }
+      });
+    }
+  })();
+</script>

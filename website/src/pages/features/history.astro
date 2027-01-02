@@ -12,16 +12,19 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
 
 <FeatureShell
   path="/features/history/"
-  title="History: read, copy and recover recent dictations on Mac"
-  description="Every dictation and transcript stays on your Mac to read and copy. Cancelled by accident? The text can be kept for 24 hours. See how recovery works."
+  platforms={['mac', 'windows', 'android']}
+  title="History: Read, Copy and Recover Transcripts Locally"
+  description="Every dictation stays on your device to read, search and copy. Cancelled by accident on desktop? Escape Recovery keeps the text for 24 hours. Free."
   ogImage="/images/og/history.jpg"
   ogImageAlt="EnviousWispr history: nothing you said gets lost"
 >
   <FeatureHero
     kind="history"
     label="History"
-    title={'Your dictations and transcripts,<br><span class="accent-ink">saved on your Mac.</span>'}
-    copy="History saves the text from your dictations and file transcriptions. Find something you said earlier, copy it, and use it again."
+    title={'Your dictations and transcripts,<br><span class="accent-ink">saved on your device.</span>'}
+    copy="History saves the text from your dictations on Mac, Windows and Android, plus file transcriptions on desktop. Find something you said earlier, copy it, and use it again."
+    platforms={['mac', 'windows', 'android']}
+    source="history-hero"
   >
     <HistoryFilm />
   </FeatureHero>
@@ -29,8 +32,8 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
     <div>
       <span class="eyebrow">Cancelled recordings</span>
       <h2>Cancelled by mistake?</h2>
-      <p>With Escape Recovery enabled, cancelling with your keyboard shortcut keeps the dictation in History for 24 hours. Copy the text or select Keep to save it permanently.</p>
-      <small>Escape Recovery is on by default. Clicking the Cancel button discards the recording.</small>
+      <p>With Escape Recovery enabled on Mac and Windows, cancelling with your keyboard shortcut keeps the dictation in History for 24 hours. Copy the text or select Keep to save it permanently.</p>
+      <small>Escape Recovery is on by default on desktop. Clicking the Cancel button discards the recording.</small>
     </div>
     <div class="history-clock-card">
       <strong>24<span>hours</span></strong>
@@ -45,16 +48,16 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
     </div>
     <div class="history-benefits">
       <div>
-        <h3>Stored on your Mac.</h3>
-        <p>Your dictations and transcripts stay saved when you close the app or restart your Mac.</p>
+        <h3>Stored on your device.</h3>
+        <p>Your dictations and transcripts stay saved locally when you close the app or restart your device. Each device keeps its own History with no cloud sync.</p>
         <details>
           <summary>What happens to the audio?</summary>
-          <p>History keeps dictations and transcripts. By default, dictation recordings stay on your Mac until you delete them. You can choose a shorter time or turn saving off. Your original imported files are left alone.</p>
+          <p>On Mac and Windows, dictation recordings stay on your computer until you delete them by default, and you can choose a shorter time or turn saving off. Original imported files are left alone. On Android, History stores text locally for quick copy or retry.</p>
         </details>
       </div>
       <div>
         <h3>Copy or paste.</h3>
-        <p>Copy a dictation or transcript to your clipboard, or paste it directly into the app you are using.</p>
+        <p>Copy a dictation or transcript to your clipboard, or paste it again into the app you are using.</p>
       </div>
     </div>
   </section>
@@ -62,7 +65,7 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
     <div>
       <span class="eyebrow">Interrupted recordings</span>
       <h2>Recording interrupted?</h2>
-      <p>When you reopen EnviousWispr after a crash, it tries to recover the recording. Recovered text appears in History, where you can read and copy it.</p>
+      <p>On Mac and Windows, when you reopen EnviousWispr after a crash, it tries to recover the recording. Recovered text appears in History, where you can read and copy it.</p>
       <small>Recovery depends on how much audio was saved before the interruption.</small>
     </div>
     <div class="history-rescued recovery-example">
@@ -72,6 +75,15 @@ import FeatureHelpLink from '../../components/features/FeatureHelpLink.astro';
       <div class="history-actions"><span>Copy</span></div>
     </div>
   </section>
-  <FeatureHelpLink href="/help/transcript-history/" label="How to find, copy or delete a past dictation" />
-  <DownloadClosing title="Start using EnviousWispr." />
+  <FeatureHelpLink
+    href="/help/transcript-history/"
+    label="Find past dictations"
+    windows="On Windows, open History and search for a phrase. Select the matching dictation to play it back or export the text."
+    android="/help/android-dictionary-and-history/#find-or-reuse-a-past-dictation"
+  />
+  <DownloadClosing
+    title="Start using EnviousWispr."
+    platforms={['mac', 'windows', 'android']}
+    source="history-closing"
+  />
 </FeatureShell>

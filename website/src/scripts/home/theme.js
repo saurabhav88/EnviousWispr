@@ -17,9 +17,15 @@ export function installTheme() {
   function apply() {
     const theme = override || (system.matches ? 'dark' : 'light');
     root.dataset.theme = theme;
+    // The browser selects the OS theme before scripts. Honor a saved choice,
+    // the theme button, and changes from another tab on both landscapes.
+    for (const source of document.querySelectorAll('source[data-twilight]')) {
+      const media = theme === 'dark' ? 'all' : 'not all';
+      if (source.media !== media) source.media = media;
+    }
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#14101b' : '#fbf9ff');
+      ?.setAttribute('content', theme === 'dark' ? '#0d0b12' : '#f8f5ff');
     const button = document.querySelector('[data-theme-toggle]');
     if (button) {
       button.textContent = theme === 'dark' ? '☀' : '☾';

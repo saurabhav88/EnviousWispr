@@ -1,6 +1,5 @@
-// Shared header behaviour (#2816): the Features and Resources drop-downs and
-// the phone menu. Ported from the approved mock's marketing.js nav half, with
-// the link-click close and desktop-breakpoint reset the homepage shell had.
+// Shared header behaviour (#2816): dynamic [data-nav-parent] drop-downs and
+// the phone menu.
 //
 // The header is server-rendered as plain links and visible panels. This
 // module validates every node it needs BEFORE touching the DOM, builds the
@@ -13,15 +12,15 @@
 // paint so the stylesheet draws the collapsed header from the first frame.
 // Every path that does not end in data-nav-ready removes that flag, which
 // returns the header to its visible-lists layout.
-function install() {
-  const header = document.querySelector('.chrome-header');
+export function install(doc = document, win = typeof window !== 'undefined' ? window : globalThis) {
+  const header = doc?.querySelector?.('.chrome-header');
   if (!header || header.dataset.navReady) return Boolean(header);
 
   // 1. Query and validate. Nothing is mutated in this phase.
   const nav = header.querySelector('.main-nav');
   const mobileLink = header.querySelector('[data-nav-mobile-trigger]');
   const parents = [...header.querySelectorAll('[data-nav-parent]')];
-  if (!nav || !nav.id || !mobileLink || parents.length !== 2) return false;
+  if (!nav || !nav.id || !mobileLink || parents.length < 1) return false;
   const groups = parents.map((parent) => {
     const link = parent.querySelector('[data-nav-trigger]');
     const panel = parent.querySelector('[data-nav-panel]');
@@ -31,7 +30,7 @@ function install() {
 
   // 2. Build replacements detached.
   const makeButton = (source, label) => {
-    const button = document.createElement('button');
+    const button = doc.createElement('button');
     button.type = 'button';
     button.className = source.className;
     if (source.id) button.id = source.id;
@@ -46,7 +45,6 @@ function install() {
   }
   const mobile = makeButton(mobileLink, 'Open navigation');
   mobile.setAttribute('aria-controls', nav.id);
-  const [products, resources] = groups;
   const controller = new AbortController();
   const { signal } = controller;
 
@@ -54,11 +52,16 @@ function install() {
     group.button.setAttribute('aria-expanded', String(open));
     group.panel.hidden = !open;
   }
+  function closeAllPanels(except = null) {
+    for (const group of groups) {
+      if (group !== except) setPanel(group, false);
+    }
+  }
   function setMobile(open, returnFocus = false) {
     nav.classList.toggle('open', open);
     mobile.setAttribute('aria-expanded', String(open));
     mobile.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    if (!open) for (const group of groups) setPanel(group, false);
+    if (!open) closeAllPanels();
     if (returnFocus) mobile.focus();
   }
 
@@ -76,61 +79,53 @@ function install() {
     mobileLink.replaceWith(mobile);
     applied.push(() => mobile.replaceWith(mobileLink));
 
-    products.button.addEventListener(
-      'click',
-      () => {
-        setPanel(products, products.panel.hidden);
-        setPanel(resources, false);
-      },
-      { signal },
-    );
-    resources.button.addEventListener(
-      'click',
-      () => {
-        setPanel(resources, resources.panel.hidden);
-        setPanel(products, false);
-      },
-      { signal },
-    );
+    for (const group of groups) {
+      group.button.addEventListener(
+        'click',
+        () => {
+          const shouldOpen = group.panel.hidden;
+          closeAllPanels(group);
+          setPanel(group, shouldOpen);
+        },
+        { signal },
+      );
+    }
     mobile.addEventListener('click', () => setMobile(!nav.classList.contains('open')), { signal });
     // A chosen destination closes whatever was open.
     nav.addEventListener(
       'click',
       (event) => {
-        if (event.target.closest('a[href]')) {
-          for (const group of groups) setPanel(group, false);
+        if (event.target?.closest?.('a[href]')) {
           setMobile(false);
         }
       },
       { signal },
     );
-    document.addEventListener(
+    doc.addEventListener(
       'click',
       (event) => {
-        if (!event.target.closest('[data-nav-parent]')) for (const group of groups) setPanel(group, false);
+        if (!event.target?.closest?.('[data-nav-parent]')) closeAllPanels();
         if (nav.classList.contains('open') && !header.contains(event.target)) setMobile(false);
       },
       { signal },
     );
-    // Escape closes the innermost thing first: Features, then Resources, then the phone menu.
-    document.addEventListener(
+    // Escape closes the innermost thing first: any open dropdown panel, then the phone menu.
+    doc.addEventListener(
       'keydown',
       (event) => {
         if (event.key !== 'Escape') return;
-        if (!products.panel.hidden) {
-          setPanel(products, false);
-          products.button.focus();
-        } else if (!resources.panel.hidden) {
-          setPanel(resources, false);
-          resources.button.focus();
+        const openGroup = groups.find((group) => !group.panel.hidden);
+        if (openGroup) {
+          setPanel(openGroup, false);
+          openGroup.button.focus();
         } else if (nav.classList.contains('open')) {
           setMobile(false, true);
         }
       },
       { signal },
     );
-    const desktop = matchMedia('(min-width: 1000px)');
-    desktop.addEventListener(
+    const desktop = win?.matchMedia?.('(min-width: 1000px)');
+    desktop?.addEventListener?.(
       'change',
       () => {
         if (desktop.matches) setMobile(false);
@@ -148,10 +143,17 @@ function install() {
   }
 }
 
-let installed = false;
-try {
-  installed = install();
-} catch (error) {
-  console.error('Site navigation enhancement unavailable; plain links remain.', error);
+export function bootstrap(doc = document, win = typeof window !== 'undefined' ? window : globalThis) {
+  let installed = false;
+  try {
+    installed = install(doc, win);
+  } catch (error) {
+    console.error('Site navigation enhancement unavailable; plain links remain.', error);
+  }
+  if (!installed && doc?.documentElement?.dataset) delete doc.documentElement.dataset.navJs;
+  return installed;
 }
-if (!installed) delete document.documentElement.dataset.navJs;
+
+if (typeof document !== 'undefined') {
+  bootstrap();
+}

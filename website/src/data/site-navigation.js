@@ -9,6 +9,7 @@
 // publish a false freshness signal).
 
 import { buildStaticPlayUrl } from '../utils/play-attribution.js';
+import { getLivePlatforms } from './platforms.js';
 
 export const githubUrl = 'https://github.com/saurabhav88/EnviousWispr';
 // #2953: every on-site download goes through the /download doorway, which
@@ -37,7 +38,7 @@ export const catalog = [
     slug: 'features',
     path: '/features/',
     name: 'Features',
-    updated: '2026-09-28',
+    updated: '2027-01-01',
     menuFoot: 'Explore all features',
   },
   {
@@ -47,8 +48,9 @@ export const catalog = [
     menuTagline: 'Tuned for accurate, polished writing.',
     cardBenefit: 'Keep your meaning. Lose the verbal clutter.',
     heroTagline: 'Voice to finished writing',
-    updated: '2026-12-25',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows', 'android'],
   },
   {
     slug: 'file-transcription',
@@ -57,8 +59,9 @@ export const catalog = [
     menuTagline: 'Long recordings. Readable text.',
     cardBenefit: 'Your audio and video files, transcribed and polished.',
     heroTagline: 'A transcript is only the beginning',
-    updated: '2026-09-12',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows'],
   },
   {
     slug: 'dictionary',
@@ -67,8 +70,9 @@ export const catalog = [
     menuTagline: 'Your vocabulary, spelled your way.',
     cardBenefit: 'Your names and specialist words, spelled your way.',
     heroTagline: 'Get your words right',
-    updated: '2026-09-27',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows', 'android'],
   },
   {
     slug: 'self-learning-dictionary',
@@ -77,8 +81,9 @@ export const catalog = [
     menuTagline: 'Learns from the words you fix.',
     cardBenefit: 'Correct a misheard word once, and later dictations can use your spelling.',
     heroTagline: 'Learns from your fixes',
-    updated: '2026-09-27',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows', 'android'],
   },
   {
     slug: 'snippets',
@@ -87,8 +92,9 @@ export const catalog = [
     menuTagline: 'Saved text, a spoken phrase away.',
     cardBenefit: 'Your saved text, a short spoken phrase away.',
     heroTagline: 'Say less. Reuse more.',
-    updated: '2026-09-27',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows', 'android'],
   },
   {
     slug: 'live-preview',
@@ -97,8 +103,9 @@ export const catalog = [
     menuTagline: 'See your words as you speak.',
     cardBenefit: 'Keep your thought in view as you speak.',
     heroTagline: 'Keep your thought in view',
-    updated: '2026-12-25',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows'],
   },
   {
     slug: 'history',
@@ -107,8 +114,9 @@ export const catalog = [
     menuTagline: 'Read, copy and recover transcripts.',
     cardBenefit: 'Read, copy and recover your transcripts.',
     heroTagline: 'Your words, kept close',
-    updated: '2026-12-21',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows', 'android'],
   },
   {
     slug: 'paste-last-dictation',
@@ -117,8 +125,9 @@ export const catalog = [
     menuTagline: 'Missed the text box? Paste it again.',
     cardBenefit: 'Missed the text box? Paste your last dictation again with one shortcut.',
     heroTagline: 'Never say it twice',
-    updated: '2026-09-28',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows'],
   },
   {
     slug: 'smart-formatting',
@@ -127,8 +136,9 @@ export const catalog = [
     menuTagline: 'Numbers, links and code, written out.',
     cardBenefit: 'Versions, addresses, dates and slash commands, written the way you type them.',
     heroTagline: 'Say it, get it formatted',
-    updated: '2026-09-28',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows', 'android'],
   },
   {
     slug: 'languages',
@@ -137,34 +147,48 @@ export const catalog = [
     menuTagline: 'Dictate in your language.',
     cardBenefit: 'Dictate in 25 languages with Parakeet Ultra, 14 with Cohere or 99+ with Whisper, with British spelling too.',
     heroTagline: 'Your language, your spelling',
-    updated: '2026-09-28',
+    updated: '2027-01-02',
     menuProduct: true,
+    platforms: ['mac', 'windows', 'android'],
+  },
+  {
+    slug: 'screen-awareness',
+    path: '/features/screen-awareness/',
+    name: 'Screen Awareness',
+    menuTagline: 'Spell names and code from your screen.',
+    cardBenefit: 'Matches names, file names and code from your active window, and lays out emails.',
+    heroTagline: 'Spell what is on your screen',
+    updated: '2027-01-02',
+    menuProduct: true,
+    platforms: ['mac', 'windows'],
   },
   {
     slug: 'privacy',
     path: '/why-offline/',
     name: 'Why Offline?',
-    updated: '2026-12-25',
+    updated: '2027-01-01',
     footerLink: true,
+    platforms: ['mac', 'windows', 'android'],
   },
   {
     slug: 'customization',
     path: '/customization/',
     name: 'Make it yours',
-    updated: '2026-09-12',
+    updated: '2027-01-02',
     menuFoot: 'Make it yours',
+    platforms: ['mac', 'windows'],
   },
   {
     slug: 'android',
     path: '/android/',
     name: 'EnviousWispr for Android',
-    updated: '2026-12-25',
+    updated: '2027-01-01',
   },
   {
     slug: 'windows',
     path: '/windows/',
     name: 'EnviousWispr for Windows',
-    updated: '2026-12-30',
+    updated: '2027-01-02',
     footerLink: true,
   },
   {
@@ -172,7 +196,15 @@ export const catalog = [
     slug: 'meetings',
     path: '/meetings/',
     name: 'EnviousMeet',
-    updated: '2026-12-31',
+    updated: '2027-01-02',
+    footerLink: true,
+  },
+  {
+    slug: 'downloads',
+    path: '/downloads/',
+    name: 'Downloads',
+    updated: '2027-01-02',
+    nonFeature: true,
     footerLink: true,
   },
 ];
@@ -181,6 +213,22 @@ export const menuProducts = catalog.filter((entry) => entry.menuProduct);
 export const menuFoot = catalog.filter((entry) => entry.menuFoot);
 export const headerLinks = catalog.filter((entry) => entry.headerLink);
 export const itemList = catalog.filter((entry) => entry.slug !== 'features');
+
+// Live platforms for the header Platforms menu and footer Platforms column.
+export const platformLinks = [
+  ...getLivePlatforms().map((platform) => ({
+    id: platform.id,
+    name: platform.name,
+    href: platform.pageHref,
+    requirement: platform.requirement,
+  })),
+  {
+    id: 'downloads',
+    name: 'All Downloads',
+    href: '/downloads/',
+    requirement: 'Mac, Windows and Android',
+  },
+];
 
 // #4432: [label, path, activePage slug]. Why Offline? moved here from the top bar.
 export const resources = [
