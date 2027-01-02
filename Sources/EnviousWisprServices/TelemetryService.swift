@@ -5994,7 +5994,7 @@ public final class TelemetryService {
     package enum SkipReason: String, Sendable, CaseIterable {
       case toggleOff = "toggle_off"
       case watchActive = "watch_active"
-      /// #5556: a file name in the paste was spelled as the window spells it.
+      /// #5556 (retired emission #5791): kept in the closed enum for historical telemetry compatibility.
       case screenSpelling = "screen_spelling"
       case modelUnavailable = "model_unavailable"
       case destinationMismatch = "destination_mismatch"

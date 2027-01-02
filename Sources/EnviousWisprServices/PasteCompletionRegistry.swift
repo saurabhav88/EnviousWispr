@@ -46,10 +46,13 @@ public struct PasteCompletionEvent: Sendable {
   /// `dictation.completed` names the destination app). Nil for a paste built without
   /// a take (tests, and any delivery the kernel did not number).
   public let takeID: String?
-  /// #5556: the text holds a name as a window spelled it. No edit of such a paste is watched.
-  package let screenNamesApplied: Bool
-  /// #5556: the names among them that can be learned, from left to right.
-  package let screenPairs: [ScreenPair]
+  /// #5791: replacements the window applied in the delivered paste (files, code names, and people),
+  /// used to suppress revert learning while keeping post-paste edit watching active.
+  package let screenEdits: [ScreenAppliedEdit]
+  /// #5556: whether any window spelling was applied to this paste.
+  package var screenNamesApplied: Bool { !screenEdits.isEmpty }
+  /// #5556: person-name changes among `screenEdits` eligible for learning, from left to right.
+  package var screenPairs: [ScreenPair] { screenEdits.compactMap(\.learnablePair) }
   /// #5716: the delivered text is English, so a fix of it may take the accent rule.
   package let isEnglish: Bool
 
@@ -65,15 +68,14 @@ public struct PasteCompletionEvent: Sendable {
   package init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
     editCapture: (any PasteEditCapturing)?, takeID: String? = nil,
-    screenNamesApplied: Bool = false, screenPairs: [ScreenPair] = [], isEnglish: Bool = false
+    screenEdits: [ScreenAppliedEdit] = [], isEnglish: Bool = false
   ) {
     self.pastedText = pastedText
     self.destinationBundleID = destinationBundleID
     self.timestamp = timestamp
     self.editCapture = editCapture
     self.takeID = takeID
-    self.screenNamesApplied = screenNamesApplied
-    self.screenPairs = screenPairs
+    self.screenEdits = screenEdits
     self.isEnglish = isEnglish
   }
 }

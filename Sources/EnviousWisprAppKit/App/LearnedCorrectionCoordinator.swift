@@ -279,20 +279,29 @@ final class LearnedCorrectionCoordinator {
     }
   }
 
-  /// #5556: the names the window fixed in one dictation. At most one is learned: the first that is
-  /// not blocked, owned by another word or known already. None while an earlier Undo waits or shows,
-  /// so each saved name keeps its own Undo; a later fix of the name tries again.
+  /// #5556: the names the window fixed in one dictation. At most one is learned: the first
+  /// surviving pair that is not blocked, owned by another word or known already, resolved inside
+  /// the serialized command lock after memory refreshes (#5791). None while an earlier Undo waits
+  /// or shows, so each saved name keeps its own Undo; a later fix of the name tries again.
   @discardableResult
   func learnScreenNames(
-    _ pairs: [ScreenPair], stillWanted: @escaping @MainActor () -> Bool
+    _ survivingPairs: @escaping @MainActor () -> [ScreenPair],
+    stillWanted: @escaping @MainActor () -> Bool
   ) async -> LearnOutcome {
     await inLearnCommand(stillWanted: stillWanted) { [self] in
-      guard undoRecord == nil, let pair = pairs.first(where: isUnknown) else {
+      guard undoRecord == nil, let pair = survivingPairs().first(where: isUnknown) else {
         return .noLongerWanted
       }
       return await learnInsideAction(
         original: pair.heard, corrected: pair.shown, expectedTarget: .newWord, via: .screen)
     }
+  }
+
+  @discardableResult
+  func learnScreenNames(
+    _ pairs: [ScreenPair], stillWanted: @escaping @MainActor () -> Bool
+  ) async -> LearnOutcome {
+    await learnScreenNames({ pairs }, stillWanted: stillWanted)
   }
 
   /// One learn as one dictionary command, after a verified read of the learning memory.

@@ -460,12 +460,32 @@ package enum EmailEnvelope {
 
   /// Same words in the same order, ignoring case. Punctuation inside a word counts.
   private static func sameWords(_ lhs: String, _ rhs: String) -> Bool {
-    func words(_ text: String) -> [String] {
-      text.lowercased().split(whereSeparator: \.isWhitespace)
-        .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",.;?")) }
-        .filter { !$0.isEmpty }
+    wordTokenMap(from: lhs, to: rhs) != nil
+  }
+
+  /// Maps each non-empty normalized word's whitespace-split token index in `lhs` to its
+  /// matching token index in `rhs` when both hold the same words in order, or nil otherwise.
+  /// Punctuation inside a word stays part of the token while outer `,.;?` marks are trimmed,
+  /// so standalone punctuation tokens do not disrupt 1-to-1 projection on long emails (#5791).
+  package static func wordTokenMap(from lhs: String, to rhs: String) -> [Int: Int]? {
+    let trimSet = CharacterSet(charactersIn: ",.;?")
+    func normalizedWords(_ text: String) -> [(index: Int, word: String)] {
+      text.split(whereSeparator: \.isWhitespace).enumerated().compactMap { index, token in
+        let word = token.lowercased().trimmingCharacters(in: trimSet)
+        return word.isEmpty ? nil : (index, word)
+      }
     }
-    return words(lhs) == words(rhs)
+    let left = normalizedWords(lhs)
+    let right = normalizedWords(rhs)
+    guard left.count == right.count,
+      zip(left, right).allSatisfy({ $0.word == $1.word })
+    else { return nil }
+    var map: [Int: Int] = [:]
+    map.reserveCapacity(left.count)
+    for (l, r) in zip(left, right) {
+      map[l.index] = r.index
+    }
+    return map
   }
 }
 

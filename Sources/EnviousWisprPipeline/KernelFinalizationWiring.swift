@@ -1359,6 +1359,11 @@ struct KernelFinalizationWiring {
               start: caretContext.selectionLocation - replaced, element: element)
           }
           outcome.practiceVerifiedEditor = result.verifiedPracticeEditor
+          let screenEdits =
+            (submittedNames ? namesText : nil).map {
+              nameEdits?.appliedEdits(
+                inPlain: plainText, namesText: $0, deliveredText: deliveredText) ?? []
+            } ?? []
           pasteCompletionRegistry?.emit(
             PasteCompletionEvent(
               pastedText: deliveredText,
@@ -1368,8 +1373,7 @@ struct KernelFinalizationWiring {
               editCapture: result.arrivalCapture,
               // #3105: the join key from the learn events to this take's rows.
               takeID: deliveryTakeID,
-              screenNamesApplied: submittedNames,
-              screenPairs: submittedNames ? nameEdits?.learnable(in: plainText) ?? [] : [],
+              screenEdits: screenEdits,
               // #5716: the language of the DELIVERED text.
               isEnglish: DictationLanguageResolver.deliveredTextReadsAsEnglish(
                 acceptedTranslation: outcome.acceptedTranslationTarget,
