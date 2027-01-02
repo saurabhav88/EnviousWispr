@@ -30,10 +30,35 @@ import Testing
       private let lock = NSLock()
       private var stored: Bool
       private var reads = 0
+      private var offMainGate: DispatchSemaphore?
+      private var offMainEntered: BoundedWait.Signal?
       init(_ initial: Bool) { self.stored = initial }
       func set(_ value: Bool) { lock.withLock { stored = value } }
-      func read() -> Bool {
+      /// Holds off-main reads before reading `stored` until `releaseOffMain()`, so a test can
+      /// keep a triggered background refresh from racing a main-thread flip.
+      func holdOffMain(entered: BoundedWait.Signal) {
         lock.withLock {
+          offMainGate = DispatchSemaphore(value: 0)
+          offMainEntered = entered
+        }
+      }
+      func releaseOffMain() {
+        let held: DispatchSemaphore? = lock.withLock {
+          offMainEntered = nil
+          defer { offMainGate = nil }
+          return offMainGate
+        }
+        for _ in 0..<16 { held?.signal() }
+      }
+      func read() -> Bool {
+        if !Thread.isMainThread {
+          let (held, signal) = lock.withLock { (offMainGate, offMainEntered) }
+          if let held {
+            signal?.fire()
+            _ = held.wait(timeout: .now() + 5)
+          }
+        }
+        return lock.withLock {
           reads += 1
           return stored
         }
@@ -1771,7 +1796,7 @@ import Testing
     @Test(
       "restart pending is true only while an admitted limited restart can still run",
       .bug("https://github.com/saurabhav88/EnviousWispr/issues/5647", "steps shown before restart"))
-    func restartPendingFollowsTheLiveRequest() async {
+    func restartPendingFollowsTheLiveRequest() async throws {
       // When this fails, the box shows repair steps before the app restarts itself, or promises a
       // restart that never comes.
       let f = Fixture(trusted: true, posting: false)
@@ -1786,9 +1811,16 @@ import Testing
       await removeAndReAdd(f, svc, posting: false)
       #expect(svc.limitedRestartPending && svc.limitedRelaunchRefused)
       f.ax.set(false)
+      // requestAccessibilityAccess() also triggers a background paired read; park it before it
+      // reads `ax` so it cannot confirm `off` before `f.ax.set(true)` simulates a transient read.
+      let triggeredRead = BoundedWait.Signal()
+      f.ax.holdOffMain(entered: triggeredRead)
+      defer { f.ax.releaseOffMain() }
       _ = svc.requestAccessibilityAccess()  // a trust-only read sees it off
       #expect(svc.limitedRestartPending == false)
+      try await BoundedWait.until(triggeredRead)
       f.ax.set(true)
+      f.ax.releaseOffMain()
       await svc.refreshAccessibilityStatusAsync()
       #expect(svc.limitedRestartPending == false)  // the dropped restart is never revived
 
