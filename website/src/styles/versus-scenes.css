@@ -45,6 +45,8 @@ html[data-theme=dark] .sc { --wall:var(--night); --glass:color-mix(in srgb,#1a12
 .sc-pill { position:absolute; left:50%; bottom:-17px; translate:-50%; display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 15px; border-radius:18px; white-space:nowrap;
   background:rgb(20 20 28/.94); color:rgb(255 255 255/.86); font:500 13px/1 ui-monospace,'SF Mono',Menlo,monospace; box-shadow:inset 0 0 0 .75px rgb(255 255 255/.16),0 8px 22px rgb(12 4 28/.36); }
 .sc-pill rect,.sc-wave b { transform-box:fill-box; transform-origin:center; animation:sc-talk .72s calc(var(--n)*-117ms) ease-in-out infinite alternate; }
+.sc-pill .is-upper { transform-origin:center bottom; }
+.sc-pill .is-lower { transform-origin:center top; }
 .sc-wave { display:flex; align-items:center; gap:3px; }
 .sc-wave b { width:3px; height:var(--h); border-radius:2px; background:#fff; }
 .versus .sc-pill img { border-radius:6px; }
