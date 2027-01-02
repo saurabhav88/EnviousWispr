@@ -1679,27 +1679,53 @@ struct PastedRegionObserverWatchTests {
     scheduler.advance(ms: 750)
     #expect(e.list.last == .ended(.textboxEmptied))
 
-    // Replacement box whose AXValue is "\n" must require an actual empty .text("") marker read.
-    for badMarker in [
-      PastedRegionValueRead.absent, .failed(.cannotComplete), .text("Non-empty other draft"),
-    ] {
+    // Unavailable marker caret keeps `.weak` until clearing `.textMarkers` to `.text("")` upgrades it.
+    let oWeak = PastedRegionObserver(ax: ax, scheduler: scheduler)
+    let eWeak = Events()
+    ax.markerSelectedRange = .unavailable
+    ax.markerReads = [.text(host)]
+    oWeak.start(markerTarget) { eWeak.list.append($0) }
+    ax.markerReads = [.text("Prior: Ask Saira today please")]
+    scheduler.advance(ms: 750)
+    scheduler.advance(ms: 1500)
+    #expect(eWeak.list.last == .settled(region: "Ask Saira today", evidence: .weak))
+    ax.markerReads = [.text("")]
+    scheduler.advance(ms: 750)
+    #expect(
+      eWeak.list == [
+        .changed(region: "Ask Saira today"),
+        .settled(region: "Ask Saira today", evidence: .weak),
+        .settled(region: "Ask Saira today", evidence: .strong),
+        .ended(.textboxEmptied),
+      ])
+
+    // Replacement box must verify an actual empty .text("") marker read before `shown.isEmpty` or
+    // placeholder/description attributes.
+    for (boxValue, placeholder, badMarker) in [
+      ("\n", nil, PastedRegionValueRead.absent),
+      ("\n", nil, .failed(.cannotComplete)),
+      ("\n", nil, .text("Non-empty other draft")),
+      ("Ask anything\n", "Ask anything", .text("Non-empty other draft")),
+    ] as [(String, String?, PastedRegionValueRead)] {
       let o2 = PastedRegionObserver(ax: ax, scheduler: scheduler)
       let e2 = Events()
       ax.readsByElement = [:]
       ax.markerRangesByElement = [:]
       ax.markerReadsByElement = [:]
+      ax.placeholders = [:]
       ax.reads = [.text("\n")]
       ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
       ax.markerReads = [.text(host)]
       ax.focused[pid] = .element(PastedRegionFakeAX.field(pid))
-      scriptReplacement(role: "AXTextArea", value: .text("\n"))
+      scriptReplacement(role: "AXTextArea", value: .text(boxValue))
+      if let placeholder { ax.placeholders[10_043] = [placeholder] }
       o2.start(markerTarget) { e2.list.append($0) }
       let registration = try #require(ax.registrations.last)
       sendReplacingTheBox()
       ax.markerRangesByElement[10_042] = [.failed(.invalidUIElement)]
       ax.markerReadsByElement[10_043] = [badMarker]
       for _ in 0..<3 { registration.fire(.focusedElementChanged) }
-      #expect(e2.list == [.ended(.captureUnsupported)], "\(badMarker)")
+      #expect(e2.list == [.ended(.captureUnsupported)], "\(boxValue) / \(badMarker)")
     }
 
     let o3 = PastedRegionObserver(ax: ax, scheduler: scheduler)
@@ -1707,6 +1733,7 @@ struct PastedRegionObserverWatchTests {
     ax.readsByElement = [:]
     ax.markerRangesByElement = [:]
     ax.markerReadsByElement = [:]
+    ax.placeholders = [:]
     ax.reads = [.text("\n")]
     ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
     ax.markerReads = [.text(host)]

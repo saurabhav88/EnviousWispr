@@ -2444,27 +2444,27 @@ package final class PastedRegionObserver: PastedRegionObserving {
     guard case .text(let value) = valueRead else {
       return .failure(.unreadable)
     }
+    // Every replacement confirmation in `.textMarkers` mode must observe an actual whitespace-empty
+    // marker read before matching collapsed `AXValue` or placeholder/description attributes.
+    if target.reader == .textMarkers {
+      let markerRead = Self.readText(
+        of: candidate, using: .textMarkers, ax: ax, admit: budget.admit,
+        onError: { budget.noteAXError($0) })
+      if budget.refusal == .timeoutNotInstalled { return .failure(.timeoutNotInstalled) }
+      if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
+      guard case .text(let marker) = markerRead else {
+        return .failure(.unreadable)
+      }
+      guard marker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        return .failure(.notEmpty)
+      }
+    }
     // Preserve space-only refusal on `.value`/`.range` (`replacedBoxRefusals`) while trimming
-    // whitespace-and-newlines for `.textMarkers` and confirming via an actual empty marker read.
+    // whitespace-and-newlines for `.textMarkers`.
     let trimSet: CharacterSet =
       target.reader == .textMarkers ? .whitespacesAndNewlines : .newlines
     let shown = value.trimmingCharacters(in: trimSet)
-    if shown.isEmpty {
-      if target.reader == .textMarkers {
-        let markerRead = Self.readText(
-          of: candidate, using: .textMarkers, ax: ax, admit: budget.admit,
-          onError: { budget.noteAXError($0) })
-        if budget.refusal == .timeoutNotInstalled { return .failure(.timeoutNotInstalled) }
-        if budget.isExhaustedOrRefused { return .failure(.budgetExhausted) }
-        guard case .text(let marker) = markerRead else {
-          return .failure(.unreadable)
-        }
-        guard marker.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-          return .failure(.notEmpty)
-        }
-      }
-      return .success(role)
-    }
+    if shown.isEmpty { return .success(role) }
 
     for attribute in [kAXPlaceholderValueAttribute as CFString, kAXDescriptionAttribute as CFString] {
       guard budget.admit(candidate) else {

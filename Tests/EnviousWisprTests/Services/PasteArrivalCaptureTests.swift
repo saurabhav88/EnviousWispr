@@ -2117,4 +2117,48 @@ struct PasteArrivalCaptureTests {
     #expect(try await settledVerdict(refreshed) == .found(.sameField))
     #expect(try witnessRow(secondLines).contains("marker=supplied_verdict"))
   }
+
+  @Test(
+    "#5791: transient .cannotComplete or exhausted budget in .textMarkers editAttempt retries inside arrivalShadowMs",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"))
+  func transientCannotCompleteAndBudgetExhaustionRetryInTextMarkersFallback() async throws {
+    ax.role = kAXTextAreaRole as String
+    ax.reads = [.text("\n")]
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("")]
+    let session = try prepare(bundle: Self.antigravity)
+    session.commit()
+
+    // 1. Spend remaining budget between readFocusedField's check and budget.admit(field.element).
+    ax.onValueRead = { [scheduler] _ in
+      scheduler.jump(ms: PasteLandingPrepareBudget.defaultMs - 3)
+      scheduler.tickPerNowRead = 1
+    }
+    let probe = await startEditRequest(session)
+    scheduler.tickPerNowRead = 0
+    #expect(probe.outcome == nil)
+
+    // 2. Transient roleRead(.cannotComplete) on next poll retries instead of failing.
+    ax.onValueRead = nil
+    ax.roleError = .cannotComplete
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    #expect(probe.outcome == nil)
+
+    // 3. Transient .textMarkers .failed(.cannotComplete) on next poll retries instead of failing.
+    ax.roleError = nil
+    ax.markerRanges = [.failed(.cannotComplete)]
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    #expect(probe.outcome == nil)
+
+    // 4. Recovery succeeds on the following poll within arrivalShadowMs.
+    ax.markerRanges = [.range(PastedRegionFakeAX.markerRange)]
+    ax.markerReads = [.text("Sarah ")]
+    scheduler.advance(ms: PastedRegionTiming.arrivalPollMs)
+    guard case .captured(let target) = await probe.result() else {
+      Issue.record("expected .textMarkers capture after transient failures recovered")
+      return
+    }
+    #expect(target.reader == .textMarkers)
+    session.cancel()
+  }
 }

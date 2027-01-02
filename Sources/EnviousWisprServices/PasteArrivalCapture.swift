@@ -617,9 +617,11 @@ package final class PasteArrivalCapture: PasteEditCapturing {
       return
     }
     let markerText: String
+    let occurrences: PastedRegionLocator.Occurrences
     var selectionBudget: PasteLandingPrepareBudget?
-    if let initial = markerWitness?.initialMarkerText {
-      markerText = initial
+    if let initial = markerWitness?.initialMarkerSnapshot {
+      markerText = initial.text
+      occurrences = .complete(initial.hits)
     } else {
       guard beforeValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
       let readBudget = PasteLandingPrepareBudget(
@@ -632,9 +634,9 @@ package final class PasteArrivalCapture: PasteEditCapturing {
           of: element, using: .textMarkers, ax: ax, admit: readBudget.admit)
       else { return }
       markerText = readText
+      occurrences = PastedRegionLocator.occurrences(ofPasted: context.payload, in: markerText)
       selectionBudget = readBudget
     }
-    let occurrences = PastedRegionLocator.occurrences(ofPasted: context.payload, in: markerText)
     let selection: PastedRegionSelectedRange
     if case .complete(let beforeHits) = occurrences, !beforeHits.isEmpty {
       let budget =
@@ -1389,18 +1391,23 @@ extension PasteArrivalCapture {
       field.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     {
       guard budget.admit(field.element) else {
-        return (.ended(.captureUnsupported), false)
+        return budget.refusal == .exhausted
+          ? (.ended(.dictatedTextNotFound), true)
+          : (.ended(.captureUnsupported), false)
       }
       switch ax.roleRead(of: field.element) {
+      case .failed(.cannotComplete):
+        budget.noteAXError(.cannotComplete)
       case .failed(let error):
-        if error == .cannotComplete { budget.noteAXError(error) }
         return (.ended(PastedRegionObserver.endReason(forQueryFailure: error)), false)
       case .role("AXTextArea"):
-        attempt = reader.attemptArrival(
+        let markerAttempt = reader.attemptArrival(
           pid: context.pid, pastedText: context.payload,
           preferredReader: PastedRegionReaderPreference(
             element: field.element, reader: .textMarkers),
           budget: budget)
+        if case .queryFailed(.cannotComplete) = markerAttempt { break }
+        attempt = markerAttempt
       case .role:
         break
       }

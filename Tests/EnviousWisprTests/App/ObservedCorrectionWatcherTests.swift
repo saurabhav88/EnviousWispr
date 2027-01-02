@@ -2193,29 +2193,4 @@ struct ObservedCorrectionWatcherTests {
       })
     #expect(observer.starts == 0, "never captured, never observed")
   }
-
-  @Test(
-    "#5791: weak fallbackQuiet hold (when marker caret is unavailable) upgrades and saves on textboxEmptied",
-    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5791"))
-  func weakFallbackQuietHoldsUntilTextboxEmptiedUpgrade() async throws {
-    let watcher = makeWatcher()
-    knobs.frontmost = ActiveApplication(
-      pid: 42, bundleID: "com.google.antigravity", isFocusOwner: false)
-    judge.probability = JudgeFake.heldOnWeakEvidence
-    edits.outcomes = [
-      .captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0, manual: true))
-    ]
-    watcher.pasteCompleted(paste(bundle: "com.google.antigravity"))
-    #expect(await waitUntil { observer.starts == 1 })
-
-    observer.fire(.changed(region: "Ask Saira today"))
-    observer.fire(.settled(region: "Ask Saira today", evidence: .weak))
-    #expect(await waitForEvents(telemetry, count: 1))
-    #expect(presenter.offers.isEmpty)
-
-    observer.fire(.settled(region: "Ask Saira today", evidence: .strong))
-    observer.fire(.ended(.textboxEmptied))
-    #expect(await waitUntil { presenter.offers.count == 1 })
-    #expect(learnedSaira()?.learnedAliases == ["sarah"])
-  }
 }
