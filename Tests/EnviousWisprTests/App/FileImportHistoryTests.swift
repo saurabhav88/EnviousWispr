@@ -707,8 +707,10 @@ struct FileImportHistoryTests {
     let coordinator = Self.coordinator(spy: spy)
     var claim = transfer.claim(offer, receiver: receiver)
     let staged = try #require(claim?.url)
+    let stagedDeleted = BoundedWait.Signal()
     do {
       let selected = try #require(claim)
+      selected.observeReleaseForTesting { stagedDeleted.fire() }
       #expect(coordinator.chooseSharedMedia(selected))
     }
     claim = nil
@@ -716,6 +718,8 @@ struct FileImportHistoryTests {
       if case .ready = coordinator.state { return true }
       return false
     })
+    // Wait for `SharedMediaTransfer.Claim` teardown rather than `.ready` alone (#5669).
+    try await BoundedWait.until(stagedDeleted)
     #expect(coordinator.file?.isSharedMediaCopy == true)
     #expect(coordinator.externalImportBlock == .fileInHand)
     #expect(spy.writes.isEmpty, "Share selected the file without starting transcription")
