@@ -52,24 +52,36 @@ struct ScreenNameEditsTests {
         .text(in: "compare it with `package.JSON`. ") == "compare it with package.json. ")
   }
 
-  @Test("#5556: only a name change that the payload really takes gives a pair to learn")
-  func learnablePairs() async throws {
+  @Test("#5556: every applied edit carries kind, span, and any learnable person pair")
+  func appliedEditsMetadata() async throws {
     let edits = try #require(await Self.make(.says(0.99)))
-    let pairs = [
-      ScreenPair(heard: "Brian", shown: "Bryan"), ScreenPair(heard: "Joakim", shown: "Joaquin"),
-    ]
-    // "Brian notes dot swift" is a file name: it is changed and never learned.
-    #expect(edits.count == 1 && edits.learnable(in: Self.said) == pairs)
-    #expect(edits.learnable(in: "Another text. ").isEmpty)
-    // The field already ends with the first word, so the name in it is not pasted, also when the
-    // shown spelling stands elsewhere.
+    let applied = edits.appliedEdits(in: Self.said)
+    #expect(edits.count == 1)
+    #expect(
+      applied == [
+        ScreenAppliedEdit(
+          kind: .personName, heard: "Brian", shown: "Bryan", tokenRange: 1..<2,
+          learnablePair: ScreenPair(heard: "Brian", shown: "Bryan")),
+        ScreenAppliedEdit(
+          kind: .personName, heard: "Joakim", shown: "Joaquin", tokenRange: 3..<4,
+          learnablePair: ScreenPair(heard: "Joakim", shown: "Joaquin")),
+        ScreenAppliedEdit(
+          kind: .fileName, heard: "Brian notes dot swift", shown: "BryanNotes.swift",
+          tokenRange: 5..<6, learnablePair: nil),
+      ])
+    #expect(edits.appliedEdits(in: "Another text. ").isEmpty)
+    // The field already ends with the first word, so the seam rules took it away.
     let said = "Brian met Joakim."
     let names = [("Brian", "Bryan"), ("Joakim", "Joaquin")].compactMap { heard, shown in
       said.range(of: heard).map { ScreenSpelling.Edit(range: $0, heard: heard, shown: shown) }
     }
-    let two = ScreenNameEdits(
-      said: said, edits: names.map { ($0.range, $0.shown) }, names: names)
-    #expect(two.learnable(in: "met Joakim.") == [ScreenPair(heard: "Joakim", shown: "Joaquin")])
+    let two = ScreenNameEdits(said: said, names: names)
+    #expect(
+      two.appliedEdits(in: "met Joakim.") == [
+        ScreenAppliedEdit(
+          kind: .personName, heard: "Joakim", shown: "Joaquin", tokenRange: 1..<2,
+          learnablePair: ScreenPair(heard: "Joakim", shown: "Joaquin"))
+      ])
     #expect(two.text(in: "met Joakim.") == "met Joaquin.")
   }
 
@@ -84,7 +96,12 @@ struct ScreenNameEditsTests {
       let edits = try #require(
         await Self.make(.says(0.99), file: nil, saved: saved, blocked: blocked))
       #expect(edits.text(in: Self.said) == "Ask Brian and Joaquin about Brian notes dot swift.")
-      #expect(edits.learnable(in: Self.said) == [ScreenPair(heard: "Joakim", shown: "Joaquin")])
+      #expect(
+        edits.appliedEdits(in: Self.said) == [
+          ScreenAppliedEdit(
+            kind: .personName, heard: "Joakim", shown: "Joaquin", tokenRange: 3..<4,
+            learnablePair: ScreenPair(heard: "Joakim", shown: "Joaquin"))
+        ])
       #expect(edits.nameCount == 1)
     }
   }
@@ -266,5 +283,58 @@ struct ScreenNameEditsTests {
     check.fire()
     dictionary.signal()
     #expect((stuck == .codeCheck ? edits?.codeCheck : edits?.check) == .late)
+  }
+
+  @Test("#5791: file, code, and person spans survive EmailEnvelope layout and punctuation-only token drops")
+  func appliedEditsThroughEmailLayoutAndLimit() throws {
+    let said = "Hi Joakim , open Brian notes dot swift and set retry count thanks Owen"
+    let joakimRange = try #require(said.range(of: "Joakim"))
+    let fileRange = try #require(said.range(of: "Brian notes dot swift"))
+    let codeRange = try #require(said.range(of: "retry count"))
+    let edits = ScreenNameEdits(
+      said: said,
+      files: [(fileRange, "BryanNotes.swift")],
+      code: [ScreenSpelling.Edit(range: codeRange, heard: "retry count", shown: "retryCount")],
+      names: [ScreenSpelling.Edit(range: joakimRange, heard: "Joakim", shown: "Joaquin")])
+
+    let namesText = try #require(edits.text(in: said))
+    #expect(namesText == "Hi Joaquin , open BryanNotes.swift and set retryCount thanks Owen")
+    // Standalone "," dropped when greeting absorbed comma and sign-off broke onto lines.
+    let deliveredText =
+      "Hi Joaquin,\n\nOpen BryanNotes.swift and set retryCount\n\nThanks,\nOwen"
+    let projected = edits.appliedEdits(
+      inPlain: said, namesText: namesText, deliveredText: deliveredText)
+    let deliveredTokens = InverseTextNormalizer.splitWords(deliveredText)
+    #expect(
+      projected == [
+        ScreenAppliedEdit(
+          kind: .personName, heard: "Joakim", shown: "Joaquin", tokenRange: 1..<2,
+          learnablePair: ScreenPair(heard: "Joakim", shown: "Joaquin")),
+        ScreenAppliedEdit(
+          kind: .fileName, heard: "Brian notes dot swift", shown: "BryanNotes.swift",
+          tokenRange: 3..<4, learnablePair: nil),
+        ScreenAppliedEdit(
+          kind: .codeName, heard: "retry count", shown: "retryCount", tokenRange: 6..<7,
+          learnablePair: nil),
+      ])
+    #expect(deliveredTokens[projected[0].tokenRange] == ["Joaquin,"])
+    #expect(deliveredTokens[projected[1].tokenRange] == ["BryanNotes.swift"])
+    #expect(deliveredTokens[projected[2].tokenRange] == ["retryCount"])
+
+    // Layout exceeding maxAlignmentCells returns empty instead of crashing or guessing indices.
+    let tail = Array(repeating: "word", count: 505).joined(separator: " ")
+    let longSaid = "Hi Joakim \(tail)"
+    let longRange = try #require(longSaid.range(of: "Joakim"))
+    let longEdits = ScreenNameEdits(
+      said: longSaid,
+      names: [ScreenSpelling.Edit(range: longRange, heard: "Joakim", shown: "Joaquin")])
+    let longNames = try #require(longEdits.text(in: longSaid))
+    let longDelivered = "Hi Joaquin,\n\n\(tail)"
+    #expect(
+      longEdits.appliedEdits(inPlain: longSaid, namesText: longNames, deliveredText: longDelivered)
+        .isEmpty)
+    #expect(
+      EditAlignment.alignTokenSteps(
+        Array(repeating: "a", count: 501), Array(repeating: "b", count: 501)) == nil)
   }
 }

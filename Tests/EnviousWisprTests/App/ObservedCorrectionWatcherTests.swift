@@ -86,7 +86,23 @@ final class EditCaptureFake: PasteEditCapturing {
   var isParked: Bool { parked != nil }
   /// #5556: whether this paste is proven to be in the field.
   var proven = false
-  func arrivalProven() async -> Bool { proven }
+  var holdArrival = false
+  private var arrivalParked: CheckedContinuation<Void, Never>?
+  var onArrivalRequest: (@MainActor () -> Void)?
+  func arrivalProven() async -> Bool {
+    onArrivalRequest?()
+    if holdArrival {
+      await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        arrivalParked = continuation
+      }
+    }
+    return proven
+  }
+  func releaseArrival() {
+    let continuation = arrivalParked
+    arrivalParked = nil
+    continuation?.resume()
+  }
   private(set) var cancels = 0
   func cancelEditWatchCapture() { cancels += 1 }
 
@@ -346,31 +362,40 @@ struct ObservedCorrectionWatcherTests {
 
   func paste(
     _ text: String = "Ask sarah today", bundle: String? = "com.apple.Notes",
-    takeID: String? = nil, screenNames: Bool = false, screenPairs: [ScreenPair] = [],
-    isEnglish: Bool = false
+    takeID: String? = nil, screenEdits: [ScreenAppliedEdit] = [], isEnglish: Bool = false
   )
     -> PasteCompletionEvent
   {
     PasteCompletionEvent(
       pastedText: text, destinationBundleID: bundle, editCapture: edits,
-      takeID: takeID, screenNamesApplied: screenNames, screenPairs: screenPairs,
-      isEnglish: isEnglish)
+      takeID: takeID, screenEdits: screenEdits, isEnglish: isEnglish)
+  }
+
+  private static func screenEdit(
+    _ kind: ScreenEditKind = .personName, heard: String, shown: String, tokens: Range<Int>,
+    learnable: Bool = true
+  ) -> ScreenAppliedEdit {
+    ScreenAppliedEdit(
+      kind: kind, heard: heard, shown: shown, tokenRange: tokens,
+      learnablePair: kind == .personName && learnable ? ScreenPair(heard: heard, shown: shown) : nil)
   }
 
   private static let kerov = ScreenPair(heard: "Kerov", shown: "Kairav")
+  private static let kerovEdit = screenEdit(heard: "Kerov", shown: "Kairav", tokens: 1..<2)
 
-  @Test("#5556: a name the screen fixed is saved once the paste is proven, and no edit is watched")
-  func learnsAProvenScreenName() async throws {
+  @Test("#5556/#5791: a name the screen fixed is saved once proven AND post-paste edit watching runs")
+  func learnsAProvenScreenNameAndWatches() async throws {
     edits.proven = true
+    edits.outcomes = [.captured(ObserverFake.target(pasted: "Hi Kairav", pastedAtMs: 0))]
     let watcher = makeWatcher()
-    watcher.pasteCompleted(
-      paste("Hi Kairav", screenNames: true, screenPairs: [Self.kerov]))
+    watcher.pasteCompleted(paste("Hi Kairav", screenEdits: [Self.kerovEdit]))
     #expect(await waitUntil { telemetry.events.contains(.added(.newWord, .screen)) })
+    #expect(await waitUntil { observer.starts == 1 })
     let word = try #require(library.userWords.first { $0.canonical == "Kairav" })
     #expect(word.aliases == ["Kerov"] && word.learnedAliases == ["Kerov"])
     #expect(presenter.offers.map(\.canonical) == ["Kairav"])
     #expect(telemetry.events.contains(.skipped(.screenSpelling)) == false)
-    #expect(edits.requests.isEmpty && watcher.isWatching == false)
+    #expect(edits.requests.count == 1 && watcher.isWatching)
   }
 
   enum NotLearned: CaseIterable {
@@ -378,24 +403,33 @@ struct ObservedCorrectionWatcherTests {
   }
 
   @Test(
-    "#5556: without a pair worth saving, both switches and a proven paste, nothing is saved",
+    "#5556/#5791: non-learnable screen takes start edit watching instead of emitting screen_spelling",
     arguments: NotLearned.allCases)
-  func keepsTheSkipRow(why: NotLearned) async {
+  func startsWatchWithoutScreenSpellingSkip(why: NotLearned) async {
     edits.proven = why != .notProven
     knobs.screenAwareness = why != .screenOff
     knobs.toggle = why != .learnOff
-    let pairs: [ScreenPair] =
+    let screenEdits: [ScreenAppliedEdit] =
       switch why {
-      case .noPair: []
-      case .aRealName: [ScreenPair(heard: "Brian", shown: "Bryan")]
-      default: [Self.kerov]
+      case .noPair:
+        [Self.screenEdit(.fileName, heard: "session store dot swift", shown: "SessionStore.swift", tokens: 1..<2)]
+      case .aRealName:
+        [Self.screenEdit(heard: "Brian", shown: "Bryan", tokens: 1..<2)]
+      default:
+        [Self.kerovEdit]
       }
     let watcher = makeWatcher()
-    watcher.pasteCompleted(paste("Hi Kairav", screenNames: true, screenPairs: pairs))
+    watcher.pasteCompleted(paste("Hi Kairav", screenEdits: screenEdits))
     #expect(await waitForEvents(telemetry, count: 1))
-    #expect(telemetry.events == [.skipped(why == .learnOff ? .toggleOff : .screenSpelling)])
+    if why == .learnOff {
+      #expect(telemetry.events == [.skipped(.toggleOff)])
+      #expect(edits.requests.isEmpty && watcher.isWatching == false)
+    } else {
+      #expect(telemetry.events == [.observationEnded(.captureUnsupported, 0, .other)])
+      #expect(telemetry.events.contains(.skipped(.screenSpelling)) == false)
+      #expect(edits.requests.count == 1)
+    }
     #expect(library.userWords.map(\.canonical) == ["Saira"] && presenter.calls.isEmpty)
-    #expect(edits.requests.isEmpty && watcher.isWatching == false)
   }
 
   @Test(
@@ -2192,5 +2226,159 @@ struct ObservedCorrectionWatcherTests {
         }
       })
     #expect(observer.starts == 0, "never captured, never observed")
+  }
+
+  // MARK: - Screen edits keep watching active (#5791)
+
+  @Test("#5791: screen fix and manual getup -> GitHub edit in one paste both learn")
+  func screenFixAndUnrelatedEditBothLearn() async throws {
+    edits.proven = true
+    let pasted = "Hi Kairav, check getup issues"
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(
+      paste(pasted, screenEdits: [Self.kerovEdit]))
+    #expect(await waitUntil { telemetry.events.contains(.added(.newWord, .screen)) })
+    #expect(await waitUntil { observer.starts == 1 })
+
+    observer.fire(.changed(region: "Hi Kairav, check GitHub issues"))
+    observer.fire(.settled(region: "Hi Kairav, check GitHub issues", evidence: .strong))
+    #expect(await waitUntil { judge.requests.count == 1 })
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "GitHub" } })
+    let github = try #require(library.userWords.first { $0.canonical == "GitHub" })
+    #expect(github.aliases == ["getup"] && github.learnedAliases == ["getup"])
+    #expect(presenter.offers.map(\.canonical) == ["Kairav", "GitHub"])
+    #expect(telemetry.events.contains(.skipped(.screenSpelling)) == false)
+  }
+
+  @Test("#5791: two screen-only settles consume zero judge bursts before an unrelated edit settles")
+  func screenOnlySettlesPreserveJudgeBudget() async throws {
+    edits.proven = false
+    let pasted = "Hi Kairav and Zorvik, check getup issues"
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(
+      paste(
+        pasted,
+        screenEdits: [
+          Self.screenEdit(heard: "Kerov", shown: "Kairav", tokens: 1..<2),
+          Self.screenEdit(heard: "Zorvick", shown: "Zorvik", tokens: 3..<4),
+        ]))
+    #expect(await waitUntil { observer.starts == 1 })
+
+    observer.fire(.settled(region: "Hi Kerov and Zorvik, check getup issues", evidence: .strong))
+    observer.fire(.settled(region: "Hi Kerov and Zorvick, check getup issues", evidence: .strong))
+    observer.fire(.settled(region: "Hi Kerov and Zorvick, check GitHub issues", evidence: .strong))
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "GitHub" } })
+    observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { telemetry.events.contains(.observationEnded(.focusChanged, 1, .native)) })
+    #expect(judge.requests.count == 1)
+    #expect(judge.requests.first?.candidates.map(\.original) == ["getup"])
+  }
+
+  @Test("#5791: reverting file, code, or person screen edits never triggers judge, repeat, accent, look-alike, or blocks")
+  func allThreeScreenClassesProtectedEverywhere() async throws {
+    // Pre-seed refusals & witness to prove repeat, look-alike, and accent shortcuts stay blocked on screen spans.
+    await memory.recordJudgeRefusal(CorrectionPairKey.make(original: "Kairav", corrected: "Kerov"))
+    await memory.recordJudgeRefusal(CorrectionPairKey.make(original: "Kairav", corrected: "Kaïrav"))
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "SessionStore.swift", corrected: "session store dot swift"))
+    await memory.recordJudgeRefusal(
+      CorrectionPairKey.make(original: "retryCount", corrected: "retry count"))
+
+    let pasted = "Open SessionStore.swift check retryCount for Kairav and getup issues"
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(
+      paste(
+        pasted,
+        screenEdits: [
+          Self.screenEdit(.fileName, heard: "session store dot swift", shown: "SessionStore.swift", tokens: 1..<2),
+          Self.screenEdit(.codeName, heard: "retry count", shown: "retryCount", tokens: 3..<4),
+          Self.screenEdit(.personName, heard: "Kerov", shown: "Kairav", tokens: 5..<6),
+        ],
+        isEnglish: true))
+    #expect(await waitUntil { observer.starts == 1 })
+
+    observer.fire(
+      .settled(
+        region: "Open session store dot swift check retry count for Kyrov and GitHub issues",
+        evidence: .strong))
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "GitHub" } })
+    observer.fire(.ended(.focusChanged))
+    #expect(await waitUntil { endedRows == 1 })
+    #expect(watcher.isWatching == false)
+    #expect(judge.requests.count == 1)
+    #expect(judge.requests.first?.candidates.map(\.original) == ["getup"])
+    #expect(library.userWords.map(\.canonical).sorted() == ["GitHub", "Saira"])
+    #expect(telemetry.unfinishedEditCounts.last == 0)
+    #expect(
+      telemetry.events.contains {
+        if case .blockedSeen = $0 { return true }
+        return false
+      } == false)
+  }
+
+  @Test("#5791: strong screen-only settle releases prior weak hold on unrelated word without learning screen revert")
+  func weakHoldReleaseWithScreenRevert() async throws {
+    edits.proven = false
+    judge.probability = JudgeFake.heldOnWeakEvidence
+    let pasted = "Hi Kairav, check getup issues"
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(paste(pasted, screenEdits: [Self.kerovEdit]))
+    #expect(await waitUntil { observer.starts == 1 })
+
+    observer.fire(.changed(region: "Hi Kairav, check GitHub issues"))
+    observer.fire(.settled(region: "Hi Kairav, check GitHub issues", evidence: .weak))
+    #expect(await waitUntil { watcher.judgeAnswersFinished == 1 })
+    #expect(library.userWords.contains { $0.canonical == "GitHub" } == false)
+
+    // Strong screen-only settle reverts Kairav while keeping GitHub -> GitHub releases and saves.
+    observer.fire(.changed(region: "Hi Kerov, check GitHub issues"))
+    observer.fire(.settled(region: "Hi Kerov, check GitHub issues", evidence: .strong))
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "GitHub" } })
+    #expect(judge.requests.count == 1)
+    #expect(library.userWords.contains { $0.canonical == "Kerov" } == false)
+  }
+
+  @Test("#5791: reverting screen name 1 of 2 before arrivalProven resolves saves only name 2")
+  func fastRevertBeforeArrivalProvenSavesSurvivingSecondName() async throws {
+    edits.proven = true
+    edits.holdArrival = true
+    let pasted = "Hi Kairav and Zorvik"
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    var arrivalStarted = false
+    edits.onArrivalRequest = { arrivalStarted = true }
+
+    watcher.pasteCompleted(
+      paste(
+        pasted,
+        screenEdits: [
+          Self.screenEdit(heard: "Kerov", shown: "Kairav", tokens: 1..<2),
+          Self.screenEdit(heard: "Zorvick", shown: "Zorvik", tokens: 3..<4),
+        ]))
+    #expect(await waitUntil { observer.starts == 1 && arrivalStarted })
+
+    observer.fire(.changed(region: "Hi Kerov and Zorvik"))
+    edits.releaseArrival()
+    #expect(await waitUntil { telemetry.events.contains(.added(.newWord, .screen)) })
+    #expect(library.userWords.contains { $0.canonical == "Kairav" } == false)
+    #expect(library.userWords.contains { $0.canonical == "Zorvik" })
+  }
+
+  @Test("#5791: overlapping screen paste logs watch_active for edit watching while keeping screen auto-learn")
+  func overlappingScreenPasteWatchActivePreservesScreenLearn() async throws {
+    edits.proven = true
+    edits.outcomes = [.captured(ObserverFake.target(pasted: "Ask sarah today", pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(paste("Ask sarah today"))
+    #expect(await waitUntil { observer.starts == 1 })
+
+    watcher.pasteCompleted(paste("Hi Kairav", screenEdits: [Self.kerovEdit]))
+    #expect(await waitUntil { telemetry.events.contains(.skipped(.watchActive)) })
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "Kairav" } })
+    #expect(watcher.isWatching)
   }
 }

@@ -212,6 +212,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     }
     /// #5157: pairs already released once after the observation ended; kept again, they drop.
     var releasedAfterEnd: Set<String> = []
+    /// #5791: most recent observed region for this watch so screen-name learning can drop reverted pairs.
+    var latestRegion: String?
 
     /// Takes the holds and refusals for a release and clears them. After the end, only holds not
     /// yet released after the end are taken, and they are marked released.
@@ -238,9 +240,14 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let evidence: SettleEvidence
     let revision: UInt64
     let target: PastedRegionTarget?
-    /// nil: the text was judged already, only the release remains. Otherwise whether the snapshot
-    /// is inside the judge budget.
+    /// nil: the text was judged already, only the release remains, or this settle only changed
+    /// screen-applied tokens (#5791). Otherwise whether the snapshot is inside the judge budget.
     let judgeable: Bool?
+    /// Pre-aligned and revert-filtered at settle admission (#5791) so screen-only settles never
+    /// consume judge bursts and weak-hold releases reuse the same filtered view.
+    let alignment: EditAlignment.Result?
+    let filteredRuns: [EditAlignment.Run]
+    let screenEdits: [ScreenAppliedEdit]
     /// The watch's books; a strong settle releases from them when it runs.
     let books: WatchBooks
     /// #5281: the paste's look-alike baseline, copied at acceptance so ending the watch never
@@ -333,45 +340,52 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       Task { @MainActor [deps] in deps.telemetry.learnSkipped(reason: .toggleOff, takeID: event.takeID) }
       return
     }
-    // #5556: a change here can be the user putting back their own spelling of a name on screen, so
-    // no edit is watched. A name the window fixed is saved instead.
-    guard !event.screenNamesApplied else {
-      Task { @MainActor [weak self] in await self?.learnScreenNames(from: event) }
-      return
-    }
-    guard !isWatching else {
+    var startedBooks: WatchBooks?
+    if isWatching {
       Task { @MainActor [deps] in deps.telemetry.learnSkipped(reason: .watchActive, takeID: event.takeID) }
-      return
+    } else {
+      // Reserve the watch BEFORE scheduling: a second paste arriving before the
+      // task runs sees `watch_active`, never a duplicate deferred start.
+      generation &+= 1
+      let gen = generation
+      let newWatch = Watch(
+        generation: gen, event: event, pastedAtMs: deps.nowMs(),
+        bookedForgetEpoch: deps.memory.forgetEpoch, witnessBaseline: deps.memory.witnessBaseline())
+      startedBooks = newWatch.books
+      watch = newWatch
+      Task { @MainActor [weak self] in
+        await self?.begin(generation: gen)
+      }
     }
-    // Reserve the watch BEFORE scheduling: a second paste arriving before the
-    // task runs sees `watch_active`, never a duplicate deferred start.
-    generation &+= 1
-    let gen = generation
-    watch = Watch(
-      generation: gen, event: event, pastedAtMs: deps.nowMs(),
-      bookedForgetEpoch: deps.memory.forgetEpoch, witnessBaseline: deps.memory.witnessBaseline())
-    Task { @MainActor [weak self] in
-      await self?.begin(generation: gen)
+    // #5791: save learnable screen names concurrently once proven without stopping edit watching.
+    if event.screenNamesApplied {
+      Task { @MainActor [weak self] in
+        await self?.learnScreenNames(from: event, books: startedBooks)
+      }
     }
   }
 
-  /// #5556: saves one name the screen fixed, once the paste is proven to be in the field. Everything
-  /// else is counted as `screen_spelling`.
-  private func learnScreenNames(from event: PasteCompletionEvent) async {
+  /// #5556: saves one surviving name the screen fixed, once the paste is proven to be in the field.
+  /// Edit watching runs alongside this (#5791), so nothing here emits `screen_spelling`.
+  private func learnScreenNames(from event: PasteCompletionEvent, books: WatchBooks?) async {
     let isWanted: @MainActor () -> Bool = { [deps] in
       deps.isLearnFromEditsOn() && deps.isScreenAwarenessOn()
     }
-    if isWanted(), !event.screenPairs.isEmpty, await event.editCapture?.arrivalProven() == true {
-      let pairs = await ScreenNameLearning.worthSaving(event.screenPairs, words: deps.screenWords)
-      if !pairs.isEmpty {
-        switch await deps.coordinator.learnScreenNames(pairs, stillWanted: isWanted) {
-        // Each sends its own row.
-        case .learned, .refused: return
-        case .alreadyCovered, .blocked, .noLongerWanted: break
-        }
+    guard isWanted(), !event.screenPairs.isEmpty, await event.editCapture?.arrivalProven() == true
+    else { return }
+    let worthSaving = await ScreenNameLearning.worthSaving(event.screenPairs, words: deps.screenWords)
+    guard !worthSaving.isEmpty else { return }
+    let survivingPairs: @MainActor () -> [ScreenPair] = {
+      guard let latest = books?.latestRegion else { return worthSaving }
+      let allowed = ScreenEditRevertGuard.survivingScreenPairs(
+        in: event.screenEdits, pastedText: event.pastedText, latestRegion: latest)
+      let allowedKeys = Set(
+        allowed.map { CorrectionPairKey.make(original: $0.heard, corrected: $0.shown) })
+      return worthSaving.filter {
+        allowedKeys.contains(CorrectionPairKey.make(original: $0.heard, corrected: $0.shown))
       }
     }
-    deps.telemetry.learnSkipped(reason: .screenSpelling, takeID: event.takeID)
+    _ = await deps.coordinator.learnScreenNames(survivingPairs, stillWanted: isWanted)
   }
 
   /// A new dictation started. A LIVE observation finishes through the
@@ -538,8 +552,15 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       watch?.revision &+= 1
       watch?.strongRegion = nil
       watch?.latestRegion = region
+      watch?.books.latestRegion = region
     case .settled(let region, let evidence):
       watch?.latestRegion = region
+      watch?.books.latestRegion = region
+      let alignment = w.target.map { EditAlignment.align(pasted: $0.pastedText, edited: region) }
+      let filteredRuns =
+        alignment.map {
+          ScreenEditRevertGuard.filterRuns($0.runs, screenEdits: w.event.screenEdits)
+        } ?? []
       // #3101: strong evidence for text a weak settle already judged saves
       // what the weak evidence held back; no second judge call.
       // Strong evidence first releases what weak evidence held back (when it runs, in order,
@@ -551,12 +572,31 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
         accept(
           Settle(
             generation: gen, region: region, evidence: evidence, revision: w.revision,
-            target: w.target, judgeable: nil, books: w.books,
+            target: w.target, judgeable: nil, alignment: alignment, filteredRuns: filteredRuns,
+            screenEdits: w.event.screenEdits, books: w.books,
             witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
         return
       }
       guard !w.settledSnapshots.contains(region) else { return }
       watch?.settledSnapshots.insert(region)
+      // #5791: when screen edits are present, a settle that changes ONLY screen-applied
+      // tokens (or hits alignment bounds) must not consume the paste's two judge bursts.
+      let screenOnly =
+        !w.event.screenEdits.isEmpty
+        && ((alignment?.limitExceeded ?? false) || filteredRuns.isEmpty)
+      if screenOnly {
+        let hasPendingRelease =
+          evidence == .strong
+          && (!w.books.weakHeld.isEmpty || !w.books.weakRefusedKeys.isEmpty || w.judgeCalls > 0)
+        guard hasPendingRelease else { return }
+        accept(
+          Settle(
+            generation: gen, region: region, evidence: evidence, revision: w.revision,
+            target: w.target, judgeable: nil, alignment: alignment, filteredRuns: [],
+            screenEdits: w.event.screenEdits, books: w.books,
+            witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
+        return
+      }
       // #3975: snapshot admission is separate from the judge budget. The
       // first two distinct settled snapshots are judged as today; later ones
       // reach repeat handling only, so neither two bursts nor two judge calls
@@ -566,7 +606,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       accept(
         Settle(
           generation: gen, region: region, evidence: evidence, revision: w.revision,
-          target: w.target, judgeable: judgeable, books: w.books,
+          target: w.target, judgeable: judgeable, alignment: alignment, filteredRuns: filteredRuns,
+          screenEdits: w.event.screenEdits, books: w.books,
           witnessBaseline: w.witnessBaseline, forgetEpoch: deps.memory.forgetEpoch))
     case .ended(let reason):
       watch?.ended = true
@@ -627,7 +668,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     judgeBurst(
       region: settle.region, evidence: settle.evidence, judgeable: judgeable,
       generation: settle.generation, revision: settle.revision, forgetEpoch: settle.forgetEpoch,
-      witnessBaseline: settle.witnessBaseline)
+      witnessBaseline: settle.witnessBaseline, alignment: settle.alignment,
+      filteredRuns: settle.filteredRuns)
   }
 
   /// The ONE place a watcher refusal is admitted to the memory. `epoch` is the Forget epoch of
@@ -686,13 +728,16 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// only (#3975).
   private func judgeBurst(
     region: String, evidence: SettleEvidence, judgeable: Bool, generation gen: UInt64,
-    revision: UInt64, forgetEpoch: Int, witnessBaseline: LearnMemory.WitnessBaseline?
+    revision: UInt64, forgetEpoch: Int, witnessBaseline: LearnMemory.WitnessBaseline?,
+    alignment precomputedAlignment: EditAlignment.Result?,
+    filteredRuns precomputedRuns: [EditAlignment.Run]
   ) {
     // Not `isLive`: a settle accepted before the observer ended still runs (see the header).
     guard let w = watch, w.generation == gen, !w.cancelled, let judge = w.judge,
       let target = w.target
     else { return }
-    let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
+    let alignment =
+      precomputedAlignment ?? EditAlignment.align(pasted: target.pastedText, edited: region)
     #if DEBUG
       // Local debug log only: a settled edit that teaches nothing says why (#3953).
       if alignment.limitExceeded {
@@ -703,13 +748,17 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
           "not judged \"\(d.run.original)\" -> \"\(d.run.replacement)\" reason=\(d.reason.rawValue)")
       }
     #endif
-    guard !alignment.limitExceeded, !alignment.runs.isEmpty else { return }
+    let activeRuns =
+      precomputedAlignment != nil
+      ? precomputedRuns
+      : ScreenEditRevertGuard.filterRuns(alignment.runs, screenEdits: w.event.screenEdits)
+    guard !alignment.limitExceeded, !activeRuns.isEmpty else { return }
     // The live words and the pairs the user blocked (#3975); no open-proposal
     // ledger any more (2026-09-21 plan §3.1 step 11).
     let inputs = CorrectionCandidateFilter.Inputs(
       userWords: deps.userWords(), packTerms: deps.packTerms(),
       blockedPairKeys: deps.memory.blockedKeys)
-    var filtered = CorrectionCandidateFilter.filter(runs: alignment.runs, inputs: inputs)
+    var filtered = CorrectionCandidateFilter.filter(runs: activeRuns, inputs: inputs)
     #if DEBUG
       for f in filtered {
         if case .candidate = f.disposition { continue }
@@ -1181,7 +1230,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     afterEnd: Bool = false
   ) -> Bool {
     let (gen, region) = (settle.generation, settle.region)
-    let alignment = EditAlignment.align(pasted: target.pastedText, edited: region)
+    let alignment =
+      settle.alignment ?? EditAlignment.align(pasted: target.pastedText, edited: region)
     // Save the spelling the text holds NOW (a later case fix wins), matched by
     // pair key: whole changed runs first, then single-word steps, so an edit to
     // a neighbouring word that merges into the same run does not hide the fix.
@@ -1197,7 +1247,10 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     for step in alignment.steps {
       let start = pastedToken
       if step.original != nil { pastedToken += 1 }
-      guard step.label == .substitute || step.label == .casing,
+      guard
+        !ScreenEditRevertGuard.isSuppressedStep(
+          pastedTokenIndex: start, screenEdits: settle.screenEdits),
+        step.label == .substitute || step.label == .casing,
         let o = step.original, let e = step.edited
       else { continue }
       // The same pair rule the run used (#3953), so a held "Quentin" -> "Qwen" is found here.
@@ -1206,8 +1259,12 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       record(CorrectionPairKey.make(original: original, corrected: corrected), original, corrected, start)
     }
     let blocked = deps.memory.blockedKeys
+    let runs =
+      settle.alignment != nil
+      ? settle.filteredRuns
+      : ScreenEditRevertGuard.filterRuns(alignment.runs, screenEdits: settle.screenEdits)
     for f in CorrectionCandidateFilter.filter(
-      runs: alignment.runs,
+      runs: runs,
       inputs: .init(
         userWords: deps.userWords(), packTerms: deps.packTerms(), blockedPairKeys: blocked))
     {

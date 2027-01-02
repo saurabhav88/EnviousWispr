@@ -702,6 +702,36 @@ struct LearnedCorrectionCoordinatorTests {
     #expect(f.library.userWords.isEmpty)
   }
 
+  @Test("#5791: replacing pair 1 of 2 before save lock executes saves only surviving pair 2")
+  func survivingPairsEvaluatedInsideWriteLock() async throws {
+    let f = fixture()
+    var surviving = [
+      ScreenPair(heard: "Kerov", shown: "Kairav"),
+      ScreenPair(heard: "Zorvick", shown: "Zorvik"),
+    ]
+    var gate: CheckedContinuation<Void, Never>?
+    var entered = false
+    f.library.holdNextAction = {
+      await withCheckedContinuation { continuation in
+        entered = true
+        gate = continuation
+      }
+    }
+    let saveTask = Task {
+      await f.coordinator.learnScreenNames({ surviving }, stillWanted: { true })
+    }
+    while entered == false { await Task.yield() }
+    surviving.removeFirst()
+    gate?.resume()
+    let outcome = await saveTask.value
+    #expect(f.library.userWords.map(\.canonical) == ["Zorvik"])
+    #expect(shown(f)?.canonical == "Zorvik")
+    if case .learned = outcome {
+    } else {
+      Issue.record("expected surviving second pair to save")
+    }
+  }
+
   // MARK: Learning memory (#3975)
 
   @Test(

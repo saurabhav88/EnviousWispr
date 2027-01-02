@@ -19,6 +19,34 @@ package struct ScreenPair: Sendable, Equatable {
   }
 }
 
+/// What produced a screen-guided substitution (#5791).
+package enum ScreenEditKind: String, Sendable, Equatable {
+  case fileName
+  case codeName
+  case personName
+}
+
+/// One replacement the screen-awareness step applied in the delivered paste (#5791),
+/// with its span in whitespace-split token coordinates and any learnable person-name pair (#5556).
+package struct ScreenAppliedEdit: Sendable, Equatable {
+  package let kind: ScreenEditKind
+  package let heard: String
+  package let shown: String
+  package let tokenRange: Range<Int>
+  package let learnablePair: ScreenPair?
+
+  package init(
+    kind: ScreenEditKind, heard: String, shown: String, tokenRange: Range<Int>,
+    learnablePair: ScreenPair? = nil
+  ) {
+    self.kind = kind
+    self.heard = heard
+    self.shown = shown
+    self.tokenRange = tokenRange
+    self.learnablePair = learnablePair
+  }
+}
+
 /// The ordered pair a correction is about, as ONE string that is safe to compare
 /// and to persist. `v1:` plus the UTF-8 JSON encoding of the two-element array
 /// `[NFC-casefolded original, NFC-casefolded corrected]` (§4): a JSON array

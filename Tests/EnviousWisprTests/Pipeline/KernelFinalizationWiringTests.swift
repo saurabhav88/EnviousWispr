@@ -2068,6 +2068,21 @@ import os
       learned.events.first?.screenPairs == [
         ScreenPair(heard: "Brian", shown: "Bryan"), ScreenPair(heard: "Joakim", shown: "Joaquin"),
       ])
+    var expectedEdits = [
+      ScreenAppliedEdit(
+        kind: .personName, heard: "Brian", shown: "Bryan", tokenRange: 1..<2,
+        learnablePair: ScreenPair(heard: "Brian", shown: "Bryan")),
+      ScreenAppliedEdit(
+        kind: .personName, heard: "Joakim", shown: "Joaquin", tokenRange: 3..<4,
+        learnablePair: ScreenPair(heard: "Joakim", shown: "Joaquin")),
+    ]
+    if let file {
+      expectedEdits.append(
+        ScreenAppliedEdit(
+          kind: .fileName, heard: "session store dot swift", shown: file, tokenRange: 9..<10,
+          learnablePair: nil))
+    }
+    #expect(learned.events.first?.screenEdits == expectedEdits)
     #expect(saved.transcript?.displayText == spoken)
     let prompts = sent.withLock { $0 }
     #expect(!prompts.isEmpty && prompts.allSatisfy { $0.contains(spoken) })
