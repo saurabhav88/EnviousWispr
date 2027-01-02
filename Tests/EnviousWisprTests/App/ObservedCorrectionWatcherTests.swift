@@ -2407,4 +2407,25 @@ struct ObservedCorrectionWatcherTests {
     #expect(judge.requests.count == 2)
     #expect(judge.requests.map { $0.candidates.map(\.original) } == [["getup"], ["Kubernetties"]])
   }
+
+  @Test("#5791: synchronous finish flush on screen-aware paste preserves settledBursts in ended telemetry")
+  func flushedScreenAwareEditPreservesSettledBurstsInEndedTelemetry() async throws {
+    edits.proven = false
+    let pasted = "Hi Kairav, check getup issues"
+    edits.outcomes = [.captured(ObserverFake.target(pasted: pasted, pastedAtMs: 0))]
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(paste(pasted, screenEdits: [Self.kerovEdit]))
+    #expect(await waitUntil { observer.starts == 1 })
+
+    observer.pendingRegionOnFinish = "Hi Kairav, check GitHub issues"
+    watcher.recordingStarted()
+
+    #expect(await waitUntil { library.userWords.contains { $0.canonical == "GitHub" } })
+    #expect(
+      await waitUntil {
+        telemetry.events.contains(.observationEnded(.nextDictationStarted, 1, .native))
+      })
+    #expect(judge.requests.count == 1)
+    #expect(judge.requests.first?.candidates.map(\.original) == ["getup"])
+  }
 }

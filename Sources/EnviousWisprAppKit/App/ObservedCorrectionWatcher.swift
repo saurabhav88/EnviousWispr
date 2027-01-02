@@ -188,6 +188,11 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   /// The watch's state that its ordered work reads and writes. A reference, so a settle (or the
   /// ended row) that runs after a newer paste took the watch still sees the final state.
   @MainActor private final class WatchBooks {
+    /// Settle bursts that consumed a judge slot, stored on this reference object so deferred
+    /// judgeBurst increments remain visible to an emitEndedInOrder closure captured when
+    /// PastedRegionObserver.finish fires settled and ended synchronously before the queued
+    /// settle runs, while keeping each watch isolated if a newer paste arrives.
+    var settledBursts = 0
     /// Distinct runs withheld as deletion-only half-typed fixes (#3105), per paste: keyed by
     /// pair so a run still present in the second settled snapshot is not counted twice.
     var unfinishedPairKeys: Set<String> = []
@@ -278,7 +283,6 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     var appClass: TelemetryService.LearnFromEditsTelemetry.AppClass = .other
     var revision: UInt64 = 0
     var settledSnapshots: Set<String> = []
-    var settledBursts = 0
     let books = WatchBooks()
     var judgeCalls = 0
     /// #5281: look-alike detection lookups spent in this paste (`maxLookAlikeLookupsPerPaste`).
@@ -579,8 +583,8 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       // earlier fix never spend the paste's two judge slots.
       let judgeable: Bool?
       if w.event.screenEdits.isEmpty {
-        let canJudge = w.settledBursts < Self.maxJudgeCallsPerPaste
-        if canJudge { watch?.settledBursts += 1 }
+        let canJudge = w.books.settledBursts < Self.maxJudgeCallsPerPaste
+        if canJudge { w.books.settledBursts += 1 }
         judgeable = canJudge
       } else if alignment.limitExceeded || filteredRuns.isEmpty {
         let hasPendingRelease =
@@ -673,7 +677,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
     let telemetry = deps.telemetry
     let emit: @MainActor () -> Void = {
       telemetry.learnObservationEnded(
-        reason: reason, settledBursts: w.settledBursts, appClass: w.appClass,
+        reason: reason, settledBursts: w.books.settledBursts, appClass: w.appClass,
         durationMs: durationMs, unfinishedEdits: w.books.unfinishedPairKeys.count, takeID: w.event.takeID,
         regionDetail: detail)
     }
@@ -687,7 +691,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
   ) {
     guard let w = watch, w.generation == gen else { return }
     deps.telemetry.learnObservationEnded(
-      reason: reason, settledBursts: w.settledBursts, appClass: w.appClass,
+      reason: reason, settledBursts: w.books.settledBursts, appClass: w.appClass,
       durationMs: max(0, deps.nowMs() - w.pastedAtMs), unfinishedEdits: w.books.unfinishedPairKeys.count,
       takeID: w.event.takeID, regionDetail: detail)
   }
@@ -893,7 +897,7 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       // Reservation, atomically with the checks above (no suspension so far).
       watch?.judgeCalls += 1
       if !live.event.screenEdits.isEmpty, !recordedBurst {
-        watch?.settledBursts += 1
+        settle.books.settledBursts += 1
         recordedBurst = true
       }
       for key in prepared.byID.values.map(\.pairKey) { watch?.sentPairKeys.insert(key) }
