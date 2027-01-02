@@ -536,10 +536,13 @@ For any other surface use the `DesignRadius` scale (4, 6, 8, 10, 12, 16) in the 
 
 Each drawing has one owner file. Never redraw it elsewhere.
 
+The approved logo is the thick rainbow lips (founder 2027-01-01). Places that still show the older thin shape change under #5787. In the 64 unit box each bar is 4.5 wide with a 1.5 corner, and the lips are 3 apart. It is flat, in full color. Only a movement may add a glow.
+
 | Art | Owner |
 |---|---|
-| Logo mark (rainbow waveform) | `Sources/EnviousWisprAppKit/Views/Settings/WisprLogoMark.swift` (mirrors `website/public/favicon.svg`) |
-| Rainbow lips numbers (bar table and every lips motion number) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift` |
+| The logo: rainbow lips numbers (bar table, recording motion and waiting motion) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift` |
+| Logo files for everything outside the app (clear, one color, profile picture, numbers as JSON) | `assets/brand/lips/`, written by `scripts/design/generate-lips.py` from the numbers above |
+| Older thin logo, being retired (#5787) | `Sources/EnviousWisprAppKit/Views/Settings/WisprLogoMark.swift` (main window, EnviousMeet card and set-up pictures only; never use it in new work) |
 | Rainbow lips icon (still: rainbow, red alert, grey silent mic) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsIcon.swift` |
 | Rainbow lips in motion (recording pill voice, soft rail while working) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMotionView.swift` |
 | Rainbow lips moves (Setup one-shots and tour film poses, from the approved mockup) | `Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMoves.swift` |
