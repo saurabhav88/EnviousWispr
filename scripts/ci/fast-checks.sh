@@ -59,7 +59,10 @@ DEFAULT_TREE="$(cd "$SCRIPT_DIR/../.." && pwd)"
 # POSIX baseline every supported machine has: grep, sed, awk, find, cut, tr.
 # Order is CI's step order, then the members whose CI home is another job.
 MEMBERS=(
-  "ci-self-tests|bash python3 git jq curl iconv ps|build-check|tool"
+  "ci-self-tests|bash python3 git PyYAML|build-check|tool"
+  "release-ci-self-tests|bash python3 git jq curl iconv|build-check|tool"
+  "xcode-test-self-tests|bash python3 git ps|build-check|tool"
+  "remote-self-tests|bash python3 git ps|build-check|tool"
   "dependency-direction|bash grep|build-check|app"
   "lane-verdict-self-test|bash python3|build-check|tool"
   "dev-app-lock-self-test|python3 ps|build-check|tool"
@@ -134,6 +137,10 @@ member_ci_self_tests() {
   # building correctly and slowly with nothing red. Needs no Xcode, so
   # this ubuntu aggregator can hold it.
   scripts/ci/configure-compilation-cache.sh --self-test
+}
+
+# CI step: Release helper self-tests (#3729)
+member_release_ci_self_tests() {
   # #3729: the release robot's helpers (notes body, probes, tag-on-merge, downloads,
   # summary). Each one decides something release.yml or release-tag.yml acts on.
   bash scripts/ci/compose-release-body.sh --self-test
@@ -142,9 +149,17 @@ member_ci_self_tests() {
   bash scripts/ci/verify-release-downloads.sh --self-test
   bash scripts/ci/release-summary.sh --self-test
   bash scripts/ci/check-source-run.sh --self-test
+}
+
+# CI step: Xcode test runner & group/queue self-tests (#4056)
+member_xcode_test_self_tests() {
   # #4056: local execution, result aggregation and the cross-worktree queue.
   # All boundaries are private fixtures; this neither builds nor runs the app.
   bash scripts/xcode-test.sh --self-test
+}
+
+# CI step: Remote Mac slot & snapshot shipping self-tests (#4507)
+member_remote_self_tests() {
   # #4507: the Mac host list and the read-only slot status (private fixtures only).
   python3 scripts/lib/mac_hosts.py --self-test
   python3 scripts/mac-slots.py --self-test
@@ -250,6 +265,8 @@ member_runtime_uat_self_tests() {
   python3 Tests/RuntimeUAT/uat.py --self-test
   # #4312: one owner of the Mac's audio route at a time (PyObjC-free).
   python3 Tests/RuntimeUAT/audio_route_lease.py --self-test
+  # #3764: audio take gate policy & paste-target checks (PyObjC-free).
+  python3 Tests/RuntimeUAT/take_gate.py --self-test
 }
 
 # CI step: Judge receipt + billing contracts (#2007/#2008)
@@ -682,7 +699,7 @@ run_all() { # run_all <ci> <tree> [all|app]
 
 # The member list, frozen independently of MEMBERS. Adding or removing a member
 # is a deliberate edit to both.
-EXPECTED_MEMBERS="ci-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests cloud-model-self-tests judge-contracts eval-harness-self-tests language-data-generator language-data-generator-self-test l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog ui-lookup brand-lips l10n-build-with-receipt-self-test third-party-notices worker-tests"
+EXPECTED_MEMBERS="ci-self-tests release-ci-self-tests xcode-test-self-tests remote-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests cloud-model-self-tests judge-contracts eval-harness-self-tests language-data-generator language-data-generator-self-test l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog ui-lookup brand-lips l10n-build-with-receipt-self-test third-party-notices worker-tests"
 
 member_names() { local r; for r in "$@"; do printf '%s ' "${r%%|*}"; done; }
 
@@ -727,8 +744,8 @@ self_test() {
   for name in $EXPECTED_MEMBERS; do
     check "member function exists for $name" "$(declare -F "member_${name//-/_}" > /dev/null && echo yes || echo no)" "yes"
   done
-  check "default selection has exactly twenty-five members" "$(selected_members 0 | wc -l | tr -d ' ')" "25"
-  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|22"
+  check "default selection has exactly twenty-eight members" "$(selected_members 0 | wc -l | tr -d ' ')" "28"
+  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|25"
   # Frozen apart from the records: moving a member between the two kinds is a deliberate
   # edit to both, after checking what it reads.
   check "the app selection is exactly the members that read app content" "$(selected_members 0 app | cut -d'|' -f1 | tr '\n' ' ')" \

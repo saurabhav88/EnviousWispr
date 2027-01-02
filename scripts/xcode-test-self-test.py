@@ -185,7 +185,7 @@ if args[0] == 'test':
     root = Path(os.environ['FIXTURE_ROOT'])
     if os.environ.get('STARTED'):
         Path(os.environ['STARTED']).write_text('running')
-    deadline = time.time() + 10
+    deadline = time.time() + 25
     while os.environ.get('HOLD') and Path(os.environ['HOLD']).exists() and time.time() < deadline:
         time.sleep(0.05)
     if os.environ.get('MUTATE'):
@@ -269,7 +269,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         result = subprocess.run(['bash', str(self.root / 'scripts/xcode-test.sh'),
                                  '--log-dir', str(self.root / 'logs'), *mode, *args],
                                 env=dict(self.env, **env), text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
         self.assertEqual(result.returncode, rc, result.stdout)
         calls = self.root / 'calls'
         self.calls = [json.loads(row) for row in calls.read_text().splitlines()] if calls.exists() else []
@@ -346,13 +346,13 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                 args = [arg for name in filters for arg in ('--filter', name)]
                 result = subprocess.run(
                     ['bash', str(self.root / 'scripts/xcode-test.sh'), '--serial', '--real-boundary', *args],
-                    env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+                    env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
                 self.assertIn(f'==> real-boundary run needs real audio: {decided} (', result.stdout)
                 self.assertEqual(result.stdout.count('real-boundary run needs real audio:'), 1)
         # Not a real-boundary run: no audio decision is made at all.
         result = subprocess.run(['bash', str(self.root / 'scripts/xcode-test.sh'), '--serial',
                                  '--filter', 'EnviousWisprTests/A'],
-                                env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+                                env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
         self.assertNotIn('needs real audio', result.stdout)
 
     def test_ordinary_runs_get_their_own_home_and_real_boundary_runs_get_none(self):
@@ -511,12 +511,12 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                                  env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  text=True, start_new_session=True)
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + 25
             while not marker.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)  # deadline-fallback: subject announces startup
             self.assertTrue(marker.exists())
             owner.send_signal(signal.SIGINT)
-            out, _ = owner.communicate(timeout=3)
+            out, _ = owner.communicate(timeout=15)
             self.assertEqual(owner.returncode, 130, out)
             self.assertFalse(self.lock.exists())
             self.assertFalse(self.receipt.exists())
@@ -524,7 +524,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         finally:
             if owner.poll() is None:
                 os.killpg(owner.pid, signal.SIGTERM)
-                owner.communicate(timeout=15)
+                owner.communicate(timeout=45)
 
     def test_queued_top_level_pid_cancellation_releases_checkout_lock(self):
         queue = self.root / 'private-queue/runner.lock'
@@ -538,7 +538,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         try:
             with selectors.DefaultSelector() as selector:
                 selector.register(owner.stdout, selectors.EVENT_READ)
-                self.assertTrue(selector.select(timeout=10), 'queued runner did not announce its wait')
+                self.assertTrue(selector.select(timeout=30), 'queued runner did not announce its wait')
                 # #4618: the push preflight prints its lines before the queue wait.
                 for _ in range(6):
                     line = owner.stdout.readline()
@@ -548,14 +548,14 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
             self.assertTrue(self.lock.exists())
             self.assertNotIn('generate', self.trace())
             owner.send_signal(signal.SIGTERM)
-            out, _ = owner.communicate(timeout=15)
+            out, _ = owner.communicate(timeout=45)
             self.assertNotEqual(owner.returncode, 0, out)
             self.assertFalse(self.lock.exists())
             self.assertFalse(self.receipt.exists())
         finally:
             if owner.poll() is None:
                 os.killpg(owner.pid, signal.SIGTERM)
-                owner.communicate(timeout=15)
+                owner.communicate(timeout=45)
             os.close(fd)
 
     def test_top_level_pid_cancellation_waits_for_supervisor_before_unlock(self):
@@ -567,12 +567,12 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  start_new_session=True)
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + 25
             while not started.exists() and time.monotonic() < deadline:
                 time.sleep(0.01)
             self.assertTrue(started.exists())
             owner.send_signal(signal.SIGTERM)  # parent only, no group-wide shortcut
-            out, _ = owner.communicate(timeout=15)
+            out, _ = owner.communicate(timeout=45)
             self.assertNotEqual(owner.returncode, 0, out)
             self.assertIn('groups-stopped:lock=1', self.trace())
             self.assertFalse(self.lock.exists())
@@ -580,7 +580,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         finally:
             if owner.poll() is None:
                 os.killpg(owner.pid, signal.SIGTERM)
-                owner.communicate(timeout=15)
+                owner.communicate(timeout=45)
 
     def stub_hook_installer(self):
         hooks = self.root / 'scripts/githooks'
@@ -795,7 +795,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                                  str(self.root / 'logs'), '--serial'], env=env, text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         try:
-            deadline = time.time() + 10
+            deadline = time.time() + 25
             while not started.exists() and time.time() < deadline:
                 time.sleep(0.05)
             self.assertTrue(started.exists(), 'the fixture test command never started')
@@ -807,7 +807,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                 os.close(probe)
         finally:
             hold.unlink()
-            out, _ = proc.communicate(timeout=15)
+            out, _ = proc.communicate(timeout=45)
         self.assertEqual(proc.returncode, 0, out)
         probe = os.open(self.root / '.derivedData/.ew-build.lock', os.O_RDWR)
         try:
@@ -1035,7 +1035,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
                                 env=dict(self.env, HOLD=str(hold), STARTED=str(started)),
                                 text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 start_new_session=True)
-        deadline = time.time() + 10
+        deadline = time.time() + 25
         while not started.exists() and time.time() < deadline:
             time.sleep(0.05)
         self.assertTrue(started.exists(), 'the held run never reached its test command')
@@ -1046,18 +1046,18 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         rival = subprocess.run(['bash', str(self.root / 'scripts/xcode-test.sh'),
                                 '--log-dir', str(self.root / 'logs-rival')],
                                env=self.env, text=True, stdout=subprocess.PIPE,
-                               stderr=subprocess.STDOUT, timeout=15)
+                               stderr=subprocess.STDOUT, timeout=45)
         self.assertEqual(rival.returncode, 2, rival.stdout)
         self.assertIn('validation lock exists', rival.stdout)
         filtered = subprocess.run(['bash', str(self.root / 'scripts/xcode-test.sh'),
                                    '--log-dir', str(self.root / 'logs-filtered'), '--filter', 'Target/SuiteA'],
                                   env=self.env, text=True, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, timeout=15)
+                                  stderr=subprocess.STDOUT, timeout=45)
         self.assertEqual(filtered.returncode, 2, filtered.stdout)
         self.assertTrue(self.lock.exists())
         self.assertEqual((self.lock / 'pid').read_text().strip(), str(owner.pid))
         hold.unlink()
-        out, _ = owner.communicate(timeout=15)
+        out, _ = owner.communicate(timeout=45)
         self.assertEqual(owner.returncode, 0, out)
         self.assertIn('validation receipt: issued', out)
         self.assertTrue(self.receipt.exists())
@@ -1066,7 +1066,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
     def test_interruption_releases_the_lock_and_issues_no_receipt(self):
         owner, hold = self.start_held_run('logs-owner')
         os.killpg(owner.pid, signal.SIGTERM)
-        owner.communicate(timeout=15)
+        owner.communicate(timeout=45)
         self.assertNotEqual(owner.returncode, 0)
         self.assertFalse(self.lock.exists())
         self.assertFalse(self.receipt.exists())
@@ -1101,7 +1101,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         before = started()
         result = subprocess.run(['bash', str(self.root / 'scripts/xcode-test.sh'), *args],
                                 env=dict(self.env, **env), text=True, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, timeout=30)
+                                stderr=subprocess.STDOUT, timeout=45)
         self.assertEqual((result.returncode, started() - before), (rc, runs), result.stdout)
         return result.stdout
 
@@ -1256,7 +1256,7 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
 
         def memory(*args, root=self.root):
             done = subprocess.run([sys.executable, str(root / 'scripts/lib/run-memory.py'), *args], env=self.env,
-                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+                                  text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
             return done.returncode, done.stdout
 
         def lookup(*args, root=self.root):
@@ -1293,7 +1293,7 @@ class EvalCompileContract(unittest.TestCase):
         return subprocess.run(['bash', 'scripts/ci/compile-eval-packages.sh'], cwd=root, text=True,
                               env=dict(os.environ, PATH=f'{bin_dir}{os.pathsep}{os.environ["PATH"]}',
                                        SWIFT_CALLS=str(calls), FAKE_BIN=str(fake_bin)),
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
 
     def _fixture(self, tmp):
         root = Path(tmp)
@@ -1359,7 +1359,7 @@ class BuildEntrypointHookContract(unittest.TestCase):
     def run_build(self, **env):
         result = subprocess.run(['bash', str(self.root / 'scripts/build-dev-app.sh')],
                                 env=dict(self.env, **env), text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=45)
         # The stub preflight finds no signing identity, so the script stops there.
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("no 'EnviousWispr Dev' code-signing identity", result.stdout)

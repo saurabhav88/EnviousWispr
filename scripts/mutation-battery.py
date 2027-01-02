@@ -1804,6 +1804,7 @@ def main(argv=None):
         backup.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(target, backup)
         _ACTIVE_RESTORES[target] = backup
+        restore_failed = False
         try:
             src = read_recipe_target(target, f"row {i}'s target")
             occurrences = src.count(row["anchor"])
@@ -1872,31 +1873,34 @@ def main(argv=None):
                 )
                 # Leave the backup in place: it is the only copy of the original.
                 _ACTIVE_RESTORES.pop(target, None)
-                return 1
-            # `copy2` restores the original MODIFICATION TIME as well as the bytes, and that is a bug
-            # here rather than a nicety. xcodebuild's incremental check is timestamp-based against a
-            # deliberately WARM DerivedData: if the replacement happened to be the same SIZE as the
-            # anchor, the restored file is byte-identical AND older than the object compiled from the
-            # MUTANT, so the next row — or the closing baseline — can run against mutant code while
-            # every check here reports a clean tree. That fails toward false CAUGHT and false green,
-            # silently, for every row after it. Stamp the restore as NOW so the next build recompiles.
-            os.utime(target, None)
-            if not filecmp.cmp(backup, target, shallow=False):
-                verdict, detail = "ERROR", "RESTORE FAILED — the tree is dirty, stop and inspect"
-                results.append((verdict, row["label"], detail))
-                print(f"  [ ERR  ] row {i}: {row['label']}\n           {detail}")
-                print(
-                    f"\nSTOPPING. {target} could not be restored, so the next row would back up a "
-                    f"MUTATED file as its own baseline and every row after it would run sabotaged "
-                    f"code. Its backup is kept at {backup} — restore it by hand and inspect before "
-                    f"running anything else.",
-                    file=sys.stderr,
-                )
-                return 1
+                restore_failed = True
             else:
-                backup.unlink()   # verified byte-identical; on failure the backup is KEPT (above)
-                _prune_empty_backup_parents(backup, worktree)
-            _ACTIVE_RESTORES.pop(target, None)
+                # `copy2` restores the original MODIFICATION TIME as well as the bytes, and that is a bug
+                # here rather than a nicety. xcodebuild's incremental check is timestamp-based against a
+                # deliberately WARM DerivedData: if the replacement happened to be the same SIZE as the
+                # anchor, the restored file is byte-identical AND older than the object compiled from the
+                # MUTANT, so the next row — or the closing baseline — can run against mutant code while
+                # every check here reports a clean tree. That fails toward false CAUGHT and false green,
+                # silently, for every row after it. Stamp the restore as NOW so the next build recompiles.
+                os.utime(target, None)
+                if not filecmp.cmp(backup, target, shallow=False):
+                    verdict, detail = "ERROR", "RESTORE FAILED — the tree is dirty, stop and inspect"
+                    results.append((verdict, row["label"], detail))
+                    print(f"  [ ERR  ] row {i}: {row['label']}\n           {detail}")
+                    print(
+                        f"\nSTOPPING. {target} could not be restored, so the next row would back up a "
+                        f"MUTATED file as its own baseline and every row after it would run sabotaged "
+                        f"code. Its backup is kept at {backup} — restore it by hand and inspect before "
+                        f"running anything else.",
+                        file=sys.stderr,
+                    )
+                    restore_failed = True
+                else:
+                    backup.unlink()   # verified byte-identical; on failure the backup is KEPT (above)
+                    _prune_empty_backup_parents(backup, worktree)
+                _ACTIVE_RESTORES.pop(target, None)
+        if restore_failed:
+            return 1
         # KEYED BY EVERY VERDICT `classify_row` CAN RETURN. A bare dict lookup on a
         # verdict it does not know raises KeyError mid-run, which is the right
         # failure — a marker map that silently defaulted would print a row under a
