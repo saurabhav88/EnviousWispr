@@ -93,23 +93,28 @@ classify() {
   #   - website/public/meet/talker-rules.json and website/scripts/talker-rules-fixtures.json
   #     (#4013): TalkerRulesTests decodes the hosted rules and the shared fixtures with the
   #     app's decoder, so a rules-only PR must run the Swift lane too.
-  # The match is the exact path, not the help directory: every other help
-  # article stays a website-only change, and so does a later clip file such as
-  # a German one.
-  if grep -qE '^(\.github/(workflows/(pr-check|cache-warm)\.yml$|actions/)|website/src/content/help/(spoken-punctuation-and-emoji|push-to-talk-mode)\.md$|website/public/help-media/push-to-talk-modes(-poster\.jpg|\.mp4)$|website/public/ollama-library\.json$|website/public/meet/talker-rules\.json$|website/scripts/talker-rules-fixtures\.json$)' <<<"$changed"; then
+  #   - workers/parakeet-mirror/expected-manifest.json: DeliveryManifestTests compares the
+  #     retired v3 manifest against this exact Worker seed; other files under workers/ have
+  #     no Swift build or test reader and run their Node tests unconditionally in Ubuntu
+  #     `worker-tests`.
+  # The match is the exact path, not the directory: every other help article or
+  # non-manifest worker file stays out of the macOS Xcode build.
+  if grep -qE '^(\.github/(workflows/(pr-check|cache-warm)\.yml$|actions/)|website/src/content/help/(spoken-punctuation-and-emoji|push-to-talk-mode)\.md$|website/public/help-media/push-to-talk-modes(-poster\.jpg|\.mp4)$|website/public/ollama-library\.json$|website/public/meet/talker-rules\.json$|website/scripts/talker-rules-fixtures\.json$|workers/parakeet-mirror/expected-manifest\.json$)' <<<"$changed"; then
     printf 'needs_build=true\n' >>"$GITHUB_OUTPUT"
     printf 'needs_website=%s\n' "$website" >>"$GITHUB_OUTPUT"
-    echo "==> CI build workflow, composite action or a help file a Swift parity test reads (spoken-punctuation article, push-to-talk article, its clip) changed — full Xcode build required (needs_website=$website)"
-  # Content that no app build or test reads skips the Xcode lanes (founder 2026-10-08: content
-  # changes never pay for app tests; PR #3531, website + help + README.md only, ran the
-  # 26-minute build because README.md was missing here). A path joins this list only after
-  # checking Project.swift, Package.swift and Tests/ for a reader; a file a test reads goes in
-  # the build-forcing list above instead. Checked 2026-10-08: README.md, .mailmap and
-  # benchmark-results/ have no reader. The two README images are referenced only there.
-  # Other assets stay build inputs (the release DMG
+    echo "==> CI build workflow, composite action, help parity file, or Worker manifest seed changed — full Xcode build required (needs_website=$website)"
+  # Content and non-Swift tooling that no app build or test reads skips the Xcode lanes
+  # (founder 2026-10-08: content changes never pay for app tests; PR #3531, website + help +
+  # README.md only, ran the 26-minute build because README.md was missing here). A path joins
+  # this list only after checking Project.swift, Package.swift and Tests/ for a reader; a file
+  # a test reads goes in the build-forcing list above instead. Checked 2026-10-08: README.md,
+  # .mailmap and benchmark-results/ have no reader. The two README images are referenced only
+  # there. Checked 2027-01-02: under workers/, only workers/parakeet-mirror/expected-manifest.json
+  # has a Swift reader (DeliveryManifestTests); non-manifest workers/ edits run Ubuntu
+  # worker-tests without a macOS build. Other assets stay build inputs (the release DMG
   # background and the app icon), LICENSE and THIRD-PARTY-NOTICES.txt (bundled by
-  # Project.swift), reference/ (SettingsMapExportSyncTests), workers/ (DeliveryManifestTests).
-  elif grep -qvE '^(website/|docs/|\.github/|\.claude/|CLAUDE\.md|README\.md$|assets/readme/(hero\.gif|icon\.svg)$|\.mailmap$|benchmark-results/)' <<<"$changed"; then
+  # Project.swift), reference/ (SettingsMapExportSyncTests).
+  elif grep -qvE '^(website/|docs/|workers/|\.github/|\.claude/|CLAUDE\.md|README\.md$|assets/readme/(hero\.gif|icon\.svg)$|\.mailmap$|benchmark-results/)' <<<"$changed"; then
     printf 'needs_build=true\n' >>"$GITHUB_OUTPUT"
     printf 'needs_website=%s\n' "$website" >>"$GITHUB_OUTPUT"
     echo "==> Swift source changes detected — full Xcode build required (needs_website=$website)"
@@ -405,6 +410,15 @@ website/src/pages/index.astro' false "PR #3531 shape: README + help + pages -> w
   _expect_classify "reference/settings-map.json" true "settings map is read by a test" false
   _expect_classify $'README.md
 Sources/B.swift' true "README plus swift -> build" false
+  # Non-manifest workers/ edits run Ubuntu worker-tests unconditionally and skip the macOS
+  # build; only workers/parakeet-mirror/expected-manifest.json is read by DeliveryManifestTests.
+  _expect_classify "workers/daily-report/src/index.js" false "non-manifest workers alone -> no build, no website" false
+  _expect_classify $'workers/shared/download-intent.js\nworkers/parakeet-mirror/README.md' false "multiple non-manifest workers files -> no build, no website" false
+  _expect_classify "workers/parakeet-mirror/expected-manifest.json" true "worker manifest seed alone -> build only" false
+  _expect_classify $'workers/daily-report/src/index.js\nworkers/parakeet-mirror/expected-manifest.json' true "non-manifest worker plus manifest seed -> build only" false
+  _expect_classify "workers/parakeet-mirror/expected-manifest.json.bak" false "near-miss manifest name -> no build" false
+  _expect_classify $'workers/daily-report/src/index.js\nSources/B.swift' true "non-manifest workers plus swift -> build only" false
+  _expect_classify "workers-other/src/index.js" true "near-miss workers-other prefix -> build" false
 
   echo "== three-dot diff + #825 fail-safe (temp repos) =="
   local sb orig head head2 maintip
