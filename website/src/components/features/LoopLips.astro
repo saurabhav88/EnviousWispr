@@ -9,6 +9,8 @@ interface Props {
   plain?: boolean;
 }
 const { glowId, plain = false } = Astro.props;
+// The glow is its own blurred copy under the bars, so its pulse never fades the bars.
+const layers = plain ? ['privacy-lips-shape'] : ['lip-glow-group', undefined];
 ---
 
 <svg class="loop-lips" viewBox="0 0 256 256" aria-hidden="true">
@@ -16,27 +18,27 @@ const { glowId, plain = false } = Astro.props;
     !plain && (
       <defs>
         <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
+          <feGaussianBlur stdDeviation="1.25" />
         </filter>
       </defs>
     )
   }
-  <g transform="translate(6,13) scale(4)" filter={plain ? undefined : `url(#${glowId})`} class={plain ? 'privacy-lips-shape' : 'lip-glow-group'}>
+  <g transform="translate(6,13) scale(4)">
     {
-      lips.map(([x, y, h, fill], i) => (
-        <rect
-          class:list={[i < 9 ? 'upper-bar' : 'lower-bar', (i < 9 ? 'u' : 'l') + (i % 9)]}
-          x={x}
-          y={y}
-          width={barWidth}
-          height={h}
-          rx={barCorner}
-          fill={fill}
-        />
+      layers.map((name) => (
+        <g class={name} filter={name === 'lip-glow-group' ? `url(#${glowId})` : undefined}>
+          {lips.map(([x, y, h, fill], i) => (
+            <rect
+              class:list={[i < 9 ? 'upper-bar' : 'lower-bar', (i < 9 ? 'u' : 'l') + (i % 9)]}
+              x={x}
+              y={y}
+              width={barWidth}
+              height={h}
+              rx={barCorner}
+              fill={fill}
+            />
+          ))}
+        </g>
       ))
     }
   </g>
