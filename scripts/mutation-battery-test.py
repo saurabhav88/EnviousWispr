@@ -3126,6 +3126,38 @@ if _bare != "python3 Tests/RuntimeUAT/probe.py --self-test":
 else:
     print("  ok  an unanchored call still returns the bare relative command")
 
+_mask_cases = [
+    ("preserves plain code and non-string # directives unchanged",
+     "#if DEBUG\n#expect(value == 1)\n#endif\n",
+     "#if DEBUG\n#expect(value == 1)\n#endif\n"),
+    ("blanks single-line comments without eating trailing newline",
+     'let x = 1 // comment with "quote"\nlet y = 2',
+     'let x = 1 ' + " " * len('// comment with "quote"') + '\nlet y = 2'),
+    ("blanks nested block comments while preserving line structure",
+     "let x = /* outer /* inner */\n tail */ 2",
+     "let x = " + " " * len("/* outer /* inner */") + "\n" + " " * len(" tail */") + " 2"),
+    ("blanks triple-quoted multiline strings while keeping newlines",
+     'let s = """\nhello "world"\n// not comment\n""" + ok()',
+     "let s = " + " " * 3 + "\n" + " " * len('hello "world"') + "\n"
+     + " " * len("// not comment") + "\n" + " " * 3 + " + ok()"),
+    ("blanks raw strings matching exact closing hash count",
+     'let r = ##"a "# b"## + ###"""\n"""# still raw\n"""### + z',
+     "let r = " + " " * len('##"a "# b"##') + " + " + " " * len('###"""') + "\n"
+     + " " * len('"""# still raw') + "\n" + " " * len('"""###') + " + z"),
+    ("respects backslash escapes and unclosed single trailing backslash at EOF",
+     r'let a = "x\"\\" + "unclosed' + "\\",
+     "let a = " + " " * len(r'"x\"\\"') + " + " + " " * len('"unclosed\\')),
+]
+for _label, _raw_src, _expected_masked in _mask_cases:
+    ran += 1
+    _actual_masked = validator.mask_noncode(_raw_src)
+    if _actual_masked != _expected_masked:
+        failures.append(
+            f"mask_noncode {_label}: expected {_expected_masked!r}, got {_actual_masked!r}"
+        )
+    else:
+        print(f"  ok  mask_noncode {_label}")
+
 _validator_tmp.cleanup()
 if ran == 0:
     failures.append("the self-test executed zero cases")
