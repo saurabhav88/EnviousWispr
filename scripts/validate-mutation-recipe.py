@@ -18,67 +18,83 @@ def load_battery():
     return module
 
 
+NONCODE_START_RE = re.compile(r'(?P<hashes>#+)(?P<quote>"""|")|//|/\*|"""|"')
+BLOCK_COMMENT_TOKEN_RE = re.compile(r"/\*|\*/")
+STRING_STEP_RE = re.compile(r'[\\"]')
+
+
+def _blank_preserving_newlines(chunk):
+    """Replace every non-newline character in chunk with an ASCII space."""
+    if "\n" not in chunk:
+        return " " * len(chunk)
+    return "\n".join(" " * len(line) for line in chunk.split("\n"))
+
+
 def mask_noncode(source):
     """Preserve offsets while blanking comments and string literals."""
-    masked = list(source)
-    index = 0
     length = len(source)
-
-    def blank(start, end):
-        for position in range(start, end):
-            if masked[position] != "\n":
-                masked[position] = " "
+    index = 0
+    cursor = 0
+    parts = []
 
     while index < length:
-        raw_string = re.match(r'(?P<hashes>#+)(?P<quote>"""|")', source[index:])
-        if raw_string:
-            start = index
-            hashes = raw_string.group("hashes")
-            quote = raw_string.group("quote")
+        match = NONCODE_START_RE.search(source, index)
+        if match is None:
+            break
+        start = match.start()
+        if start > cursor:
+            parts.append(source[cursor:start])
+
+        hashes = match.group("hashes")
+        if hashes is not None:
+            quote = match.group("quote")
             closing = quote + hashes
-            search_from = index + len(hashes) + len(quote)
-            end = source.find(closing, search_from)
+            end = source.find(closing, match.end())
             index = length if end < 0 else end + len(closing)
-            blank(start, index)
-        elif source.startswith("//", index):
-            end = source.find("\n", index)
-            end = length if end < 0 else end
-            blank(index, end)
-            index = end
-        elif source.startswith("/*", index):
-            start = index
-            depth = 1
-            index += 2
-            while index < length and depth:
-                if source.startswith("/*", index):
-                    depth += 1
-                    index += 2
-                elif source.startswith("*/", index):
-                    depth -= 1
-                    index += 2
-                else:
-                    index += 1
-            blank(start, index)
-        elif source.startswith('"""', index):
-            start = index
-            end = source.find('"""', index + 3)
-            index = length if end < 0 else end + 3
-            blank(start, index)
-        elif source[index] == '"':
-            start = index
-            index += 1
-            while index < length:
-                if source[index] == "\\":
-                    index += 2
-                elif source[index] == '"':
-                    index += 1
-                    break
-                else:
-                    index += 1
-            blank(start, min(index, length))
+            blank_end = index
         else:
-            index += 1
-    return "".join(masked)
+            token = match.group(0)
+            if token == "//":
+                end = source.find("\n", start)
+                index = length if end < 0 else end
+                blank_end = index
+            elif token == "/*":
+                depth = 1
+                index = start + 2
+                while index < length and depth:
+                    comment_match = BLOCK_COMMENT_TOKEN_RE.search(source, index)
+                    if comment_match is None:
+                        index = length
+                        break
+                    depth += 1 if comment_match.group(0) == "/*" else -1
+                    index = comment_match.end()
+                blank_end = index
+            elif token == '"""':
+                end = source.find('"""', start + 3)
+                index = length if end < 0 else end + 3
+                blank_end = index
+            else:
+                index = start + 1
+                while index < length:
+                    step_match = STRING_STEP_RE.search(source, index)
+                    if step_match is None:
+                        index = length
+                        break
+                    if step_match.group(0) == "\\":
+                        index = step_match.start() + 2
+                    else:
+                        index = step_match.end()
+                        break
+                blank_end = min(index, length)
+
+        parts.append(_blank_preserving_newlines(source[start:blank_end]))
+        cursor = blank_end
+
+    if cursor == 0:
+        return source
+    if cursor < length:
+        parts.append(source[cursor:])
+    return "".join(parts)
 
 
 def mask_inactive_debug_branches(code):
