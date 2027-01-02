@@ -16,7 +16,7 @@ test('SiteServices session replay masks reflected help-search status text', () =
 
 test('SiteServices syncs attribution storage only inside PostHog loaded callback after opt-in check', async () => {
   const services = fs.readFileSync(path.join(SRC_DIR, 'components/SiteServices.astro'), 'utf8');
-  const scriptMatch = services.match(/<script>([\s\S]*?)<\/script>/);
+  const scriptMatch = services.match(/<script>([\s\S]*?)<\/script>/i);
   assert.ok(scriptMatch, 'SiteServices must contain a bundled script block');
   const body = scriptMatch[1].replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+';/, '');
   const playAttr = await import('../../src/utils/play-attribution.js');

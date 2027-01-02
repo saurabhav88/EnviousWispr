@@ -86,7 +86,7 @@ test("SiteServices captures windows_download_clicked for /windows/download links
   const testDir = path.dirname(fileURLToPath(import.meta.url));
   const servicesPath = path.resolve(testDir, "../src/components/SiteServices.astro");
   const services = fs.readFileSync(servicesPath, "utf8");
-  const scriptMatch = services.match(/<script>([\s\S]*?)<\/script>/);
+  const scriptMatch = services.match(/<script>([\s\S]*?)<\/script>/i);
   assert.ok(scriptMatch, "SiteServices must contain a script block");
   const body = scriptMatch[1].replace(/import\s*\{[\s\S]*?\}\s*from\s*'[^']+';/, "");
   const playAttr = await import("../src/utils/play-attribution.js");
