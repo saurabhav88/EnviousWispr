@@ -131,7 +131,7 @@ TEMPLATE = """<!doctype html>
 </head>
 <body class="ew-root">
 <header>
-  <h1><img src="logos/logo-mark.svg" width="24" height="24" alt="">Screen Atlas</h1>
+  <h1><img src="logos/lips.svg" width="24" height="24" alt="">Screen Atlas</h1>
   <input id="q" class="ew-field" type="search" placeholder="Search parts and pictures">
   <div class="ew-choices" role="radiogroup" aria-label="Appearance" style="width:240px">
     <button class="ew-choice" role="radio" data-theme-choice="system" aria-checked="true">System</button>

@@ -412,10 +412,13 @@ private struct MeetingHowToMenuBar<Icon: View>: View {
   }
 }
 
-/// The menu bar's idle EnviousWispr lips, drawn monochrome like the real template icon.
+/// The menu bar's idle EnviousWispr lips: the real template icon, white like the strip's symbols.
 private struct MeetingHowToIdleLips: View {
   var body: some View {
-    WisprLogoMark().saturation(0).brightness(0.3).frame(width: 20, height: 18)
+    Image(nsImage: MenuBarIconAnimator.renderIdleLips())
+      .renderingMode(.template)
+      .resizable()
+      .frame(width: 20, height: 20)
   }
 }
 

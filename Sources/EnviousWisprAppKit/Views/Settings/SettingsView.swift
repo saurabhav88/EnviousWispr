@@ -518,8 +518,7 @@ struct UnifiedWindowView: View {
     VStack(spacing: 0) {
       // Consolidated app identity, top-left (logo + name + version chip).
       HStack(spacing: 10) {
-        WisprLogoMark()
-          .frame(width: 30, height: 30)
+        RainbowLipsIcon(size: 30)
         VStack(alignment: .leading, spacing: 2) {
           Text(AppConstants.appName)
             .font(.system(size: 15, weight: .semibold))
@@ -841,8 +840,7 @@ struct SettingsWindowToolbar: ToolbarContent {
   /// plain `ToolbarItem` depending on the OS, without duplicating the label.
   private var wordmarkToolbarLabel: some View {
     HStack(spacing: 7) {
-      WisprLogoMark()
-        .frame(width: 16, height: 16)
+      RainbowLipsIcon(size: 16)
       Text(appName)
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(.stTextPrimary)
